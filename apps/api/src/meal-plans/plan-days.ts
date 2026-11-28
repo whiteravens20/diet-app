@@ -22,10 +22,10 @@ import {
   dayMacros,
   distanceOnDiet,
   energyShares,
+  keptProteinSplit,
   MACROS_OFF,
-  macrosForCalories,
+  macrosOfShares,
   macroSplitOf,
-  ownSplit,
   sharesOf,
   shownTarget,
 } from '../engine/nutrition.js';
@@ -510,10 +510,10 @@ export const aimOfDay = (
   plan: PlanAim,
 ): Macros => {
   const aimed = planOfDay(day, plan);
-  // A plan of the custom diet's protein per kilogram keeps its grams of protein on every day, whatever its kind
-  // or its own target; fat takes its share of the day's calories and carbohydrate the rest.
+  // A plan that keeps grams of protein (the custom diet's per kilogram, a named diet's held for the body) keeps them
+  // on every day, whatever its kind or its own target, and splits the rest of the day's calories as its diet does.
   return storedProteinGrams(aimed.macroSplit) !== null
-    ? macrosForCalories(day.calorieTarget, 'custom', sharesOfPlanDay(aimed, day.calorieTarget))
+    ? macrosOfShares(day.calorieTarget, sharesOfPlanDay(aimed, day.calorieTarget))
     : dayMacros(
         {
           target: day.calorieTarget,
@@ -527,9 +527,11 @@ export const aimOfDay = (
 
 /**
  * The shares of its energy a day of `calories` of a plan aims at: its diet's
- * split, or on the custom diet its own; for a plan made by protein per
- * kilogram, protein the energy of the grams it keeps, fat its share and
- * carbohydrate the rest, held inside the limits of a split (`ownSplit`).
+ * split, or on the custom diet its own; for a plan that keeps grams of protein,
+ * protein the energy of those grams and the rest as its diet splits it
+ * (`keptProteinSplit`): on the custom diet fat its share and carbohydrate what
+ * is left, held inside the limits of a split, on a named diet fat and
+ * carbohydrate in the diet's own ratio.
  */
 export function sharesOfPlanDay(
   plan: { dietType: string; macroSplit: unknown },
@@ -537,8 +539,8 @@ export function sharesOfPlanDay(
 ): Macros {
   const own = sharesOf(storedSplit(plan.macroSplit));
   const grams = storedProteinGrams(plan.macroSplit);
-  return plan.dietType === 'custom' && own && grams !== null
-    ? ownSplit(own, grams * KCAL_PER_GRAM.protein, calories).shares
+  return grams !== null
+    ? keptProteinSplit(plan.dietType as DietType, own, grams * KCAL_PER_GRAM.protein, calories)
     : macroSplitOf(plan.dietType as DietType, own);
 }
 

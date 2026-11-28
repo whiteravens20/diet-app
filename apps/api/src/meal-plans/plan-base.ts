@@ -33,6 +33,8 @@ export interface PlanBase {
   holdUnder: number | null;
   /** The least a target typed for the plan or for one of its days may be, for this body. */
   least: number;
+  /** The body's maintenance, as the engine counts it: a target under it is a loss (`heldProtein`). */
+  maintenance: number;
 }
 
 /**
@@ -61,5 +63,6 @@ export function planBaseOf(profile: BaseProfile, typedForThePlan?: number): Plan
       ? Math.max(calories.maintenance, calculateMaintenance(calculateBmr(profile), profile))
       : null,
     least: calories.leastTypedTarget,
+    maintenance: calories.maintenance,
   };
 }

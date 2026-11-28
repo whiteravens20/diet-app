@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { aimOnDiet, energyShares } from '../engine/nutrition.js';
 import {
+  aimOfDay,
   dayMealCount,
   macrosOff,
   mealLabel,
@@ -16,6 +17,39 @@ import {
   type MealOfDay,
   type StoredRest,
 } from './plan-days.js';
+
+describe('what a day of a plan aims at of protein, fat and carbohydrate', () => {
+  const day = (calorieTarget: number, ownTarget?: number) => ({
+    calorieTarget,
+    overrides: ownTarget === undefined ? null : { calorieTarget: ownTarget },
+    aim: null,
+  });
+
+  it("keeps the grams of protein a named plan holds for the body on every day, the rest in the diet's ratio", () => {
+    const plan = { dietType: 'balanced', macroSplit: { proteinGrams: 160 }, calorieTarget: 2560 };
+    // 160 g are a quarter of 2560 kcal: the diet's own split.
+    expect(aimOfDay(day(2560), plan)).toEqual({ protein: 160, fat: 85, carbs: 288 });
+    // A training day of 2940 kcal and a day of 2000 kcal of its own keep the 160 g; fat and carbohydrate share the rest
+    // thirty to forty-five.
+    expect(aimOfDay(day(2940), plan)).toEqual({ protein: 160, fat: 102, carbs: 345 });
+    expect(aimOfDay(day(2000, 2000), plan)).toEqual({ protein: 160, fat: 60, carbs: 204 });
+    // A day of 1200 kcal of its own holds protein at 45 % of it.
+    expect(aimOfDay(day(1200, 1200), plan).protein).toBe(135);
+  });
+
+  it('holds the carbohydrate of a held keto plan at 5 % of every day', () => {
+    const plan = { dietType: 'keto', macroSplit: { proteinGrams: 175 }, calorieTarget: 4500 };
+    for (const calories of [4500, 3500])
+      expect(aimOfDay(day(calories, calories), plan).carbs).toBe(Math.round((calories * 0.05) / 4));
+  });
+
+  it('is the split of its diet of a named plan that keeps none, as before', () => {
+    const plan = { dietType: 'balanced', macroSplit: null, calorieTarget: 2560 };
+    expect(aimOfDay(day(2560), plan)).toEqual({ protein: 160, fat: 85, carbs: 288 });
+    // A day of its own splits it as the diet does.
+    expect(aimOfDay(day(2000, 2000), plan)).toEqual({ protein: 125, fat: 67, carbs: 225 });
+  });
+});
 
 describe('whether a day is far from its split', () => {
   // 150 g of protein, 145 g of fat and 20 g of carbohydrate: protein on low-carb's share, carbohydrate at a twentieth.

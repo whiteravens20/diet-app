@@ -9,6 +9,7 @@ import {
 } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ShoppingListsService } from '../shopping-lists/shopping-lists.service.js';
+import { PlanGenerationService } from './plan-generation.service.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aProfile, aUser, as, type TestUser } from '../testing/factories.js';
@@ -407,6 +408,71 @@ describe("a running plan, once its profile's target moved", () => {
     expect(after.targetMoved).toBeNull();
     for (const day of after.days.filter((one) => one.date >= today))
       expect(day.calorieTarget, day.date).toBe(2950);
+  });
+
+  describe('on a named diet whose protein is held for the body', () => {
+    // 30 years, 178 cm, 69.7 kg (BMI 22), very active, keeping his weight, on the high-protein diet: 3330 kcal, of
+    // which 35 % would be 291 g of protein; 3.0 g a kilogram is 209 g.
+    const heldBody = {
+      age: 30,
+      heightCm: 178,
+      weightKg: 69.7,
+      activityLevel: 'very_active',
+      weeklyLossTarget: null,
+      dietType: 'high_protein',
+    } as const;
+    const keptSplit = async (plan: MealPlan) =>
+      (
+        await t.prisma.mealPlan.findUniqueOrThrow({
+          where: { id: plan.id },
+          select: { macroSplit: true },
+        })
+      ).macroSplit;
+    /** The day of 1800 kcal of its own: 209 g would be 46 % of it, held at 45 %. */
+    const ownDay = dayAfter(today, 3);
+
+    it('keeps the grams held, and every day of the plan aims at them', async () => {
+      profile = await aProfile(t, user, heldBody);
+      const plan = await made(aWeek);
+
+      expect(await keptSplit(plan)).toEqual({ proteinGrams: 209 });
+      expect(plan.targetMacros.protein).toBe(209);
+      expect(plan.splitMoved).toBe(false);
+      // The training day and the rest day keep the 209 g too.
+      for (const day of plan.days)
+        expect(day.targetMacros.protein, day.date).toBe(day.date === ownDay ? 203 : 209);
+    });
+
+    it('aims the dishes of every day at the grams held, so that four weeks eat about them', async () => {
+      profile = await aProfile(t, user, heldBody);
+      const generation = t.app.get(PlanGenerationService);
+      const seed = generation.nextSeed;
+      generation.nextSeed = () => 7;
+      try {
+        // Every third day a training day of 3600 kcal, the others 3130: each aims at 209 g, not at 35 % of it.
+        const plan = await made({
+          startDate: today,
+          durationDays: 28,
+          dayOverrides: [3, 6, 9, 12, 15, 18, 21, 24, 27].map((n) => ({
+            date: dayAfter(today, n),
+            dayType: 'training' as const,
+          })),
+        });
+        const eaten = plan.days.map((day) => day.dayNutrition.protein);
+        const mean = eaten.reduce((sum, one) => sum + one, 0) / eaten.length;
+        expect(Math.abs(mean - 209) / 209).toBeLessThan(0.1);
+      } finally {
+        generation.nextSeed = seed;
+      }
+    });
+
+    it("keeps no grams where the diet's share stands", async () => {
+      // 2135 kcal of the balanced diet: 133 g, between 1.2 and 2.5 g a kilogram of 90.3 kg.
+      const plan = await made(aWeek);
+
+      expect(await keptSplit(plan)).toBeNull();
+      expect(plan.splitMoved).toBe(false);
+    });
   });
 
   it('takes nothing from a revision of the plan that is not its own', async () => {

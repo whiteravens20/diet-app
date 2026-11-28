@@ -50,7 +50,7 @@ import {
   fitServings,
   proteinKcalOf,
   safetyFloor,
-  macrosForCalories,
+  macrosOfShares,
   shownTarget,
   rebalanceDays,
   REBALANCE_TOLERANCE,
@@ -2872,9 +2872,9 @@ export class MealPlansService {
       lists.some((list) => list.fromDate <= date && date <= list.toDate);
     const floor = safetyFloor(plan.profile?.sex ?? null);
     const labelLimits = labelLimitsOf(plan.profile?.preferences);
-    // What a plan on the custom diet aims at is the split it was made with; one of protein per kilogram, the
-    // split its kept grams of protein come to at its target.
-    const ownSplit = sharesOfPlanDay(plan, plan.calorieTarget);
+    // What a plan aims at is the split it was made with: its diet's, or on the custom diet its own; one that keeps
+    // grams of protein (by protein per kilogram, or held for the body), the split those grams come to at its target.
+    const planSplit = sharesOfPlanDay(plan, plan.calorieTarget);
     const options = PlanOptions.parse(plan.options);
     // The number of meals a day without one of its own is set for, read from the whole plan.
     const planCount = planMealCount(plan);
@@ -3181,7 +3181,7 @@ export class MealPlansService {
       ),
       averageDailyNutrition: average,
       targetMacros: shownTarget(
-        macrosForCalories(plan.calorieTarget, plan.dietType, ownSplit),
+        macrosOfShares(plan.calorieTarget, planSplit),
         plan.calorieTarget,
         plan.dietType,
         average.carbs,
@@ -4053,7 +4053,7 @@ function splitMoved(
   if (!plan.days.some((day) => isoDate(day.date) >= today && !isSkipped(day))) return false;
   const typed = storedSplit(profile.customMacroSplit);
   const kept = storedPlanSplit(plan.macroSplit);
-  if (!typed || !kept) return false;
+  if (!typed || !kept || !('protein' in kept)) return false;
   const byGrams = profile.customProteinPerKg != null;
   if (byGrams !== (kept.proteinGrams !== undefined)) return true;
   if (!byGrams)

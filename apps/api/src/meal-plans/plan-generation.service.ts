@@ -35,9 +35,8 @@ import {
 import {
   amountsPerServing,
   fitServings,
-  ownSplit,
+  keptProteinSplit,
   slotBudgets,
-  dayMacros,
   effectiveDayTarget,
   macroSplitOf,
   macrosForCalories,
@@ -45,7 +44,6 @@ import {
   SCORE_WEIGHTS,
   weekScales,
   sizeAssignments,
-  sharesOf,
   OptimizerError,
   proteinKindsOf,
   recipeCoverage,
@@ -88,7 +86,13 @@ import {
   type FrozenPackage,
 } from '../inventory/pantry-store.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { customSplitOf, storedPlanSplit, type PlanSplit } from '../common/stored-split.js';
+import {
+  customSplitOf,
+  heldSplitOf,
+  ownSharesOf,
+  storedPlanSplit,
+  type PlanSplit,
+} from '../common/stored-split.js';
 import { settleProfileFreezer } from './freezer-repick.js';
 import { othersTake, type OwnPlans } from '../shopping-lists/shopping-lists.service.js';
 import { keptFreezer, reportOf, StoredReport, withDaysAgain } from './generation-report.js';
@@ -105,6 +109,7 @@ import {
   plateOfMeal,
   plateSharesOf,
   storedPlateOf,
+  aimOfDay,
   isSkipped,
   keepDayAims,
   parseDayOverrides,
@@ -170,7 +175,7 @@ export class PlanGenerationService {
     );
     const baseCalorieTarget = base.target;
     const dietType = req.dietType ?? profile.dietType;
-    const macroSplit = splitFor(dietType, profile, baseCalorieTarget);
+    const macroSplit = splitFor(dietType, profile, base);
     const baseMealCount = req.mealCount ?? profile.mealCount;
 
     const start = new Date(req.startDate);
@@ -296,7 +301,7 @@ export class PlanGenerationService {
           profile,
           base,
           dietType,
-          macroSplit: splitFor(dietType, profile, base.target),
+          macroSplit: splitFor(dietType, profile, base),
           days: days.map((day) => ({ ...day, kept: keptOfDiary(diary.get(day.isoDate)) })),
           options,
           mealCount: own.mealCount ?? profile.mealCount,
@@ -867,9 +872,7 @@ export class PlanGenerationService {
     const base = this.planBase(profile, made.calorieTargetOverride ?? undefined);
     const dietType = whole ? (made.dietType ?? profile.dietType) : plan.dietType;
     // A plan that is made again takes the split the profile has now; days of it that are filled again, the one the plan was made with.
-    const macroSplit = whole
-      ? splitFor(dietType, profile, base.target)
-      : storedPlanSplit(plan.macroSplit);
+    const macroSplit = whole ? splitFor(dietType, profile, base) : storedPlanSplit(plan.macroSplit);
 
     /** The days that are filled again, by their place in the plan, with the meals that stay on them. */
     const filled: { dayIndex: number; dayId: string; staying: string[] }[] = [];
@@ -1779,30 +1782,24 @@ export class PlanGenerationService {
       joint ? mealsPerKind(joint.preferences) : null,
     );
 
-    const own = sharesOf(opts.macroSplit);
-    // A plan of protein per kilogram keeps its grams of protein on every day, whatever its kind or own target.
+    const own = ownSharesOf(opts.macroSplit);
+    // A plan that keeps grams of protein (the custom diet's per kilogram, a named diet's held for the body) keeps
+    // them on every day, whatever its kind or own target.
     const proteinKcal =
       opts.macroSplit?.proteinGrams != null
         ? opts.macroSplit.proteinGrams * KCAL_PER_GRAM.protein
         : null;
+    const aimedPlan = {
+      dietType: opts.dietType,
+      macroSplit: opts.macroSplit,
+      calorieTarget: opts.planTarget,
+    };
     const days: OptimizerDay[] = opts.days.map((d) => {
-      // Every day keeps the protein of the plan's target: a day the kinds took off it aims at its own grams.
-      const aimed =
-        own && proteinKcal !== null
-          ? macrosForCalories(
-              d.calorieTarget,
-              opts.dietType,
-              ownSplit(own, proteinKcal, d.calorieTarget).shares,
-            )
-          : dayMacros(
-              {
-                target: d.calorieTarget,
-                base: opts.planTarget,
-                ownTarget: d.overrides?.calorieTarget ?? null,
-              },
-              opts.dietType,
-              own,
-            );
+      // Each day aims as the plan's days are read (`aimOfDay`): the protein of the plan's target on every kind of day.
+      const aimed = aimOfDay(
+        { calorieTarget: d.calorieTarget, overrides: d.overrides, aim: null },
+        aimedPlan,
+      );
       const plain = macrosForCalories(d.calorieTarget, opts.dietType, own);
       const macroAim =
         aimed.protein === plain.protein && aimed.fat === plain.fat && aimed.carbs === plain.carbs
@@ -1849,8 +1846,8 @@ export class PlanGenerationService {
             ),
     );
     const split =
-      own && proteinKcal !== null
-        ? ownSplit(own, proteinKcal, opts.planTarget).shares
+      proteinKcal !== null
+        ? keptProteinSplit(opts.dietType, own, proteinKcal, opts.planTarget)
         : macroSplitOf(opts.dietType, own);
     // A plan that names no number is held to the operator's, where one is set.
     const perPlan =
@@ -2922,18 +2919,26 @@ function dropLock(day: ResolvedDay, lock: { slot: MealType; recipeId: string }):
 }
 
 /**
- * The split a plan on `dietType` aims at for this profile: the profile's own
- * on the custom diet (`customSplitOf`), and none on any other. A plan for the
+ * The split a plan on `dietType` aims at for this profile at its `base`: the
+ * profile's own on the custom diet (`customSplitOf`); on a named diet the grams
+ * of protein its share comes to, held for the body, where they were held
+ * (`heldSplitOf`), and none where the diet's share stands. A plan for the
  * custom diet of a profile that has said no split is refused: another diet's
  * split under that name would be a plan for something nobody asked for.
  */
 function splitFor(
   dietType: MealPlan['dietType'],
-  profile: { customMacroSplit: unknown; customProteinPerKg: number | null; weightKg: number },
-  target: number,
+  profile: {
+    customMacroSplit: unknown;
+    customProteinPerKg: number | null;
+    weightKg: number;
+    age: number;
+    heightCm: number;
+  },
+  base: { target: number; maintenance: number },
 ): PlanSplit | null {
-  if (dietType !== 'custom') return null;
-  const split = customSplitOf(profile, target);
+  if (dietType !== 'custom') return heldSplitOf(dietType, profile, base.target, base.maintenance);
+  const split = customSplitOf(profile, base.target);
   if (!split) {
     throw new BadRequestException({
       error: 'CUSTOM_SPLIT_MISSING',

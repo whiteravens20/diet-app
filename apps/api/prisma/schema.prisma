@@ -986,7 +986,9 @@ model MealPlan {
   dietType       DietType
   calorieTarget  Int
   // The split a plan on the custom diet aims at, as the profile had it when
-  // the plan was made (`MacroSplit`); null on every other diet.
+  // the plan was made (`MacroSplit`, with `proteinGrams` for protein per
+  // kilogram); on a named diet `{ proteinGrams }` where the profile's protein
+  // was held for the body, else null.
   macroSplit     Json?
   reuseScore     Float          @default(0)
   // What the plan was asked for (`PlanOptions` of the shared contract): what

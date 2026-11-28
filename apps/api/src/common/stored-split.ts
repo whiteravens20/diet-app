@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { KCAL_PER_GRAM, MacroSplit } from '@diet-app/shared';
-import { ownSplit, proteinKcalOf, sharesOf, wholePercent } from '../engine/index.js';
+import { KCAL_PER_GRAM, MacroSplit, type DietType, type Macros } from '@diet-app/shared';
+import { heldProtein, ownSplit, proteinKcalOf, sharesOf, wholePercent } from '../engine/index.js';
 
 /** The split a row keeps as JSON, as the contract has it; null where the row keeps none, or keeps something that is no split. */
 export function storedSplit(kept: unknown): MacroSplit | null {
@@ -20,18 +20,48 @@ export function storedProteinGrams(kept: unknown): number | null {
 }
 
 /**
- * What a plan keeps of the split it aims at: the split in whole per cent and,
- * for one made by the custom diet's protein per kilogram, the grams of protein
- * a day each of its days aims at (`storedProteinGrams`). Clients never read it.
+ * What a plan of the custom diet keeps of the split it aims at: the split in whole per cent and, for one made by
+ * protein per kilogram, the grams of protein a day each of its days aims at (`storedProteinGrams`).
  */
-export type PlanSplit = MacroSplit & { proteinGrams?: number };
+export type OwnPlanSplit = MacroSplit & { proteinGrams?: number };
 
-/** The split a plan keeps, with the protein of one made by protein per kilogram; null where it keeps none. */
+/**
+ * What a plan of a named diet keeps where its profile's protein was held for the body (`heldProtein`): the grams of
+ * protein a day each of its days aims at, the rest of each day in the diet's own ratio (`namedSplit`). Not a split in
+ * whole per cent: a cut keto split has more fat than one typed may (`SPLIT_SHARE_LIMITS`).
+ */
+export type NamedPlanSplit = { proteinGrams: number };
+
+/** What a plan keeps of the split it aims at; null where it keeps none, the split of its diet. Clients never read it. */
+export type PlanSplit = OwnPlanSplit | NamedPlanSplit;
+
+/** The split a plan keeps, with the protein of one that keeps grams of it; null where it keeps none. */
 export function storedPlanSplit(kept: unknown): PlanSplit | null {
   const split = storedSplit(kept);
-  if (!split) return null;
   const proteinGrams = storedProteinGrams(kept);
+  if (!split) return proteinGrams === null ? null : { proteinGrams };
   return proteinGrams === null ? split : { ...split, proteinGrams };
+}
+
+/** The shares of the split a plan of the custom diet keeps; null for any other, which keeps no shares. */
+export function ownSharesOf(split: PlanSplit | null | undefined): Macros | null {
+  return split && 'protein' in split ? sharesOf(split) : null;
+}
+
+/**
+ * What a plan of a named diet keeps for this profile at its base `target` (`NamedPlanSplit`): the grams of protein of
+ * the diet's share held for the body, where they were held; null where the diet's share stands. `maintenance` tells a
+ * target under it, a loss.
+ */
+export function heldSplitOf(
+  dietType: DietType,
+  profile: { age: number; weightKg: number; heightCm: number },
+  target: number,
+  maintenance: number,
+): NamedPlanSplit | null {
+  if (dietType === 'custom') return null;
+  const held = heldProtein(dietType, target, { ...profile, losing: target < maintenance });
+  return held.held ? { proteinGrams: Math.round(held.grams) } : null;
 }
 
 /**
@@ -42,7 +72,7 @@ export function storedPlanSplit(kept: unknown): PlanSplit | null {
 export function customSplitOf(
   profile: { customMacroSplit: unknown; customProteinPerKg: number | null; weightKg: number },
   target: number,
-): PlanSplit | null {
+): OwnPlanSplit | null {
   const split = storedSplit(profile.customMacroSplit);
   if (!split) return null;
   if (profile.customProteinPerKg == null) return split;
