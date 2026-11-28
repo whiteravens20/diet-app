@@ -26,7 +26,12 @@ The companion Android app lives in a separate repository:
 
 - **Profiles & calorie engine** — Mifflin-St Jeor BMR, activity multipliers, weekly
   weight-loss targets (0.25–1.0 kg/wk) converted to a daily deficit of at most a quarter
-  of maintenance, a floor no calculated target goes under, manual override.
+  of maintenance and 1 % of the body's weight a week, a floor no calculated target goes
+  under, manual override from 1200 kcal (or the body's maintenance where that is lower). No
+  loss is planned under 18 or for an underweight body, and from 65 at most 0.5 kg a week. On
+  every named diet protein is the diet's share of the target, held between a least and a
+  most for each kilogram of the body's weight, the least higher while losing weight and
+  from 65.
 - **Meal planning** — multi-day plans honouring calorie/macro targets and diet type, with
   an optimiser that leans towards using up what it opens: a plan says what it buys in
   packs that do not keep against what it uses of them. Asked to waste less, a plan leans
