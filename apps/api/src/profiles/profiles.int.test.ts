@@ -542,6 +542,84 @@ describe('changing a profile', () => {
       DEFAULT_PROFILES_PER_ACCOUNT,
     );
   });
+  describe('a move into keto or low-carb', () => {
+    const profilePatch = (body: object) =>
+      t.http().patch(`/api/profiles/${profile.id}`).set(as(user)).send(body).expect(200);
+    const limits = async () => (await stored()).preferences.labelLimits;
+
+    it('switches on the limits of fibre and saturated fat the profile has not set, once', async () => {
+      await profilePatch({ dietType: 'keto' });
+      // 2100 kcal typed: a tenth is 210 kcal, 23 g of fat.
+      expect(await limits()).toEqual({
+        saltAtMost: null,
+        fiberAtLeast: 25,
+        saturatedFatAtMost: 23,
+        sugarsAtMost: null,
+      });
+      // Turned off on keto it stays off: a change of something else, or to low-carb, switches nothing on.
+      await patch({ labelLimits: { saturatedFatAtMost: null } }).expect(200);
+      await profilePatch({ mealCount: 4 });
+      await profilePatch({ dietType: 'low_carb' });
+      expect((await limits()).saturatedFatAtMost).toBeNull();
+      // Leaving the diet leaves them as they are.
+      await profilePatch({ dietType: 'balanced' });
+      expect((await limits()).fiberAtLeast).toBe(25);
+    });
+
+    it('keeps a limit the profile has set', async () => {
+      await patch({ labelLimits: { fiberAtLeast: 30 } }).expect(200);
+      await profilePatch({ dietType: 'low_carb' });
+      expect(await limits()).toEqual({
+        saltAtMost: null,
+        fiberAtLeast: 30,
+        saturatedFatAtMost: 23,
+        sugarsAtMost: null,
+      });
+    });
+
+    it('switches them on for a profile made on keto, and for a whole profile sent with the diet, keeping a limit sent with it', async () => {
+      // 1800 kcal typed: 20 g.
+      const made = await aProfile(t, user, {
+        name: 'Ola',
+        dietType: 'keto',
+        manualCalorieTarget: 1800,
+      });
+      expect(made.preferences.labelLimits).toEqual({
+        saltAtMost: null,
+        fiberAtLeast: 25,
+        saturatedFatAtMost: 20,
+        sugarsAtMost: null,
+      });
+
+      const sent: Profile = (
+        await put({
+          ...whole(),
+          dietType: 'low_carb',
+          preferences: {
+            ...profile.preferences,
+            labelLimits: { ...profile.preferences.labelLimits, fiberAtLeast: 32 },
+          },
+        }).expect(200)
+      ).body;
+      expect(sent.preferences.labelLimits).toEqual({
+        saltAtMost: null,
+        fiberAtLeast: 32,
+        saturatedFatAtMost: 23,
+        sugarsAtMost: null,
+      });
+    });
+
+    it('takes a change of one limit alone, the others staying as they are', async () => {
+      await patch({ labelLimits: { saltAtMost: 5, sugarsAtMost: 60 } }).expect(200);
+      await patch({ labelLimits: { saltAtMost: 4 } }).expect(200);
+      expect(await limits()).toEqual({
+        saltAtMost: 4,
+        fiberAtLeast: null,
+        saturatedFatAtMost: null,
+        sugarsAtMost: 60,
+      });
+    });
+  });
 });
 
 describe('the calorie target that figures somebody typed would come to', () => {

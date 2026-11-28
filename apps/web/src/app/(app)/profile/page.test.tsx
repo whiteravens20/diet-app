@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -151,9 +151,37 @@ async function openForm(first: Profile, unit?: 'kg' | 'lb') {
     .spyOn(api, 'request')
     .mockImplementation((path: string, init?: RequestInit) => {
       const change = JSON.parse(String(init?.body)) as Partial<Profile>;
-      kept = path.endsWith('/preferences')
-        ? { ...kept, preferences: { ...kept.preferences, ...(change as Profile['preferences']) } }
-        : { ...kept, ...change };
+      if (path.endsWith('/preferences')) {
+        // As the API keeps them: what a change names, each limit of a label alone.
+        const preferences = change as Partial<Profile['preferences']>;
+        kept = {
+          ...kept,
+          preferences: {
+            ...kept.preferences,
+            ...preferences,
+            labelLimits: { ...kept.preferences.labelLimits, ...preferences.labelLimits },
+          },
+        };
+      } else {
+        // As the API does: a move into keto or low-carb switches on the limits of fibre and saturated fat not set.
+        const into = (diet: string | undefined) => diet === 'keto' || diet === 'low_carb';
+        const switchesOn = into(change.dietType) && !into(kept.dietType);
+        const limits = kept.preferences.labelLimits;
+        kept = {
+          ...kept,
+          ...change,
+          preferences: switchesOn
+            ? {
+                ...kept.preferences,
+                labelLimits: {
+                  ...limits,
+                  fiberAtLeast: limits.fiberAtLeast ?? 25,
+                  saturatedFatAtMost: limits.saturatedFatAtMost ?? 25,
+                },
+              }
+            : kept.preferences,
+        };
+      }
       return Promise.resolve(kept as never);
     });
   const put = vi.spyOn(api, 'put');
@@ -185,6 +213,81 @@ async function openForm(first: Profile, unit?: 'kg' | 'lb') {
 
 /** Leaves the field being typed in, as a tab to the next one does. */
 const leave = () => userEvent.tab();
+
+describe('the limits from labels in the profile form', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const texts = messages.profile;
+  const box = (limit: keyof typeof texts.labelLimit) =>
+    screen.getByRole('checkbox', { name: texts.labelLimit[limit] });
+
+  it('shows the limits a move into keto switched on, and sends a limit ticked right after alone', async () => {
+    const { changes, own, preferences } = await openForm(aProfile('Me'));
+
+    await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'keto');
+    // The line under the choice says what the move does.
+    expect(screen.getByText(plain(texts.dietLimitsOn))).toBeInTheDocument();
+    await userEvent.click(box('saltAtMost'));
+
+    await waitFor(() => expect(box('fiberAtLeast')).toBeChecked());
+    expect(box('saturatedFatAtMost')).toBeChecked();
+    expect(box('saltAtMost')).toBeChecked();
+    expect(box('sugarsAtMost')).not.toBeChecked();
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        [own, { dietType: 'keto' }],
+        [preferences, { labelLimits: { saltAtMost: 5 } }],
+      ]),
+    );
+  });
+
+  it('keeps a limit ticked here ticked while the answer to a change before it comes without it', async () => {
+    await openForm(aProfile('Me'));
+    // Every answer waits until the test lets it come.
+    const request = vi.mocked(api.request);
+    const answer = request.getMockImplementation()!;
+    const held: (() => void)[] = [];
+    request.mockImplementation(
+      (path: string, init?: RequestInit) =>
+        new Promise((resolve) => held.push(() => resolve(answer(path, init)))) as never,
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'keto');
+    await userEvent.click(box('saltAtMost'));
+    // The move's answer comes, the limits it switched on with it and no salt, before the tick is even sent.
+    await act(async () => held.shift()!());
+    expect(box('saltAtMost')).toBeChecked();
+    expect(box('fiberAtLeast')).toBeChecked();
+    await waitFor(() => expect(held).toHaveLength(1));
+    await act(async () => held.shift()!());
+    expect(box('saltAtMost')).toBeChecked();
+  });
+
+  it('keeps a limit unticked here unticked, whatever a change of something else keeps', async () => {
+    const { changes, own, preferences } = await openForm(aProfile('Me'));
+
+    await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'low_carb');
+    await waitFor(() => expect(box('fiberAtLeast')).toBeChecked());
+    await userEvent.click(box('fiberAtLeast'));
+    // A change of the number of meals is kept after it, with the profile as it stands.
+    const meals = screen.getByLabelText(texts.mealsPerDay);
+    await userEvent.clear(meals);
+    await userEvent.type(meals, '4');
+    await leave();
+
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        [own, { dietType: 'low_carb' }],
+        [preferences, { labelLimits: { fiberAtLeast: null } }],
+        [own, { mealCount: 4 }],
+      ]),
+    );
+    expect(box('fiberAtLeast')).not.toBeChecked();
+    expect(box('saturatedFatAtMost')).toBeChecked();
+  });
+});
 
 describe('the profile form, on the custom diet', () => {
   afterEach(() => {

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ActivityLevel,
   DietType,
+  LabelLimits,
   Profile,
   ProfilePatch,
   ProfilePreferencesPatch,
@@ -62,7 +63,10 @@ type Part =
   | 'maxTimesPerWeekSameMeal'
   | 'inventoryBiasResetEvery'
   | 'kindLimits'
-  | 'labelLimits';
+  | 'labelSalt'
+  | 'labelFiber'
+  | 'labelSaturatedFat'
+  | 'labelSugars';
 
 const PARTS_BY_NAME: Record<string, Part> = {
   splitProtein: 'split',
@@ -79,15 +83,26 @@ const PARTS_BY_NAME: Record<string, Part> = {
   kindLimitKind: 'kindLimits',
   kindLimitPerDay: 'kindLimits',
   kindLimitPerWeek: 'kindLimits',
-  saltAtMost: 'labelLimits',
-  saltAtMostOn: 'labelLimits',
-  fiberAtLeast: 'labelLimits',
-  fiberAtLeastOn: 'labelLimits',
-  saturatedFatAtMost: 'labelLimits',
-  saturatedFatAtMostOn: 'labelLimits',
-  sugarsAtMost: 'labelLimits',
-  sugarsAtMostOn: 'labelLimits',
+  saltAtMost: 'labelSalt',
+  saltAtMostOn: 'labelSalt',
+  fiberAtLeast: 'labelFiber',
+  fiberAtLeastOn: 'labelFiber',
+  saturatedFatAtMost: 'labelSaturatedFat',
+  saturatedFatAtMostOn: 'labelSaturatedFat',
+  sugarsAtMost: 'labelSugars',
+  sugarsAtMostOn: 'labelSugars',
 };
+
+/**
+ * The limit of a label each part of them is: a change of one is sent alone, so that one a change of the diet switched
+ * on meanwhile (keto, low-carb) is not sent back as it was.
+ */
+export const LABEL_LIMIT_PARTS = {
+  labelSalt: 'saltAtMost',
+  labelFiber: 'fiberAtLeast',
+  labelSaturatedFat: 'saturatedFatAtMost',
+  labelSugars: 'sugarsAtMost',
+} as const satisfies Partial<Record<Part, keyof LabelLimits>>;
 const OWN_PARTS: ReadonlySet<string> = new Set<Part>([
   'name',
   'age',
@@ -196,8 +211,13 @@ function changeOf(part: Part, fields: FormData, kept: Profile, unit: WeightUnit)
       return preferences({ inventoryBiasResetEvery: Number(fields.get(part)) });
     case 'kindLimits':
       return preferences(kindLimitsIn(fields));
-    case 'labelLimits':
-      return preferences({ labelLimits: labelLimitsIn(fields) });
+    case 'labelSalt':
+    case 'labelFiber':
+    case 'labelSaturatedFat':
+    case 'labelSugars': {
+      const limit = LABEL_LIMIT_PARTS[part];
+      return preferences({ labelLimits: { [limit]: labelLimitsIn(fields)[limit] } });
+    }
   }
 }
 

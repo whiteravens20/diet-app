@@ -4,7 +4,7 @@
 
 import { LABEL_LIMIT_BOUNDS, labelLimitStart, type LabelLimits } from '@diet-app/shared';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 
 /** The limits, in the order the form shows them. */
@@ -25,7 +25,9 @@ export function labelLimitsIn(fields: FormData): LabelLimits {
 /**
  * A box to tick for each limit of a label, and its number in grams a day once it is ticked: what
  * the profile set, or where a limit starts for a profile of the daily `target` (`labelLimitStart`:
- * saturated fat at a tenth of it), null while the form has none to show.
+ * saturated fat at a tenth of it), null while the form has none to show. `initial` is the profile
+ * as it is kept: a limit not ticked or unticked here follows it, one a change of the diet switched
+ * on (keto, low-carb) among them.
  */
 export function LabelLimitFields({
   initial,
@@ -43,6 +45,17 @@ export function LabelLimitFields({
     saturatedFatAtMost: initial.saturatedFatAtMost !== null,
     sugarsAtMost: initial.sugarsAtMost !== null,
   }));
+  // The limits ticked or unticked here: the form's, whatever the profile kept says of them meanwhile.
+  const touched = useRef(new Set<(typeof LIMITS)[number]>());
+  useEffect(() => {
+    setOn((now) => {
+      const kept = LIMITS.filter(
+        (key) => !touched.current.has(key) && now[key] !== (initial[key] !== null),
+      );
+      if (kept.length === 0) return now;
+      return { ...now, ...Object.fromEntries(kept.map((key) => [key, initial[key] !== null])) };
+    });
+  }, [initial]);
   return (
     <fieldset className="space-y-2 sm:col-span-2">
       {/* The section above names it. */}
@@ -56,7 +69,10 @@ export function LabelLimitFields({
                 type="checkbox"
                 name={`${key}On`}
                 checked={on[key]}
-                onChange={(event) => setOn({ ...on, [key]: event.target.checked })}
+                onChange={(event) => {
+                  touched.current.add(key);
+                  setOn({ ...on, [key]: event.target.checked });
+                }}
                 className="size-4 accent-primary"
               />
               {t(`labelLimit.${key}`)}

@@ -250,6 +250,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <DietFields
                   diet="balanced"
+                  limitsOn
                   mealCount={3}
                   split={null}
                   target={shown.preview?.calculation.dailyTarget ?? null}

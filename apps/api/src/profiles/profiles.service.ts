@@ -20,6 +20,7 @@ import {
   type ProfilePatch,
   ProfilePreferences,
   type LabelLimits,
+  NO_LABEL_LIMITS,
   type ProfilePreferencesPatch,
   type ProfileUpdate,
   TARGET_REACHED_LATER_DAYS,
@@ -44,7 +45,8 @@ import { MealPlansService } from '../meal-plans/meal-plans.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { forgetLender, settleHouseholds } from '../shopping-lists/shopping-lists.service.js';
 import { calorieInputOf, type CalorieProfile } from './calorie-input.js';
-import { noteTarget } from './profile-targets.js';
+import { limitsSwitchedOn } from './diet-limits.js';
+import { noteTarget, targetOf } from './profile-targets.js';
 
 type WeeklyTarget = '0.25' | '0.5' | '0.75' | '1.0' | null;
 
@@ -111,6 +113,16 @@ export class ProfilesService {
   ): Promise<Profile> {
     refuseHeldProtein({ ...input, expenditureCorrectionKcal: null });
     refuseTargetUnderLeast({ ...input, expenditureCorrectionKcal: null });
+    // A profile made on keto or low-carb starts with its limits of fibre and saturated fat on.
+    const labelLimits = {
+      ...input.preferences.labelLimits,
+      ...limitsSwitchedOn(
+        null,
+        input.dietType,
+        input.preferences.labelLimits,
+        () => targetOf({ ...input, expenditureCorrectionKcal: null }).calories,
+      ),
+    };
     const row = await this.prisma.$transaction(async (tx) => {
       await holdAccount(tx, userId);
       // The instance's own number. An account that holds more than a lowered number keeps what it has.
@@ -143,7 +155,7 @@ export class ProfilesService {
           weightReminderCadence: input.weightReminderCadence,
           cookingReminders: input.cookingReminders,
           waterReminders: input.waterReminders,
-          preferences: { create: preferenceColumns(input.preferences) },
+          preferences: { create: preferenceColumns({ ...input.preferences, labelLimits }) },
         },
         include: { preferences: true },
       });
@@ -172,7 +184,12 @@ export class ProfilesService {
       data: {
         preferences: {
           upsert: {
-            create: preferenceColumns(ProfilePreferences.parse(patch)),
+            create: preferenceColumns(
+              ProfilePreferences.parse({
+                ...patch,
+                labelLimits: { ...NO_LABEL_LIMITS, ...patch.labelLimits },
+              }),
+            ),
             update: preferenceColumns(patch),
           },
         },
@@ -197,6 +214,19 @@ export class ProfilesService {
     const before = await this.load(userId, id);
     refuseHeldProtein({ ...before, ...input }, before);
     refuseTargetUnderLeast({ ...before, ...input }, before);
+    // A move into keto or low-carb switches on the limits of fibre and saturated fat the profile has not set: those
+    // the request sends, or those the profile keeps where a client of before sends none.
+    const limits = input.preferences.labelLimits ?? labelLimitsOf(before.preferences);
+    const switched = limitsSwitchedOn(
+      before.dietType,
+      input.dietType,
+      limits,
+      () => targetOf({ ...before, ...input }).calories,
+    );
+    const preferences =
+      input.preferences.labelLimits !== undefined || Object.keys(switched).length > 0
+        ? { ...input.preferences, labelLimits: { ...limits, ...switched } }
+        : input.preferences;
     const row = await this.prisma.$transaction(async (tx) => {
       const changed = await tx.profile.update({
         where: { id },
@@ -225,8 +255,8 @@ export class ProfilesService {
           ...(input.waterReminders === undefined ? {} : { waterReminders: input.waterReminders }),
           preferences: {
             upsert: {
-              create: preferenceColumns(input.preferences),
-              update: preferenceColumns(input.preferences),
+              create: preferenceColumns(preferences),
+              update: preferenceColumns(preferences),
             },
           },
         },
@@ -296,6 +326,19 @@ export class ProfilesService {
       { ...before, ...parts, customMacroSplit: after.customMacroSplit, customProteinPerKg },
       before,
     );
+    // A move into keto or low-carb switches on the limits of fibre and saturated fat the profile has not set.
+    const switched = limitsSwitchedOn(
+      before.dietType,
+      after.dietType,
+      labelLimitsOf(before.preferences),
+      () =>
+        targetOf({
+          ...before,
+          ...parts,
+          customMacroSplit: after.customMacroSplit,
+          customProteinPerKg,
+        }).calories,
+    );
     const row = await this.prisma.$transaction(async (tx) => {
       const changed = await tx.profile.update({
         where: { id },
@@ -305,6 +348,20 @@ export class ProfilesService {
             ? {}
             : { customMacroSplit: customMacroSplit ?? Prisma.JsonNull }),
           customProteinPerKg,
+          ...(Object.keys(switched).length > 0
+            ? {
+                preferences: {
+                  upsert: {
+                    create: preferenceColumns(
+                      ProfilePreferences.parse({
+                        labelLimits: { ...NO_LABEL_LIMITS, ...switched },
+                      }),
+                    ),
+                    update: switched,
+                  },
+                },
+              }
+            : {}),
         },
         include: { preferences: true },
       });
@@ -512,7 +569,7 @@ export class ProfilesService {
  * Preferences as their row keeps them: the limits of a label in columns of their own. Limits that
  * are left out are left as they are.
  */
-function preferenceColumns<T extends { labelLimits?: LabelLimits }>(
+function preferenceColumns<T extends { labelLimits?: Partial<LabelLimits> }>(
   preferences: T,
 ): Omit<T, 'labelLimits'> & Partial<LabelLimits> {
   const { labelLimits, ...rest } = preferences;

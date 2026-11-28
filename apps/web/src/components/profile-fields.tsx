@@ -293,6 +293,7 @@ const CARB_CEILING_DIETS: ReadonlySet<DietType> = new Set(['low_carb', 'keto']);
 
 export function DietFields({
   diet: firstDiet,
+  limitsOn = false,
   mealCount: firstMealCount,
   split: firstSplit,
   perKg: firstPerKg = null,
@@ -302,6 +303,8 @@ export function DietFields({
   errorOf,
 }: {
   diet: DietType;
+  /** The form writes a profile: keto and low-carb say that they switch on its limits of fibre and saturated fat. */
+  limitsOn?: boolean;
   mealCount?: number;
   split: MacroSplit | null;
   /** The protein per kilogram the profile keeps; null for the way of the split. */
@@ -324,6 +327,7 @@ export function DietFields({
   // What a day of the diet chosen aims at, and its caution: said under the fields, and read with the choice.
   const aims = diet === 'custom' ? undefined : config?.plans.splits[diet];
   const caution = DIET_CAUTIONS[diet];
+  const switchesOn = limitsOn && CARB_CEILING_DIETS.has(diet);
   const aboutId = useId();
   return (
     <>
@@ -332,7 +336,7 @@ export function DietFields({
           name="dietType"
           className={selectClass}
           defaultValue={firstDiet}
-          aria-describedby={aims || caution ? aboutId : undefined}
+          aria-describedby={aims || caution || switchesOn ? aboutId : undefined}
           onChange={(e) => setDiet(e.target.value as DietType)}
         >
           {diets.map((d) => {
@@ -366,13 +370,14 @@ export function DietFields({
           <SupplyNote diet={diet} mealCount={mealCount} className="sm:col-span-2" />
         </>
       )}
-      {(aims || caution) && (
+      {(aims || caution || switchesOn) && (
         <div id={aboutId} className="space-y-1 text-xs text-muted-foreground sm:col-span-2">
           {aims && (
             <p>
               {t('dietAims', { ...aims, ceiling: CARB_CEILING_DIETS.has(diet) ? 'yes' : 'no' })}
             </p>
           )}
+          {switchesOn && <p>{t('dietLimitsOn')}</p>}
           {caution && <p>{t(`dietCaution.${caution}`)}</p>}
         </div>
       )}

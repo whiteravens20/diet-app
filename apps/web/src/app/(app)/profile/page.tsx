@@ -48,7 +48,7 @@ import {
 import { LoadFailed } from '@/components/load-failed';
 import { useFormat } from '@/lib/use-format';
 import { boundsIn, shownToOne, shownWeight, useWeightUnit, weightIn } from '@/lib/weight-unit';
-import { useAutosave } from './autosave';
+import { LABEL_LIMIT_PARTS, useAutosave } from './autosave';
 import { KindLimitFields, kindLimitsIn } from './kind-limit-fields';
 import { LabelLimitFields, labelLimitsIn } from './label-limit-fields';
 import { PageBanner } from '@/components/page-banner';
@@ -188,7 +188,12 @@ export default function ProfilePage() {
   /** The preferences of a profile as the page shows them: what is kept, with what is being sent on top. */
   const preferencesOf = (profile: Profile): Profile['preferences'] =>
     sending?.id === profile.id
-      ? { ...profile.preferences, ...sending.preferences }
+      ? {
+          ...profile.preferences,
+          ...sending.preferences,
+          // A change may name some of the limits: the others stay as they are kept.
+          labelLimits: { ...profile.preferences.labelLimits, ...sending.preferences.labelLimits },
+        }
       : profile.preferences;
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -548,6 +553,7 @@ export default function ProfilePage() {
               <FormSection title={t('section.food')}>
                 <DietFields
                   diet={editing?.dietType ?? 'balanced'}
+                  limitsOn
                   mealCount={editing?.mealCount ?? 3}
                   split={editing?.customMacroSplit ?? null}
                   perKg={editing?.customProteinPerKg ?? null}
@@ -615,7 +621,9 @@ export default function ProfilePage() {
                 <LabelLimitFields
                   initial={editing?.preferences.labelLimits ?? NO_LABEL_LIMITS}
                   target={shown.preview?.calculation.dailyTarget ?? null}
-                  error={errorOf?.('labelLimits')}
+                  error={Object.keys(LABEL_LIMIT_PARTS)
+                    .map((part) => errorOf?.(part))
+                    .find(Boolean)}
                 />
               </FormSection>
               <CaloriePreviewPanel {...shown} correction={kept} className="sm:col-span-2" />

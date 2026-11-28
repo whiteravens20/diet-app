@@ -163,10 +163,11 @@ export type ProfilePreferences = z.infer<typeof ProfilePreferences>;
 
 /**
  * A change of some of a profile's preferences (`PATCH /profiles/:id/preferences`):
- * what is sent replaces what was there, and what is left out stays as it is.
+ * what is sent replaces what was there, and what is left out stays as it is, of
+ * the limits of a label each one alone.
  */
 export const ProfilePreferencesPatch = z
-  .object(preferenceFields)
+  .object({ ...preferenceFields, labelLimits: LabelLimits.partial() })
   .partial()
   .strict()
   .refine((patch) => Object.keys(patch).length > 0, {
