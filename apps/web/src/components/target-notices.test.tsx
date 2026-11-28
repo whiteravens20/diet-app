@@ -173,6 +173,37 @@ describe('what a user is told about their calorie target', () => {
     ]);
   });
 
+  it('is that protein was raised or held for the body, per kilogram of the weight it is counted on, in both languages', () => {
+    const lifted = {
+      ...plain,
+      proteinHeld: { held: 'lifted' as const, grams: 77, perKg: 1.2, onRealWeight: false },
+    };
+    const cut = {
+      ...plain,
+      proteinHeld: { held: 'cut' as const, grams: 209, perKg: 3, onRealWeight: true },
+    };
+    expect(told(lifted)).toEqual([
+      "Protein was raised to 77 g a day, 1.2 g per kilogram of the weight at a BMI of 25: your diet's share of the target gave less than your body needs to keep its muscles.",
+    ]);
+    expect(told(cut)).toEqual([
+      "Protein was held at 209 g a day, 3 g per kilogram of your weight: your diet's share of the target gave more than the safe upper limit.",
+    ]);
+    expect(told(lifted, 'pl')).toEqual([
+      'Białko podniesiono do 77 g dziennie, czyli 1,2 g na kilogram masy przy BMI 25: udział twojej diety w celu dawał mniej, niż ciało potrzebuje, żeby chronić mięśnie.',
+    ]);
+    expect(
+      told(
+        { ...plain, proteinHeld: { held: 'lifted', grams: 108, perKg: 1.2, onRealWeight: true } },
+        'pl',
+      ),
+    ).toEqual([
+      'Białko podniesiono do 108 g dziennie, czyli 1,2 g na kilogram twojej masy ciała: udział twojej diety w celu dawał mniej, niż ciało potrzebuje, żeby chronić mięśnie.',
+    ]);
+    expect(told(cut, 'pl')).toEqual([
+      'Białko ograniczono do 209 g dziennie, czyli 3 g na kilogram twojej masy ciała: udział twojej diety w celu dawał więcej niż bezpieczna górna granica.',
+    ]);
+  });
+
   it('leaves the warnings of a risk to a form that gives them itself, and still says the rest', () => {
     const held = {
       ...plain,

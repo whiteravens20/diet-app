@@ -11,8 +11,8 @@ import { shownWeight, useWeightUnit } from '@/lib/weight-unit';
 /**
  * What stands behind a calorie target that is not simply maintenance less the
  * chosen pace: a goal that is held, a pace that was slowed, a floor, a
- * correction held at the body's rest, the warnings for somebody under 18,
- * underweight or from 65, and what a low target means. A form that gives the
+ * correction held at the body's rest, protein held for the body, the warnings
+ * for somebody under 18, underweight or from 65, and what a low target means. A form that gives the
  * warnings of the body itself, beside the pace, asks for the rest alone
  * (`risk` false).
  */
@@ -48,6 +48,9 @@ export function TargetNotices({
         chosen: chosen === null ? '' : amountOf(chosen),
         counted: counted === null ? '' : amountOf(counted),
         amount: amountOf(OLDER_FASTEST_PACE_KG),
+        grams: c.proteinHeld?.grams ?? 0,
+        perKg: c.proteinHeld ? fmt.number(c.proteinHeld.perKg, 2) : '',
+        weight: c.proteinHeld?.onRealWeight ? 'own' : 'reference',
       }),
     });
 
@@ -62,6 +65,7 @@ export function TargetNotices({
   if (c.deficitCapped && !c.safetyFloorApplied && !c.maintenanceUnderFloor && !c.goalHeld)
     say('deficitCapped');
   if (c.correctionHeld) say('correctionHeld');
+  if (c.proteinHeld) say(c.proteinHeld.held === 'lifted' ? 'proteinLifted' : 'proteinCut');
   if (c.warnings.includes('below_floor')) say('below_floor', true);
   if (c.warnings.includes('below_bmr') && c.source === 'manual_override') say('below_bmr');
   if (c.warnings.includes('low_target')) say('lowTarget');
