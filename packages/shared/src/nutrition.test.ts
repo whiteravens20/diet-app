@@ -1,7 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { proteinPerKgThatFits, proteinShareBounds } from './nutrition.js';
+import {
+  LABEL_LIMIT_STARTS,
+  labelLimitStart,
+  proteinPerKgThatFits,
+  proteinShareBounds,
+} from './nutrition.js';
 
 describe("the room for protein in somebody's own split", () => {
   it.each([
@@ -33,5 +38,29 @@ describe('the protein per kilogram that fits a target and a weight', () => {
   it('is none where no tenth fits', () => {
     // Fat at 75 % leaves protein 20 % of 1200 kcal at most: 60 g, 0.4 g for each of 150 kg.
     expect(proteinPerKgThatFits(0.75, 1200, 150)).toBeNull();
+  });
+});
+
+describe('where a limit of a label starts once it is switched on', () => {
+  it.each([
+    // A tenth of 2000 kcal is 200 kcal, 22.2 g of fat at nine kilocalories a gram.
+    [2000, 22],
+    [1400, 16],
+    [3330, 37],
+    // Never under the least a limit may be, nor over the most.
+    [300, 5],
+    [10_000, 100],
+  ])('is a tenth of a target of %s kcal in saturated fat, %s g', (target, grams) => {
+    expect(labelLimitStart('saturatedFatAtMost', target)).toBe(grams);
+  });
+
+  it("is the EU labels' 20 g of saturated fat where no target is known", () => {
+    expect(labelLimitStart('saturatedFatAtMost', null)).toBe(20);
+    expect(labelLimitStart('saturatedFatAtMost', 0)).toBe(20);
+  });
+
+  it('is where it starts for everybody for salt, fibre and sugars, whatever the target', () => {
+    for (const key of ['saltAtMost', 'fiberAtLeast', 'sugarsAtMost'] as const)
+      expect(labelLimitStart(key, 2600)).toBe(LABEL_LIMIT_STARTS[key]);
   });
 });

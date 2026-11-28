@@ -614,6 +614,7 @@ export default function ProfilePage() {
               <FormSection title={t('labelLimits')}>
                 <LabelLimitFields
                   initial={editing?.preferences.labelLimits ?? NO_LABEL_LIMITS}
+                  target={shown.preview?.calculation.dailyTarget ?? null}
                   error={errorOf?.('labelLimits')}
                 />
               </FormSection>

@@ -3091,7 +3091,7 @@
       "sugarsAtMost": "Cukry najwyżej"
     },
     "labelLimitUnit": "g dziennie",
-    "labelLimitStarts": "Po włączeniu limit startuje od 5\u00a0g soli (WHO), 25\u00a0g błonnika (EFSA), 20\u00a0g tłuszczów nasyconych i 90\u00a0g cukrów (wartości referencyjne z etykiet w UE).",
+    "labelLimitStarts": "Po włączeniu limit startuje od 5 g soli (WHO), 25 g błonnika (EFSA), 90 g cukrów (wartość referencyjna z etykiet w UE) i {known, select, yes {{saturatedFat, number, ::group-off} g tłuszczów nasyconych, czyli jednej dziesiątej twojego celu (WHO)} other {jednej dziesiątej celu w tłuszczach nasyconych (WHO)}}.",
     "activityWeek": "Wybierz według przeciętnego tygodnia, razem z treningami. Dni treningowe i odpoczynku w planie tylko przesuwają kalorie między dniami tygodnia."
   },
   "caloriePreview": {

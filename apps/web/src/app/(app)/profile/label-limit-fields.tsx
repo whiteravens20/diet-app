@@ -2,7 +2,7 @@
 
 'use client';
 
-import { LABEL_LIMIT_BOUNDS, LABEL_LIMIT_STARTS, type LabelLimits } from '@diet-app/shared';
+import { LABEL_LIMIT_BOUNDS, labelLimitStart, type LabelLimits } from '@diet-app/shared';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
@@ -24,13 +24,16 @@ export function labelLimitsIn(fields: FormData): LabelLimits {
 
 /**
  * A box to tick for each limit of a label, and its number in grams a day once it is ticked: what
- * the profile set, or where a limit starts (`LABEL_LIMIT_STARTS`).
+ * the profile set, or where a limit starts for a profile of the daily `target` (`labelLimitStart`:
+ * saturated fat at a tenth of it), null while the form has none to show.
  */
 export function LabelLimitFields({
   initial,
+  target,
   error,
 }: {
   initial: LabelLimits;
+  target: number | null;
   error?: string | undefined;
 }) {
   const t = useTranslations('profile');
@@ -67,7 +70,7 @@ export function LabelLimitFields({
                   min={LABEL_LIMIT_BOUNDS[key].min}
                   max={LABEL_LIMIT_BOUNDS[key].max}
                   step={0.5}
-                  defaultValue={initial[key] ?? LABEL_LIMIT_STARTS[key]}
+                  defaultValue={initial[key] ?? labelLimitStart(key, target)}
                   aria-label={t(`labelLimit.${key}`)}
                   className="w-24"
                 />
@@ -77,7 +80,12 @@ export function LabelLimitFields({
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t('labelLimitStarts')}</p>
+      <p className="text-xs text-muted-foreground">
+        {t('labelLimitStarts', {
+          known: target === null ? 'no' : 'yes',
+          saturatedFat: labelLimitStart('saturatedFatAtMost', target),
+        })}
+      </p>
       {error && (
         <p role="alert" className="text-xs text-destructive">
           {error}

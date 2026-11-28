@@ -138,7 +138,8 @@ export type LabelTotals = z.infer<typeof LabelTotals>;
 /**
  * What a limit of a profile starts at when it is switched on: salt as the WHO advises, fibre as
  * EFSA finds adequate for an adult, saturated fat and sugars as the reference intakes of the EU's
- * labels give them (Regulation 1169/2011, Annex XIII), which count total sugars.
+ * labels give them (Regulation 1169/2011, Annex XIII), which count total sugars. Saturated fat
+ * starts there only where the profile's target is not known (`labelLimitStart`).
  */
 export const LABEL_LIMIT_STARTS = {
   saltAtMost: 5,
@@ -154,6 +155,26 @@ export const LABEL_LIMIT_BOUNDS = {
   saturatedFatAtMost: { min: 5, max: 100 },
   sugarsAtMost: { min: 10, max: 300 },
 } as const;
+
+/** The share of a day's energy the WHO advises saturated fat to stay under. */
+const SATURATED_FAT_SHARE = 0.1;
+
+/**
+ * What a limit starts at when it is switched on, for a profile whose daily target is `targetKcal`:
+ * saturated fat at a tenth of the target's energy, as the WHO advises, in whole grams inside its
+ * bounds; every other limit, and saturated fat where no target is known, where it starts for
+ * everybody (`LABEL_LIMIT_STARTS`).
+ */
+export function labelLimitStart(
+  key: keyof typeof LABEL_LIMIT_STARTS,
+  targetKcal: number | null,
+): number {
+  if (key !== 'saturatedFatAtMost' || targetKcal === null || !(targetKcal > 0))
+    return LABEL_LIMIT_STARTS[key];
+  const { min, max } = LABEL_LIMIT_BOUNDS.saturatedFatAtMost;
+  const grams = Math.round((targetKcal * SATURATED_FAT_SHARE) / KCAL_PER_GRAM.fat);
+  return Math.min(max, Math.max(min, grams));
+}
 
 const labelLimit = (key: keyof typeof LABEL_LIMIT_BOUNDS) =>
   z.number().min(LABEL_LIMIT_BOUNDS[key].min).max(LABEL_LIMIT_BOUNDS[key].max).nullable();

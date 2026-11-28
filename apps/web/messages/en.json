@@ -3091,7 +3091,7 @@
       "sugarsAtMost": "Sugars at most"
     },
     "labelLimitUnit": "g a day",
-    "labelLimitStarts": "Turned on, a limit starts at 5\u00a0g of salt (WHO), 25\u00a0g of fibre (EFSA), 20\u00a0g of saturated fat and 90\u00a0g of sugars (the reference intakes on EU labels).",
+    "labelLimitStarts": "Turned on, a limit starts at 5 g of salt (WHO), 25 g of fibre (EFSA), 90 g of sugars (the reference intake on EU labels) and {known, select, yes {{saturatedFat, number, ::group-off} g of saturated fat, a tenth of your target (WHO)} other {a tenth of your target in saturated fat (WHO)}}.",
     "activityWeek": "Choose by an average week, training included. Training and rest days of a plan only move calories between the days of a week."
   },
   "caloriePreview": {

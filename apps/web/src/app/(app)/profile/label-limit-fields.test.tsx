@@ -8,11 +8,11 @@ import { describe, expect, it } from 'vitest';
 import pl from '../../../../messages/pl.json';
 import { LabelLimitFields, labelLimitsIn } from './label-limit-fields';
 
-function form(initial = NO_LABEL_LIMITS) {
+function form(initial = NO_LABEL_LIMITS, target: number | null = 2000) {
   render(
     <NextIntlClientProvider locale="pl" messages={pl}>
       <form data-testid="form">
-        <LabelLimitFields initial={initial} />
+        <LabelLimitFields initial={initial} target={target} />
       </form>
     </NextIntlClientProvider>,
   );
@@ -44,5 +44,26 @@ describe('the limits of a label in a profile', () => {
       screen.getByRole('checkbox', { name: pl.profile.labelLimit.sugarsAtMost }),
     );
     expect(read().sugarsAtMost).toBeNull();
+  });
+
+  it('start saturated fat at a tenth of the target, and say so with its grams', async () => {
+    const read = form(NO_LABEL_LIMITS, 2600);
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: pl.profile.labelLimit.saturatedFatAtMost }),
+    );
+    // A tenth of 2600 kcal is 260 kcal, 28.9 g of fat.
+    expect(read().saturatedFatAtMost).toBe(29);
+    expect(
+      screen.getByText(/29\sg tłuszczów nasyconych, czyli jednej dziesiątej twojego celu/),
+    ).toBeInTheDocument();
+  });
+
+  it("start saturated fat at the EU labels' 20 g while the form knows no target, and say it is a tenth of one", async () => {
+    const read = form(NO_LABEL_LIMITS, null);
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: pl.profile.labelLimit.saturatedFatAtMost }),
+    );
+    expect(read().saturatedFatAtMost).toBe(20);
+    expect(screen.getByText(/jednej dziesiątej celu w\stłuszczach nasyconych/)).toBeInTheDocument();
   });
 });
