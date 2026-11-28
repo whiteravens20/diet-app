@@ -25701,6 +25701,47 @@
               },
               "waste": {
                 "$ref": "#/components/schemas/WasteRules"
+              },
+              "splits": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/components/schemas/NamedDiet"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "protein": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "fat": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "carbs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "protein",
+                    "fat",
+                    "carbs"
+                  ],
+                  "additionalProperties": false
+                },
+                "required": [
+                  "balanced",
+                  "high_protein",
+                  "low_carb",
+                  "vegetarian",
+                  "vegan",
+                  "keto",
+                  "mediterranean"
+                ]
               }
             },
             "required": [
@@ -25709,7 +25750,8 @@
               "relaxations",
               "lessWaste",
               "noWaste",
-              "waste"
+              "waste",
+              "splits"
             ],
             "additionalProperties": false
           }

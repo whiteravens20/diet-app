@@ -2944,6 +2944,12 @@
       "very_active": "Praca fizyczna albo trening dwa razy dziennie."
     },
     "dietType": "Typ diety",
+    "dietAims": "Dzień tej diety celuje w {protein}% energii z białka, {fat}% z tłuszczów i {ceiling, select, yes {najwyżej {carbs}%} other {{carbs}%}} z węglowodanów.",
+    "dietCaution": {
+      "lowCarb": "Zanim zaczniesz, porozmawiaj z lekarzem przy cukrzycy leczonej insuliną lub innymi lekami obniżającymi cukier, przy chorobie nerek, w ciąży lub gdy ją planujesz i przy zaburzeniach odżywiania, obecnych albo przebytych. Na tej diecie może wzrosnąć cholesterol LDL. Węglowodany liczone są razem z błonnikiem.",
+      "vegan": "Potrzebne jest pewne źródło witaminy B12, na przykład suplement albo produkty wzbogacane. Aplikacja nie liczy witamin.",
+      "highProtein": "Przy chorobie nerek nie stosuj tej diety bez zgody lekarza."
+    },
     "pace": "Tempo",
     "paceNone": "Utrzymać wagę",
     "paceLose": "Chudnąć {amount} na tydzień",

@@ -191,6 +191,11 @@ export const PublicConfig = z.object({
     noWaste: z.record(NamedDiet, LessWasteEffect),
     /** The rules of the two levels. */
     waste: WasteRules,
+    /**
+     * What a day of each named diet aims at, in whole per cent of its energy: protein, fat and carbohydrate, the
+     * carbohydrate of keto and low-carb a ceiling. A profile's protein may be held for its body away from it.
+     */
+    splits: z.record(NamedDiet, z.object({ protein: Share, fat: Share, carbs: Share })),
   }),
 });
 export type PublicConfig = z.infer<typeof PublicConfig>;

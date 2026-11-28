@@ -111,6 +111,16 @@ describe('GET /api/config', () => {
     ]);
   });
 
+  it('publishes what a day of every named diet aims at, in whole per cent', async () => {
+    const { splits } = (await configOf({})).plans;
+    expect(Object.keys(splits).sort()).toEqual([...NamedDiet.options].sort());
+    expect(splits.balanced).toEqual({ protein: 25, fat: 30, carbs: 45 });
+    expect(splits.keto).toEqual({ protein: 25, fat: 70, carbs: 5 });
+    expect(splits.mediterranean).toEqual({ protein: 22, fat: 37, carbs: 41 });
+    for (const split of Object.values(splits))
+      expect(split.protein + split.fat + split.carbs).toBe(100);
+  });
+
   it('publishes what a plan that wastes less does on every diet with a split of its own: more of the pantry and the packs used, for fewer recipes', async () => {
     const { lessWaste } = (await configOf({})).plans;
     expect(Object.keys(lessWaste).sort()).toEqual([...NamedDiet.options].sort());

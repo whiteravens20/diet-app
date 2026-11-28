@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   MEAL_SLOTS_BY_COUNT,
   MealCountKey,
+  NamedDiet,
   PLAN_RELAXATIONS,
   PublicConfig,
   type MealType,
@@ -15,6 +16,7 @@ import { Answers } from '../common/answers.decorator.js';
 import { CatalogueCoverageService } from '../catalogue/catalogue-coverage.service.js';
 import type { Env } from '../config/env.js';
 import { supplyByMealCount } from '../engine/coverage.js';
+import { macroSplitOf, wholePercent } from '../engine/nutrition.js';
 import { LESS_WASTE_EFFECT, NO_WASTE_EFFECT } from '../engine/optimizer.js';
 import { LESS_WASTE, NO_WASTE, NO_WASTE_DAYS } from '../engine/waste-levels.js';
 import { MailService } from '../mail/mail.service.js';
@@ -96,6 +98,9 @@ export class AppConfigController {
             otherDays: NO_WASTE_DAYS.other,
           },
         },
+        splits: Object.fromEntries(
+          NamedDiet.options.map((diet) => [diet, wholePercent(macroSplitOf(diet))]),
+        ) as PublicConfig['plans']['splits'],
       },
     };
   }

@@ -82,6 +82,16 @@ export function aPublicConfig(overrides: Partial<PublicConfig> = {}): PublicConf
           otherDays: 5,
         },
       },
+      // What the API's engine aims each named diet's day at.
+      splits: {
+        balanced: { protein: 25, fat: 30, carbs: 45 },
+        high_protein: { protein: 35, fat: 30, carbs: 35 },
+        low_carb: { protein: 30, fat: 50, carbs: 20 },
+        vegetarian: { protein: 22, fat: 30, carbs: 48 },
+        vegan: { protein: 20, fat: 28, carbs: 52 },
+        keto: { protein: 25, fat: 70, carbs: 5 },
+        mediterranean: { protein: 22, fat: 37, carbs: 41 },
+      },
     },
     ...overrides,
   };

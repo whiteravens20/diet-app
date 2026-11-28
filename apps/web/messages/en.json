@@ -2944,6 +2944,12 @@
       "very_active": "Physical work, or training twice a day."
     },
     "dietType": "Diet type",
+    "dietAims": "A day of this diet aims at {protein}% of its energy from protein, {fat}% from fat and {ceiling, select, yes {at most {carbs}%} other {{carbs}%}} from carbohydrate.",
+    "dietCaution": {
+      "lowCarb": "Before you start, ask a doctor if you treat diabetes with insulin or other medicines that lower blood sugar, have kidney disease, are pregnant or planning it, or have or had an eating disorder. LDL cholesterol can rise on this diet. Carbohydrate is counted with its fibre.",
+      "vegan": "You need a reliable source of vitamin B12, such as a supplement or fortified foods. The application does not count vitamins.",
+      "highProtein": "With kidney disease, do not follow this diet without a doctor's approval."
+    },
     "pace": "Pace",
     "paceNone": "Keep my weight",
     "paceLose": "Lose {amount} a week",

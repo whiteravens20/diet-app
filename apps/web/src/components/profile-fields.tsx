@@ -3,7 +3,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   ActivityLevel,
   MAX_CALORIE_TARGET,
@@ -280,6 +280,17 @@ export function RiskNote({ reasons, className }: { reasons: Risk[]; className?: 
  * plan. The custom diet asks for its split: how much of a day's energy comes
  * from protein, fat and carbohydrate.
  */
+/** The diets whose choice comes with a caution, by the caution's key. */
+const DIET_CAUTIONS: Partial<Record<DietType, 'lowCarb' | 'vegan' | 'highProtein'>> = {
+  low_carb: 'lowCarb',
+  keto: 'lowCarb',
+  vegan: 'vegan',
+  high_protein: 'highProtein',
+};
+
+/** The diets whose carbohydrate is a ceiling rather than an aim. */
+const CARB_CEILING_DIETS: ReadonlySet<DietType> = new Set(['low_carb', 'keto']);
+
 export function DietFields({
   diet: firstDiet,
   mealCount: firstMealCount,
@@ -304,11 +315,16 @@ export function DietFields({
   const t = useTranslations('profile');
   const tCatalogue = useTranslations('catalogue');
   const tDiet = useTranslations('enums.dietType');
-  const supply = useConfig().data?.catalogue.supply;
+  const config = useConfig().data;
+  const supply = config?.catalogue.supply;
   // The fields stay the form's own; these follow them for the marks.
   const [diet, setDiet] = useState(firstDiet);
   const [mealCount, setMealCount] = useState(firstMealCount ?? 3);
   const diets: readonly DietType[] = [...NAMED_DIETS, 'custom'];
+  // What a day of the diet chosen aims at, and its caution: said under the fields, and read with the choice.
+  const aims = diet === 'custom' ? undefined : config?.plans.splits[diet];
+  const caution = DIET_CAUTIONS[diet];
+  const aboutId = useId();
   return (
     <>
       <Field label={t('dietType')} error={errorOf?.('dietType')}>
@@ -316,6 +332,7 @@ export function DietFields({
           name="dietType"
           className={selectClass}
           defaultValue={firstDiet}
+          aria-describedby={aims || caution ? aboutId : undefined}
           onChange={(e) => setDiet(e.target.value as DietType)}
         >
           {diets.map((d) => {
@@ -348,6 +365,16 @@ export function DietFields({
           </Field>
           <SupplyNote diet={diet} mealCount={mealCount} className="sm:col-span-2" />
         </>
+      )}
+      {(aims || caution) && (
+        <div id={aboutId} className="space-y-1 text-xs text-muted-foreground sm:col-span-2">
+          {aims && (
+            <p>
+              {t('dietAims', { ...aims, ceiling: CARB_CEILING_DIETS.has(diet) ? 'yes' : 'no' })}
+            </p>
+          )}
+          {caution && <p>{t(`dietCaution.${caution}`)}</p>}
+        </div>
       )}
       {diet === 'custom' && (
         <OwnTargetsFields

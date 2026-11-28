@@ -1,13 +1,17 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it } from 'vitest';
-import type { CalorieCalculation, Profile } from '@diet-app/shared';
+import type { CalorieCalculation, DietType, Profile } from '@diet-app/shared';
 import messages from '../../messages/en.json';
+import pl from '../../messages/pl.json';
 import { aPreview } from '@/testing/calories';
+import { aPublicConfig } from '@/testing/public-config';
 import { plain } from '@/testing/spaces';
-import { OwnTargetField, PaceChoice, RiskNote } from './profile-fields';
+import { DietFields, OwnTargetField, PaceChoice, RiskNote } from './profile-fields';
 
 const texts = messages.profile;
 
@@ -113,5 +117,64 @@ describe('the risk of a loss for a body under 18 or underweight', () => {
     );
 
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('the choice of a diet', () => {
+  function diet(first: DietType, locale: 'en' | 'pl' = 'en') {
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+    client.setQueryData(['config'], aPublicConfig());
+    render(
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale={locale} messages={locale === 'en' ? messages : pl}>
+          <DietFields diet={first} split={null} meals={false} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    return screen.getByRole('combobox', {
+      name: (locale === 'en' ? messages : pl).profile.dietType,
+    });
+  }
+
+  it('says what a day of the diet chosen aims at, read with the choice', async () => {
+    const select = diet('balanced');
+    expect(select).toHaveAccessibleDescription(
+      'A day of this diet aims at 25% of its energy from protein, 30% from fat and 45% from carbohydrate.',
+    );
+
+    await userEvent.selectOptions(select, 'keto');
+    // Keto's carbohydrate is a ceiling, and its caution comes with it.
+    expect(
+      screen.getByText(
+        'A day of this diet aims at 25% of its energy from protein, 70% from fat and at most 5% from carbohydrate.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(texts.dietCaution.lowCarb)).toBeInTheDocument();
+  });
+
+  it('cautions on vegan and high-protein, and says nothing of a split on the custom diet', async () => {
+    const select = diet('vegan');
+    expect(screen.getByText(texts.dietCaution.vegan)).toBeInTheDocument();
+
+    await userEvent.selectOptions(select, 'high_protein');
+    expect(screen.getByText(texts.dietCaution.highProtein)).toBeInTheDocument();
+    expect(screen.queryByText(texts.dietCaution.vegan)).toBeNull();
+
+    await userEvent.selectOptions(select, 'custom');
+    expect(screen.queryByText(/A day of this diet aims at/)).toBeNull();
+    expect(select).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('says it in Polish', () => {
+    diet('low_carb', 'pl');
+    expect(
+      screen.getByText(
+        plain(
+          'Dzień tej diety celuje w 30% energii z białka, 50% z tłuszczów i najwyżej 20% z węglowodanów.',
+        ),
+      ),
+    ).toBeInTheDocument();
   });
 });
