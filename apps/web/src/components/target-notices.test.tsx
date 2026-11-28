@@ -29,6 +29,7 @@ const plain: CalorieCalculation = {
   correctionHeld: false,
   leastTypedTarget: 1200,
   customSplitHeld: false,
+  proteinHeld: null,
   warnings: [],
 };
 

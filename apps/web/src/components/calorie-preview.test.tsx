@@ -208,6 +208,7 @@ describe('what the figures of a form come to', () => {
         dailyDeficit: 0,
         goalHeld: true,
         customSplitHeld: false,
+        proteinHeld: null,
         warnings: ['minor'],
       }) as never,
     );

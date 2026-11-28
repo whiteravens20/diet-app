@@ -3,7 +3,7 @@
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { Macros, TargetMacros } from '@diet-app/shared';
-import { calculateCalories, macroSplitOf, ownSplit, proteinKcalOf } from '../engine/index.js';
+import { calculateCalories, profileSplit } from '../engine/index.js';
 import { calorieInputOf, type CalorieProfile } from './calorie-input.js';
 
 /**
@@ -41,21 +41,11 @@ export const TARGET_COLUMNS = {
 export function targetOf(profile: CalorieProfile): HeldTarget {
   const input = calorieInputOf(profile);
   const calculation = calculateCalories(input);
-  // The custom diet's split of the target: with the protein of its grams where it is per kilogram.
-  const own =
-    input.dietType === 'custom' && input.customMacroSplit
-      ? ownSplit(
-          input.customMacroSplit,
-          input.customProteinPerKg != null
-            ? proteinKcalOf(input.customProteinPerKg, input.weightKg)
-            : null,
-          calculation.dailyTarget,
-        ).shares
-      : null;
   return {
     calories: calculation.dailyTarget,
     ...calculation.targetMacros,
-    split: macroSplitOf(input.dietType, own),
+    // The split of the target, as the engine works it out: the custom diet's own, or a named diet's with its protein held.
+    split: profileSplit(input, calculation.dailyTarget, calculation.maintenance).shares,
     dietType: input.dietType,
   };
 }

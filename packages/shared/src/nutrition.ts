@@ -337,6 +337,21 @@ export const CalorieCalculation = z.object({
    * says so. False on every other diet and way.
    */
   customSplitHeld: z.boolean(),
+  /**
+   * A named diet's protein held for the body: the diet's share of the target came under the body's least (`lifted`)
+   * or over its most (`cut`), and the targets hold it there: its grams a day, and per kilogram of the weight they are
+   * counted on: the body's own (`onRealWeight`) where it is no more than the weight at a BMI of 25, or where the least
+   * from 65 years set them, and otherwise the weight at a BMI of 25. Null where the share stands, and on the custom
+   * diet, which has its own rule.
+   */
+  proteinHeld: z
+    .object({
+      held: z.enum(['lifted', 'cut']),
+      grams: z.number().int(),
+      perKg: z.number(),
+      onRealWeight: z.boolean(),
+    })
+    .nullable(),
   warnings: z.array(CalorieWarning),
 });
 export type CalorieCalculation = z.infer<typeof CalorieCalculation>;

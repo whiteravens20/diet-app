@@ -18,6 +18,7 @@ import {
   OLDER_LOSS_BMI,
   proteinShareBounds,
   riskOfLosingWeight,
+  SPLIT_SHARE_LIMITS,
   type ActivityLevel,
   type CalorieCalculation,
   type DietType,
@@ -192,6 +193,172 @@ export function ownSplit(
 }
 
 /**
+ * The least and the most protein a named diet holds a body to, in grams a day for each kilogram: the least 0.83
+ * while keeping weight and 1.2 while losing it (EFSA's PRI; the guides on losing weight), from 65 years 1.0 and 1.2
+ * (ESPEN), under 18 years 0.9 (the Polish norms of 2024 give 0.83 to 0.90 from 13 to 17); the most 2.5, and 3.0 on
+ * the high-protein diet.
+ */
+const HELD_PROTEIN_PER_KG = {
+  least: { keeping: 0.83, losing: 1.2 },
+  older: { keeping: 1, losing: 1.2 },
+  young: 0.9,
+  most: { usual: 2.5, highProtein: 3 },
+} as const;
+
+/** The body mass index whose weight a reference weight goes no higher than. */
+const REFERENCE_BMI = 25;
+
+/** How many grams protein has to move by before it is said to be held: less is the rounding of a target. */
+const HELD_PROTEIN_LEAST_GRAMS = 1;
+
+/** What a named diet's protein is held by: the body's age, weight and height, and whether its target is a loss. */
+export interface ProteinBody {
+  age: number;
+  weightKg: number;
+  heightCm: number;
+  /** The body's target is under its maintenance: a pace, or a typed target under it. */
+  losing: boolean;
+}
+
+/** The weight protein per kilogram is counted on: the body's own, at most the weight at a BMI of 25 for its height. */
+export function referenceWeight(body: Pick<ProteinBody, 'weightKg' | 'heightCm'>): number {
+  return Math.min(body.weightKg, REFERENCE_BMI * (body.heightCm / 100) ** 2);
+}
+
+/**
+ * A named diet's split of a day of `calories` whose protein carries `proteinKcal`: protein that share, held inside the
+ * limits every split keeps (`SPLIT_SHARE_LIMITS`), as the custom diet's protein per kilogram is (`ownSplit`), and fat
+ * and carbohydrate what is left in the diet's own ratio, carbohydrate never past the share of a diet whose share of
+ * carbohydrate is a ceiling (low-carb, keto), fat taking the rest.
+ */
+function namedSplit(dietType: DietType, proteinKcal: number, calories: number): Macros {
+  const split = MACRO_SPLIT[dietType];
+  if (calories <= 0) return split;
+  const protein = within(
+    proteinKcal / calories,
+    SPLIT_SHARE_LIMITS.protein.min / 100,
+    SPLIT_SHARE_LIMITS.protein.max / 100,
+  );
+  const rest = 1 - protein;
+  const inRatio = (rest * split.carbs) / (split.fat + split.carbs);
+  const carbs = carbFloor(dietType) === null ? inRatio : Math.min(inRatio, split.carbs);
+  return { protein, fat: rest - carbs, carbs };
+}
+
+/** A named diet's protein for a body (`heldProtein`): the split it comes to, its grams, and how it was held. */
+export interface HeldProtein {
+  shares: Macros;
+  /** Protein in grams a day, unrounded. */
+  grams: number;
+  /** The diet's share was under the body's least (`lifted`) or over its most (`cut`); null where it was inside. */
+  held: 'lifted' | 'cut' | null;
+  /** The grams for each kilogram of the weight they are counted on. */
+  perKg: number;
+  /**
+   * Counted on the body's own weight: where the reference weight is that weight (a BMI of 25 or less), or the least
+   * from 65 years set the grams; otherwise on the weight at a BMI of 25, under the body's.
+   */
+  onRealWeight: boolean;
+}
+
+/**
+ * The protein of a named diet for a body at the day's `calories`: the diet's share of the energy, held between the
+ * body's least and most (`HELD_PROTEIN_PER_KG`), the least from 65 years counted on the real weight and everything
+ * else on the reference weight (`referenceWeight`). Where the two cross the most wins: it is the bound of safety. What
+ * protein gives up or takes goes to fat and carbohydrate in the diet's own ratio, its share kept inside the limits of
+ * a split (`namedSplit`): `grams` are what that leaves. The custom diet keeps its own rule (`ownSplit`).
+ */
+export function heldProtein(dietType: DietType, calories: number, body: ProteinBody): HeldProtein {
+  const split = MACRO_SPLIT[dietType];
+  const asked = (calories * split.protein) / KCAL_PER_GRAM.protein;
+  const reference = referenceWeight(body);
+  const older = body.age >= OLDER_AGE;
+  const leastPerKg =
+    body.age < ADULT_AGE
+      ? HELD_PROTEIN_PER_KG.young
+      : (older ? HELD_PROTEIN_PER_KG.older : HELD_PROTEIN_PER_KG.least)[
+          body.losing ? 'losing' : 'keeping'
+        ];
+  const leastOn = older ? body.weightKg : reference;
+  const mostPerKg =
+    dietType === 'high_protein'
+      ? HELD_PROTEIN_PER_KG.most.highProtein
+      : HELD_PROTEIN_PER_KG.most.usual;
+  const least = leastPerKg * leastOn;
+  const most = mostPerKg * reference;
+  const bounded = Math.min(most, Math.max(least, asked));
+  const shares = namedSplit(dietType, bounded * KCAL_PER_GRAM.protein, calories);
+  const grams = (shares.protein * calories) / KCAL_PER_GRAM.protein;
+  const held =
+    grams - asked >= HELD_PROTEIN_LEAST_GRAMS
+      ? 'lifted'
+      : asked - grams >= HELD_PROTEIN_LEAST_GRAMS
+        ? 'cut'
+        : null;
+  if (held === null) {
+    return { shares: split, grams: asked, held, perKg: asked / reference, onRealWeight: false };
+  }
+  // Lifted to the least from 65 years, it is counted on the real weight; where the most stopped it, on the reference.
+  const onRealWeight = reference === body.weightKg || (held === 'lifted' && older && least <= most);
+  return {
+    shares,
+    grams,
+    held,
+    perKg: grams / (onRealWeight ? body.weightKg : reference),
+    onRealWeight,
+  };
+}
+
+/**
+ * The shares a day of `calories` of a plan that keeps its protein in grams aims at (`proteinKcal`): on the custom diet
+ * protein those grams, fat its share of `own` and carbohydrate the rest (`ownSplit`); on a named diet, where the
+ * profile's protein was held for the body, protein those grams and the rest in the diet's own ratio (`namedSplit`).
+ */
+export function keptProteinSplit(
+  dietType: DietType,
+  own: Macros | null,
+  proteinKcal: number,
+  calories: number,
+): Macros {
+  if (dietType !== 'custom') return namedSplit(dietType, proteinKcal, calories);
+  return own ? ownSplit(own, proteinKcal, calories).shares : macroSplitOf('custom');
+}
+
+/**
+ * The split a profile's target `calories` aims at: the custom diet's own (`ownSplit`, with its protein per kilogram
+ * where it sets it), or a named diet's with its protein held for the body (`heldProtein`); `maintenance` tells a target
+ * under it, a loss.
+ */
+export function profileSplit(
+  input: Pick<
+    CalorieEngineInput,
+    'age' | 'heightCm' | 'weightKg' | 'dietType' | 'customMacroSplit' | 'customProteinPerKg'
+  >,
+  calories: number,
+  maintenance: number,
+): { shares: Macros; own: { shares: Macros; held: boolean } | null; named: HeldProtein | null } {
+  if (input.dietType === 'custom') {
+    const own = input.customMacroSplit
+      ? ownSplit(
+          input.customMacroSplit,
+          input.customProteinPerKg != null
+            ? proteinKcalOf(input.customProteinPerKg, input.weightKg)
+            : null,
+          calories,
+        )
+      : null;
+    return { shares: own?.shares ?? macroSplitOf('custom'), own, named: null };
+  }
+  const named = heldProtein(input.dietType, calories, {
+    age: input.age,
+    weightKg: input.weightKg,
+    heightCm: input.heightCm,
+    losing: calories < maintenance,
+  });
+  return { shares: named.shares, own: null, named };
+}
+
+/**
  * Shares of one as whole per cent that add up to a hundred, each rounded the
  * way that misses its share least: the split a client that reads whole per
  * cent is shown.
@@ -297,11 +464,15 @@ export function macrosForCalories(
   dietType: DietType,
   own?: Macros | null,
 ): Macros {
-  const split = macroSplitOf(dietType, own);
+  return macrosOfShares(calories, macroSplitOf(dietType, own));
+}
+
+/** The grams of the macros of a day of `calories` split by `shares`, whole grams. */
+export function macrosOfShares(calories: number, shares: Macros): Macros {
   return {
-    protein: round((calories * split.protein) / KCAL_PER_GRAM.protein),
-    fat: round((calories * split.fat) / KCAL_PER_GRAM.fat),
-    carbs: round((calories * split.carbs) / KCAL_PER_GRAM.carbs),
+    protein: round((calories * shares.protein) / KCAL_PER_GRAM.protein),
+    fat: round((calories * shares.fat) / KCAL_PER_GRAM.fat),
+    carbs: round((calories * shares.carbs) / KCAL_PER_GRAM.carbs),
   };
 }
 
@@ -436,17 +607,8 @@ export function calculateCalories(input: CalorieEngineInput): CalorieCalculation
   const correctionHeld = manual === null && dailyTarget < restingBound;
   if (correctionHeld) dailyTarget = restingBound;
   dailyTarget = round(dailyTarget);
-  // The custom diet's split of this target: with protein of its own grams where the profile sets it per kilogram.
-  const own =
-    input.dietType === 'custom' && input.customMacroSplit
-      ? ownSplit(
-          input.customMacroSplit,
-          input.customProteinPerKg != null
-            ? proteinKcalOf(input.customProteinPerKg, input.weightKg)
-            : null,
-          dailyTarget,
-        )
-      : null;
+  // The split of this target: the custom diet's own, or a named diet's with its protein held for the body.
+  const { shares, own, named } = profileSplit(input, dailyTarget, maintenance);
   const bmi = input.weightKg / (input.heightCm / 100) ** 2;
 
   return {
@@ -460,12 +622,16 @@ export function calculateCalories(input: CalorieEngineInput): CalorieCalculation
       Math.round(((maintenance - dailyTarget) * 7 * 100) / KCAL_PER_KG_FAT) / 100,
     ),
     dailyTarget,
-    targetMacros: shownTarget(
-      macrosForCalories(dailyTarget, input.dietType, own?.shares ?? null),
-      dailyTarget,
-      input.dietType,
-    ),
+    targetMacros: shownTarget(macrosOfShares(dailyTarget, shares), dailyTarget, input.dietType),
     customSplitHeld: own?.held ?? false,
+    proteinHeld: named?.held
+      ? {
+          held: named.held,
+          grams: round(named.grams),
+          perKg: Math.round(named.perKg * 100) / 100,
+          onRealWeight: named.onRealWeight,
+        }
+      : null,
     source,
     safetyFloor: floor,
     deficitCapped,

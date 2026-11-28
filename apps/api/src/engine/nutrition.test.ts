@@ -12,8 +12,12 @@ import {
   effectiveDayTarget,
   energyShares,
   estimatedMacros,
+  heldProtein,
+  keptProteinSplit,
   macroSplitOf,
   macrosForCalories,
+  profileSplit,
+  referenceWeight,
   safetyFloor,
   scaledFigures,
   sharesOf,
@@ -23,7 +27,9 @@ import {
   weekScales,
   type CalorieEngineInput,
   type DayType,
+  type ProteinBody,
 } from './nutrition.js';
+import { SPLIT_SHARE_LIMITS, type DietType } from '@diet-app/shared';
 
 describe('the target of one day', () => {
   /** A day of a plan whose base the engine calculated, for somebody whose floor is 1200. */
@@ -797,6 +803,243 @@ describe('calculateCalories', () => {
           );
           expect(r.dailyTarget).toBeGreaterThanOrEqual(r.bmr);
         }
+    });
+  });
+});
+
+describe('the protein of a named diet, held for the body', () => {
+  /** 40 years, 160 cm, 90 kg (BMI 35.2), sedentary, on the vegan diet: maintenance 2155 kcal; a BMI of 25 is 64 kg. */
+  const woman = (over: Partial<CalorieEngineInput> = {}): CalorieEngineInput => ({
+    age: 40,
+    sex: 'female',
+    heightCm: 160,
+    weightKg: 90,
+    activityLevel: 'sedentary',
+    dietType: 'vegan',
+    weeklyLossTarget: null,
+    manualCalorieTarget: null,
+    ...over,
+  });
+
+  it("cuts the audit's man of 70 kg on the high-protein diet from 291 g to 3.0 g a kilogram, the rest in the diet's ratio", () => {
+    // 30 years, 178 cm, 69.7 kg (BMI 22), very active, keeping his weight: 3330 kcal, of which 35 % would be 291 g.
+    const r = calculateCalories({
+      age: 30,
+      sex: 'male',
+      heightCm: 178,
+      weightKg: 69.7,
+      activityLevel: 'very_active',
+      dietType: 'high_protein',
+      weeklyLossTarget: null,
+      manualCalorieTarget: null,
+    });
+    expect(r.dailyTarget).toBe(3330);
+    // His 69.7 kg are under the 79.2 kg of a BMI of 25: counted on his own weight.
+    expect(r.proteinHeld).toEqual({ held: 'cut', grams: 209, perKg: 3, onRealWeight: true });
+    // 209.1 g are 25.1 % of the energy; fat and carbohydrate share the other 74.9 % thirty to thirty-five.
+    expect(r.targetMacros).toEqual({ protein: 209, fat: 128, carbs: 336, carbsFloor: null });
+  });
+
+  it('lifts the protein of somebody losing weight to 1.2 g a kilogram of the weight at a body-mass index of 25', () => {
+    // 1400 kcal typed under a maintenance of 2155: 20 % of it, 70 g, is under 1.2 g for each of the 64 kg.
+    const r = calculateCalories(woman({ manualCalorieTarget: 1400 }));
+    expect(r.proteinHeld).toEqual({ held: 'lifted', grams: 77, perKg: 1.2, onRealWeight: false });
+    // 76.8 g are 21.9 % of the energy; fat and carbohydrate share the other 78.1 % twenty-eight to fifty-two.
+    expect(r.targetMacros).toEqual({ protein: 77, fat: 42, carbs: 178, carbsFloor: null });
+  });
+
+  it("leaves the diet's share where it lies between the least and the most", () => {
+    // 2600 kcal, over maintenance: 20 % is 130 g, between 0.83 and 2.5 g a kilogram of 64 kg.
+    const r = calculateCalories(woman({ manualCalorieTarget: 2600 }));
+    expect(r.proteinHeld).toBeNull();
+    expect(r.targetMacros).toEqual({
+      ...macrosForCalories(2600, 'vegan'),
+      carbsFloor: null,
+    });
+  });
+
+  it('counts a target under maintenance as a loss, and one at maintenance as keeping the weight', () => {
+    // 1400 kcal: 70 g is over 0.83 g a kilogram of 64 kg (53 g) and under 1.2 g (77 g).
+    expect(profileSplit(woman(), 1400, 1400).named?.held).toBeNull();
+    expect(profileSplit(woman(), 1400, 1401).named).toMatchObject({ held: 'lifted', perKg: 1.2 });
+  });
+
+  it('holds 0.83 g a kilogram for somebody keeping their weight, and 1.2 g for somebody losing it', () => {
+    const body: ProteinBody = { age: 40, weightKg: 90, heightCm: 160, losing: false };
+    // 1000 kcal of the vegan diet: 50 g.
+    expect(heldProtein('vegan', 1000, body)).toMatchObject({ held: 'lifted', perKg: 0.83 });
+    expect(heldProtein('vegan', 1000, body).grams).toBeCloseTo(0.83 * 64, 9);
+    expect(heldProtein('vegan', 1000, { ...body, losing: true }).grams).toBeCloseTo(1.2 * 64, 9);
+  });
+
+  it('from 65 years holds the least on the real weight: 1.0 g a kilogram keeping the weight, 1.2 g losing it', () => {
+    // 70 years, 1400 kcal typed under a maintenance of 1945: 1.2 g for each of the 90 kg, not of the 64 kg.
+    const r = calculateCalories(woman({ age: 70, manualCalorieTarget: 1400 }));
+    expect(r.proteinHeld).toEqual({ held: 'lifted', grams: 108, perKg: 1.2, onRealWeight: true });
+    expect(r.targetMacros.protein).toBe(108);
+    const body: ProteinBody = { age: 65, weightKg: 90, heightCm: 160, losing: false };
+    expect(heldProtein('vegan', 1000, body).grams).toBeCloseTo(90, 9);
+    // A day before 65, on the reference weight.
+    expect(heldProtein('vegan', 1000, { ...body, age: 64 }).grams).toBeCloseTo(0.83 * 64, 9);
+  });
+
+  it('lets the most win where the least from 65 on the real weight passes it, and counts it on the reference weight', () => {
+    // 70 years, 140 kg (BMI 54.7), 2000 kcal typed: 1.2 g for each of 140 kg is 168 g, over 2.5 g for each of 64 kg.
+    const r = calculateCalories(
+      woman({ age: 70, weightKg: 140, dietType: 'balanced', manualCalorieTarget: 2000 }),
+    );
+    expect(r.proteinHeld).toEqual({ held: 'lifted', grams: 160, perKg: 2.5, onRealWeight: false });
+    expect(r.targetMacros.protein).toBe(160);
+  });
+
+  it('holds somebody under 18 at 0.9 g a kilogram, whatever the target', () => {
+    // 16 years, 170 cm, 60 kg: 1000 kcal of the vegan diet is 50 g.
+    for (const losing of [false, true])
+      expect(
+        heldProtein('vegan', 1000, { age: 16, weightKg: 60, heightCm: 170, losing }).grams,
+      ).toBeCloseTo(54, 9);
+  });
+
+  it('counts per kilogram on the weight at a body-mass index of 25 at most', () => {
+    expect(referenceWeight({ weightKg: 90, heightCm: 160 })).toBeCloseTo(64, 9);
+    expect(referenceWeight({ weightKg: 55, heightCm: 160 })).toBe(55);
+  });
+
+  it('keeps the share of protein inside the limits of a split, 45 % at most', () => {
+    // 1000 kcal for 140 kg at 70 years losing: 160 g would be 64 % of the day.
+    const r = heldProtein('vegan', 1000, { age: 70, weightKg: 140, heightCm: 160, losing: true });
+    expect(r).toMatchObject({ held: 'lifted', grams: 112.5 });
+    expect(r.shares.protein).toBe(SPLIT_SHARE_LIMITS.protein.max / 100);
+  });
+
+  it("holds keto's carbohydrate at its ceiling of 5 %, fat taking what a cut gives up", () => {
+    // 4500 kcal for 70 kg: a quarter would be 281 g, over 2.5 g a kilogram, 175 g.
+    const r = heldProtein('keto', 4500, { age: 30, weightKg: 70, heightCm: 178, losing: false });
+    expect(r).toMatchObject({ held: 'cut', grams: 175, perKg: 2.5 });
+    expect(r.shares.carbs).toBe(0.05);
+    expect(r.shares.fat).toBeCloseTo(1 - 0.05 - 700 / 4500, 12);
+  });
+
+  it('leaves the custom diet to its own rule', () => {
+    // Half of 4000 kcal in protein, 500 g, 6.3 g a kilogram of 80 kg: the custom diet's own limits hold it, not these.
+    const r = calculateCalories({
+      age: 30,
+      sex: 'male',
+      heightCm: 180,
+      weightKg: 80,
+      activityLevel: 'moderate',
+      dietType: 'custom',
+      customMacroSplit: { protein: 0.45, fat: 0.3, carbs: 0.25 },
+      weeklyLossTarget: null,
+      manualCalorieTarget: 4000,
+    });
+    expect(r.proteinHeld).toBeNull();
+    expect(r.targetMacros.protein).toBe(450);
+  });
+
+  it("keeps the grams of a plan on a day of any target, held inside the limits, the rest in the diet's ratio", () => {
+    // 160 g of protein, 640 kcal: a quarter of a day of 2560 kcal, a share of 45 % of one of 1200 kcal.
+    const day = keptProteinSplit('balanced', null, 640, 2560);
+    expect(day.protein).toBeCloseTo(0.25, 12);
+    expect(day.fat).toBeCloseTo(0.3, 12);
+    expect(day.carbs).toBeCloseTo(0.45, 12);
+    expect(keptProteinSplit('balanced', null, 640, 1200).protein).toBe(0.45);
+    // The custom diet's grams keep its share of fat.
+    expect(keptProteinSplit('custom', { protein: 0.3, fat: 0.3, carbs: 0.4 }, 640, 2560)).toEqual({
+      protein: 0.25,
+      fat: 0.3,
+      carbs: 0.45,
+    });
+  });
+
+  describe('over a grid of bodies', () => {
+    const DIETS: DietType[] = [
+      'balanced',
+      'high_protein',
+      'low_carb',
+      'vegetarian',
+      'vegan',
+      'keto',
+      'mediterranean',
+    ];
+    const ceiling: Partial<Record<DietType, number>> = { low_carb: 0.2, keto: 0.05 };
+    const bodies = [16, 18, 30, 64, 65, 80].flatMap((age) =>
+      [150, 165, 180, 195].flatMap((heightCm) =>
+        [18.5, 22, 27, 35, 45, 55].flatMap((bmi) =>
+          (['sedentary', 'moderate', 'very_active'] as const).flatMap((activityLevel) =>
+            ([null, '0.5', '1.0'] as const).flatMap((weeklyLossTarget) =>
+              ([null, 1200, 4500] as const).map((manualCalorieTarget) => ({
+                age,
+                sex: 'female' as const,
+                heightCm,
+                weightKg: Math.round(bmi * (heightCm / 100) ** 2 * 10) / 10,
+                activityLevel,
+                weeklyLossTarget,
+                manualCalorieTarget,
+              })),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    it("holds protein between the body's least and most, inside the limits of a split, and the rest in the diet's ratio", () => {
+      const moved = { lifted: 0, cut: 0, kept: 0 };
+      for (const body of bodies)
+        for (const dietType of DIETS) {
+          const r = calculateCalories({ ...body, dietType });
+          const losing = r.dailyTarget < r.maintenance;
+          const reference = Math.min(body.weightKg, 25 * (body.heightCm / 100) ** 2);
+          const leastPerKg =
+            body.age < 18 ? 0.9 : body.age >= 65 ? (losing ? 1.2 : 1.0) : losing ? 1.2 : 0.83;
+          const least = leastPerKg * (body.age >= 65 ? body.weightKg : reference);
+          const most = (dietType === 'high_protein' ? 3 : 2.5) * reference;
+          const split = macroSplitOf(dietType);
+          const asked = (r.dailyTarget * split.protein) / 4;
+          const share = Math.min(
+            0.45,
+            Math.max(0.1, (Math.min(most, Math.max(least, asked)) * 4) / r.dailyTarget),
+          );
+          const { shares, named } = profileSplit(
+            { ...body, dietType },
+            r.dailyTarget,
+            r.maintenance,
+          );
+          const held = named!;
+          const at = `${dietType} ${JSON.stringify(body)}`;
+          expect(shares.protein + shares.fat + shares.carbs, at).toBeCloseTo(1, 12);
+          if (held.held === null) {
+            expect(shares, at).toEqual(split);
+            expect(Math.abs(share - split.protein) * r.dailyTarget, at).toBeLessThan(4);
+            expect(r.proteinHeld, at).toBeNull();
+            moved.kept += 1;
+            continue;
+          }
+          moved[held.held] += 1;
+          expect(shares.protein, at).toBeCloseTo(share, 12);
+          expect(held.grams, at).toBeCloseTo((share * r.dailyTarget) / 4, 9);
+          expect(r.targetMacros.protein, at).toBe(Math.round(held.grams));
+          expect(r.proteinHeld, at).toMatchObject({
+            held: held.held,
+            grams: Math.round(held.grams),
+          });
+          // Per kilogram of the body's own weight where it is the reference, or the least from 65 years set the grams.
+          const own =
+            reference === body.weightKg ||
+            (held.held === 'lifted' && body.age >= 65 && least <= most);
+          expect(held.onRealWeight, at).toBe(own);
+          expect(held.perKg, at).toBeCloseTo(held.grams / (own ? body.weightKg : reference), 9);
+          const top = ceiling[dietType];
+          if (top !== undefined && shares.carbs >= top - 1e-12) {
+            expect(shares.carbs, at).toBeCloseTo(top, 12);
+          } else {
+            expect(shares.carbs / shares.fat, at).toBeCloseTo(split.carbs / split.fat, 9);
+          }
+        }
+      // The grid reaches every way out.
+      expect(moved.lifted).toBeGreaterThan(0);
+      expect(moved.cut).toBeGreaterThan(0);
+      expect(moved.kept).toBeGreaterThan(0);
     });
   });
 });

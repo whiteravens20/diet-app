@@ -14491,6 +14491,41 @@
           "customSplitHeld": {
             "type": "boolean"
           },
+          "proteinHeld": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "held": {
+                    "type": "string",
+                    "enum": [
+                      "lifted",
+                      "cut"
+                    ]
+                  },
+                  "grams": {
+                    "type": "integer"
+                  },
+                  "perKg": {
+                    "type": "number"
+                  },
+                  "onRealWeight": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "held",
+                  "grams",
+                  "perKg",
+                  "onRealWeight"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -14517,6 +14552,7 @@
           "correctionHeld",
           "leastTypedTarget",
           "customSplitHeld",
+          "proteinHeld",
           "warnings"
         ],
         "additionalProperties": false
