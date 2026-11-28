@@ -32,7 +32,7 @@ import { ReadsFailed, type Read } from '@/components/load-failed';
 import { Tabs } from '@/components/ui/tabs';
 import { ApplyFavoriteSetButton } from '@/components/apply-favorite-set-button';
 import { IngredientSubstituteModal } from '@/components/ingredient-substitute-modal';
-import { LabelLegend, LabelLine, LabelNotes } from '@/components/label-figures';
+import { LabelAverage, LabelLegend, LabelLine, LabelNotes } from '@/components/label-figures';
 import { AiMark, partInMeal } from '@/components/ai-mark';
 import {
   CookingNote,
@@ -1877,6 +1877,7 @@ export function PlanCard({
                 standing: carbsStandingOf(plan.averageDailyNutrition.carbs, plan.targetMacros),
               })}
             </p>
+            <LabelAverage totals={plan.averageDailyLabel} />
             {plan.averageOff.calories && (
               <p className="text-warning">
                 {t(plan.averageOff.calories === 'over' ? 'planAverageOver' : 'planAverageUnder')}

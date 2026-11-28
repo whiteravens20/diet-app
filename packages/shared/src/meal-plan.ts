@@ -1254,6 +1254,11 @@ export const MealPlan = z.object({
     .nullable(),
   /** Averages of the plan's meals over the days that are not skipped, without the diary's entries, and the optimiser's reuse score (0-1). */
   averageDailyNutrition: Nutrition,
+  /**
+   * What a day of the plan holds on average of fibre, sugars, salt and saturated fat, over the days its macronutrients
+   * are averaged over: at least so much where a day gives no figure, null where none is known.
+   */
+  averageDailyLabel: LabelTotals,
   /** What a day at the plan's own calorie target aims at of protein, fat and carbohydrate, in grams. */
   targetMacros: TargetMacros,
   /** Where those averages stand against what the days of the plan aim at, as a day's `offTarget` and `macrosOff` do. */
@@ -1403,6 +1408,7 @@ export type PlanCalendar = z.infer<typeof PlanCalendar>;
  */
 export const MealPlanSummary = MealPlan.omit({
   averageOff: true,
+  averageDailyLabel: true,
   days: true,
   weeks: true,
   targetMoved: true,

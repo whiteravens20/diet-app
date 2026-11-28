@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -182,6 +182,12 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
     },
   ],
   averageDailyNutrition: { calories: 230, protein: 8, fat: 4, carbs: 40 },
+  averageDailyLabel: {
+    fiber: { grams: 6.5, atLeast: false },
+    sugars: { grams: 9, atLeast: false },
+    salt: { grams: 0.4, atLeast: false },
+    saturatedFat: { grams: 1.2, atLeast: true },
+  },
   targetMacros: { protein: 100, fat: 62, carbs: 260, carbsFloor: null },
   averageOff: { calories: null, macros: false },
   ingredientReuseScore: 0,
@@ -2317,6 +2323,29 @@ describe('the plan page, on how a day stands against its target', () => {
 
       expect(screen.queryByText(/^Packs that do not keep/)).toBeNull();
     });
+  });
+
+  it('says what a day of the plan holds on average of fibre and saturated fat, at least so much where a day gives none', async () => {
+    await opened(aPlan());
+
+    // What "≥" stands for is said right under the line.
+    const line = screen.getByText(plain('On average fibre 6.5 g, saturated fat ≥ 1.2 g.'));
+    expect(line.nextElementSibling).toHaveTextContent(messages.labelFigures.legendAtLeast);
+    cleanup();
+
+    await opened(
+      aPlan({
+        averageDailyLabel: {
+          fiber: null,
+          sugars: null,
+          salt: null,
+          saturatedFat: { grams: 18, atLeast: false },
+        },
+      }),
+    );
+    const unknown = screen.getByText(plain('On average fibre —, saturated fat 18 g.'));
+    expect(unknown.nextElementSibling).toHaveTextContent(messages.labelFigures.legendUnknown);
+    expect(unknown.nextElementSibling).not.toHaveTextContent(messages.labelFigures.legendAtLeast);
   });
 
   it('says what the day holds of protein, fat and carbohydrate against what it aims at', async () => {

@@ -2900,6 +2900,7 @@
     "sugars": "Cukry",
     "salt": "Sól",
     "saturatedFat": "Tłuszcze nasycone",
+    "average": "Średnio błonnik {fiber}, tłuszcze nasycone {saturatedFat}.",
     "legendAtLeast": "≥ co najmniej: część składników lub posiłków nie podaje tej wartości.",
     "legendUnknown": "— brak danych: żaden składnik ani posiłek jej nie podaje.",
     "noteAtMost": "{name}: {value}, więcej niż {limit} z ustawień profilu",

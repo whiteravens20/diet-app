@@ -2900,6 +2900,7 @@
     "sugars": "Sugars",
     "salt": "Salt",
     "saturatedFat": "Saturated fat",
+    "average": "On average fibre {fiber}, saturated fat {saturatedFat}.",
     "legendAtLeast": "≥ at least: an ingredient or a meal of it gives no figure for it.",
     "legendUnknown": "— not known: none of it gives a figure.",
     "noteAtMost": "{name}: {value}, more than the {limit} the profile allows",

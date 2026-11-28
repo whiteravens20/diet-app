@@ -62,10 +62,18 @@ export function LabelLine({ totals, className }: { totals: LabelTotals; classNam
   );
 }
 
-/** What "≥" and "—" stand for, said once under the figures that use them. */
-export function LabelLegend({ totals, className }: { totals: LabelTotals; className?: string }) {
+/** What "≥" and "—" stand for, said once under the figures that use them: of `nutrients`, all four unless named. */
+export function LabelLegend({
+  totals,
+  nutrients = NUTRIENTS,
+  className,
+}: {
+  totals: LabelTotals;
+  nutrients?: readonly LabelNutrient[];
+  className?: string;
+}) {
   const t = useTranslations('labelFigures');
-  const figures = NUTRIENTS.map((nutrient) => totals[nutrient]);
+  const figures = nutrients.map((nutrient) => totals[nutrient]);
   const atLeast = figures.some((figure) => figure?.atLeast);
   const unknown = figures.some((figure) => figure === null);
   if (!atLeast && !unknown) return null;
@@ -73,6 +81,23 @@ export function LabelLegend({ totals, className }: { totals: LabelTotals; classN
     <p className={cn('mt-2 text-xs text-muted-foreground', className)}>
       {[atLeast && t('legendAtLeast'), unknown && t('legendUnknown')].filter(Boolean).join(' ')}
     </p>
+  );
+}
+
+/** What a plan's summary says of its average day: fibre and saturated fat, the two a diet's limits are first about. */
+const AVERAGED: readonly LabelNutrient[] = ['fiber', 'saturatedFat'];
+
+/** What a day of a plan holds on average of fibre and saturated fat, in one line, and what "≥" and "—" stand for there. */
+export function LabelAverage({ totals }: { totals: LabelTotals }) {
+  const t = useTranslations('labelFigures');
+  const figure = useFigure();
+  return (
+    <>
+      <p>
+        {t('average', { fiber: figure(totals.fiber), saturatedFat: figure(totals.saturatedFat) })}
+      </p>
+      <LabelLegend totals={totals} nutrients={AVERAGED} className="mt-0" />
+    </>
   );
 }
 

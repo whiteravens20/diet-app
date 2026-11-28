@@ -3,6 +3,7 @@
 import { NO_LABEL_LIMITS, type LabelTotals } from '@diet-app/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  averageLabel,
   fromStoredLabel,
   labelNotes,
   labelOfAmount,
@@ -127,5 +128,53 @@ describe('the notes of the limits a day crossed', () => {
     expect(labelNotes({ ...day, sugars: null, saturatedFat: null, fiber: null }, limits)).toEqual(
       [],
     );
+  });
+});
+
+describe('what a day of a plan holds on average', () => {
+  const day = (
+    fiber: number | null,
+    saturatedFat: number | null,
+    atLeast = false,
+  ): LabelTotals => ({
+    fiber: fiber === null ? null : { grams: fiber, atLeast },
+    sugars: null,
+    salt: null,
+    saturatedFat: saturatedFat === null ? null : { grams: saturatedFat, atLeast },
+  });
+
+  it('is the days not skipped, each counted once, to a tenth of a gram', () => {
+    expect(
+      averageLabel([
+        { skipped: false, label: day(20, 18) },
+        { skipped: false, label: day(25, 22) },
+        { skipped: true, label: day(90, 90) },
+        { skipped: false, label: day(16, 21) },
+      ]),
+    ).toEqual({
+      fiber: { grams: 20.3, atLeast: false },
+      sugars: null,
+      salt: null,
+      saturatedFat: { grams: 20.3, atLeast: false },
+    });
+  });
+
+  it('is at least what the known days give over every day, where a day gives no figure or only at least one', () => {
+    const average = averageLabel([
+      { skipped: false, label: day(20, 18) },
+      { skipped: false, label: day(null, 22, true) },
+    ]);
+    // 20 g of fibre known over two days.
+    expect(average.fiber).toEqual({ grams: 10, atLeast: true });
+    expect(average.saturatedFat).toEqual({ grams: 20, atLeast: true });
+  });
+
+  it('knows nothing of a plan whose every day is skipped', () => {
+    expect(averageLabel([{ skipped: true, label: day(20, 18) }])).toEqual({
+      fiber: null,
+      sugars: null,
+      salt: null,
+      saturatedFat: null,
+    });
   });
 });

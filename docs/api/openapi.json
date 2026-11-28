@@ -15002,6 +15002,9 @@
           "averageDailyNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "averageDailyLabel": {
+            "$ref": "#/components/schemas/LabelTotals"
+          },
           "targetMacros": {
             "$ref": "#/components/schemas/TargetMacros"
           },
@@ -15125,6 +15128,7 @@
           "dietMoved",
           "mealCountMoved",
           "averageDailyNutrition",
+          "averageDailyLabel",
           "targetMacros",
           "averageOff",
           "ingredientReuseScore",
@@ -20749,6 +20753,9 @@
           "averageDailyNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "averageDailyLabel": {
+            "$ref": "#/components/schemas/LabelTotals"
+          },
           "targetMacros": {
             "$ref": "#/components/schemas/TargetMacros"
           },
@@ -20862,6 +20869,7 @@
           "dietMoved",
           "mealCountMoved",
           "averageDailyNutrition",
+          "averageDailyLabel",
           "targetMacros",
           "averageOff",
           "ingredientReuseScore",

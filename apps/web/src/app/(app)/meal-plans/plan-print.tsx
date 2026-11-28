@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { MealPlan } from '@diet-app/shared';
+import { LabelAverage } from '@/components/label-figures';
 import { useShownAmount } from '@/lib/ingredient-format';
 import { useFormat } from '@/lib/use-format';
 import { dishOf, lastDayOf, servingsOf, type PlanWords } from './plan-export';
@@ -57,6 +58,9 @@ export function PlanPrintSheet({
           carbs: plan.averageDailyNutrition.carbs,
         })}
       </p>
+      <div className="text-xs">
+        <LabelAverage totals={plan.averageDailyLabel} />
+      </div>
       {plan.days.map((day) => (
         <section key={day.id} className="mt-5 break-inside-avoid">
           <h2 className="flex items-baseline justify-between gap-4 border-b border-black pb-1 text-base font-semibold">

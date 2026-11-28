@@ -117,7 +117,7 @@ import {
 import { LINES_OF_KINDS, readPlanLimits } from './plan-limits.js';
 import { writeOnce } from '../common/idempotency.js';
 import { labelLimitsOf, type LabelLimitColumns } from '../common/label-limits.js';
-import { labelNotes, roundLabel, sumLabels } from '../engine/label-totals.js';
+import { averageLabel, labelNotes, roundLabel, sumLabels } from '../engine/label-totals.js';
 import { energyShares } from '../engine/nutrition.js';
 import { ingredientEaten, productEaten } from '../diary/chosen-food.js';
 import {
@@ -3186,6 +3186,9 @@ export class MealPlansService {
         today,
       ),
       averageDailyNutrition: average,
+      averageDailyLabel: averageLabel(
+        days.map((day) => ({ skipped: day.skipped, label: day.dayLabel })),
+      ),
       targetMacros: shownTarget(
         macrosOfShares(plan.calorieTarget, planSplit),
         plan.calorieTarget,

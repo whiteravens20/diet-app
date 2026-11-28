@@ -97,6 +97,19 @@ export function scaleLabel(totals: LabelTotals, factor: number): LabelTotals {
   });
 }
 
+/**
+ * What a day holds on average of the four figures, over the days not skipped (as a plan's average day of the
+ * macronutrients counts them): what the known ones come to, divided by every day counted, at least that where a day
+ * gives no figure; nothing known where no day is counted.
+ */
+export function averageLabel(
+  days: readonly { skipped: boolean; label: LabelTotals }[],
+): LabelTotals {
+  const counted = days.filter((day) => !day.skipped);
+  if (counted.length === 0) return UNKNOWN_LABEL;
+  return roundLabel(scaleLabel(sumLabels(counted.map((day) => day.label)), 1 / counted.length));
+}
+
 /** To `places` decimal places, as they are kept and shown. */
 export function roundLabel(totals: LabelTotals, places = 1): LabelTotals {
   const step = 10 ** places;
