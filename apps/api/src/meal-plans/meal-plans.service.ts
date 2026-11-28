@@ -50,6 +50,7 @@ import {
   fitServings,
   proteinKcalOf,
   safetyFloor,
+  macroSplitOf,
   macrosOfShares,
   shownTarget,
   rebalanceDays,
@@ -62,7 +63,12 @@ import {
 } from '../engine/index.js';
 import { portionsOf, portionsUpTo } from '@diet-app/shared/portions';
 import { SERVING_MAX, SERVING_MIN } from '../engine/optimizer.js';
-import { storedPlanSplit, storedSplit } from '../common/stored-split.js';
+import {
+  heldSplitOf,
+  storedPlanSplit,
+  storedProteinGrams,
+  storedSplit,
+} from '../common/stored-split.js';
 import type { Env } from '../config/env.js';
 import { kitchenFreezes, levelOf } from '../engine/waste-levels.js';
 import {
@@ -3164,7 +3170,7 @@ export class MealPlansService {
       dietType: plan.dietType,
       days,
       targetMoved: targetMoved(plan, options, today),
-      splitMoved: splitMoved(plan, today),
+      splitMoved: splitMoved(plan, options, today),
       dietMoved: dietNow,
       mealCountMoved: mealCountMoved(plan, options, planCount, today),
       weeks: planWeeks(
@@ -4034,23 +4040,38 @@ function mealCountMoved(
   return toCome ? { profileCount, planCount } : null;
 }
 
-/** How far the grams of protein of a plan by protein per kilogram may part from the profile's before the plan says so. */
+/** How far the grams of protein of a plan may part from the profile's before the plan says so. */
 const SPLIT_MOVED_LEAST_PROTEIN_GRAMS = 5;
 
 /**
- * Whether a running plan of the custom diet aims at another split than its profile now gives it (`MealPlan.splitMoved`):
- * by shares, the profile's split as typed against the plan's; by protein per kilogram, the grams the body's weight now
- * gives `SPLIT_MOVED_LEAST_PROTEIN_GRAMS` or more apart from the plan's, or another share of fat typed. One made by
- * shares and the other by protein per kilogram part too. False for a plan of another diet, a profile that left the
- * custom diet (its diet moved) or says no split, and a plan with no day to come.
+ * Whether a running plan aims at another split than its profile now gives it (`MealPlan.splitMoved`). On the custom
+ * diet: by shares, the profile's split as typed against the plan's; by protein per kilogram, the grams the body's
+ * weight now gives `SPLIT_MOVED_LEAST_PROTEIN_GRAMS` or more apart from the plan's, or another share of fat typed; one
+ * made by shares and the other by protein per kilogram part too. On a named diet: the grams of protein held for the
+ * body now at the plan's target (`heldSplitOf`), or the diet's share of it where they are not held, that many grams
+ * apart from the plan's, which are its kept grams or the diet's share of its target. False where the plan's diet was
+ * the profile's and the profile has another now (its diet moved), for a plan of the custom diet whose profile left it
+ * or says no split, and for a plan with no day to come.
  */
 function splitMoved(
   plan: Pick<PlanWithRelations, 'dietType' | 'macroSplit' | 'calorieTarget' | 'profile' | 'days'>,
+  options: { dietType: MealPlan['dietType'] | null; calorieTargetOverride: number | null },
   today: string,
 ): boolean {
   const profile = plan.profile;
-  if (!profile || plan.dietType !== 'custom' || profile.dietType !== 'custom') return false;
+  if (!profile) return false;
+  if (options.dietType === null && profile.dietType !== plan.dietType) return false;
+  if (plan.dietType === 'custom' && profile.dietType !== 'custom') return false;
   if (!plan.days.some((day) => isoDate(day.date) >= today && !isSkipped(day))) return false;
+  if (plan.dietType !== 'custom') {
+    const nominal =
+      (plan.calorieTarget * macroSplitOf(plan.dietType).protein) / KCAL_PER_GRAM.protein;
+    const { maintenance } = planBaseOf(profile, options.calorieTargetOverride ?? undefined);
+    const now =
+      heldSplitOf(plan.dietType, profile, plan.calorieTarget, maintenance)?.proteinGrams ?? nominal;
+    const kept = storedProteinGrams(plan.macroSplit) ?? nominal;
+    return Math.abs(now - kept) >= SPLIT_MOVED_LEAST_PROTEIN_GRAMS;
+  }
   const typed = storedSplit(profile.customMacroSplit);
   const kept = storedPlanSplit(plan.macroSplit);
   if (!typed || !kept || !('protein' in kept)) return false;

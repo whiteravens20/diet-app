@@ -7,6 +7,7 @@ import {
   type MealPlan,
   type Profile,
 } from '@diet-app/shared';
+import { Prisma } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ShoppingListsService } from '../shopping-lists/shopping-lists.service.js';
 import { PlanGenerationService } from './plan-generation.service.js';
@@ -472,6 +473,60 @@ describe("a running plan, once its profile's target moved", () => {
 
       expect(await keptSplit(plan)).toBeNull();
       expect(plan.splitMoved).toBe(false);
+    });
+
+    it("says that a plan made before the protein was held aims at the diet's share, and takes the grams from today", async () => {
+      profile = await aProfile(t, user, heldBody);
+      const plan = await made(aWeek);
+      // As a plan made before the rule: it keeps no grams, and its days aim at 35 % of their energy.
+      await t.prisma.mealPlan.update({
+        where: { id: plan.id },
+        data: { macroSplit: Prisma.JsonNull },
+      });
+      const before = await read(plan);
+      expect(before.days.find((day) => day.date === today)!.targetMacros.protein).toBe(291);
+      expect([before.targetMoved, before.splitMoved]).toEqual([null, true]);
+
+      const after = (await retarget(before)).body as MealPlan;
+      expect(await keptSplit(after)).toEqual({ proteinGrams: 209 });
+      expect(after.splitMoved).toBe(false);
+      for (const [index, day] of after.days.entries()) {
+        if (day.date < today)
+          expect(day.targetMacros, day.date).toEqual(before.days[index]!.targetMacros);
+        else expect(day.targetMacros.protein, day.date).toBe(day.date === ownDay ? 203 : 209);
+      }
+    });
+
+    it('says so once the grams held for the body move by five or more', async () => {
+      profile = await aProfile(t, user, heldBody);
+      const before = await made({ ...aWeek, dayOverrides: [] });
+
+      // 71 kg: 213 g, four more.
+      await save({ weightKg: 71 });
+      expect((await read(before)).splitMoved).toBe(false);
+      // 72 kg: 216 g.
+      await save({ weightKg: 72 });
+      const told = await read(before);
+      expect([told.targetMoved, told.splitMoved]).toEqual([null, true]);
+      expect(await keptSplit((await retarget(told)).body as MealPlan)).toEqual({
+        proteinGrams: 216,
+      });
+    });
+
+    it("takes a target at which the diet's share stands again, and keeps no grams from then on", async () => {
+      profile = await aProfile(t, user, heldBody);
+      const before = await made({ ...aWeek, dayOverrides: [] });
+
+      // Sedentary: 2331 kcal, whose 35 % is 204 g.
+      await save({ activityLevel: 'sedentary' });
+      const told = await read(before);
+      expect(told.targetMoved).toEqual({ profileTarget: 2331, planTarget: 3330 });
+      const after = (await retarget(told)).body as MealPlan;
+
+      expect(await keptSplit(after)).toBeNull();
+      expect(after.days.find((day) => day.date === today)!.targetMacros.protein).toBe(204);
+      // The days before today keep the grams they aimed at.
+      expect(after.days.find((day) => day.date === from)!.targetMacros.protein).toBe(209);
     });
   });
 

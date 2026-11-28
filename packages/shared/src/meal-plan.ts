@@ -1231,9 +1231,11 @@ export const MealPlan = z.object({
     .object({ profileTarget: z.number().int(), planTarget: z.number().int() })
     .nullable(),
   /**
-   * Of a plan of the custom diet with days to come: whether its profile's split of the macros, or the grams of protein
-   * its protein per kilogram gives the body's weight now, is another than the plan's, which "Przyjmij od dziś"
-   * (`retarget`) takes with the target. False for a plan of any other diet, and where the profile left the custom diet.
+   * Of a plan with days to come: whether the split of the macros its profile gives it now is another than the plan's,
+   * which "Przyjmij od dziś" (`retarget`) takes with the target. On the custom diet the profile's split, or the grams of
+   * protein its protein per kilogram gives the body's weight now; on a named diet the grams of protein held for the
+   * body at the plan's target, or the diet's share of it, five grams or more from the plan's. False where the plan's
+   * diet was the profile's and the profile has another now, and where the profile left the custom diet.
    */
   splitMoved: z.boolean(),
   /**

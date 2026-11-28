@@ -487,10 +487,14 @@ export class PlanGenerationService {
     const made = PlanOptions.parse(plan.options);
     const base = this.planBase(plan.profile, made.calorieTargetOverride ?? undefined);
     // On the custom diet the plan takes the profile's split with its target: the shares, and the grams of protein of
-    // its protein per kilogram at the body's weight now. A profile that says no split leaves the plan's.
-    const split = plan.dietType === 'custom' ? customSplitOf(plan.profile, base.target) : null;
+    // its protein per kilogram at the body's weight now. A profile that says no split leaves the plan's. On a named
+    // diet it takes the grams of protein held for the body at its target, or none where the diet's share stands.
+    const named = plan.dietType !== 'custom';
+    const split = named
+      ? heldSplitOf(plan.dietType, plan.profile, base.target, base.maintenance)
+      : customSplitOf(plan.profile, base.target);
     const splitMoves =
-      split !== null && !isDeepStrictEqual(storedPlanSplit(plan.macroSplit), split);
+      (named || split !== null) && !isDeepStrictEqual(storedPlanSplit(plan.macroSplit), split);
     if (made.calorieTargetOverride !== null && base.holdUnder === null && !splitMoves) {
       throw new ConflictException({
         error: 'PLAN_TARGET_TYPED',
@@ -517,7 +521,9 @@ export class PlanGenerationService {
           where: { id: planId },
           data: {
             calorieTarget: base.target,
-            ...(splitMoves ? { macroSplit: split as Prisma.InputJsonValue } : {}),
+            ...(splitMoves
+              ? { macroSplit: split === null ? Prisma.JsonNull : (split as Prisma.InputJsonValue) }
+              : {}),
           },
         });
         for (const day of sized) {
