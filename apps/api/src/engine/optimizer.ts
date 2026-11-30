@@ -357,13 +357,13 @@ export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3 
  * costs before it is chosen.
  */
 export const LESS_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
-  balanced: { pantry: { now: 35, less: 62 }, packs: { now: 75, less: 84 }, fewerRecipes: 25 },
-  high_protein: { pantry: { now: 43, less: 67 }, packs: { now: 74, less: 84 }, fewerRecipes: 25 },
-  low_carb: { pantry: { now: 60, less: 66 }, packs: { now: 66, less: 84 }, fewerRecipes: 36 },
-  vegetarian: { pantry: { now: 36, less: 61 }, packs: { now: 79, less: 84 }, fewerRecipes: 29 },
-  vegan: { pantry: { now: 58, less: 69 }, packs: { now: 78, less: 87 }, fewerRecipes: 30 },
-  keto: { pantry: { now: 64, less: 67 }, packs: { now: 62, less: 75 }, fewerRecipes: 39 },
-  mediterranean: { pantry: { now: 53, less: 67 }, packs: { now: 65, less: 84 }, fewerRecipes: 30 },
+  balanced: { pantry: { now: 35, less: 57 }, packs: { now: 73, less: 85 }, fewerRecipes: 24 },
+  high_protein: { pantry: { now: 40, less: 64 }, packs: { now: 72, less: 85 }, fewerRecipes: 16 },
+  low_carb: { pantry: { now: 56, less: 64 }, packs: { now: 62, less: 84 }, fewerRecipes: 27 },
+  vegetarian: { pantry: { now: 36, less: 55 }, packs: { now: 82, less: 89 }, fewerRecipes: 29 },
+  vegan: { pantry: { now: 56, less: 66 }, packs: { now: 80, less: 89 }, fewerRecipes: 29 },
+  keto: { pantry: { now: 61, less: 66 }, packs: { now: 59, less: 76 }, fewerRecipes: 32 },
+  mediterranean: { pantry: { now: 49, less: 68 }, packs: { now: 67, less: 81 }, fewerRecipes: 27 },
 };
 
 /**
@@ -374,13 +374,13 @@ export const LESS_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
  * in the week counting as not used). `less` is the level's own figure.
  */
 export const NO_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
-  balanced: { pantry: { now: 35, less: 37 }, packs: { now: 75, less: 91 }, fewerRecipes: 53 },
-  high_protein: { pantry: { now: 43, less: 40 }, packs: { now: 74, less: 91 }, fewerRecipes: 51 },
-  low_carb: { pantry: { now: 60, less: 43 }, packs: { now: 66, less: 92 }, fewerRecipes: 55 },
-  vegetarian: { pantry: { now: 36, less: 42 }, packs: { now: 79, less: 91 }, fewerRecipes: 58 },
-  vegan: { pantry: { now: 58, less: 50 }, packs: { now: 78, less: 95 }, fewerRecipes: 51 },
-  keto: { pantry: { now: 64, less: 37 }, packs: { now: 62, less: 88 }, fewerRecipes: 61 },
-  mediterranean: { pantry: { now: 53, less: 49 }, packs: { now: 65, less: 92 }, fewerRecipes: 48 },
+  balanced: { pantry: { now: 35, less: 37 }, packs: { now: 73, less: 90 }, fewerRecipes: 52 },
+  high_protein: { pantry: { now: 40, less: 41 }, packs: { now: 72, less: 91 }, fewerRecipes: 44 },
+  low_carb: { pantry: { now: 56, less: 38 }, packs: { now: 62, less: 93 }, fewerRecipes: 53 },
+  vegetarian: { pantry: { now: 36, less: 42 }, packs: { now: 82, less: 90 }, fewerRecipes: 56 },
+  vegan: { pantry: { now: 56, less: 50 }, packs: { now: 80, less: 96 }, fewerRecipes: 51 },
+  keto: { pantry: { now: 61, less: 42 }, packs: { now: 59, less: 88 }, fewerRecipes: 54 },
+  mediterranean: { pantry: { now: 49, less: 52 }, packs: { now: 67, less: 90 }, fewerRecipes: 45 },
 };
 
 /** A day that is this far from its split, or further, gets nothing for it. */
