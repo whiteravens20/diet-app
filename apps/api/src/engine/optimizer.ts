@@ -1215,8 +1215,8 @@ function macroFit(
  * least: held to the share of the day's protein that the energy of its meals of known protein is of its target, 1
  * where it holds as much or more, else the share it holds. The nutrient rows lean from dishes rich in protein, which
  * tend to hold more salt and less fibre: with the rows alone, the days of a high-protein plan a fifth short of their
- * protein went from 8 to 13 % at 2000 kcal; with this at half a point, to 1 % (`scripts/tune-nutrient-weights.ts`,
- * his choice of 2026-11-30). Nothing where the plan aims at no split.
+ * protein went from 8 to 13 % at 2000 kcal; with this at half a point, to 1 % (`scripts/tune-nutrient-weights.ts`).
+ * Nothing where the plan aims at no split.
  */
 function proteinHold(
   recipe: OptimizerRecipe,
