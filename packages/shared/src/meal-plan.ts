@@ -1692,7 +1692,10 @@ export const DayVariations = z.object({
   /**
    * Up to three ways that differ from the day as it is and from each other:
    * in the order a model gave them where one was asked and answered, in the
-   * engine's otherwise. None where the catalogue leaves no other way.
+   * engine's otherwise. On keto and low-carb they are, of every way the engine
+   * found, the three nearest the day's band of carbohydrate less its fibre
+   * (`targetMacros`), and the engine's order puts the nearest first. None
+   * where the catalogue leaves no other way.
    */
   variations: z.array(DayVariation).max(3),
   /** Who put them in order, or why the engine's order stands. Null when no model was asked. */

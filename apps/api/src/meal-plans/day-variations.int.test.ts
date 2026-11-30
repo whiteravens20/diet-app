@@ -2,7 +2,7 @@
 
 import { Prisma } from '@prisma/client';
 import type { DayVariations, MealPlan, Profile } from '@diet-app/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ShoppingListsService } from '../shopping-lists/shopping-lists.service.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -11,6 +11,7 @@ import { plansTodayIs } from '../testing/plans-today.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { DayVariationsService } from './day-variations.service.js';
 import { MealPlansService } from './meal-plans.service.js';
+import { PlanGenerationService } from './plan-generation.service.js';
 
 describe('other ways to fill a day of a plan', () => {
   let t: TestApp;
@@ -210,6 +211,83 @@ describe('other ways to fill a day of a plan', () => {
         offer: ways[0]!.offer,
       });
       expect(after.days[1]!.countedCarbs).toBe(ways[0]!.countedCarbs);
+    });
+
+    it("are, of every way the draws found, the three nearest the day's band of carbohydrate, nearest first", async () => {
+      await lowCarbDay();
+      const { targetMacros } = (await read()).days[1]!;
+      const band = { floor: targetMacros.carbsFloor!, ceiling: targetMacros.carbs };
+      const off = (counted: number): number =>
+        counted < band.floor
+          ? band.floor - counted
+          : counted > band.ceiling
+            ? counted - band.ceiling
+            : 0;
+      const signature = (meals: readonly { slot: string; recipeId: string }[]): string =>
+        meals
+          .map((meal) => `${meal.slot}:${meal.recipeId}`)
+          .sort()
+          .join(' ');
+      // Each draw that comes to another way gives that way's dishes the fibre that puts it in the middle of the band,
+      // and every other dish none. The draws go by the dishes as they were when the day was prepared, so the ways are
+      // the same; what each way is counted, after the last draw, is not: the last way found is the one inside the band.
+      const seen = new Set([
+        signature(day().meals.map((meal) => ({ slot: meal.mealType, recipeId: meal.recipe!.id }))),
+      ]);
+      const found: string[] = [];
+      const generation = t.app.get(PlanGenerationService);
+      const draw = generation.draw.bind(generation);
+      const drawn = vi
+        .spyOn(generation, 'draw')
+        .mockImplementation(async (...args: Parameters<PlanGenerationService['draw']>) => {
+          const result = await draw(...args);
+          const { dayIndex } = args[1].filled[0]!;
+          const placed = result.assignments.filter((meal) => meal.dayIndex === dayIndex);
+          if (result.report.relaxations.some((entry) => entry.date === day().date)) return result;
+          if (placed.length === 0 || seen.has(signature(placed))) return result;
+          seen.add(signature(placed));
+          found.push(signature(placed));
+          const dishes = await t.prisma.recipe.findMany({
+            where: { id: { in: placed.map((meal) => meal.recipeId) } },
+            select: { id: true, carbsPerServing: true },
+          });
+          const carbsOf = new Map(dishes.map((dish) => [dish.id, dish.carbsPerServing]));
+          const carbs = placed.reduce(
+            (sum, meal) => sum + carbsOf.get(meal.recipeId)! * meal.servings * meal.quantityScale,
+            0,
+          );
+          const fibre = 1 - (band.floor + band.ceiling) / 2 / carbs;
+          const label = (grams: number) => ({
+            fiber: { grams, atLeast: false },
+            sugars: null,
+            salt: null,
+            saturatedFat: null,
+          });
+          await t.prisma.recipe.updateMany({ data: { labelPerServing: label(0) } });
+          for (const dish of dishes)
+            await t.prisma.recipe.update({
+              where: { id: dish.id },
+              data: { labelPerServing: label(dish.carbsPerServing * fibre) },
+            });
+          return result;
+        });
+      onTestFinished(() => drawn.mockRestore());
+
+      const { variations: ways } = await offered();
+
+      // Every draw is made, though three ways may be found sooner, and more ways are found than are offered.
+      expect(drawn).toHaveBeenCalledTimes(5);
+      expect(found.length).toBeGreaterThan(3);
+      expect(ways).toHaveLength(3);
+      const offeredWays = ways.map((way) =>
+        signature(way.meals.map((meal) => ({ slot: meal.mealType, recipeId: meal.recipeId! }))),
+      );
+      for (const one of offeredWays) expect(found).toContain(one);
+      // The last way found, inside the band, comes first; the others by how far they are from it.
+      expect(offeredWays[0]).toBe(found.at(-1));
+      expect(off(ways[0]!.countedCarbs!)).toBe(0);
+      const offs = ways.map((way) => off(way.countedCarbs!));
+      expect(offs).toEqual([...offs].sort((a, b) => a - b));
     });
 
     it("keep on the day what was eaten and what is the user's own, and say so", async () => {
