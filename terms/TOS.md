@@ -18,7 +18,7 @@ When you add a key of an AI provider in Settings, the instance stores it encrypt
 
 ## 4. Not medical advice
 
-Every value of calories, macronutrients, fibre, sugars, salt and saturated fat of a recipe and a meal plan is computed from a curated ingredient database; a meal of your own carries the values you typed in, and a product with a barcode the values of its label, as the users of Open Food Facts give them. The values are estimates and have not been checked for any medical or therapeutic purpose. Where some ingredients give no figure of fibre, sugars, salt or saturated fat, a total counts only the ingredients that do and is marked "≥".
+Every value of calories, macronutrients, fibre, sugars, salt and saturated fat of a recipe and a meal plan is computed from a curated ingredient database; a meal of your own carries the values you typed in, and a product with a barcode the values of its label, as the users of Open Food Facts give them. The values are estimates and have not been checked for any medical or therapeutic purpose. Where some ingredients give no figure of fibre, sugars, salt or saturated fat, a total counts only the ingredients that do and is marked "≥". On the keto and low-carb diets carbohydrate counts less the fibre the database knows of each ingredient, and a product with a barcode the carbohydrate of its label as it stands.
 
 A profile's calorie target and pace of weight loss are worked out from an equation for adults, from age, sex, height, weight and activity. They are an approximation for a healthy adult: the application knows nothing of your health, does not diagnose or treat anything and does not replace a doctor or a dietitian.
 

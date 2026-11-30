@@ -32,6 +32,7 @@ const recipe = (
     proteinPerServing: (calories * shares.protein) / 4,
     fatPerServing: (calories * shares.fat) / 9,
     carbsPerServing: (calories * shares.carbs) / 4,
+    fiberPerServing: 0,
     ingredientIds: Object.keys(of),
     amounts: new Map(Object.entries(of)),
     difficulty: 'easy',
@@ -525,7 +526,12 @@ describe('closing the packs of a plan', () => {
     const eaten = plan({
       days: days(1, {
         kept: [
-          { recipeId: 'chicken-salad', calories: 500, macros: { protein: 25, fat: 17, carbs: 62 } },
+          {
+            recipeId: 'chicken-salad',
+            calories: 500,
+            macros: { protein: 25, fat: 17, carbs: 62 },
+            fiber: 0,
+          },
         ],
       }),
     });

@@ -174,7 +174,9 @@ export function DayVariationsDialog({
                         target: Math.round(shown.calorieTarget),
                         protein: way.dayNutrition.protein,
                         fat: way.dayNutrition.fat,
-                        carbs: way.dayNutrition.carbs,
+                        // On keto and low-carb, the carbohydrate the day's line says: less its fibre.
+                        carbs: way.countedCarbs ?? way.dayNutrition.carbs,
+                        counted: way.countedCarbs === null ? 'no' : 'yes',
                       })}
                     </p>
                     <p className="text-xs text-muted-foreground">

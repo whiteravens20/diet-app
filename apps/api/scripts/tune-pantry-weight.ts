@@ -174,7 +174,7 @@ for (const diet of DietType.options.filter((option) => option !== 'custom')) {
           continue; // No recipe for one of the meals on this diet.
         }
         plans += 1;
-        const sized = sizeAssignments(week, recipes, result.assignments, split);
+        const sized = sizeAssignments(week, recipes, result.assignments, split, diet);
         const [closed] = !level
           ? [sized]
           : closePacks({

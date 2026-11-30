@@ -22,6 +22,7 @@ const aWeek = (over: Partial<WeekSummary> = {}): WeekSummary => ({
   counted: 5,
   empty: 2,
   eaten: { calories: 2174, protein: 120, fat: 80, carbs: 270 },
+  eatenCountedCarbs: null,
   target: { calories: 2135, protein: 134, fat: 71, carbs: 240, carbsFloor: null },
   withinTarget: 4,
   water: { counted: 7, averageMl: 1630, target: 2000, reached: 4 },
@@ -61,6 +62,22 @@ describe("a profile's week in sum", () => {
       'Protein 120 of 134 g · fat 80 of 71 g · carbs 270 of 240 g',
     );
     expect(get).toHaveBeenCalledWith(`/diary/week?profileId=${PROFILE.id}&to=${yesterday}`);
+  });
+
+  it('says on keto what the days counted of carbohydrate, less its fibre, against the ceiling', async () => {
+    // 40 g a day on average, of which keto counts 22 g: under its ceiling of 25 g, where all of it would be over.
+    shown(
+      aWeek({
+        eaten: { calories: 2000, protein: 125, fat: 156, carbs: 40 },
+        eatenCountedCarbs: 22,
+        target: { calories: 2000, protein: 125, fat: 156, carbs: 25, carbsFloor: 0 },
+      }),
+    );
+
+    await screen.findByText(/^Protein/);
+    expect(plain(screen.getByText(/^Protein/).textContent)).toBe(
+      'Protein 125 of 125 g · fat 156 of 156 g · carbs less fibre 22 g, at most 25 g',
+    );
   });
 
   it('says what the week drank against the target, only the average without one, and nothing of a week without water', async () => {

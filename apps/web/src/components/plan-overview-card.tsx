@@ -138,15 +138,19 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
           <h4 className="text-sm font-medium">{t('macros')}</h4>
           <ul className="space-y-2">
             {MACROS.map((macro) => {
-              const planned = overview.macros.planned[macro];
-              const target = overview.macros.target[macro];
-              // On a diet whose carbohydrate is a ceiling, carbohydrate reads as the diet's band, its target as the ceiling.
+              // On a diet whose carbohydrate is a ceiling, carbohydrate reads as the diet's band, its target as the ceiling,
+              // and the figure held against it is the one the diet counts: less its fibre.
               const band = macro === 'carbs' ? carbsBandOf(overview.macros.target) : 'none';
+              const planned =
+                band === 'none'
+                  ? overview.macros.planned[macro]
+                  : (overview.macros.countedCarbs ?? overview.macros.planned[macro]);
+              const target = overview.macros.target[macro];
               const floor = overview.macros.target.carbsFloor ?? 0;
               return (
                 <li key={macro} className="text-sm">
                   <div className="flex flex-wrap justify-between gap-x-3">
-                    <span>{tMacro(macro)}</span>
+                    <span>{tMacro(band === 'none' ? macro : 'carbsLessFibre')}</span>
                     <span className="text-muted-foreground">
                       {band === 'none'
                         ? t('macroValue', { planned, target })

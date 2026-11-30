@@ -24,6 +24,7 @@ import {
   type OptimizerDay,
   type OptimizerRecipe,
 } from './optimizer.js';
+import { countedMacros } from './nutrition.js';
 
 export interface RebalanceMeal {
   id: string;
@@ -42,6 +43,11 @@ export interface RebalanceMeal {
   mostScale?: number;
   /** Grams of protein, fat and carbohydrate in a baseline serving. Left out: the meal is not sized for them. */
   macros?: Macros;
+  /**
+   * The known fibre of the catalogue's foods in a baseline serving, which a diet whose carbohydrate is a ceiling takes
+   * off (`countedMacros`): none for a meal of the user's own, nor for what a product's label says.
+   */
+  fiber: number;
   /**
    * The time of day it is eaten at: a meal of the day, and what is eaten with it (the rests of packs it finishes, its
    * topping). Left out for what stays on the day by itself, such as its diary.
@@ -309,7 +315,13 @@ function evenOutMacros(
  * the bounds of a serving keep outside the window (e.g. a huge custom meal that
  * overshoots the target alone).
  */
-export function sizeDay(meals: RebalanceMeal[], target: number, aim: Macros): RebalanceResult {
+export function sizeDay(
+  day: RebalanceMeal[],
+  target: number,
+  aim: Macros,
+  dietType: string,
+): RebalanceResult {
+  const meals = countedMeals(day, dietType);
   const sized = dinnerToLunch(meals, evenOutMacros(meals, solve(meals, target), aim, target));
   const now = new Map(meals.map((m) => [m.id, m.quantityScale]));
   const stays =
@@ -325,6 +337,13 @@ export function sizeDay(meals: RebalanceMeal[], target: number, aim: Macros): Re
       ? 'in-window'
       : 'best-effort',
   };
+}
+
+/** The meals of a day with their macros as its diet counts them (`countedMacros`): what sizing holds against the aim. */
+function countedMeals(meals: readonly RebalanceMeal[], dietType: string): RebalanceMeal[] {
+  return meals.map((m) =>
+    m.macros ? { ...m, macros: countedMacros(dietType, m.macros, m.fiber) } : m,
+  );
 }
 
 /** A meal a run of the planner placed, with the factor that sizes it on its day. */
@@ -359,6 +378,7 @@ export function assignedDayMeals(
       quantityScale: 1,
       locked: true,
       ...(meal.macros ? { macros: meal.macros } : {}),
+      fiber: meal.fiber,
     })),
     ...placed.map((meal) => {
       const recipe = recipeOf.get(meal.recipeId)!;
@@ -374,6 +394,7 @@ export function assignedDayMeals(
           fat: recipe.fatPerServing,
           carbs: recipe.carbsPerServing,
         },
+        fiber: recipe.fiberPerServing,
       };
     }),
   ];
@@ -391,6 +412,7 @@ export function sizeAssignments(
   recipes: readonly OptimizerRecipe[],
   assignments: readonly OptimizerAssignment[],
   split: Macros,
+  dietType: string,
 ): SizedAssignment[] {
   const recipeOf = new Map(recipes.map((recipe) => [recipe.id, recipe]));
   const sized = new Map<OptimizerAssignment, number>();
@@ -401,6 +423,7 @@ export function sizeAssignments(
       assignedDayMeals(day, placed, recipeOf),
       day.dailyCalorieTarget,
       aimOfPlanned(day, split),
+      dietType,
     );
     for (const meal of placed) sized.set(meal, scales.get(meal.slot)!);
   });
@@ -417,6 +440,8 @@ export interface DayToRebalance {
   meals: RebalanceMeal[];
   /** What the day aims at of protein, fat and carbohydrate, in grams: what is moved on it keeps to that. */
   aim?: Macros;
+  /** The day's diet, by which its carbohydrate is counted against `aim` (`countedMacros`). */
+  dietType: string;
 }
 
 export interface DaysRebalanceResult extends RebalanceResult {
@@ -452,7 +477,10 @@ export function rebalanceDays(
   const inside = (d: DayToRebalance) => within(total(d), d.target, tolerance);
   /** Solve one day against `target` with the scales it has now, and keep the result. */
   const settle = (d: DayToRebalance, target: number): void => {
-    const now = d.meals.map((m) => ({ ...m, quantityScale: scales.get(m.id)! }));
+    const now = countedMeals(d.meals, d.dietType).map((m) => ({
+      ...m,
+      quantityScale: scales.get(m.id)!,
+    }));
     const even = solve(now, target);
     const sized = dinnerToLunch(now, d.aim ? evenOutMacros(now, even, d.aim, target) : even);
     for (const [id, scale] of sized) scales.set(id, scale);

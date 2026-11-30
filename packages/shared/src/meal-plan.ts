@@ -13,16 +13,17 @@ import { CustomMealOf, DiaryEntry, EatenInOtherPlan } from './diary.js';
 import { CalendarDay, dayAfter, DietType, DisplayAmount, MealType, Unit } from './enums.js';
 import { Ingredient } from './ingredient.js';
 import {
+  CountedCarbs,
   EnteredNutrition,
   LabelLimitNote,
   LabelNutrient,
   LabelTotals,
+  LOWEST_CALORIE_TARGET,
   MacroChange,
   Macros,
-  TargetMacros,
   MAX_CALORIE_TARGET,
-  LOWEST_CALORIE_TARGET,
   Nutrition,
+  TargetMacros,
 } from './nutrition.js';
 import { Recipe } from './recipe.js';
 
@@ -736,6 +737,8 @@ export const MealPlanDay = z.object({
   meals: z.array(PlannedMeal),
   /** What the day comes to: its meals, and the entries of the profile's diary for its date. */
   dayNutrition: Nutrition,
+  /** Its carbohydrate as its diet counts it (`CountedCarbs`): what `targetMacros` holds against its band. */
+  countedCarbs: CountedCarbs,
   /** Fibre, sugars, salt and saturated fat of the same. */
   dayLabel: LabelTotals,
   /** The limits of the profile the day crosses; none for a skipped day. */
@@ -1254,6 +1257,8 @@ export const MealPlan = z.object({
     .nullable(),
   /** Averages of the plan's meals over the days that are not skipped, without the diary's entries, and the optimiser's reuse score (0-1). */
   averageDailyNutrition: Nutrition,
+  /** The same day's carbohydrate as the plan's diet counts it (`CountedCarbs`), held against `targetMacros`. */
+  averageCountedCarbs: CountedCarbs,
   /**
    * What a day of the plan holds on average of fibre, sugars, salt and saturated fat, over the days its macronutrients
    * are averaged over: at least so much where a day gives no figure, null where none is known.
@@ -1324,7 +1329,12 @@ export const PlanOverview = z.object({
   /** Kilocalories a day, on average over the days that are not skipped: what the plan holds and what it aims at. */
   energy: z.object({ planned: z.number().min(0), target: z.number().min(0) }),
   /** Grams a day, on the same average. */
-  macros: z.object({ planned: Macros, target: TargetMacros }),
+  macros: z.object({
+    planned: Macros,
+    target: TargetMacros,
+    /** The carbohydrate of `planned` as the plan's diet counts it (`CountedCarbs`). */
+    countedCarbs: CountedCarbs,
+  }),
   /** Of the meals of the days that have come, today included, how many are marked as eaten. */
   eaten: Share,
   /** Of the meals that have a recipe, how many fit the diet of the plan. */
@@ -1409,6 +1419,7 @@ export type PlanCalendar = z.infer<typeof PlanCalendar>;
 export const MealPlanSummary = MealPlan.omit({
   averageOff: true,
   averageDailyLabel: true,
+  averageCountedCarbs: true,
   days: true,
   weeks: true,
   targetMoved: true,
@@ -1526,6 +1537,10 @@ export const MealSwapPreview = z.object({
   /** What the day holds now and what it would hold, before its other meals are balanced around the new one. */
   dayBefore: Nutrition,
   dayAfter: Nutrition,
+  /** The carbohydrate of the two as the plan's diet counts it (`CountedCarbs`): null on a diet that counts all of it. */
+  dayCountedCarbs: z
+    .object({ before: z.number().int().min(0), after: z.number().int().min(0) })
+    .nullable(),
   /** What the day aims at. */
   calorieTarget: z.number(),
   targetMacros: TargetMacros,
@@ -1644,6 +1659,8 @@ export const DayVariation = z.object({
   /** The meals of the day in the order they are eaten, those that stay among them. */
   meals: z.array(DayVariationMeal),
   dayNutrition: Nutrition,
+  /** Its carbohydrate as the day's diet counts it (`CountedCarbs`). */
+  countedCarbs: CountedCarbs,
   /** What the menu of the whole plan would come to in packs with the day filled this way. */
   packs: PackTally,
   /** A model's sentence on this way: what speaks for it and what against. Null when no model was asked, or it said none. */
@@ -1675,7 +1692,10 @@ export const DayVariations = z.object({
   /**
    * Up to three ways that differ from the day as it is and from each other:
    * in the order a model gave them where one was asked and answered, in the
-   * engine's otherwise. None where the catalogue leaves no other way.
+   * engine's otherwise. On keto and low-carb they are, of every way the engine
+   * found, the three nearest the day's band of carbohydrate less its fibre
+   * (`targetMacros`), and the engine's order puts the nearest first. None
+   * where the catalogue leaves no other way.
    */
   variations: z.array(DayVariation).max(3),
   /** Who put them in order, or why the engine's order stands. Null when no model was asked. */

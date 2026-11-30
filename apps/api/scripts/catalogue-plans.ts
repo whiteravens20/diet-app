@@ -43,6 +43,7 @@ export function plannable(catalogue: Catalogue): {
       proteinPerServing: recipe.nutrition.protein,
       fatPerServing: recipe.nutrition.fat,
       carbsPerServing: recipe.nutrition.carbs,
+      fiberPerServing: recipe.labelPerServing.fiber?.grams ?? 0,
       ingredientIds: recipe.lines.map((line) => line.slug),
       amounts: amountsPerServing(
         requirementsPerServing({ servings: recipe.seed.servings, ingredients: lines }),

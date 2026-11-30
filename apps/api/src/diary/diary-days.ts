@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { Prisma } from '@prisma/client';
+import { Prisma, type DiaryEntryKind } from '@prisma/client';
 import type { LabelTotals } from '@diet-app/shared';
 import { fromStoredLabel, roundLabel, sumLabels } from '../engine/label-totals.js';
 import { isoDate } from '../meal-plans/plan-days.js';
@@ -24,6 +24,11 @@ export interface DiaryOnDay {
   entries: number;
   nutrition: Amounts;
   label: LabelTotals;
+  /**
+   * The fibre a diet whose carbohydrate is a ceiling takes off it (`countedMacros`): that of the recipes and the
+   * catalogue's foods. A product counts the carbohydrate of its label as it stands, and a meal of one's own its own.
+   */
+  fiber: number;
   otherPlans: EatenMeal[];
 }
 
@@ -72,6 +77,7 @@ export async function diaryDays(
 /** An entry of the diary as `readDiary` reads it: its day, its figures and its label. */
 interface EntryRow {
   date: string;
+  kind: DiaryEntryKind;
   calories: number;
   protein: number;
   fat: number;
@@ -108,7 +114,7 @@ async function readDiary(
     SELECT
       COALESCE((
         SELECT json_agg(json_build_object(
-          'date', e."date", 'calories', e."calories", 'protein', e."protein", 'fat', e."fat",
+          'date', e."date", 'kind', e."kind", 'calories', e."calories", 'protein', e."protein", 'fat', e."fat",
           'carbs', e."carbs", 'fiber', e."fiber", 'sugars', e."sugars", 'salt', e."salt",
           'saturatedFat', e."saturatedFat", 'labelAtLeast', e."labelAtLeast"))
         FROM "DiaryEntry" e
@@ -124,6 +130,20 @@ async function readDiary(
   return row ?? { entries: [], eaten: false };
 }
 
+/**
+ * The fibre of an entry a diet whose carbohydrate is a ceiling takes off it (`countedMacros`): that of a recipe or a
+ * food of the catalogue; none of a product, which counts the carbohydrate of its label as it stands, nor of a meal of
+ * one's own.
+ */
+export function entryFiber(entry: { kind: DiaryEntryKind; fiber: number | null }): number {
+  return entry.kind === 'recipe' || entry.kind === 'ingredient' ? (entry.fiber ?? 0) : 0;
+}
+
+/** The same of a meal eaten from a plan: a recipe's, its topping's included; none of a meal of one's own. */
+export function eatenFiber(meal: Pick<EatenMeal, 'own' | 'label'>): number {
+  return meal.own === null ? (meal.label.fiber?.grams ?? 0) : 0;
+}
+
 /** What the entries and the meals eaten elsewhere come to on each day that holds any of them. */
 function besidePlan(
   written: readonly EntryRow[],
@@ -131,13 +151,20 @@ function besidePlan(
 ): Map<string, DiaryOnDay> {
   const days = new Map<
     string,
-    { entries: number; nutrition: Amounts; labels: LabelTotals[]; otherPlans: EatenMeal[] }
+    {
+      entries: number;
+      nutrition: Amounts;
+      labels: LabelTotals[];
+      fiber: number;
+      otherPlans: EatenMeal[];
+    }
   >();
   const dayOf = (date: string) => {
     const day = days.get(date) ?? {
       entries: 0,
       nutrition: { calories: 0, protein: 0, fat: 0, carbs: 0 },
       labels: [],
+      fiber: 0,
       otherPlans: [],
     };
     days.set(date, day);
@@ -151,6 +178,7 @@ function besidePlan(
     day.nutrition.fat += entry.fat;
     day.nutrition.carbs += entry.carbs;
     day.labels.push(fromStoredLabel(entry));
+    day.fiber += entryFiber(entry);
   }
   // The entries are summed before they are rounded, as a day of the diary sums them; a meal is whole figures already.
   const rounded = new Map(
@@ -160,6 +188,7 @@ function besidePlan(
     const day = dayOf(meal.date);
     day.otherPlans.push(meal);
     day.labels.push(meal.label);
+    day.fiber += eatenFiber(meal);
   }
   return new Map(
     [...days].map(([date, day]) => {
@@ -177,6 +206,7 @@ function besidePlan(
             carbs: sum('carbs'),
           },
           label: roundLabel(sumLabels(day.labels)),
+          fiber: day.fiber,
           otherPlans: day.otherPlans,
         },
       ];

@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Complexity } from '@diet-app/shared';
 import { describe, expect, it } from 'vitest';
+import { carbFloor, macroSplitOf } from '../../engine/nutrition.js';
+import { KETO_BELOW_CARB_ENERGY, LOW_CARB_BELOW_CARB_ENERGY } from '../../engine/recipe-facts.js';
 import { buildRecipeGeneratorPrompt, type CatalogueRow } from './recipe-generator.prompt.js';
 import { validateRecipeBatch } from './recipe-generator.validate.js';
 
@@ -155,14 +157,29 @@ describe('a prompt for a diet', () => {
     );
   });
 
-  it('says of keto and low-carb that their carbohydrate is a ceiling, as the planner has it', () => {
+  it('says of keto and low-carb that their carbohydrate less its fibre is a ceiling, as the planner has it', () => {
+    const percent = (share: number) => Math.round(share * 100);
+    const keto = macroSplitOf('keto');
+    const lowCarb = macroSplitOf('low_carb');
     expect(asked(['keto'])).toContain(
-      'A day on the keto diet takes at most 5 % of its energy from carbohydrate and about 25 % from protein, fat carrying the rest; anywhere in that range is as good as its top. Write dishes that keep their own carbohydrate at or under 5 %',
+      `A day on the keto diet takes at most ${percent(keto.carbs)} % of its energy from carbohydrate less its fibre and about ${percent(keto.protein)} % from protein, fat carrying the rest; anywhere in that range is as good as its top. Write dishes that keep their own carbohydrate less fibre at or under ${percent(keto.carbs)} %`,
     );
     expect(asked(['low_carb'])).toContain(
-      'A day on the low_carb diet takes 10 to 20 % of its energy from carbohydrate and about 30 % from protein, fat carrying the rest',
+      `A day on the low_carb diet takes ${percent(carbFloor('low_carb')!)} to ${percent(lowCarb.carbs)} % of its energy from carbohydrate less its fibre and about ${percent(lowCarb.protein)} % from protein, fat carrying the rest`,
     );
     expect(asked(['low_carb'])).not.toContain('aims at about');
+  });
+
+  it("states the rule a recipe of keto and low-carb is judged by from the engine's own limits, and the fibre it is counted with", () => {
+    const percent = (share: number) => Math.round(share * 100);
+    expect(asked(['keto'])).toContain(
+      `For low_carb under ${percent(LOW_CARB_BELOW_CARB_ENERGY)} % of the recipe's calories may come from carbohydrate less its fibre (C/100 less Fib/100, all of C where Fib/100 is -), for keto under ${percent(KETO_BELOW_CARB_ENERGY)} %`,
+    );
+    expect(
+      asked(['keto'])
+        .split('\n')
+        .find((line) => line.startsWith('slug\t')),
+    ).toContain('C/100\tFib/100');
   });
 
   it('says nothing of a split when no diet is asked for, or the one a profile sets for itself', () => {

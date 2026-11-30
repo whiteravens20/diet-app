@@ -196,6 +196,12 @@ export const PublicConfig = z.object({
      * carbohydrate of keto and low-carb a ceiling. A profile's protein may be held for its body away from it.
      */
     splits: z.record(NamedDiet, z.object({ protein: Share, fat: Share, carbs: Share })),
+    /**
+     * The named diets whose carbohydrate this instance counts less the known fibre of its foods (keto and low-carb):
+     * their aims and bands are of it, and so are the figures held against them. A client names a target of them so,
+     * which has no figure of its own to tell it.
+     */
+    carbsLessFibre: z.array(NamedDiet),
   }),
 });
 export type PublicConfig = z.infer<typeof PublicConfig>;

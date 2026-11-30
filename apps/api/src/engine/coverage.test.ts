@@ -110,6 +110,7 @@ describe('what the plans of a diet reach of its split, with the recipes there ar
     proteinPerServing: (kcal * protein) / 4,
     fatPerServing: (kcal * fat) / 9,
     carbsPerServing: (kcal * carbs) / 4,
+    fiberPerServing: 0,
   });
   /** Five dishes for each of the three meals, all of one kind. */
   const allOf = (kind: string, shares: [number, number, number], dietTags: string[] = []) =>

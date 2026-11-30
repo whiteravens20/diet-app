@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module.js';
 import { PersonalRecipesModule } from './personal-recipes.module.js';
 import { AiRecipeDraftService } from './ai-recipe-draft.service.js';
+import { CarbTagsFollow } from './carb-tags-follow.js';
 import { OwnRecipesService } from './own-recipes.service.js';
 import { RecipesController } from './recipes.controller.js';
 import { RecipesService } from './recipes.service.js';
@@ -11,7 +12,7 @@ import { RecipesService } from './recipes.service.js';
 @Module({
   imports: [AiModule, PersonalRecipesModule],
   controllers: [RecipesController],
-  providers: [RecipesService, AiRecipeDraftService, OwnRecipesService],
+  providers: [RecipesService, AiRecipeDraftService, OwnRecipesService, CarbTagsFollow],
   exports: [RecipesService],
 })
 export class RecipesModule {}

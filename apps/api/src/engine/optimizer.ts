@@ -41,7 +41,7 @@ import {
   type ProteinKind,
   type Unit,
 } from '@diet-app/shared';
-import { distanceOnDiet, energyShares } from './nutrition.js';
+import { countedMacros, countedShares, distanceOnDiet, energyShares } from './nutrition.js';
 import { packPull, packStep, type Opened, type Pack } from './packs.js';
 import { toCanonical, UnitConversionError, type ConvertibleIngredient } from './units.js';
 
@@ -56,6 +56,8 @@ export interface OptimizerRecipe {
   proteinPerServing: number;
   fatPerServing: number;
   carbsPerServing: number;
+  /** The known fibre of the catalogue's foods in a serving, which a diet whose carbohydrate is a ceiling takes off (`countedMacros`). */
+  fiberPerServing: number;
   ingredientIds: string[];
   /**
    * What one serving takes of each ingredient, in the ingredient's own unit
@@ -121,6 +123,8 @@ export interface KeptMeal {
   servings?: number;
   /** The protein, fat and carbohydrate the meal holds, in grams; left out when that is not known. */
   macros?: Macros;
+  /** The known fibre of the catalogue's foods in the meal, in grams: none for a meal of the user's own. */
+  fiber: number;
 }
 
 export interface OptimizerInput {
@@ -669,14 +673,16 @@ function fill(
 
     let left =
       spec.dailyCalorieTarget - (spec.kept ?? []).reduce((sum, meal) => sum + meal.calories, 0);
-    // What the day holds so far of protein, fat and carbohydrate, in grams.
+    // What the day holds so far of protein, fat and carbohydrate, and of the fibre its diet may take off, in grams.
     const dayMacros: Macros = { protein: 0, fat: 0, carbs: 0 };
-    const hold = (macros: Macros, servings: number): void => {
+    const dayFiber = { grams: 0 };
+    const hold = (macros: Macros, fiber: number, servings: number): void => {
       dayMacros.protein += macros.protein * servings;
       dayMacros.fat += macros.fat * servings;
       dayMacros.carbs += macros.carbs * servings;
+      dayFiber.grams += fiber * servings;
     };
-    for (const meal of spec.kept ?? []) if (meal.macros) hold(meal.macros, 1);
+    for (const meal of spec.kept ?? []) if (meal.macros) hold(meal.macros, meal.fiber, 1);
     for (const [index, slot] of order.entries()) {
       // What is left of the day, shared among the meals still to come by their weights.
       const toCome = order.slice(index);
@@ -760,6 +766,7 @@ function fill(
             daysToCome,
             opened: openedOn(day),
             dayMacros,
+            dayFiber: dayFiber.grams,
             macroSplit: (spec.macroAim && energyShares(spec.macroAim)) ?? input.macroSplit,
             dietType: input.dietType,
             weights,
@@ -784,6 +791,7 @@ function fill(
           fat: recipe.fatPerServing,
           carbs: recipe.carbsPerServing,
         },
+        recipe.fiberPerServing,
         servings,
       );
       place(day, recipe.id, servings, cookedOn);
@@ -942,6 +950,8 @@ interface PickContext {
   daysToCome?: number;
   /** What the meals of the day hold so far, in grams. */
   dayMacros: Macros;
+  /** The fibre of the day so far that its diet may take off its carbohydrate (`countedMacros`), in grams. */
+  dayFiber: number;
   macroSplit?: Macros;
   /** The plan's diet, by which a day is near its split or not (`distanceOnDiet`). */
   dietType: DietType;
@@ -1095,14 +1105,20 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
 function macroFit(
   recipe: OptimizerRecipe,
   servings: number,
-  ctx: Pick<PickContext, 'dayMacros' | 'macroSplit' | 'dietType'>,
+  ctx: Pick<PickContext, 'dayMacros' | 'dayFiber' | 'macroSplit' | 'dietType'>,
 ): number {
   if (!ctx.macroSplit) return 0;
-  const shares = energyShares({
-    protein: ctx.dayMacros.protein + recipe.proteinPerServing * servings,
-    fat: ctx.dayMacros.fat + recipe.fatPerServing * servings,
-    carbs: ctx.dayMacros.carbs + recipe.carbsPerServing * servings,
-  });
+  const shares = countedShares(
+    countedMacros(
+      ctx.dietType,
+      {
+        protein: ctx.dayMacros.protein + recipe.proteinPerServing * servings,
+        fat: ctx.dayMacros.fat + recipe.fatPerServing * servings,
+        carbs: ctx.dayMacros.carbs + recipe.carbsPerServing * servings,
+      },
+      ctx.dayFiber + recipe.fiberPerServing * servings,
+    ),
+  );
   return shares
     ? 1 - Math.min(1, distanceOnDiet(shares, ctx.macroSplit, ctx.dietType) / MACRO_REACH)
     : 0;

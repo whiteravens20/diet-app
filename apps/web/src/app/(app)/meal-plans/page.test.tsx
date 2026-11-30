@@ -149,6 +149,7 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
         },
       ],
       dayNutrition: { calories: 230, protein: 8, fat: 4, carbs: 40 },
+      countedCarbs: null,
       dayLabel: { fiber: null, sugars: null, salt: null, saturatedFat: null },
       labelNotes: [],
       diary: null,
@@ -182,6 +183,7 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
     },
   ],
   averageDailyNutrition: { calories: 230, protein: 8, fat: 4, carbs: 40 },
+  averageCountedCarbs: null,
   averageDailyLabel: {
     fiber: { grams: 6.5, atLeast: false },
     sugars: { grams: 9, atLeast: false },
@@ -1463,6 +1465,7 @@ describe('the plan page, when another recipe is asked for in the place of a meal
     after: { calories: 240, protein: 14, fat: 9, carbs: 26 },
     dayBefore: plan.days[0]!.dayNutrition,
     dayAfter: { calories: 240, protein: 14, fat: 9, carbs: 26 },
+    dayCountedCarbs: null,
     calorieTarget: 2000,
     targetMacros: plan.days[0]!.targetMacros,
     cooking: null,
@@ -1788,6 +1791,7 @@ describe('the plan page, on what a model had to do with a plan', () => {
       after: { calories: 240, protein: 14, fat: 9, carbs: 26 },
       dayBefore: plan.days[0]!.dayNutrition,
       dayAfter: { calories: 240, protein: 14, fat: 9, carbs: 26 },
+      dayCountedCarbs: null,
       calorieTarget: 2000,
       targetMacros: { protein: 100, fat: 60, carbs: 250 },
       cooking: null,
@@ -2346,6 +2350,37 @@ describe('the plan page, on how a day stands against its target', () => {
     const unknown = screen.getByText(plain('On average fibre —, saturated fat 18 g.'));
     expect(unknown.nextElementSibling).toHaveTextContent(messages.labelFigures.legendUnknown);
     expect(unknown.nextElementSibling).not.toHaveTextContent(messages.labelFigures.legendAtLeast);
+  });
+
+  it('says on keto the carbohydrate it counts, less its fibre, against the ceiling, day by day and on average', async () => {
+    const plan = aPlan();
+    const [day] = plan.days;
+    // 40 g of carbohydrate, of which keto counts 22 g: under its ceiling of 25 g, where all of it would be over.
+    const keto: MealPlan = {
+      ...plan,
+      dietType: 'keto',
+      targetMacros: { protein: 125, fat: 156, carbs: 25, carbsFloor: 0 },
+      averageCountedCarbs: 22,
+      days: [
+        {
+          ...day!,
+          countedCarbs: 22,
+          targetMacros: { protein: 125, fat: 156, carbs: 25, carbsFloor: 0 },
+        },
+      ],
+    };
+    await renderPage(aSupply(), [keto]);
+    await userEvent.click(await screen.findByText('1-day plan · Keto'));
+    await screen.findByRole('button', { name: 'Oat porridge' });
+
+    expect(
+      screen.getByText('Protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'A day of this plan holds on average: protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says what the day holds of protein, fat and carbohydrate against what it aims at', async () => {
@@ -3555,6 +3590,7 @@ describe('the plan page, on what the planner proposes for a plan', () => {
       cooking: null,
       current: {
         dayNutrition: plan.days[0]!.dayNutrition,
+        countedCarbs: null,
         packs: { bought: 0, used: 0, wasted: 0 },
       },
       variations: [],
@@ -3811,6 +3847,7 @@ describe('the plan page, on how a plan reads', () => {
     before: { calories: 230, protein: 8, fat: 4, carbs: 40 },
     after: { calories: 240, protein: 18, fat: 12, carbs: 16 },
     dayAfter: { calories: 240, protein: 18, fat: 12, carbs: 16 },
+    dayCountedCarbs: null,
     targetMacros: { protein: 100, fat: 60, carbs: 250 },
     cooking: null,
     outsideLimits: [],
@@ -4241,6 +4278,7 @@ describe('the plan page, on a dish cooked for two days and on what a change come
     after: { calories: 240, protein: 14, fat: 9, carbs: 26 },
     dayBefore: aPlan().days[0]!.dayNutrition,
     dayAfter: { calories: 1990, protein: 94, fat: 60, carbs: 250 },
+    dayCountedCarbs: null,
     calorieTarget: 2000,
     targetMacros: { protein: 130, fat: 62, carbs: 260, carbsFloor: null },
     cooking: { changes: [{ date: TUESDAY, mealType: 'breakfast' }], stays: [] },
@@ -4875,6 +4913,7 @@ describe('the plan page, on a plan made together with another profile', () => {
       before: plan.days[0]!.meals[0]!.nutrition,
       after: plan.days[0]!.meals[0]!.nutrition,
       dayAfter: plan.days[0]!.dayNutrition,
+      dayCountedCarbs: null,
       calorieTarget: 2000,
       targetMacros: plan.days[0]!.targetMacros,
       cooking: null,
@@ -5656,6 +5695,7 @@ describe('the plan page, on how a day is changed', () => {
             cooking: null,
             current: {
               dayNutrition: plan.days[0]!.dayNutrition,
+              countedCarbs: null,
               packs: { bought: 0, used: 0, wasted: 0 },
             },
             variations: [],
@@ -5723,6 +5763,7 @@ describe('the plan page, on how a day is changed', () => {
           ...day,
           proteinShort: true,
           dayNutrition: { ...day.dayNutrition, protein: 134 },
+          countedCarbs: null,
           targetMacros: { ...day.targetMacros, protein: 178 },
         },
       ],
@@ -5881,6 +5922,7 @@ describe('the plan page, after a change that answers with the plan', () => {
                     nutrition: meal.nutrition,
                   })),
                   dayNutrition: day.dayNutrition,
+                  countedCarbs: null,
                   packs: { bought: 0, used: 0, wasted: 0 },
                 },
               ],
