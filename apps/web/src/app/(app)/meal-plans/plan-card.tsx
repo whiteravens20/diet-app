@@ -842,10 +842,14 @@ export function PlanCard({
                   proteinTarget: day.targetMacros.protein,
                   fat: day.dayNutrition.fat,
                   fatTarget: day.targetMacros.fat,
-                  carbs: day.dayNutrition.carbs,
+                  // Against a diet's band, the carbohydrate it counts: less its fibre on keto and low-carb.
+                  carbs: day.countedCarbs ?? day.dayNutrition.carbs,
                   carbsTarget: day.targetMacros.carbs,
                   ...bandValues(day.targetMacros),
-                  standing: carbsStandingOf(day.dayNutrition.carbs, day.targetMacros),
+                  standing: carbsStandingOf(
+                    day.countedCarbs ?? day.dayNutrition.carbs,
+                    day.targetMacros,
+                  ),
                 })}
               </p>
             )}
@@ -1433,11 +1437,14 @@ export function PlanCard({
                               proteinTarget: offer.preview.targetMacros.protein,
                               fat: offer.preview.dayAfter.fat,
                               fatTarget: offer.preview.targetMacros.fat,
-                              carbs: offer.preview.dayAfter.carbs,
+                              carbs:
+                                offer.preview.dayCountedCarbs?.after ??
+                                offer.preview.dayAfter.carbs,
                               carbsTarget: offer.preview.targetMacros.carbs,
                               ...bandValues(offer.preview.targetMacros),
                               standing: carbsStandingOf(
-                                offer.preview.dayAfter.carbs,
+                                offer.preview.dayCountedCarbs?.after ??
+                                  offer.preview.dayAfter.carbs,
                                 offer.preview.targetMacros,
                               ),
                             })}
@@ -1871,10 +1878,13 @@ export function PlanCard({
                 proteinTarget: plan.targetMacros.protein,
                 fat: plan.averageDailyNutrition.fat,
                 fatTarget: plan.targetMacros.fat,
-                carbs: plan.averageDailyNutrition.carbs,
+                carbs: plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
                 carbsTarget: plan.targetMacros.carbs,
                 ...bandValues(plan.targetMacros),
-                standing: carbsStandingOf(plan.averageDailyNutrition.carbs, plan.targetMacros),
+                standing: carbsStandingOf(
+                  plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
+                  plan.targetMacros,
+                ),
               })}
             </p>
             <LabelAverage totals={plan.averageDailyLabel} />

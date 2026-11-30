@@ -623,9 +623,11 @@ function DaySummary({
   const fmt = useFormat();
   const id = useId();
   const band = carbsBandOf(day.target);
+  // Against a diet's band, the carbohydrate it counts: less its fibre on keto and low-carb.
+  const carbs = day.eatenCountedCarbs ?? day.eaten.carbs;
   // Over its band the day stays over: said in the colour of a warning, as its kcal over the target are. Under it, the day
   // goes on.
-  const standing = carbsStandingOf(day.eaten.carbs, day.target);
+  const standing = carbsStandingOf(carbs, day.target);
   const share = day.target.calories > 0 ? Math.min(1, day.eaten.calories / day.target.calories) : 0;
   const plan = day.plan;
   // Where nothing is written, the plan's day stands as its own meals put it.
@@ -651,9 +653,15 @@ function DaySummary({
         <dl className="grid grid-cols-3 gap-2 text-center">
           {MACROS.map((macro) => (
             <div key={macro} className="flex flex-col">
-              <dt className="order-2 text-xs text-muted-foreground">{tMacro(macro)}</dt>
+              <dt className="order-2 text-xs text-muted-foreground">
+                {tMacro(macro === 'carbs' && band !== 'none' ? 'carbsLessFibre' : macro)}
+              </dt>
               <dd className="order-1 text-lg font-semibold tabular-nums">
-                {fmt.unit(day.eaten[macro], 'gram', 0)}
+                {fmt.unit(
+                  macro === 'carbs' && band !== 'none' ? carbs : day.eaten[macro],
+                  'gram',
+                  0,
+                )}
               </dd>
               <dd
                 className={`order-3 text-xs ${

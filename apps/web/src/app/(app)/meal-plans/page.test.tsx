@@ -2352,6 +2352,37 @@ describe('the plan page, on how a day stands against its target', () => {
     expect(unknown.nextElementSibling).not.toHaveTextContent(messages.labelFigures.legendAtLeast);
   });
 
+  it('says on keto the carbohydrate it counts, less its fibre, against the ceiling, day by day and on average', async () => {
+    const plan = aPlan();
+    const [day] = plan.days;
+    // 40 g of carbohydrate, of which keto counts 22 g: under its ceiling of 25 g, where all of it would be over.
+    const keto: MealPlan = {
+      ...plan,
+      dietType: 'keto',
+      targetMacros: { protein: 125, fat: 156, carbs: 25, carbsFloor: 0 },
+      averageCountedCarbs: 22,
+      days: [
+        {
+          ...day!,
+          countedCarbs: 22,
+          targetMacros: { protein: 125, fat: 156, carbs: 25, carbsFloor: 0 },
+        },
+      ],
+    };
+    await renderPage(aSupply(), [keto]);
+    await userEvent.click(await screen.findByText('1-day plan · Keto'));
+    await screen.findByRole('button', { name: 'Oat porridge' });
+
+    expect(
+      screen.getByText('Protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'A day of this plan holds on average: protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('says what the day holds of protein, fat and carbohydrate against what it aims at', async () => {
     await opened(aPlan());
 

@@ -152,12 +152,13 @@ describe('what the plan of the moment comes to, on the dashboard', () => {
     expect(document.querySelectorAll('[data-band]')).toHaveLength(1);
   });
 
-  it('on keto says carbohydrate as a ceiling alone, its band the whole bar', async () => {
+  it('on keto says carbohydrate less its fibre as a ceiling alone, its band the whole bar', async () => {
+    // 34 g planned, 14 g of them fibre: what keto counts is 20 g, under its ceiling.
     shown(
       anOverview({
         plan: { ...anOverview().plan, dietType: 'keto' },
         macros: {
-          planned: { protein: 140, fat: 160, carbs: 20 },
+          planned: { protein: 140, fat: 160, carbs: 34 },
           target: { protein: 140, fat: 164, carbs: 27, carbsFloor: 0 },
           countedCarbs: 20,
         },
@@ -166,6 +167,7 @@ describe('what the plan of the moment comes to, on the dashboard', () => {
     await screen.findByRole('heading', { name: texts.title.active });
 
     const carbs = screen.getByText('20 g, at most 27 g');
+    expect(within(carbs.closest('li')!).getByText('Carbs less fibre')).toBeInTheDocument();
     expect(carbs.closest('li')!.querySelector<HTMLElement>('[data-band]')?.style.left).toBe('0%');
   });
 

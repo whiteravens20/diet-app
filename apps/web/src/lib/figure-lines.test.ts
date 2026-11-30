@@ -200,7 +200,7 @@ describe('a line of figures joined by dots', () => {
     ).toEqual([
       'Białko 156 z 163 g ·',
       'tłuszcz 152 z 142 g ·',
-      'węglowodany 59 g, w normie 54–108 g',
+      'węglowodany bez błonnika 59 g, w normie 54–108 g',
     ]);
     expect(
       pieces(
@@ -211,7 +211,11 @@ describe('a line of figures joined by dots', () => {
           standing: 'in',
         }),
       ),
-    ).toEqual(['Protein 156 of 163 g ·', 'fat 152 of 142 g ·', 'carbs 59 g, at most 108 g']);
+    ).toEqual([
+      'Protein 156 of 163 g ·',
+      'fat 152 of 142 g ·',
+      'carbs less fibre 59 g, at most 108 g',
+    ]);
     // Over or under the band, it says so, and breaks nowhere inside that either.
     expect(
       pieces(
@@ -223,7 +227,7 @@ describe('a line of figures joined by dots', () => {
           standing: 'over',
         }),
       ).at(-1),
-    ).toBe('węglowodany 140 g, ponad normę 54–108 g');
+    ).toBe('węglowodany bez błonnika 140 g, ponad normę 54–108 g');
     expect(
       pieces(
         say('pl')('mealPlans.dayMacros', {
@@ -234,7 +238,7 @@ describe('a line of figures joined by dots', () => {
           standing: 'under',
         }),
       ).at(-1),
-    ).toBe('węglowodany 40 g, poniżej normy 54–108 g');
+    ).toBe('węglowodany bez błonnika 40 g, poniżej normy 54–108 g');
     expect(
       pieces(
         say('en')('mealPlans.dayMacros', {
@@ -245,7 +249,7 @@ describe('a line of figures joined by dots', () => {
           standing: 'over',
         }),
       ).at(-1),
-    ).toBe('carbs 120 g, above the limit of 108 g');
+    ).toBe('carbs less fibre 120 g, above the limit of 108 g');
   });
 
   it('keeps the letters of a diary entry with their grams', () => {

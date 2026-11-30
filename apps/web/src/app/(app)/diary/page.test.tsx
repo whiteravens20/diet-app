@@ -226,9 +226,11 @@ describe('the diary', () => {
   });
 
   /** A day of low-carb whose band reaches from 54 g to `carbs`, the day's figures as `aDay` has them: 109 g of carbohydrate. */
+  // 109 g of carbohydrate eaten, of which the diet counts 99 g: the rest is fibre.
   const lowCarb = (carbs: number, floor = 54) =>
     aDay({
       target: { calories: 2000, protein: 163, fat: 142, carbs, carbsFloor: floor, from: 'plan' },
+      eatenCountedCarbs: 99,
     });
   /** What the grid says of a macronutrient: its figure, then what it is held against. */
   const lines = (name: string) => [
@@ -237,40 +239,40 @@ describe('the diary', () => {
   const figure = (name: string) => lines(name).map((dd) => plain(dd.textContent));
 
   it("says carbohydrate over the diet's band so, in the colour of a warning, and fat against what is left", async () => {
-    await renderPage(lowCarb(108));
-
-    // 109 g eaten of a band up to 108 g: the day can no longer come back into it.
-    expect(figure('Carbs')).toEqual(['109 g', 'above the range 54–108 g']);
-    expect(lines('Carbs')[1]).toHaveClass('text-warning');
+    // 99 g counted of a band up to 98 g: the day can no longer come back into it.
+    await renderPage(lowCarb(98));
+    expect(figure('Carbs less fibre')).toEqual(['99 g', 'above the range 54–98 g']);
+    expect(lines('Carbs less fibre')[1]).toHaveClass('text-warning');
     expect(figure('Fat')).toEqual(['19 g', 'of 142 g']);
   });
 
   it("says carbohydrate in the diet's band so, as a note", async () => {
-    await renderPage(lowCarb(120));
+    await renderPage(lowCarb(105));
 
-    expect(figure('Carbs')).toEqual(['109 g', 'in range 54–120 g']);
-    expect(lines('Carbs')[1]).not.toHaveClass('text-warning');
+    // 109 g eaten would be over a band up to 105 g; the 99 g it counts are in it.
+    expect(figure('Carbs less fibre')).toEqual(['99 g', 'in range 54–105 g']);
+    expect(lines('Carbs less fibre')[1]).not.toHaveClass('text-warning');
   });
 
   it("says carbohydrate on keto against the diet's ceiling alone: over it in the colour of a warning, under it as a note", async () => {
     await renderPage(lowCarb(30, 0));
 
-    expect(figure('Carbs')).toEqual(['109 g', 'above the limit of 30 g']);
-    expect(lines('Carbs')[1]).toHaveClass('text-warning');
+    expect(figure('Carbs less fibre')).toEqual(['99 g', 'above the limit of 30 g']);
+    expect(lines('Carbs less fibre')[1]).toHaveClass('text-warning');
   });
 
   it('says carbohydrate on keto under its ceiling as the ceiling it keeps to', async () => {
     await renderPage(lowCarb(120, 0));
 
-    expect(figure('Carbs')).toEqual(['109 g', 'at most 120 g']);
-    expect(lines('Carbs')[1]).not.toHaveClass('text-warning');
+    expect(figure('Carbs less fibre')).toEqual(['99 g', 'at most 120 g']);
+    expect(lines('Carbs less fibre')[1]).not.toHaveClass('text-warning');
   });
 
   it('says carbohydrate under the floor of its band so, as a note, the day going on', async () => {
     await renderPage(lowCarb(250, 130));
 
-    expect(figure('Carbs')).toEqual(['109 g', 'below the range 130–250 g']);
-    expect(lines('Carbs')[1]).not.toHaveClass('text-warning');
+    expect(figure('Carbs less fibre')).toEqual(['99 g', 'below the range 130–250 g']);
+    expect(lines('Carbs less fibre')[1]).not.toHaveClass('text-warning');
   });
 
   it('says of a meal from a shared pot that its energy is a portion of a split, near the plan', async () => {
