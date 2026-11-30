@@ -1334,9 +1334,9 @@ describe('shopping lists and the pantry', () => {
 
   describe('meat or fish bought by weight', () => {
     const chicken = 'Chicken breast';
-    /** A week of the plan with the chicken lunch on the days given, and tofu on the others. */
+    /** The plan with the chicken lunch on the days given, and tofu on the others: no other meal holds chicken. */
     async function chickenOn(...days: number[]): Promise<void> {
-      for (let day = 0; day < 7; day += 1)
+      for (let day = 0; day < plan.days.length; day += 1)
         await menu(day, [EGGS_ON_TOAST, days.includes(day) ? CHICKEN_RICE : TOFU_BOWL, PORRIDGE]);
     }
     const frozenOfPlan = async () =>
