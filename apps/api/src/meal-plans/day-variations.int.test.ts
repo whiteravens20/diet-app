@@ -236,7 +236,8 @@ describe('other ways to fill a day of a plan', () => {
           .join(' ');
       // Each draw that comes to another way gives that way's dishes the fibre that puts it in the middle of the band,
       // and every other dish none. The draws read the dishes once, before the first of them, so the ways are the same;
-      // what each way is counted, after the last draw, is not: the last way found is the one inside the band.
+      // what each way is counted, after the last draw, is not: the last way found is inside the band, and a way that
+      // holds enough of its dishes may be as well.
       const seen = new Set([
         signature(day().meals.map((meal) => ({ slot: meal.mealType, recipeId: meal.recipe!.id }))),
       ]);
@@ -289,8 +290,10 @@ describe('other ways to fill a day of a plan', () => {
         signature(way.meals.map((meal) => ({ slot: meal.mealType, recipeId: meal.recipeId! }))),
       );
       for (const one of offeredWays) expect(found).toContain(one);
-      // The last way found, inside the band, comes first; the others by how far they are from it.
-      expect(offeredWays[0]).toBe(found.at(-1));
+      // The last way found, inside the band, is offered, though at least three were found before it. A way found
+      // before it that holds enough of its dishes to be inside the band as well may come first: ways as near keep the
+      // order of their draws.
+      expect(offeredWays).toContain(found.at(-1));
       expect(off(ways[0]!.countedCarbs!)).toBe(0);
       const offs = ways.map((way) => off(way.countedCarbs!));
       expect(offs).toEqual([...offs].sort((a, b) => a - b));
