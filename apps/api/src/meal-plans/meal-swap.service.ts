@@ -782,6 +782,19 @@ export class MealSwapService {
       fat: day.dayNutrition.fat - before.fat + after.fat,
       carbs: day.dayNutrition.carbs - before.carbs + after.carbs,
     };
+    // The day's carbohydrate as the plan's diet counts it, the meal's fibre taken out and the new dish's put in.
+    const countedBefore = day.countedCarbs;
+    const countedAfter =
+      countedBefore === null
+        ? null
+        : Math.max(
+            0,
+            Math.round(
+              countedBefore +
+                (after.carbs - before.carbs) -
+                (labelFiber(recipe.labelPerServing) * servings - labelFiber(planned.label)),
+            ),
+          );
     return {
       recipe,
       servings,
@@ -789,16 +802,14 @@ export class MealSwapService {
       after,
       dayBefore: day.dayNutrition,
       dayAfter,
+      dayCountedCarbs:
+        countedBefore === null ? null : { before: countedBefore, after: countedAfter! },
       calorieTarget: day.calorieTarget,
       targetMacros: shownTarget(
         slot.aim,
         day.calorieTarget,
         plan.dietType,
-        countedMacros(
-          plan.dietType,
-          dayAfter,
-          slot.rest.fiber + labelFiber(recipe.labelPerServing) * servings,
-        ),
+        countedMacros(plan.dietType, dayAfter, dayAfter.carbs - (countedAfter ?? dayAfter.carbs)),
       ),
       cooking: cookingChange(slot.cooking, slot.today, takers),
       outsideLimits: outsideLimitsOf(slot, replacement, takers),

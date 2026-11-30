@@ -435,6 +435,11 @@ export function countedMacros(dietType: string, grams: Macros, fibre: number): C
   return { protein: grams.protein, fat: grams.fat, carbs } as CountedMacros;
 }
 
+/** Counted grams' carbohydrate as `CountedCarbs` says it: whole grams on a diet whose carbohydrate is a ceiling, else null. */
+export function countedCarbsOf(dietType: string, grams: CountedMacros): number | null {
+  return carbFloor(dietType) === null ? null : Math.round(grams.carbs);
+}
+
 /** The shares of energy of counted grams, as `energyShares` has them: null where they hold no energy. */
 export function countedShares(grams: CountedMacros): CountedShares | null {
   return energyShares(grams) as CountedShares | null;

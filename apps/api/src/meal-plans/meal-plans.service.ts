@@ -125,7 +125,7 @@ import {
   roundLabel,
   sumLabels,
 } from '../engine/label-totals.js';
-import { countedMacros, energyShares } from '../engine/nutrition.js';
+import { countedCarbsOf, countedMacros, energyShares } from '../engine/nutrition.js';
 import { ingredientEaten, productEaten } from '../diary/chosen-food.js';
 import {
   averageDay,
@@ -3121,6 +3121,7 @@ export class MealPlansService {
         date: isoDate(day.date),
         meals,
         dayNutrition,
+        countedCarbs: countedCarbsOf(aimed.dietType, counted),
         dayLabel,
         labelNotes:
           !skipped && (meals.length > 0 || entered) ? labelNotes(dayLabel, labelLimits) : [],
@@ -3226,6 +3227,7 @@ export class MealPlansService {
         today,
       ),
       averageDailyNutrition: average,
+      averageCountedCarbs: countedCarbsOf(plan.dietType, averageCounted),
       averageDailyLabel: averageLabel(
         days.map((day) => ({ skipped: day.skipped, label: day.dayLabel })),
       ),

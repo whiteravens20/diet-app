@@ -323,6 +323,8 @@ describe('the calorie target of a profile, and of the days of its plans', () => 
 
       const [day] = plan.days;
       expect(day!.dayNutrition.carbs).toBe(68);
+      expect(day!.countedCarbs).toBe(58);
+      expect(plan.averageCountedCarbs).toBe(58);
       // 58 g counted: fat takes what the protein and 58 g leave (on all of it, 68 g, it would take 4 g less).
       expect(day!.targetMacros.fat).toBe(
         Math.round((day!.calorieTarget - 4 * day!.targetMacros.protein - 4 * 58) / 9),

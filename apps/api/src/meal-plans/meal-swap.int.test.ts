@@ -92,6 +92,30 @@ describe('putting another recipe in the place of a planned meal', () => {
       expect(preview).toMatchObject({ calorieTarget: day.calorieTarget, revision: plan.revision });
     });
 
+    it('says the carbohydrate a diet whose carbohydrate is a ceiling counts, before and after, and none on any other', async () => {
+      const balanced: MealSwapPreview = (await offer().expect(201)).body;
+      expect(balanced.dayCountedCarbs).toBeNull();
+
+      await t.prisma.mealPlan.update({ where: { id: plan.id }, data: { dietType: 'low_carb' } });
+      const day = (await now()).days[0]!;
+      const meal = day.meals.find((one) => one.id === lunch.id)!;
+      const preview: MealSwapPreview = (await offer({ allowOffDiet: true }).expect(201)).body;
+
+      // Before is the day's own; after, the meal's carbohydrate and fibre taken out and the new dish's put in.
+      const fibre = (label: { fiber: { grams: number } | null }) => label.fiber?.grams ?? 0;
+      expect(preview.dayCountedCarbs!.before).toBe(day.countedCarbs);
+      expect(preview.dayCountedCarbs!.after).toBe(
+        Math.max(
+          0,
+          Math.round(
+            day.countedCarbs! +
+              (preview.after.carbs - preview.before.carbs) -
+              (fibre(preview.recipe.labelPerServing) * preview.servings - fibre(meal.label)),
+          ),
+        ),
+      );
+    });
+
     it('writes nothing', async () => {
       await offer().expect(201);
 

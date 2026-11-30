@@ -104,6 +104,8 @@ describe('the diary of a profile', () => {
         entries: [],
         otherPlans: [],
         eaten: { calories: 0, protein: 0, fat: 0, carbs: 0 },
+        // A diet that counts all of its carbohydrate says nothing of it besides.
+        eatenCountedCarbs: null,
         // Nothing eaten holds nothing of them, and that is known.
         eatenLabel: {
           fiber: { grams: 0, atLeast: false },
@@ -159,7 +161,8 @@ describe('the diary of a profile', () => {
         ingredientId: oats.id,
         amount: { quantity: 100, unit: 'g' },
       });
-      const afterOats = (await dayOf(day(0))).target.fat;
+      const withOats = await dayOf(day(0));
+      const afterOats = withOats.target.fat;
       // A product whose label gives 30 g of carbohydrate and 10 g of fibre: a European label's carbohydrate holds no
       // fibre, so all 30 g count, 88 g in all (taking its fibre off as well would make it 78 g and fat 121 g).
       const product = await t.prisma.product.create({
@@ -177,12 +180,16 @@ describe('the diary of a profile', () => {
         },
       });
       await written({ kind: 'product', productId: product.id, quantity: 100 });
-      const afterProduct = (await dayOf(day(0))).target.fat;
+      const withProduct = await dayOf(day(0));
+      const afterProduct = withProduct.target.fat;
 
       expect([afterOats, afterProduct]).toEqual([
         Math.round((2000 - 150 * 4 - 58 * 4) / 9),
         Math.round((2000 - 150 * 4 - 88 * 4) / 9),
       ]);
+      // What the day says it counts beside what it holds, for a client to hold against the band.
+      expect([withOats.eaten.carbs, withOats.eatenCountedCarbs]).toEqual([68, 58]);
+      expect([withProduct.eaten.carbs, withProduct.eatenCountedCarbs]).toEqual([98, 88]);
     });
   });
 

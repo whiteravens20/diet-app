@@ -27,6 +27,7 @@ const DAY: MealPlanDay = {
   date: '2026-01-06',
   meals: [],
   dayNutrition: { calories: 2000, protein: 120, fat: 60, carbs: 240 },
+  countedCarbs: null,
   dayLabel: { fiber: null, sugars: null, salt: null, saturatedFat: null },
   labelNotes: [],
   diary: null,

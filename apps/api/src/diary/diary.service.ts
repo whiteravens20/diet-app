@@ -53,6 +53,7 @@ import {
   type StoredLabel,
 } from '../engine/label-totals.js';
 import {
+  countedCarbsOf,
   countedMacros,
   displayAmount,
   estimatedMacros,
@@ -96,6 +97,8 @@ type Figures = Macros & { calories: number };
 export interface DayFigures {
   date: string;
   eaten: Figures;
+  /** Its carbohydrate as the day's diet counts it (`CountedCarbs`). */
+  countedCarbs: number | null;
   target: Figures & { carbsFloor: number | null };
   counted: boolean;
 }
@@ -330,6 +333,7 @@ export class DiaryService {
     // A day gone with no plan to go by aims at what the profile aimed at on it.
     const held = going === null && date < asOf ? await heldOn(this.prisma, profileId, date) : null;
     const aim = this.aimOf(profile, going, held);
+    const eatenCounted = countedMacros(aim.dietType, eaten, eatenDayFiber);
     const standing = standingOf(planned.calories, planDay?.calorieTarget ?? 0, skipped);
     // Offered where the day stands off its target, from today on, as the plan's view offers it.
     const resizes =
@@ -350,12 +354,7 @@ export class DiaryService {
       // On a diet whose carbohydrate is a ceiling, fat is what protein and the carbohydrate eaten leave.
       target: {
         ...aim.target,
-        ...shownTarget(
-          aim.target,
-          aim.target.calories,
-          aim.dietType,
-          countedMacros(aim.dietType, eaten, eatenDayFiber),
-        ),
+        ...shownTarget(aim.target, aim.target.calories, aim.dietType, eatenCounted),
       },
       plan: planDay
         ? {
@@ -370,6 +369,7 @@ export class DiaryService {
       entries: rows.map((row) => entryDto(row, locale)),
       otherPlans: otherPlans.map((meal) => ({ ...diaryMealOf(meal, locale), planId: meal.planId })),
       eaten,
+      eatenCountedCarbs: countedCarbsOf(aim.dietType, eatenCounted),
       eatenLabel,
       labelNotes: labelNotes(eatenLabel, labelLimitsOf(profile.preferences)),
       estimated: rows.some((row) => row.estimated),
@@ -474,18 +474,15 @@ export class DiaryService {
       });
       const fiber =
         (entries?.fiber ?? 0) + eatenMealsOfDay.reduce((sum, meal) => sum + eatenFiber(meal), 0);
+      const counted = countedMacros(aim.dietType, eaten, fiber);
       days.push({
         date,
         eaten,
+        countedCarbs: countedCarbsOf(aim.dietType, counted),
         // As the day's own view has it: on a diet whose carbohydrate is a ceiling, fat by the carbohydrate eaten.
         target: {
           calories: aim.target.calories,
-          ...shownTarget(
-            aim.target,
-            aim.target.calories,
-            aim.dietType,
-            countedMacros(aim.dietType, eaten, fiber),
-          ),
+          ...shownTarget(aim.target, aim.target.calories, aim.dietType, counted),
         },
         counted: (entries?.count ?? 0) > 0 || eatenMealsOfDay.length > 0,
       });

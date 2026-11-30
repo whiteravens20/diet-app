@@ -13608,6 +13608,31 @@
           "dayAfter": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "dayCountedCarbs": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "after": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "before",
+                  "after"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "calorieTarget": {
             "type": "number"
           },
@@ -13671,6 +13696,7 @@
           "after",
           "dayBefore",
           "dayAfter",
+          "dayCountedCarbs",
           "calorieTarget",
           "targetMacros",
           "cooking",
@@ -15002,6 +15028,9 @@
           "averageDailyNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "averageCountedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "averageDailyLabel": {
             "$ref": "#/components/schemas/LabelTotals"
           },
@@ -15128,6 +15157,7 @@
           "dietMoved",
           "mealCountMoved",
           "averageDailyNutrition",
+          "averageCountedCarbs",
           "averageDailyLabel",
           "targetMacros",
           "averageOff",
@@ -15277,6 +15307,17 @@
           "profileId",
           "from",
           "to"
+        ]
+      },
+      "CountedCarbs": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "CoverageMatrix": {
@@ -16749,6 +16790,9 @@
           "eaten": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "eatenCountedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "eatenLabel": {
             "$ref": "#/components/schemas/LabelTotals"
           },
@@ -16771,6 +16815,7 @@
           "entries",
           "otherPlans",
           "eaten",
+          "eatenCountedCarbs",
           "eatenLabel",
           "labelNotes",
           "estimated"
@@ -20753,6 +20798,9 @@
           "averageDailyNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "averageCountedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "averageDailyLabel": {
             "$ref": "#/components/schemas/LabelTotals"
           },
@@ -20869,6 +20917,7 @@
           "dietMoved",
           "mealCountMoved",
           "averageDailyNutrition",
+          "averageCountedCarbs",
           "averageDailyLabel",
           "targetMacros",
           "averageOff",
@@ -20902,6 +20951,9 @@
           },
           "dayNutrition": {
             "$ref": "#/components/schemas/Nutrition"
+          },
+          "countedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
           },
           "dayLabel": {
             "$ref": "#/components/schemas/LabelTotals"
@@ -21027,6 +21079,7 @@
           "date",
           "meals",
           "dayNutrition",
+          "countedCarbs",
           "dayLabel",
           "labelNotes",
           "diary",
@@ -21255,6 +21308,31 @@
           "dayAfter": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "dayCountedCarbs": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "after": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "before",
+                  "after"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "calorieTarget": {
             "type": "number"
           },
@@ -21282,6 +21360,7 @@
           "after",
           "dayBefore",
           "dayAfter",
+          "dayCountedCarbs",
           "calorieTarget",
           "targetMacros",
           "cooking",
@@ -22944,11 +23023,15 @@
               },
               "target": {
                 "$ref": "#/components/schemas/TargetMacros"
+              },
+              "countedCarbs": {
+                "$ref": "#/components/schemas/CountedCarbs"
               }
             },
             "required": [
               "planned",
-              "target"
+              "target",
+              "countedCarbs"
             ],
             "additionalProperties": false
           },
@@ -29935,6 +30018,9 @@
               }
             ]
           },
+          "eatenCountedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "target": {
             "anyOf": [
               {
@@ -30007,6 +30093,7 @@
           "counted",
           "empty",
           "eaten",
+          "eatenCountedCarbs",
           "target",
           "withinTarget",
           "water",
