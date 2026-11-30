@@ -32,11 +32,12 @@ export interface NutrientRow {
 }
 
 /**
- * Chosen with `scripts/tune-nutrient-weights.ts` on the base catalogue of 183 recipes, at 2000 kcal: at half a point
- * each, the days of a week that keep to all four come to 69 % from 50 % on average over the diets, and salt is over
- * its limit on at most 30 % of days, from up to 76 %; a keto week has a fifth fewer recipes, a low-carb week an
- * eighth fewer, every other diet at most a thirtieth, and keto and low-carb days keep to their band of carbohydrate
- * more often. Keto keeps to all four on almost no day at any weight: its recipes hold too much saturated fat.
+ * Chosen with `scripts/tune-nutrient-weights.ts` on the base catalogue of 183 recipes, at 2000 kcal, beside the hold
+ * of protein (`SCORE_WEIGHTS.proteinHold`): at half a point each, the days of a week that keep to all four come to
+ * 68 % from 50 % on average over the diets, and salt is over its limit on at most 39 % of days, from up to 76 %; a
+ * keto week has a sixth fewer recipes, a low-carb week a seventh, a high-protein week 7 % and every other diet at most
+ * 5 % fewer, and keto and low-carb days keep to their band of carbohydrate more often. Keto keeps to all four on
+ * almost no day at any weight: its recipes hold too much saturated fat.
  */
 export const NUTRIENT_ROWS: readonly NutrientRow[] = [
   { nutrient: 'fiber', limit: 'fiberAtLeast', direction: 'atLeast', weight: 0.5 },

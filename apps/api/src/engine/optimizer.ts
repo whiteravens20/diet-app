@@ -31,6 +31,7 @@
  */
 import {
   fitsDiet,
+  KCAL_PER_GRAM,
   PLAN_RELAXATIONS,
   type DietType,
   type LabelLimits,
@@ -312,6 +313,9 @@ export const SCORE_WEIGHTS = {
   packs: 0.15,
   // The nutrients besides the macros, each with its own weight.
   nutrients: NUTRIENT_ROWS,
+  // How near the day comes to its protein (`proteinHold`): beside the nutrient rows, which lean from dishes rich in
+  // protein, as much as one of them weighs.
+  proteinHold: 0.5,
 };
 export type ScoreWeights = Omit<typeof SCORE_WEIGHTS, 'nutrients'> & {
   nutrients: readonly NutrientRow[];
@@ -719,6 +723,15 @@ function fill(
     // What the day holds so far of the nutrients the rows weigh, and of energy, and what each row keeps it to.
     const dayNutrients = noDayNutrients();
     const dayKcal = { kcal: 0 };
+    // The protein the day aims at, and the energy of the day so far whose protein is known: a meal of one's own
+    // without its macros counts as holding what the day aims at.
+    const proteinAim =
+      spec.macroAim?.protein ??
+      (input.macroSplit
+        ? (input.macroSplit.protein * spec.dailyCalorieTarget) / KCAL_PER_GRAM.protein
+        : 0);
+    const proteinKcal = { kcal: 0 };
+    for (const meal of spec.kept ?? []) if (meal.macros) proteinKcal.kcal += meal.calories;
     for (const meal of spec.kept ?? []) {
       const share =
         meal.recipeId !== undefined ? recipeById.get(meal.recipeId)?.nutrients : undefined;
@@ -818,6 +831,8 @@ function fill(
             dayNutrients,
             dayKcal: dayKcal.kcal,
             nutrientRows,
+            proteinAim,
+            proteinKcal: proteinKcal.kcal,
             macroSplit: (spec.macroAim && energyShares(spec.macroAim)) ?? input.macroSplit,
             dietType: input.dietType,
             weights,
@@ -847,6 +862,7 @@ function fill(
       );
       holdNutrients(dayNutrients, recipe.nutrients, recipe.caloriesPerServing * servings, servings);
       dayKcal.kcal += recipe.caloriesPerServing * servings;
+      proteinKcal.kcal += recipe.caloriesPerServing * servings;
       place(day, recipe.id, servings, cookedOn);
       if (input.mealPrepFriendly) cook(slot, day, recipe.id);
     }
@@ -1009,6 +1025,9 @@ interface PickContext {
   dayNutrients: DayNutrients;
   dayKcal: number;
   nutrientRows: DayRows;
+  /** The protein the day aims at, in grams (nothing where the plan aims at no split), and the energy of the day so far whose protein is known. */
+  proteinAim: number;
+  proteinKcal: number;
   macroSplit?: Macros;
   /** The plan's diet, by which a day is near its split or not (`distanceOnDiet`). */
   dietType: DietType;
@@ -1148,6 +1167,7 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
     weights.calorieFit * fit +
     weights.macroFit * macroFit(recipe, servings, ctx) +
     nutrients +
+    weights.proteinHold * proteinHold(recipe, servings, ctx) +
     weights.reuse * reuse +
     weights.variety * variety +
     weights.favorite * favorite +
@@ -1188,6 +1208,27 @@ function macroFit(
   return shares
     ? 1 - Math.min(1, distanceOnDiet(shares, ctx.macroSplit, ctx.dietType) / MACRO_REACH)
     : 0;
+}
+
+/**
+ * How near the day so far with this meal on it comes to the protein it aims at, as a row of `NUTRIENT_ROWS` comes to a
+ * least: held to the share of the day's protein that the energy of its meals of known protein is of its target, 1
+ * where it holds as much or more, else the share it holds. The nutrient rows lean from dishes rich in protein, which
+ * tend to hold more salt and less fibre: with the rows alone, the days of a high-protein plan a fifth short of their
+ * protein went from 8 to 13 % at 2000 kcal; with this at half a point, to 1 % (`scripts/tune-nutrient-weights.ts`,
+ * his choice of 2026-11-30). Nothing where the plan aims at no split.
+ */
+function proteinHold(
+  recipe: OptimizerRecipe,
+  servings: number,
+  ctx: Pick<PickContext, 'dayMacros' | 'proteinAim' | 'proteinKcal' | 'nutrientRows'>,
+): number {
+  const target = ctx.nutrientRows.target;
+  if (ctx.proteinAim <= 0 || target <= 0) return 0;
+  const wanted =
+    (ctx.proteinAim * (ctx.proteinKcal + recipe.caloriesPerServing * servings)) / target;
+  if (wanted <= 0) return 0;
+  return Math.min(1, (ctx.dayMacros.protein + recipe.proteinPerServing * servings) / wanted);
 }
 
 /**

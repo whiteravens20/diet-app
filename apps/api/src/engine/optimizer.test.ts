@@ -1115,3 +1115,62 @@ describe('a plan that weighs the nutrients besides the macros', () => {
     ).toBe(0);
   });
 });
+
+describe('a plan that holds a day to its protein', () => {
+  /** The weights with only the protein hold, at `hold`: neither the split nor a nutrient row has a say. */
+  const holding = (hold: number): ScoreWeights => ({
+    ...SCORE_WEIGHTS,
+    macroFit: 0,
+    nutrients: NUTRIENT_ROWS.map((row) => ({ ...row, weight: 0 })),
+    proteinHold: hold,
+  });
+  /** Two breakfasts of 500 kcal alike in all but their protein; a day of 2000 kcal aiming at 30 % of it, 150 g. */
+  const day =
+    (first: number, second: number, over: Partial<OptimizerInput> = {}) =>
+    (seed: number): OptimizerInput => ({
+      ...baseInput,
+      recipes: [
+        { ...recipe('b-first', ['breakfast'], 500), proteinPerServing: first },
+        { ...recipe('b-second', ['breakfast'], 500), proteinPerServing: second },
+        recipe('l1', ['lunch'], 700),
+        recipe('d1', ['dinner'], 600),
+      ],
+      days: uniformDays(1, ['breakfast', 'lunch', 'dinner'], 2000),
+      macroSplit: { protein: 0.3, fat: 0.35, carbs: 0.35 },
+      seed,
+      ...over,
+    });
+  const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+  const firstTaken = (input: (seed: number) => OptimizerInput, weights: ScoreWeights): number =>
+    SEEDS.filter(
+      (seed) =>
+        optimisePlan(input(seed), weights).assignments.find((a) => a.slot === 'breakfast')!
+          .recipeId === 'b-first',
+    ).length;
+
+  it('takes, of two breakfasts alike, the one that holds its share of the protein', () => {
+    // A quarter of the day is 37.5 g: 20 g falls short of it, 40 g holds it.
+    expect(firstTaken(day(20, 40), holding(1))).toBe(0);
+    expect(firstTaken(day(20, 40), holding(0))).toBeGreaterThan(0);
+  });
+
+  it('asks of the first meal of a day only its share of the protein', () => {
+    // 37.5 g holds a quarter of the day as well as 60 g does: the draw decides between them.
+    expect(firstTaken(day(37.5, 60), holding(2))).toBeGreaterThan(0);
+  });
+
+  it('counts a meal of the day whose protein is not known as holding what the day aims at', () => {
+    // 600 kcal of one's own with no macros: the breakfast is three quarters of a serving, 375 kcal, and its share of
+    // the protein is that of its own energy, 28.1 g, which three quarters of 37.5 g hold.
+    const kept: Partial<OptimizerInput> = {
+      days: [
+        {
+          mealSlots: ['breakfast', 'lunch', 'dinner'],
+          dailyCalorieTarget: 2000,
+          kept: [{ calories: 600, fiber: 0 }],
+        },
+      ],
+    };
+    expect(firstTaken(day(37.5, 60, kept), holding(2))).toBeGreaterThan(0);
+  });
+});
