@@ -188,8 +188,8 @@ const labelLimit = (key: keyof typeof LABEL_LIMIT_BOUNDS) =>
 
 /**
  * The limits a profile sets on a day's salt, sugars and saturated fat (at most) and fibre (at
- * least), each off (null) until it is set. A day that crosses one gets a note; the planner never
- * reads them.
+ * least), each off (null) until it is set. A day that crosses one gets a note, and the planner
+ * keeps the days it makes to them, or to where each starts where it is not set.
  */
 export const LabelLimits = z.object({
   saltAtMost: labelLimit('saltAtMost'),

@@ -6,6 +6,7 @@ import {
   requirementsPerServing,
   type OptimizerRecipe,
 } from '../src/engine/optimizer.js';
+import { recipeNutrients } from '../src/engine/nutrient-rows.js';
 import { keepDaysOf, type Pack } from '../src/engine/packs.js';
 
 type Catalogue = NonNullable<ReturnType<typeof readCatalogue>['catalogue']>;
@@ -44,6 +45,25 @@ export function plannable(catalogue: Catalogue): {
       fatPerServing: recipe.nutrition.fat,
       carbsPerServing: recipe.nutrition.carbs,
       fiberPerServing: recipe.labelPerServing.fiber?.grams ?? 0,
+      nutrients: recipeNutrients(
+        recipe.labelPerServing,
+        recipe.lines.map((line) => {
+          const of = bySlug.get(line.slug)!;
+          return {
+            quantity: line.quantity,
+            unit: line.unit,
+            ingredient: {
+              ...of,
+              gramsPerPiece: of.gramsPerPiece ?? null,
+              density: of.density ?? null,
+              fiberPer100: of.fiberPer100,
+              sugarsPer100: of.sugarsPer100,
+              saltPer100: of.saltPer100,
+              saturatedFatPer100: of.saturatedFatPer100,
+            },
+          };
+        }),
+      ),
       ingredientIds: recipe.lines.map((line) => line.slug),
       amounts: amountsPerServing(
         requirementsPerServing({ servings: recipe.seed.servings, ingredients: lines }),

@@ -1,7 +1,8 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { ProteinKind } from '@diet-app/shared';
+import type { LabelNutrient, LabelTotals, ProteinKind } from '@diet-app/shared';
 import { describe, expect, it } from 'vitest';
+import { NUTRIENT_ROWS, type NutrientFigures } from './nutrient-rows.js';
 import {
   LESS_WASTE_WEIGHTS,
   OptimizerError,
@@ -13,8 +14,10 @@ import {
   requirementsPerServing,
   slotBudgets,
   uniformDays,
+  type KeptMeal,
   type OptimizerInput,
   type OptimizerRecipe,
+  type ScoreWeights,
 } from './optimizer.js';
 
 function recipe(
@@ -986,5 +989,129 @@ describe('a split whose carbohydrate is a ceiling', () => {
     expect(asAnAim).toBeGreaterThanOrEqual(4);
     expect(asACeiling).toBeLessThan(asAnAim);
     expect(asACeiling).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('a plan that weighs the nutrients besides the macros', () => {
+  /** The weights with only `nutrient`'s row weighed, at `weight`. */
+  const weighing = (nutrient: LabelNutrient, weight = 1): ScoreWeights => ({
+    ...SCORE_WEIGHTS,
+    nutrients: NUTRIENT_ROWS.map((row) => ({
+      ...row,
+      weight: row.nutrient === nutrient ? weight : 0,
+    })),
+  });
+  const NONE: ScoreWeights = {
+    ...SCORE_WEIGHTS,
+    nutrients: NUTRIENT_ROWS.map((row) => ({ ...row, weight: 0 })),
+  };
+  /** Figures of a serving: `nutrient` as given (null: not known), every other one known and none. */
+  const holding = (nutrient: LabelNutrient, grams: number | null): NutrientFigures => {
+    const none = { grams: 0, unknown: 0 };
+    return {
+      fiber: none,
+      sugars: none,
+      salt: none,
+      saturatedFat: none,
+      [nutrient]: grams === null ? { grams: 0, unknown: 1 } : { grams, unknown: 0 },
+    };
+  };
+  /** Two breakfasts alike in all but what they hold of `nutrient`, and a lunch and a dinner that keep to its limit. */
+  const day =
+    (
+      nutrient: LabelNutrient,
+      first: number | null,
+      second: number | null,
+      over: Partial<OptimizerInput> = {},
+    ) =>
+    (seed: number): OptimizerInput => ({
+      ...baseInput,
+      recipes: [
+        { ...recipe('b-first', ['breakfast'], 500), nutrients: holding(nutrient, first) },
+        { ...recipe('b-second', ['breakfast'], 500), nutrients: holding(nutrient, second) },
+        {
+          ...recipe('l1', ['lunch'], 700),
+          nutrients: holding(nutrient, nutrient === 'fiber' ? 9 : 0.5),
+        },
+        {
+          ...recipe('d1', ['dinner'], 600),
+          nutrients: holding(nutrient, nutrient === 'fiber' ? 8 : 0.5),
+        },
+      ],
+      days: uniformDays(1, ['breakfast', 'lunch', 'dinner'], 2000),
+      seed,
+      ...over,
+    });
+  const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+  /** On how many draws the first breakfast is the one taken. */
+  const firstTaken = (input: (seed: number) => OptimizerInput, weights: ScoreWeights): number =>
+    SEEDS.filter(
+      (seed) =>
+        optimisePlan(input(seed), weights).assignments.find((a) => a.slot === 'breakfast')!
+          .recipeId === 'b-first',
+    ).length;
+  /** A meal of 300 kcal kept on the day, with 4 g of salt or with nothing of it known. */
+  const saltyKept = (label: boolean): Partial<OptimizerInput> => {
+    const known = (grams: number) => ({ grams, atLeast: false });
+    const kept: KeptMeal = {
+      calories: 300,
+      fiber: 0,
+      ...(label
+        ? {
+            label: {
+              fiber: known(0),
+              sugars: known(0),
+              salt: known(4),
+              saturatedFat: known(0),
+            } satisfies LabelTotals,
+          }
+        : {}),
+    };
+    return {
+      days: [
+        { mealSlots: ['breakfast', 'lunch', 'dinner'], dailyCalorieTarget: 2000, kept: [kept] },
+      ],
+    };
+  };
+
+  it("holds the first meal of a day to its share of a limit: 3 g of salt at breakfast are under the day's 5 g, and lose", () => {
+    expect(firstTaken(day('salt', 3, 0.5), weighing('salt'))).toBe(0);
+    // Without the row the draw decides between them.
+    expect(firstTaken(day('salt', 3, 0.5), NONE)).toBeGreaterThan(0);
+  });
+
+  it('leans towards the breakfast that brings a day nearer its least of fibre', () => {
+    expect(firstTaken(day('fiber', 1, 8), weighing('fiber'))).toBe(0);
+    expect(firstTaken(day('fiber', 1, 8), NONE)).toBeGreaterThan(0);
+  });
+
+  it('never lets a recipe whose figure is not known lead one alike whose figure is known and keeps to the limit', () => {
+    // The day is over its salt with the meal it keeps: the known breakfast takes it nearer, and is taken.
+    expect(firstTaken(day('salt', null, 0.5, saltyKept(true)), weighing('salt', 4))).toBe(0);
+  });
+
+  it('counts what a meal kept on the day holds with the meals it fills', () => {
+    // Alone, both breakfasts keep to their share of the limit; beside 4 g of salt kept, the one with less is taken.
+    expect(firstTaken(day('salt', 1.25, 0.2, saltyKept(true)), weighing('salt', 4))).toBe(0);
+    expect(
+      firstTaken(day('salt', 1.25, 0.2, saltyKept(false)), weighing('salt', 4)),
+    ).toBeGreaterThan(0);
+  });
+
+  it("keeps a day to the profile's own limit where it sets one", () => {
+    expect(firstTaken(day('salt', 1, 0.2), weighing('salt'))).toBeGreaterThan(0);
+    expect(
+      firstTaken(
+        day('salt', 1, 0.2, {
+          labelLimits: {
+            saltAtMost: 1,
+            fiberAtLeast: null,
+            saturatedFatAtMost: null,
+            sugarsAtMost: null,
+          },
+        }),
+        weighing('salt'),
+      ),
+    ).toBe(0);
   });
 });

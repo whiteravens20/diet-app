@@ -679,7 +679,7 @@ model ProfilePreference {
   // user into one recipe corridor. 0 disables the reset entirely.
   inventoryBiasResetEvery    Int      @default(5)
   // The limits of a label the profile sets, in grams a day (null: not set). A day that crosses
-  // one gets a note; the planner never reads them.
+  // one gets a note, and the planner keeps the days it makes to them (NUTRIENT_ROWS).
   saltAtMost                 Float?
   fiberAtLeast               Float?
   saturatedFatAtMost         Float?

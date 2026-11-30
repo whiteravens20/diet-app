@@ -74,6 +74,8 @@ import {
   type ToppingOption,
 } from '../engine/index.js';
 import { knownFiber, labelFiber } from '../engine/label-totals.js';
+import { recipeNutrients } from '../engine/nutrient-rows.js';
+import { labelLimitsOf, type LabelLimitColumns } from '../common/label-limits.js';
 import { holdProfile } from '../common/hold.js';
 import { refuseUnderLeast } from '../common/typed-target.js';
 import type { Env } from '../config/env.js';
@@ -103,6 +105,7 @@ import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.s
 import {
   customMacros,
   isoDate,
+  mealLabel,
   restsOf,
   type StoredRest,
   type StoredPlate,
@@ -953,6 +956,8 @@ export class PlanGenerationService {
               rests.reduce((sum, rest) => sum + labelFiber(rest.label), 0) +
               (plate ? plate.labelPerServing.fiber * servings : 0)
             : 0,
+          // Its fibre, sugars, salt and saturated fat, as the day shows them.
+          label: mealLabel({ ...meal, pieces: [] }),
         };
       };
       if (reading.fate === 'outside' || reading.fate === 'past') {
@@ -1023,6 +1028,14 @@ export class PlanGenerationService {
             carbs: recipe.carbsPerServing * servings,
           },
           fiber: knownFiber(recipe.labelPerServing) * servings,
+          label: mealLabel({
+            ...meal,
+            servings,
+            quantityScale: 1,
+            rests: [],
+            plate: null,
+            pieces: [],
+          }),
         };
       };
       return {
@@ -1641,18 +1654,20 @@ export class PlanGenerationService {
     ownerUserId: string,
     profile: {
       id: string;
-      preferences: {
-        allergens: string[];
-        excludedIngredientIds: string[];
-        favoriteIngredientIds: string[];
-        dislikedIngredientIds: string[];
-        preferredCuisines: string[];
-        maxConsecutiveDaysSameMeal: number;
-        maxTimesPerWeekSameMeal: number;
-        maxMealsPerDaySameKind: number | null;
-        maxMealsPerWeekSameKind: number | null;
-        kindLimits: unknown;
-      } | null;
+      preferences:
+        | ({
+            allergens: string[];
+            excludedIngredientIds: string[];
+            favoriteIngredientIds: string[];
+            dislikedIngredientIds: string[];
+            preferredCuisines: string[];
+            maxConsecutiveDaysSameMeal: number;
+            maxTimesPerWeekSameMeal: number;
+            maxMealsPerDaySameKind: number | null;
+            maxMealsPerWeekSameKind: number | null;
+            kindLimits: unknown;
+          } & LabelLimitColumns)
+        | null;
     },
     opts: {
       /** The day it is for whoever asked: what the freezer holds is taken out from it on. */
@@ -1909,6 +1924,7 @@ export class PlanGenerationService {
             macroSplit: split,
             dietType: opts.dietType,
             mealPrepFriendly: opts.mealPrepFriendly,
+            labelLimits: labelLimitsOf(profile.preferences),
             favoriteIngredientIds,
             dislikedIngredientIds: disliked,
             preferredCuisines: new Set([
@@ -2248,6 +2264,11 @@ export class PlanGenerationService {
                 category: true,
                 proteinPer100: true,
                 proteinKind: true,
+                caloriesPer100: true,
+                fiberPer100: true,
+                sugarsPer100: true,
+                saltPer100: true,
+                saturatedFatPer100: true,
               },
             },
           },
@@ -2291,6 +2312,7 @@ export class PlanGenerationService {
       fatPerServing: r.fatPerServing,
       carbsPerServing: r.carbsPerServing,
       fiberPerServing: knownFiber(r.labelPerServing),
+      nutrients: recipeNutrients(r.labelPerServing, r.ingredients),
       ingredientIds: r.ingredients.map((i) => i.ingredientId),
       amounts: amountsPerServing(requirementsByRecipe.get(r.id) ?? []),
       proteinKinds: proteinKindsOf(r),
@@ -2919,7 +2941,7 @@ function resolvePlanDays(input: {
 function keptOfDiary(diary: DiaryOnDay | undefined): KeptMeal[] {
   if (!diary) return [];
   const { calories, ...macros } = diary.nutrition;
-  return [{ calories, macros, fiber: diary.fiber }];
+  return [{ calories, macros, fiber: diary.fiber, label: diary.label }];
 }
 
 /** Nested `days.create` payload from resolved days + optimiser assignments. */

@@ -33,6 +33,8 @@ import {
   fitsDiet,
   PLAN_RELAXATIONS,
   type DietType,
+  type LabelLimits,
+  type LabelTotals,
   type LessWasteEffect,
   type Macros,
   type MealType,
@@ -42,6 +44,19 @@ import {
   type Unit,
 } from '@diet-app/shared';
 import { countedMacros, countedShares, distanceOnDiet, energyShares } from './nutrition.js';
+import {
+  averageDensities,
+  dayRows,
+  holdNutrients,
+  keptNutrients,
+  noDayNutrients,
+  NUTRIENT_ROWS,
+  nutrientsFit,
+  type DayNutrients,
+  type DayRows,
+  type NutrientFigures,
+  type NutrientRow,
+} from './nutrient-rows.js';
 import { packPull, packStep, type Opened, type Pack } from './packs.js';
 import { toCanonical, UnitConversionError, type ConvertibleIngredient } from './units.js';
 
@@ -58,6 +73,8 @@ export interface OptimizerRecipe {
   carbsPerServing: number;
   /** The known fibre of the catalogue's foods in a serving, which a diet whose carbohydrate is a ceiling takes off (`countedMacros`). */
   fiberPerServing: number;
+  /** Fibre, sugars, salt and saturated fat of a serving, as the rows weigh them (`recipeNutrients`). Left out: none of them is known. */
+  nutrients?: NutrientFigures;
   ingredientIds: string[];
   /**
    * What one serving takes of each ingredient, in the ingredient's own unit
@@ -125,6 +142,8 @@ export interface KeptMeal {
   macros?: Macros;
   /** The known fibre of the catalogue's foods in the meal, in grams: none for a meal of the user's own. */
   fiber: number;
+  /** What the meal holds of fibre, sugars, salt and saturated fat (`mealLabel`). Left out: none of them is known. */
+  label?: LabelTotals;
 }
 
 export interface OptimizerInput {
@@ -139,6 +158,11 @@ export interface OptimizerInput {
   macroSplit?: Macros;
   dietType: DietType;
   mealPrepFriendly: boolean;
+  /**
+   * The limits the profile sets on a day's fibre, sugars, salt and saturated fat, in grams: a row of
+   * `NUTRIENT_ROWS` keeps to the profile's own where it is set. Omitted or null: where each starts.
+   */
+  labelLimits?: Partial<LabelLimits>;
   /**
    * Ingredients the user has marked as favourites — recipes containing them
    * receive a small scoring bonus. Empty / omitted disables the bias.
@@ -286,8 +310,12 @@ export const SCORE_WEIGHTS = {
   // choice, and a day is at most a point further from its split. More weight
   // goes on taking from the split and from the variety of a week.
   packs: 0.15,
+  // The nutrients besides the macros, each with its own weight.
+  nutrients: NUTRIENT_ROWS,
 };
-export type ScoreWeights = typeof SCORE_WEIGHTS;
+export type ScoreWeights = Omit<typeof SCORE_WEIGHTS, 'nutrients'> & {
+  nutrients: readonly NutrientRow[];
+};
 
 /**
  * The weights of a plan that wastes less (`GeneratePlanRequest.lessWaste`):
@@ -495,6 +523,11 @@ function fill(
   weights: ScoreWeights,
 ): Filled {
   const recipeById = new Map(input.recipes.map((r) => [r.id, r]));
+  // What the recipes of the plan's diet hold on average of each nutrient a row weighs, for what is not known of one.
+  const dietAverages = averageDensities(
+    weights.nutrients,
+    input.recipes.filter((recipe) => fitsDiet(recipe.dietTags, input.dietType)),
+  );
   const assignments: OptimizerAssignment[] = [];
   const report: OptimizerReport = { relaxations: [], singleCandidate: [] };
   const planIngredients = new Set<string>(); // ingredients already "purchased"
@@ -683,6 +716,21 @@ function fill(
       dayFiber.grams += fiber * servings;
     };
     for (const meal of spec.kept ?? []) if (meal.macros) hold(meal.macros, meal.fiber, 1);
+    // What the day holds so far of the nutrients the rows weigh, and of energy, and what each row keeps it to.
+    const dayNutrients = noDayNutrients();
+    const dayKcal = { kcal: 0 };
+    for (const meal of spec.kept ?? []) {
+      const share =
+        meal.recipeId !== undefined ? recipeById.get(meal.recipeId)?.nutrients : undefined;
+      holdNutrients(dayNutrients, keptNutrients(meal.label, share), meal.calories, 1);
+      dayKcal.kcal += meal.calories;
+    }
+    const nutrientRows = dayRows(
+      weights.nutrients,
+      spec.dailyCalorieTarget,
+      input.labelLimits,
+      dietAverages,
+    );
     for (const [index, slot] of order.entries()) {
       // What is left of the day, shared among the meals still to come by their weights.
       const toCome = order.slice(index);
@@ -767,6 +815,9 @@ function fill(
             opened: openedOn(day),
             dayMacros,
             dayFiber: dayFiber.grams,
+            dayNutrients,
+            dayKcal: dayKcal.kcal,
+            nutrientRows,
             macroSplit: (spec.macroAim && energyShares(spec.macroAim)) ?? input.macroSplit,
             dietType: input.dietType,
             weights,
@@ -794,6 +845,8 @@ function fill(
         recipe.fiberPerServing,
         servings,
       );
+      holdNutrients(dayNutrients, recipe.nutrients, recipe.caloriesPerServing * servings, servings);
+      dayKcal.kcal += recipe.caloriesPerServing * servings;
       place(day, recipe.id, servings, cookedOn);
       if (input.mealPrepFriendly) cook(slot, day, recipe.id);
     }
@@ -952,6 +1005,10 @@ interface PickContext {
   dayMacros: Macros;
   /** The fibre of the day so far that its diet may take off its carbohydrate (`countedMacros`), in grams. */
   dayFiber: number;
+  /** What the day holds so far of the nutrients the rows weigh, its energy so far, and what the rows keep it to. */
+  dayNutrients: DayNutrients;
+  dayKcal: number;
+  nutrientRows: DayRows;
   macroSplit?: Macros;
   /** The plan's diet, by which a day is near its split or not (`distanceOnDiet`). */
   dietType: DietType;
@@ -1079,9 +1136,18 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
   }
 
   const { weights } = ctx;
+  const calories = recipe.caloriesPerServing * servings;
+  const nutrients = nutrientsFit(
+    weights.nutrients,
+    ctx.nutrientRows,
+    ctx.dayNutrients,
+    { figures: recipe.nutrients, calories, factor: servings },
+    ctx.dayKcal + calories,
+  );
   return (
     weights.calorieFit * fit +
     weights.macroFit * macroFit(recipe, servings, ctx) +
+    nutrients +
     weights.reuse * reuse +
     weights.variety * variety +
     weights.favorite * favorite +

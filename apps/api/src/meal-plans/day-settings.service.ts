@@ -41,6 +41,7 @@ import {
   dayMealCount,
   isoDate,
   isSkipped,
+  mealLabel,
   mealNutrition,
   parseDayOverrides,
   planMealCount,
@@ -598,6 +599,14 @@ export class DaySettingsService {
           carbs: recipe.carbsPerServing * servings,
         },
         fiber: knownFiber(recipe.labelPerServing) * servings,
+        label: mealLabel({
+          ...meal,
+          servings,
+          quantityScale: 1,
+          rests: [],
+          plate: null,
+          pieces: [],
+        }),
       };
     });
     spec.mealSlots = change.drawn;
