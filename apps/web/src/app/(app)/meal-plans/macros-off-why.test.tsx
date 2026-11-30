@@ -9,10 +9,10 @@ import { MacrosOffWhy } from './macros-off-why';
 
 const texts = messages.mealPlans.macrosOffWhy;
 
-function shown(why: Why) {
+function shown(why: Why, carbsLessFibre = false) {
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <MacrosOffWhy why={why} mealName={(slot) => slot} />
+      <MacrosOffWhy why={why} mealName={(slot) => slot} carbsLessFibre={carbsLessFibre} />
     </NextIntlClientProvider>,
   );
 }
@@ -32,5 +32,11 @@ describe("why a day's macros are off", () => {
     ).toBeVisible();
     expect(screen.getByText(texts.proteinKinds)).toBeVisible();
     expect(screen.queryByText(texts.diet)).toBeNull();
+  });
+
+  it('names carbohydrate as the line of the day does where its diet holds it less its fibre to its band', () => {
+    shown({ over: 'carbs', under: 'fat', causes: [{ kind: 'diet' }] }, true);
+
+    expect(screen.getByText('Too much carbohydrate less fibre, too little fat.')).toBeVisible();
   });
 });

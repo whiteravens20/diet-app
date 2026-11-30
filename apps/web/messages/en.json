@@ -2226,7 +2226,12 @@
     "proteinShort": "Too little protein: {protein, number, ::group-off}\u00a0of {target, number, ::group-off}\u00a0g, more than a fifth less than the day aims at.",
     "macrosOffWhy": {
       "lean": "Too much {over}, too little {under}.",
-      "macroOf": { "protein": "protein", "fat": "fat", "carbs": "carbohydrate" },
+      "macroOf": {
+        "protein": "protein",
+        "fat": "fat",
+        "carbs": "carbohydrate",
+        "carbsLessFibre": "carbohydrate less fibre"
+      },
       "fixed": "Meals the plan does not change (eaten, your own, leftovers, diary entries) hold {share}% of the day's energy and are far from the target themselves.",
       "cookTime": "A cooking-time limit of {minutes}\u00a0min leaves few dishes of this diet. Lengthen it in “Day settings…” or add a meal.",
       "fewerMeals": "The day has {count, plural, one {{count, number, ::group-off}\u00a0meal} other {{count, number, ::group-off}\u00a0meals}}, fewer than the plan's other days, so fewer dishes balance the split. Add a meal in “Day settings…”.",
@@ -2946,7 +2951,7 @@
       "very_active": "Physical work, or training twice a day."
     },
     "dietType": "Diet type",
-    "dietAims": "A day of this diet aims at {protein}% of its energy from protein, {fat}% from fat and {ceiling, select, yes {at most {carbs}%} other {{carbs}%}} from carbohydrate.",
+    "dietAims": "A day of this diet aims at {protein}% of its energy from protein, {fat}% from fat and {ceiling, select, yes {at most {carbs}% from carbohydrate less its fibre} other {{carbs}% from carbohydrate}}.",
     "dietLimitsOn": "Choosing this diet turns on two limits from labels where they are not set: fibre at least 25 g and saturated fat at most a tenth of the day's energy.",
     "dietCaution": {
       "lowCarb": "Before you start, ask a doctor if you treat diabetes with insulin or other medicines that lower blood sugar, have kidney disease, are pregnant or planning it, or have or had an eating disorder. LDL cholesterol can rise on this diet. Carbohydrate is counted less its fibre, and a product with a barcode as its label gives it.",

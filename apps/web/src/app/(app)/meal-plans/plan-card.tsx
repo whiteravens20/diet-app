@@ -66,7 +66,7 @@ import { UseUp } from './use-up';
 import type { PlanChange } from './rebalance-toast';
 import { WeekLine } from './week-line';
 import { DOT, held } from '@/lib/figure-line';
-import { bandValues, carbsStandingOf } from '@/lib/carbs-band';
+import { bandValues, carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
 
 /** Fetched when a plan is printed: the sheet is drawn for the printer alone. */
 const PlanPrintSheet = dynamic(() => import('./plan-print').then((sheet) => sheet.PlanPrintSheet), {
@@ -859,6 +859,7 @@ export function PlanCard({
                 <MacrosOffWhy
                   why={day.macrosOffWhy}
                   mealName={(slot) => (tMeal.has(slot) ? tMeal(slot) : slot)}
+                  carbsLessFibre={carbsBandOf(day.targetMacros) !== 'none'}
                 />
               ) : (
                 <p className="text-xs text-warning">{t('macrosOffHint')}</p>

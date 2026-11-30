@@ -29,13 +29,23 @@ const RADIAN = Math.PI / 180;
  * charting library is fetched when a ring is shown and is no part of the
  * pages that show none (see `profile-summary.tsx`).
  */
-export function MacroChart({ grams, kcal }: { grams: Macros; kcal: number }) {
+export function MacroChart({
+  grams,
+  kcal,
+  carbsLessFibre,
+}: {
+  grams: Macros;
+  kcal: number;
+  /** The diet holds carbohydrate less its fibre to its band, and its grams here are of that. */
+  carbsLessFibre: boolean;
+}) {
   const t = useTranslations('profileSummary');
+  const tLine = useTranslations('macrosLine');
   const fmt = useFormat();
   const [wide, setWide] = useState(false);
   const parts = (energySplit(grams) ?? []).map((part) => ({
     ...part,
-    name: t(part.key),
+    name: part.key === 'carbs' && carbsLessFibre ? tLine('carbsLessFibre') : t(part.key),
     share: fmt.percent(part.percent / 100),
     color: MACRO_COLORS[part.key],
   }));
@@ -114,6 +124,9 @@ function FloatingLabel(props: PieLabelRenderProps) {
   const from = { x: cx + (outerRadius + 3) * cos, y: cy + (outerRadius + 3) * sin };
   // The text keeps a little away from where the line ends.
   const textX = x + (textAnchor === 'start' ? 4 : textAnchor === 'end' ? -4 : 0);
+  // A name of more than one word, "Węglowodany bez błonnika", goes under its first word: beside the ring there is
+  // room for a word, and a label is no text that wraps.
+  const [first, ...rest] = payload.name.split(' ');
   return (
     <g className="float-in" style={{ animationDelay: `${index * 90}ms` }}>
       <path
@@ -131,8 +144,13 @@ function FloatingLabel(props: PieLabelRenderProps) {
       >
         {payload.share}
         <tspan x={textX} dy="1.15em" className="fill-muted-foreground text-xs font-normal">
-          {payload.name}
+          {first}
         </tspan>
+        {rest.length > 0 && (
+          <tspan x={textX} dy="1.15em" className="fill-muted-foreground text-xs font-normal">
+            {rest.join(' ')}
+          </tspan>
+        )}
       </text>
     </g>
   );

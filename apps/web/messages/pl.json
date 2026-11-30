@@ -2226,7 +2226,12 @@
     "proteinShort": "Za mało białka: {protein, number, ::group-off}\u00a0z\u00a0{target, number, ::group-off}\u00a0g, ponad jedną piątą mniej, niż zakłada dzień.",
     "macrosOffWhy": {
       "lean": "Za dużo {over}, za mało {under}.",
-      "macroOf": { "protein": "białka", "fat": "tłuszczu", "carbs": "węglowodanów" },
+      "macroOf": {
+        "protein": "białka",
+        "fat": "tłuszczu",
+        "carbs": "węglowodanów",
+        "carbsLessFibre": "węglowodanów bez błonnika"
+      },
       "fixed": "Posiłki, których plan nie zmienia (zjedzone, własne, resztki, wpisy w\u00a0dzienniku), to {share}% energii dnia i\u00a0same są daleko od celu.",
       "cookTime": "Limit {minutes}\u00a0min gotowania zostawia mało dań tej diety. Wydłuż go w\u00a0„Ustawienia dnia…” albo dodaj posiłek.",
       "fewerMeals": "Dzień ma {count, plural, one {{count, number, ::group-off}\u00a0posiłek} few {{count, number, ::group-off}\u00a0posiłki} many {{count, number, ::group-off}\u00a0posiłków} other {{count, number, ::group-off}\u00a0posiłku}}, mniej niż inne dni planu, więc mniej dań wyrównuje proporcje. Dodaj posiłek w\u00a0„Ustawienia dnia…”.",
@@ -2946,7 +2951,7 @@
       "very_active": "Praca fizyczna albo trening dwa razy dziennie."
     },
     "dietType": "Typ diety",
-    "dietAims": "Dzień tej diety celuje w {protein}% energii z białka, {fat}% z tłuszczów i {ceiling, select, yes {najwyżej {carbs}%} other {{carbs}%}} z węglowodanów.",
+    "dietAims": "Dzień tej diety celuje w {protein}% energii z białka, {fat}% z tłuszczów i {ceiling, select, yes {najwyżej {carbs}% z węglowodanów bez błonnika} other {{carbs}% z węglowodanów}}.",
     "dietLimitsOn": "Wybranie tej diety włącza dwa limity z etykiet, jeśli nie są ustawione: błonnik co najmniej 25 g i tłuszcze nasycone najwyżej jedna dziesiąta energii dnia.",
     "dietCaution": {
       "lowCarb": "Zanim zaczniesz, porozmawiaj z lekarzem przy cukrzycy leczonej insuliną lub innymi lekami obniżającymi cukier, przy chorobie nerek, w ciąży lub gdy ją planujesz i przy zaburzeniach odżywiania, obecnych albo przebytych. Na tej diecie może wzrosnąć cholesterol LDL. Węglowodany liczone są bez błonnika, a produkt z kodem kreskowym tak, jak podaje jego etykieta.",
