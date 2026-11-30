@@ -41,7 +41,7 @@ import {
   mealRank,
 } from './plan-days.js';
 import { toppingFiguresOf, toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
-import { PlanGenerationService } from './plan-generation.service.js';
+import { PlanGenerationService, SharedReads } from './plan-generation.service.js';
 import { menuNeeds, packedMealsOf, PACKED_LINES, type PackedMeal } from './plan-menu.js';
 import { partnerPacked } from './plan-packs-store.js';
 import { writePlan } from './plan-write.js';
@@ -172,6 +172,8 @@ export class DayVariationsService {
     // The draws go by the plan as it stands: asked again of the same plan, the same ways come back, which is what
     // lets a model be asked about the ways that are on the screen.
     const firstSeed = pickIndex(`${planId}:${dayId}:${plan.revision}`, 2 ** 31 - DRAWS);
+    // What the draws read before they draw is the same for them all: read once.
+    const shared = new SharedReads();
     for (let draw = 0; draw < DRAWS; draw += 1) {
       let result;
       try {
@@ -184,6 +186,7 @@ export class DayVariationsService {
             ),
           },
           firstSeed + draw,
+          shared,
         );
       } catch (err) {
         // A draw that could only fill the day by letting a limit give way is no way to offer.

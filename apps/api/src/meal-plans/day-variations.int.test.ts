@@ -1,7 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { Prisma } from '@prisma/client';
-import type { DayVariations, MealPlan, Profile } from '@diet-app/shared';
+import {
+  RegenerateDayRequest,
+  type DayVariations,
+  type MealPlan,
+  type Profile,
+} from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ShoppingListsService } from '../shopping-lists/shopping-lists.service.js';
 import { seedCatalogue } from '../testing/catalogue.js';
@@ -11,7 +16,7 @@ import { plansTodayIs } from '../testing/plans-today.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { DayVariationsService } from './day-variations.service.js';
 import { MealPlansService } from './meal-plans.service.js';
-import { PlanGenerationService } from './plan-generation.service.js';
+import { PlanGenerationService, SharedReads } from './plan-generation.service.js';
 
 describe('other ways to fill a day of a plan', () => {
   let t: TestApp;
@@ -229,8 +234,8 @@ describe('other ways to fill a day of a plan', () => {
           .sort()
           .join(' ');
       // Each draw that comes to another way gives that way's dishes the fibre that puts it in the middle of the band,
-      // and every other dish none. The draws go by the dishes as they were when the day was prepared, so the ways are
-      // the same; what each way is counted, after the last draw, is not: the last way found is the one inside the band.
+      // and every other dish none. The draws read the dishes once, before the first of them, so the ways are the same;
+      // what each way is counted, after the last draw, is not: the last way found is the one inside the band.
       const seen = new Set([
         signature(day().meals.map((meal) => ({ slot: meal.mealType, recipeId: meal.recipe!.id }))),
       ]);
@@ -288,6 +293,64 @@ describe('other ways to fill a day of a plan', () => {
       expect(off(ways[0]!.countedCarbs!)).toBe(0);
       const offs = ways.map((way) => off(way.countedCarbs!));
       expect(offs).toEqual([...offs].sort((a, b) => a - b));
+    });
+
+    it('are drawn reading once what every draw reads, each the way the same draw comes to alone', async () => {
+      const generation = t.app.get(PlanGenerationService);
+      // A plan that wastes less, with food in the pantry and a package of chicken in the freezer: what closing the packs
+      // reads of the pantry and the freezer is shared too.
+      const ingredient = (slug: string) =>
+        t.prisma.ingredient.findFirstOrThrow({ where: { slug } });
+      for (const [slug, quantity, frozen] of [
+        ['white-rice', 600, false],
+        ['broccoli', 300, false],
+        ['chicken-breast', 150, true],
+      ] as const)
+        await t.prisma.inventoryItem.create({
+          data: {
+            profileId: profile.id,
+            ingredientId: (await ingredient(slug)).id,
+            quantity,
+            unit: 'g',
+            bestBefore: new Date('2026-03-01'),
+            frozen,
+            ...(frozen ? { parcel: 1 } : {}),
+          },
+        });
+      const wastingLess = await aPlan(t, user, profile, { durationDays: 3, lessWaste: true });
+
+      for (const [made, which] of [
+        [plan, 'the plan'],
+        [wastingLess, 'the plan that wastes less'],
+      ] as const) {
+        const date = made.days[1]!.date;
+        const prepared = await generation.prepare(
+          user.id,
+          made.id,
+          { from: date, to: date },
+          RegenerateDayRequest.parse({}),
+          made.startDate,
+        );
+        const { dayIndex } = prepared.filled[0]!;
+        const shared = new SharedReads();
+        // As the ways are drawn: each with the next seed, doing without what the day and the draws before it hold.
+        const avoid = new Set(made.days[1]!.meals.map((meal) => meal.recipe!.id));
+        for (let draw = 0; draw < 5; draw += 1) {
+          const asked = {
+            ...prepared,
+            days: prepared.days.map((other, index) =>
+              index === dayIndex ? { ...other, avoid: new Set(avoid) } : other,
+            ),
+          };
+          const together = await generation.draw(user.id, asked, 1000 + draw, shared);
+          const alone = await generation.draw(user.id, asked, 1000 + draw);
+          expect(together, `draw ${draw + 1} of ${which}`).toEqual(alone);
+          // The pantry counts in both: what is shared of it is there to be changed.
+          expect(together.report.pantry, which).toBe('counted');
+          for (const meal of together.assignments)
+            if (meal.dayIndex === dayIndex) avoid.add(meal.recipeId);
+        }
+      }
     });
 
     it("keep on the day what was eaten and what is the user's own, and say so", async () => {
