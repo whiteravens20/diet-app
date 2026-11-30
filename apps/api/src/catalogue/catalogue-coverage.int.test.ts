@@ -210,6 +210,26 @@ describe('what the catalogue can serve', () => {
     expect(await coverage.macroReach()).toEqual(first);
   });
 
+  it('measures anew when an ingredient keeps an opened pack another number of days', async () => {
+    const coverage = t.app.get(CatalogueCoverageService);
+    const first = await coverage.macroReach();
+    const line = await t.prisma.recipeIngredient.findFirstOrThrow({
+      where: { recipe: { createdByUserId: null }, ingredient: { perishable: true } },
+      orderBy: { id: 'asc' },
+      include: { ingredient: true },
+    });
+    const { keepDays } = line.ingredient;
+
+    await t.prisma.ingredient.update({
+      where: { id: line.ingredientId },
+      data: { keepDays: (keepDays ?? 3) + 4 },
+    });
+    expect(await coverage.macroReach()).not.toBe(first);
+
+    await t.prisma.ingredient.update({ where: { id: line.ingredientId }, data: { keepDays } });
+    expect(await coverage.macroReach()).toEqual(first);
+  });
+
   it('reads one row of the database, and no recipe, while the recipes stay as they are', async () => {
     const coverage = t.app.get(CatalogueCoverageService);
     await coverage.macroReach();
