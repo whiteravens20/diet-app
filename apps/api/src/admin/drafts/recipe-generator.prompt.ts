@@ -51,6 +51,8 @@ export interface CatalogueRow {
   proteinPer100: number;
   fatPer100: number;
   carbsPer100: number;
+  /** Fibre in 100 g or ml where known: what keto and low-carb take off the carbohydrate. */
+  fiberPer100: number | null;
   allergens: string[];
   dietCompatibility: string[];
 }
