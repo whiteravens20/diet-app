@@ -55,15 +55,16 @@ describe('other ways to fill a day of a plan', () => {
     meals.map((meal) => meal.recipeId);
   const read = (): Promise<MealPlan> => plans.get(user.id, 'en', plan.id);
   /**
-   * The second day keeps low-carb's aim, as a day does from before a change of its plan's diet (`planOfDay`): its
-   * carbohydrate is counted less its fibre, while the ways are drawn from the catalogue's dishes for the plan. The
-   * dishes of the tests' catalogue mostly have no fibre worked out: each gets 5 g a serving on its label meanwhile.
+   * The second day keeps the aim of a diet whose carbohydrate is held to a band (low-carb unless said), as a day does
+   * from before a change of its plan's diet (`planOfDay`): its carbohydrate is counted less its fibre, while the ways
+   * are drawn from the catalogue's dishes for the plan. The dishes of the tests' catalogue mostly have no fibre worked
+   * out: each gets 5 g a serving on its label meanwhile.
    */
-  const lowCarbDay = async (): Promise<void> => {
+  const bandedDay = async (diet: 'low_carb' | 'keto' = 'low_carb'): Promise<void> => {
     const { calorieTarget } = await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } });
     await t.prisma.mealPlanDay.update({
       where: { id: day().id },
-      data: { aim: { dietType: 'low_carb', macroSplit: null, calorieTarget } },
+      data: { aim: { dietType: diet, macroSplit: null, calorieTarget } },
     });
     const labels = await t.prisma.recipe.findMany({ select: { id: true, labelPerServing: true } });
     await t.prisma.recipe.updateMany({
@@ -176,7 +177,7 @@ describe('other ways to fill a day of a plan', () => {
     });
 
     it("count each way's carbohydrate as the day's diet does, the figure the day says once the way is taken", async () => {
-      await lowCarbDay();
+      await bandedDay();
       // A meal eaten, which stays on every way with its fibre, and oats in the diary, 5 g of fibre in 50 g.
       const lunch = day().meals.find((meal) => meal.mealType === 'lunch')!;
       plansTodayIs(day().date);
@@ -219,7 +220,7 @@ describe('other ways to fill a day of a plan', () => {
     });
 
     it("are, of every way the draws found, the three nearest the day's band of carbohydrate, nearest first", async () => {
-      await lowCarbDay();
+      await bandedDay();
       const { targetMacros } = (await read()).days[1]!;
       const band = { floor: targetMacros.carbsFloor!, ceiling: targetMacros.carbs };
       const off = (counted: number): number =>
@@ -569,10 +570,15 @@ describe('other ways to fill a day of a plan', () => {
       expect(prompt).toContain(`breakfast: ${ways.find((way) => way.offer)!.meals[0]!.title}`);
       expect(prompt).toContain('opened packs left more than a fifth full: ');
       expect(prompt).not.toContain(plan.id);
+      // A balanced day has no band of carbohydrate: what matters first is the day's energy, then its protein.
+      expect(prompt).toContain(
+        'What matters, the most important first:\n1. How near the day comes to what it aims at, energy first, then protein.',
+      );
+      expect(prompt).not.toContain('band');
     });
 
     it('say to the model the carbohydrate of a diet that counts it less its fibre as the diet counts it, and that it does', async () => {
-      await lowCarbDay();
+      await bandedDay();
       t.model.reply({ text: JSON.stringify({ order: ['a'] }) });
 
       const { variations: ways } = await offered(true);
@@ -583,6 +589,28 @@ describe('other ways to fill a day of a plan', () => {
         "On the low carb diet carbohydrate is counted less its fibre, which is what the day's aim holds it to, and so is every figure of carbohydrate here.",
       );
       for (const way of ways) expect(prompt).toContain(`carbohydrate ${way.countedCarbs} g |`);
+      // The day's band, and that how near a way comes to it matters before anything else.
+      const { targetMacros } = (await read()).days[1]!;
+      expect(targetMacros.carbsFloor).toBeGreaterThan(0);
+      expect(prompt).toContain(
+        `and between ${targetMacros.carbsFloor} and ${targetMacros.carbs} g of carbohydrate.`,
+      );
+      expect(prompt).toContain(
+        "What matters, the most important first:\n1. How near the day's carbohydrate comes to its band: a way inside it before one outside it, and of those outside it the fewer grams off the better.\n2. How near the day comes to what it aims at",
+      );
+    });
+
+    it("say to the model a keto day's ceiling of carbohydrate as its band", async () => {
+      await bandedDay('keto');
+      t.model.reply({ text: JSON.stringify({ order: ['a'] }) });
+
+      await offered(true);
+
+      const { prompt } = t.model.requests[0]!;
+      const { targetMacros } = (await read()).days[1]!;
+      expect(targetMacros.carbsFloor).toBe(0);
+      expect(prompt).toContain(`and at most ${targetMacros.carbs} g of carbohydrate.`);
+      expect(prompt).toContain("1. How near the day's carbohydrate comes to its band");
     });
 
     it("come back in the model's order with its sentences; the way it put first is written as its pick, and the plan says a model had a part in it", async () => {

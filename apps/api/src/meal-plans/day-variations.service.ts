@@ -24,7 +24,7 @@ import { DAY_VARIATIONS } from '../ai/operations.js';
 import { WeighService } from '../ai/weigh.service.js';
 import { packUse, tallyOf } from '../engine/index.js';
 import { labelFiber } from '../engine/label-totals.js';
-import { carbFloor, countedCarbsOf, countedMacros, shownTarget } from '../engine/nutrition.js';
+import { countedCarbsOf, countedMacros, shownTarget } from '../engine/nutrition.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertMayEnter, CANDIDATE, pickIndex, restrictionsFor } from './eligibility.js';
 import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.service.js';
@@ -407,10 +407,9 @@ export class DayVariationsService {
     // The ways offered: on keto and low-carb those nearest the day's band, among every way the draws found.
     const aims = aimOfDay(day, plan);
     const target = shownTarget(aims, day.calorieTarget, dietType);
-    variations = nearestTheBand(
-      variations,
-      target.carbsFloor === null ? null : { floor: target.carbsFloor, ceiling: target.carbs },
-    ).slice(0, MOST_WAYS);
+    const band =
+      target.carbsFloor === null ? null : { floor: target.carbsFloor, ceiling: target.carbs };
+    variations = nearestTheBand(variations, band).slice(0, MOST_WAYS);
 
     const current = {
       dayNutrition: withDiary(day.meals.map(withTopping)),
@@ -423,15 +422,22 @@ export class DayVariationsService {
       const weighed = await this.weigher.weigh(userId, DAY_VARIATIONS, {
         choice:
           `Ways to fill ${date} of a ${dietType.replace('_', ' ')} meal plan. The day aims at ${Math.round(day.calorieTarget)} kcal, ` +
-          `${aims.protein} g of protein, ${aims.fat} g of fat and ${aims.carbs} g of carbohydrate. ` +
-          (carbFloor(dietType) === null
-            ? ''
-            : `On the ${dietType.replace('_', ' ')} diet carbohydrate is counted less its fibre, which is what the day's aim holds it to, and so is every figure of carbohydrate here. `) +
+          `${aims.protein} g of protein, ${aims.fat} g of fat and ` +
+          // On keto and low-carb the model is told the day's band of carbohydrate, and how near a way comes to it matters first.
+          (band === null
+            ? `${aims.carbs} g of carbohydrate. `
+            : `${band.floor > 0 ? `between ${band.floor} and ${band.ceiling}` : `at most ${band.ceiling}`} g of carbohydrate. ` +
+              `On the ${dietType.replace('_', ' ')} diet carbohydrate is counted less its fibre, which is what the day's aim holds it to, and so is every figure of carbohydrate here. `) +
           `As it is now the day holds ${current.dayNutrition.calories} kcal, and the plan leaves ${current.packs.wasted} opened packs of food that does not keep more than a fifth full.` +
           (entered
             ? ` Every figure of the day counts ${entered.calories} kcal the user wrote down as eaten besides its meals.`
             : ''),
         matters: [
+          ...(band === null
+            ? []
+            : [
+                "How near the day's carbohydrate comes to its band: a way inside it before one outside it, and of those outside it the fewer grams off the better.",
+              ]),
           'How near the day comes to what it aims at, energy first, then protein.',
           'How few opened packs the plan would leave more than a fifth full.',
           'How well the meals of the day go together, and how much there is to cook.',
