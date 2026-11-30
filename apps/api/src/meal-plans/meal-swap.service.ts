@@ -29,6 +29,8 @@ import { MEAL_SWAP } from '../ai/operations.js';
 import type { Env } from '../config/env.js';
 import { diaryDays } from '../diary/diary-days.js';
 import {
+  countedMacros,
+  countedShares,
   distanceOnDiet,
   energyAway,
   energyShares,
@@ -40,6 +42,7 @@ import {
   toppingRefusal,
   shownTarget,
 } from '../engine/index.js';
+import { knownFiber, labelFiber } from '../engine/label-totals.js';
 import { countsAtHome, stockByIngredient } from '../inventory/pantry-store.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { pickIngredient, toRecipeDto } from '../recipes/recipes.service.js';
@@ -63,6 +66,7 @@ import {
   aimOfDay,
   isoDate,
   settleNewRecipes,
+  mealLabel,
   mealNutrition,
   sumNutrition,
   wholeAddition,
@@ -92,6 +96,7 @@ const OFFERED = {
   proteinPerServing: true,
   fatPerServing: true,
   carbsPerServing: true,
+  labelPerServing: true,
   prepMinutes: true,
   cookMinutes: true,
   ingredients: LINES_OF_KINDS,
@@ -468,15 +473,9 @@ export class MealSwapService {
     day: { date: Date; plan: { id: string; profileId: string; dietType: string } },
     meal: MealType,
     budget: number,
-    rest: Macros,
+    rest: Macros & { fiber: number },
     aim: Macros,
-    pool: readonly {
-      id: string;
-      caloriesPerServing: number;
-      proteinPerServing: number;
-      fatPerServing: number;
-      carbsPerServing: number;
-    }[],
+    pool: readonly Macroed[],
   ): Promise<Map<string, string[]>> {
     const aimed = energyShares(aim);
     if (aimed === null || pool.length === 0) return new Map();
@@ -490,11 +489,17 @@ export class MealSwapService {
     for (const candidate of pool) {
       const dish = ask.traits.get(candidate.id);
       const factor = budget / Math.max(1, candidate.caloriesPerServing);
-      const shares = energyShares({
-        protein: rest.protein + candidate.proteinPerServing * factor,
-        fat: rest.fat + candidate.fatPerServing * factor,
-        carbs: rest.carbs + candidate.carbsPerServing * factor,
-      });
+      const shares = countedShares(
+        countedMacros(
+          ask.eater.diet,
+          {
+            protein: rest.protein + candidate.proteinPerServing * factor,
+            fat: rest.fat + candidate.fatPerServing * factor,
+            carbs: rest.carbs + candidate.carbsPerServing * factor,
+          },
+          rest.fiber + knownFiber(candidate.labelPerServing) * factor,
+        ),
+      );
       if (!dish || shares === null || distanceOnDiet(shares, aimed, ask.eater.diet) <= MACROS_OFF)
         continue;
       const passing = ask.options
@@ -545,6 +550,7 @@ export class MealSwapService {
               proteinPerServing: true,
               fatPerServing: true,
               carbsPerServing: true,
+              labelPerServing: true,
             },
           },
         },
@@ -581,12 +587,17 @@ export class MealSwapService {
     // What the day holds without this meal: its other meals and what its diary holds as eaten.
     const entered = diary.get(isoDate(meal.day.date))?.nutrition;
     // The choice of a dish fits the day on what its servings hold, before the pots round their eggs and tortillas.
-    const rest = sumNutrition([
-      ...daySlots
-        .filter((other) => other.id !== meal.id)
-        .map((other) => mealNutrition(exactly(other))),
-      ...(entered ? [entered] : []),
-    ]);
+    const others = daySlots.filter((other) => other.id !== meal.id).map((other) => exactly(other));
+    const rest = {
+      ...sumNutrition([
+        ...others.map((other) => mealNutrition(other)),
+        ...(entered ? [entered] : []),
+      ]),
+      // The fibre its diet takes off its carbohydrate (`countedMacros`): of its dishes and what its diary counts so.
+      fiber:
+        others.reduce((sum, other) => sum + labelFiber(mealLabel(other)), 0) +
+        (diary.get(isoDate(meal.day.date))?.fiber ?? 0),
+    };
     return {
       meal,
       recipeId,
@@ -779,7 +790,16 @@ export class MealSwapService {
       dayBefore: day.dayNutrition,
       dayAfter,
       calorieTarget: day.calorieTarget,
-      targetMacros: shownTarget(slot.aim, day.calorieTarget, plan.dietType, dayAfter.carbs),
+      targetMacros: shownTarget(
+        slot.aim,
+        day.calorieTarget,
+        plan.dietType,
+        countedMacros(
+          plan.dietType,
+          dayAfter,
+          slot.rest.fiber + labelFiber(recipe.labelPerServing) * servings,
+        ),
+      ),
       cooking: cookingChange(slot.cooking, slot.today, takers),
       outsideLimits: outsideLimitsOf(slot, replacement, takers),
       revision: plan.revision,
@@ -881,11 +901,15 @@ function byDayMacros<T extends Macroed>(slot: Slot, recipes: T[]): T[] {
   const away = (recipe: T): number => {
     const servings = fitServings(recipe.caloriesPerServing, slot.held);
     return energyAway(
-      {
-        protein: slot.rest.protein + recipe.proteinPerServing * servings,
-        fat: slot.rest.fat + recipe.fatPerServing * servings,
-        carbs: slot.rest.carbs + recipe.carbsPerServing * servings,
-      },
+      countedMacros(
+        slot.meal.day.plan.dietType,
+        {
+          protein: slot.rest.protein + recipe.proteinPerServing * servings,
+          fat: slot.rest.fat + recipe.fatPerServing * servings,
+          carbs: slot.rest.carbs + recipe.carbsPerServing * servings,
+        },
+        slot.rest.fiber + knownFiber(recipe.labelPerServing) * servings,
+      ),
       slot.aim,
     );
   };
@@ -902,6 +926,8 @@ interface Macroed {
   proteinPerServing: number;
   fatPerServing: number;
   carbsPerServing: number;
+  /** Its stored label: the fibre a diet whose carbohydrate is a ceiling takes off its carbohydrate (`knownFiber`). */
+  labelPerServing: unknown;
 }
 
 /**

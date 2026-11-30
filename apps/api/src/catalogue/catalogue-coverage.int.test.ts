@@ -1,5 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { Prisma } from '@prisma/client';
 import { DietType, MEAL_SLOTS_BY_COUNT, MealType, VARIETY_DEPTH, fitsDiet } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { COVERAGE_TARGET } from '../engine/coverage.js';
@@ -140,6 +141,28 @@ describe('what the catalogue can serve', () => {
     await t.prisma.recipeIngredient.update({
       where: { id: line.id },
       data: { quantity: line.quantity },
+    });
+    expect(await coverage.macroReach()).toEqual(first);
+  });
+
+  it("measures anew when a shared recipe's fibre changes, which keto and low-carb take off its carbohydrate", async () => {
+    const coverage = t.app.get(CatalogueCoverageService);
+    const first = await coverage.macroReach();
+    const recipe = await t.prisma.recipe.findFirstOrThrow({
+      where: { createdByUserId: null },
+      orderBy: { id: 'asc' },
+    });
+    const fiber = { grams: 12, atLeast: false };
+
+    await t.prisma.recipe.update({
+      where: { id: recipe.id },
+      data: { labelPerServing: { fiber, sugars: null, salt: null, saturatedFat: null } },
+    });
+    expect(await coverage.macroReach()).not.toBe(first);
+
+    await t.prisma.recipe.update({
+      where: { id: recipe.id },
+      data: { labelPerServing: recipe.labelPerServing ?? Prisma.JsonNull },
     });
     expect(await coverage.macroReach()).toEqual(first);
   });

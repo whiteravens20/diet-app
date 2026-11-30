@@ -412,6 +412,34 @@ const CARB_FLOOR: Readonly<Partial<Record<string, number>>> = { low_carb: 0.1, k
 /** The floor of a diet whose share of carbohydrate is a ceiling (`CARB_FLOOR`), null where the share is an aim. */
 export const carbFloor = (dietType: string): number | null => CARB_FLOOR[dietType] ?? null;
 
+declare const counted: unique symbol;
+
+/**
+ * A day's or a dish's grams as its diet counts them (`countedMacros`): on a diet whose carbohydrate is a ceiling
+ * (`CARB_FLOOR`) its carbohydrate less the fibre of the catalogue's foods that is known, on any other diet all of
+ * it. What a diet's split, band and ceiling are held against. Energy is counted as ever, and what is stored and
+ * shown keeps its whole carbohydrate.
+ */
+export type CountedMacros = Macros & { readonly [counted]: 'grams' };
+
+/** The shares of energy of counted grams (`countedShares`): what `distanceOnDiet` and `aimOnDiet` measure. */
+export type CountedShares = Macros & { readonly [counted]: 'shares' };
+
+/**
+ * `grams` as `dietType` counts them, `fibre` being the fibre that may come off them: the known fibre of the
+ * catalogue's foods in them. A product counts the carbohydrate of its label as it stands, so no product's fibre is
+ * ever part of `fibre`. A food whose fibre is not known gives none, so the figure is never under the true one.
+ */
+export function countedMacros(dietType: string, grams: Macros, fibre: number): CountedMacros {
+  const carbs = carbFloor(dietType) === null ? grams.carbs : Math.max(0, grams.carbs - fibre);
+  return { protein: grams.protein, fat: grams.fat, carbs } as CountedMacros;
+}
+
+/** The shares of energy of counted grams, as `energyShares` has them: null where they hold no energy. */
+export function countedShares(grams: CountedMacros): CountedShares | null {
+  return energyShares(grams) as CountedShares | null;
+}
+
 /**
  * How far a day's shares stand from the split it aims at on its diet: as
  * `splitDistance` has it, except that on a diet whose carbohydrate is a
@@ -421,12 +449,12 @@ export const carbFloor = (dietType: string): number | null => CARB_FLOOR[dietTyp
  * its protein is; the distances meet at the ceiling and at the floor, so a day
  * moving across either moves no step.
  */
-export function distanceOnDiet(shares: Macros, aim: Macros, dietType: string): number {
+export function distanceOnDiet(shares: CountedShares, aim: Macros, dietType: string): number {
   return splitDistance(shares, aimOnDiet(shares, aim, dietType));
 }
 
 /** The split a day's shares are measured against on its diet (`distanceOnDiet`): `aim`, or within a ceiling's band. */
-export function aimOnDiet(shares: Macros, aim: Macros, dietType: string): Macros {
+export function aimOnDiet(shares: CountedShares, aim: Macros, dietType: string): Macros {
   const floor = carbFloor(dietType);
   if (floor === null || shares.carbs >= aim.carbs) return aim;
   const carbs = Math.max(shares.carbs, Math.min(floor, aim.carbs));
@@ -436,20 +464,21 @@ export function aimOnDiet(shares: Macros, aim: Macros, dietType: string): Macros
 /**
  * `aim`, the grams a day of `calories` aims at, as a person reads it: on a
  * diet whose carbohydrate is a ceiling (`CARB_FLOOR`) with that floor in grams,
- * and fat as what protein and `carbs`, the day's carbohydrate kept inside the
- * band, leave of the energy; at the ceiling where the day's is not known.
+ * and fat as what protein and the day's carbohydrate as the diet counts it
+ * (`held`), kept inside the band, leave of the energy; at the ceiling where the
+ * day's is not known.
  */
 export function shownTarget(
   aim: Macros,
   calories: number,
   dietType: string,
-  carbs?: number | null,
+  held?: CountedMacros | null,
 ): TargetMacros {
   const floor = carbFloor(dietType);
   if (floor === null) return { ...aim, carbsFloor: null };
   const carbsFloor = round((calories * floor) / KCAL_PER_GRAM.carbs);
-  const held = Math.min(aim.carbs, Math.max(carbsFloor, carbs ?? aim.carbs));
-  const left = calories - aim.protein * KCAL_PER_GRAM.protein - held * KCAL_PER_GRAM.carbs;
+  const carbs = Math.min(aim.carbs, Math.max(carbsFloor, held?.carbs ?? aim.carbs));
+  const left = calories - aim.protein * KCAL_PER_GRAM.protein - carbs * KCAL_PER_GRAM.carbs;
   return {
     protein: aim.protein,
     fat: round(Math.max(0, left) / KCAL_PER_GRAM.fat),

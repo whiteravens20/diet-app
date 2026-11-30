@@ -44,12 +44,12 @@ const OPTIONS: ToppingOption[] = [
       dietCompatibility: ['balanced', 'high_protein'],
       proteinKind: 'turkey',
     },
-    per100: { calories: 114, protein: 23.3, fat: 2.3, carbs: 0 },
+    per100: { calories: 114, protein: 23.3, fat: 2.3, carbs: 0, fiber: 0 },
   },
   {
     topping: TOPPING_BY_KEY.get('rye_bread')!,
     food: { id: 'rye', allergens: ['gluten'], dietCompatibility: ['balanced'], proteinKind: null },
-    per100: { calories: 259, protein: 8.5, fat: 3.3, carbs: 48.3 },
+    per100: { calories: 259, protein: 8.5, fat: 3.3, carbs: 48.3, fiber: 0 },
   },
 ];
 
@@ -61,6 +61,7 @@ const meal = (id: string, calories: number, macros: Macros): RebalanceMeal => ({
   quantityScale: 1,
   locked: false,
   macros,
+  fiber: 0,
 });
 const LUNCH = meal('lunch', 1000, { protein: 30, fat: 35, carbs: 143 });
 const DINNER = meal('dinner', 800, { protein: 20, fat: 30, carbs: 112 });
@@ -85,7 +86,7 @@ const distance = (figures: Macros, aim: Macros) =>
 
 describe('a day topped and sized', () => {
   it('puts a topping on a shared plate of a day off its split, and sizes the day again around it to its target', () => {
-    const before = sizeDay([LUNCH, DINNER], 2000, HIGH_PROTEIN).scales;
+    const before = sizeDay([LUNCH, DINNER], 2000, HIGH_PROTEIN, anyone.diet).scales;
     expect(distance(held([LUNCH, DINNER], before), HIGH_PROTEIN)).toBeGreaterThan(MACROS_OFF);
 
     const { scales, toppings } = topAndSizeDay(
@@ -151,7 +152,7 @@ describe('a day topped and sized', () => {
     );
     expect(one.toppings.filter((choice) => choice.mealId === 'lunch')).toHaveLength(1);
     expect(topAndSizeDay([LUNCH, DINNER], 2000, HIGH_PROTEIN, [], OPTIONS, anyone)).toEqual({
-      scales: sizeDay([LUNCH, DINNER], 2000, HIGH_PROTEIN).scales,
+      scales: sizeDay([LUNCH, DINNER], 2000, HIGH_PROTEIN, anyone.diet).scales,
       toppings: [],
     });
     const ownSplit = held([LUNCH, DINNER], new Map());
@@ -177,6 +178,7 @@ describe('the meals of a plan topped', () => {
       proteinPerServing: 30,
       fatPerServing: 35,
       carbsPerServing: 143,
+      fiberPerServing: 0,
     },
     {
       id: 'veg',
@@ -184,6 +186,7 @@ describe('the meals of a plan topped', () => {
       proteinPerServing: 20,
       fatPerServing: 30,
       carbsPerServing: 112,
+      fiberPerServing: 0,
     },
   ].map((recipe) => ({
     ...recipe,
@@ -234,6 +237,7 @@ describe('the meals of a plan plated', () => {
       proteinPerServing: 30,
       fatPerServing: 35,
       carbsPerServing: 143,
+      fiberPerServing: 0,
       amounts: new Map([
         ['chicken', 100],
         ['pasta', 120],
@@ -246,6 +250,7 @@ describe('the meals of a plan plated', () => {
       proteinPerServing: 70,
       fatPerServing: 30,
       carbsPerServing: 100,
+      fiberPerServing: 0,
     },
   ].map((recipe) => ({
     ...recipe,
@@ -358,6 +363,7 @@ describe('the toppings of a run, day after day', () => {
       proteinPerServing: 56.25,
       fatPerServing: 34.4,
       carbsPerServing: 116.25,
+      fiberPerServing: 0,
     },
     {
       id: 'dinner-dish',
@@ -365,6 +371,7 @@ describe('the toppings of a run, day after day', () => {
       proteinPerServing: 45,
       fatPerServing: 27.6,
       carbsPerServing: 93,
+      fiberPerServing: 0,
     },
   ].map((recipe) => ({
     ...recipe,

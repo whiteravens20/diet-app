@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
+import type { Macros } from '@diet-app/shared';
 import type { RebalanceMeal } from './rebalance.js';
 import {
   PLATE_RANGE,
@@ -8,7 +9,7 @@ import {
   partOf,
   plateChange,
   plateDay,
-  plateOf,
+  plateOf as plateOfHeld,
   withPlates,
   type PartFigures,
   type PartIngredient,
@@ -16,6 +17,22 @@ import {
   type PlateDish,
   type PlatePart,
 } from './plates.js';
+
+// Plates of dishes and days with no fibre a diet could take off: what they hold is what their diet counts.
+const plateOf = (input: {
+  parts: Record<PlatePart, PartFigures>;
+  day: Macros;
+  aim: Macros;
+  dietType: string;
+  now?: Plate | null;
+}) =>
+  plateOfHeld({
+    ...input,
+    parts: Object.fromEntries(
+      Object.entries(input.parts).map(([part, figures]) => [part, { ...figures, fiber: 0 }]),
+    ) as Record<PlatePart, PartFigures & { fiber: number }>,
+    day: { ...input.day, fiber: 0 },
+  });
 
 const ingredient = (
   slug: string,
@@ -190,6 +207,7 @@ const row = (id: string, calories: number, macros: RebalanceMeal['macros']): Reb
   quantityScale: 1,
   locked: false,
   ...(macros ? { macros } : {}),
+  fiber: 0,
 });
 /** The dish as its recipe has it: what its parts add up to. */
 const LUNCH = row('lunch', 681, { protein: 61, fat: 13, carbs: 80 });

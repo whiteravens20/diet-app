@@ -73,6 +73,7 @@ import {
   type ToppedAssignment,
   type ToppingOption,
 } from '../engine/index.js';
+import { knownFiber, labelFiber } from '../engine/label-totals.js';
 import { holdProfile } from '../common/hold.js';
 import { refuseUnderLeast } from '../common/typed-target.js';
 import type { Env } from '../config/env.js';
@@ -831,6 +832,7 @@ export class PlanGenerationService {
                     proteinPerServing: true,
                     fatPerServing: true,
                     carbsPerServing: true,
+                    labelPerServing: true,
                   },
                 },
               },
@@ -926,6 +928,13 @@ export class PlanGenerationService {
             fat: perServing.fat * servings + plus('fat'),
             carbs: perServing.carbs * servings + plus('carbs'),
           },
+          // The fibre a diet whose carbohydrate is a ceiling takes off: of the recipe, its topping, rests and plate.
+          fiber: meal.recipe
+            ? knownFiber(meal.recipe.labelPerServing) * servings +
+              (topping?.fiber ?? 0) * part +
+              rests.reduce((sum, rest) => sum + labelFiber(rest.label), 0) +
+              (plate ? plate.labelPerServing.fiber * servings : 0)
+            : 0,
         };
       };
       if (reading.fate === 'outside' || reading.fate === 'past') {
@@ -995,6 +1004,7 @@ export class PlanGenerationService {
             fat: recipe.fatPerServing * servings,
             carbs: recipe.carbsPerServing * servings,
           },
+          fiber: knownFiber(recipe.labelPerServing) * servings,
         };
       };
       return {
@@ -1891,7 +1901,7 @@ export class PlanGenerationService {
       const kitchen = menuNeeds(opts.fixed ?? [], days.length);
       const drawnPacks = new Map([...kitchen.packs, ...perishablePacks]);
       let result = draw(inventoryCoverage);
-      let sized = sizeAssignments(days, optimizerRecipes, result.assignments, split);
+      let sized = sizeAssignments(days, optimizerRecipes, result.assignments, split, opts.dietType);
       let pantryStock = pantry.stock;
       // A package of the freezer the days drawn would not take out, neither eaten whole nor dated soon, draws no dish:
       // where the choice counted it as pantry, the plan is drawn once more without it.
@@ -1917,7 +1927,7 @@ export class PlanGenerationService {
       if (stays.size > 0) {
         pantryStock = withoutPackages(pantryStock!, stays);
         result = draw(coverageOf(optimizerRecipes, requirementsByRecipe, pantryStock));
-        sized = sizeAssignments(days, optimizerRecipes, result.assignments, split);
+        sized = sizeAssignments(days, optimizerRecipes, result.assignments, split, opts.dietType);
       }
       const topped = opts.topped;
       return {
@@ -2186,6 +2196,7 @@ export class PlanGenerationService {
         proteinPerServing: true,
         fatPerServing: true,
         carbsPerServing: true,
+        labelPerServing: true,
         difficulty: true,
         cuisine: true,
         prepMinutes: true,
@@ -2249,6 +2260,7 @@ export class PlanGenerationService {
       proteinPerServing: r.proteinPerServing,
       fatPerServing: r.fatPerServing,
       carbsPerServing: r.carbsPerServing,
+      fiberPerServing: knownFiber(r.labelPerServing),
       ingredientIds: r.ingredients.map((i) => i.ingredientId),
       amounts: amountsPerServing(requirementsByRecipe.get(r.id) ?? []),
       proteinKinds: proteinKindsOf(r),
@@ -2877,7 +2889,7 @@ function resolvePlanDays(input: {
 function keptOfDiary(diary: DiaryOnDay | undefined): KeptMeal[] {
   if (!diary) return [];
   const { calories, ...macros } = diary.nutrition;
-  return [{ calories, macros }];
+  return [{ calories, macros, fiber: diary.fiber }];
 }
 
 /** Nested `days.create` payload from resolved days + optimiser assignments. */

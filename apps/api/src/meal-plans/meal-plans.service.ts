@@ -117,8 +117,15 @@ import {
 import { LINES_OF_KINDS, readPlanLimits } from './plan-limits.js';
 import { writeOnce } from '../common/idempotency.js';
 import { labelLimitsOf, type LabelLimitColumns } from '../common/label-limits.js';
-import { averageLabel, labelNotes, roundLabel, sumLabels } from '../engine/label-totals.js';
-import { energyShares } from '../engine/nutrition.js';
+import {
+  averageLabel,
+  knownFiber,
+  labelFiber,
+  labelNotes,
+  roundLabel,
+  sumLabels,
+} from '../engine/label-totals.js';
+import { countedMacros, energyShares } from '../engine/nutrition.js';
 import { ingredientEaten, productEaten } from '../diary/chosen-food.js';
 import {
   averageDay,
@@ -1817,7 +1824,12 @@ export class MealPlansService {
         });
       const macrosBefore = rowsMacros(counted, (r) => r.quantityScale);
       const size = (of: RebalanceRow[]) =>
-        sizeDay(of.map(toEngineMeal), day.calorieTarget, aimOfDay(day, day.plan));
+        sizeDay(
+          of.map(toEngineMeal),
+          day.calorieTarget,
+          aimOfDay(day, day.plan),
+          planOfDay(day, day.plan).dietType,
+        );
       const { scales, feasibility } = size(counted);
       const changes = await this.persistScales(rows, scales, tx);
       // A meal its pot holds says so where the day would have given it more.
@@ -2073,6 +2085,7 @@ export class MealPlansService {
         target: settings.calorieTarget,
         past: isoDate(d.date) < today,
         aim: aimOfDay(settings, plan),
+        dietType: planOfDay(settings, plan).dietType,
         rows: cappedBy(
           d.meals.filter((meal) => !changed?.gone.has(meal.id)).map(toRebalanceRow),
           pots,
@@ -2093,6 +2106,7 @@ export class MealPlansService {
         dayRows.map((d) => ({
           target: d.target,
           aim: d.aim,
+          dietType: d.dietType,
           meals: [...rowsOf(d), ...d.diary].map((row) => ({
             ...toEngineMeal(row),
             locked: toEngineMeal(row).locked || d.past,
@@ -2214,7 +2228,7 @@ export class MealPlansService {
   resizedDay(
     meals: RebalanceMealRow[],
     day: { calorieTarget: number; overrides: unknown; aim: unknown },
-    diary: Pick<DiaryOnDay, 'nutrition'> | null,
+    diary: Pick<DiaryOnDay, 'nutrition' | 'fiber'> | null,
     plan: { dietType: string; macroSplit: unknown; calorieTarget: number },
     pots: ReadonlyMap<string, Pot>,
   ): { kcal: number; scales: Map<string, number> } {
@@ -2223,7 +2237,12 @@ export class MealPlansService {
       ...restRebalanceRows(meals),
       ...diaryRows(diary),
     ];
-    const { scales } = sizeDay(rows.map(toEngineMeal), day.calorieTarget, aimOfDay(day, plan));
+    const { scales } = sizeDay(
+      rows.map(toEngineMeal),
+      day.calorieTarget,
+      aimOfDay(day, plan),
+      planOfDay(day, plan).dietType,
+    );
     return {
       kcal: Math.round(rowsMacros(rows, (r) => scales.get(r.id) ?? r.quantityScale).calories),
       scales,
@@ -2238,7 +2257,7 @@ export class MealPlansService {
   resizes(
     meals: RebalanceMealRow[],
     day: { calorieTarget: number; overrides: unknown; aim: unknown },
-    diary: Pick<DiaryOnDay, 'nutrition'> | null,
+    diary: Pick<DiaryOnDay, 'nutrition' | 'fiber'> | null,
     plan: {
       dietType: string;
       macroSplit: unknown;
@@ -2955,6 +2974,8 @@ export class MealPlansService {
         day.meals.filter((meal) => meal.swapHistory.length > 0).map((meal) => meal.id),
       ),
     );
+    // The fibre of each day its diet takes off its carbohydrate (`countedMacros`), by the day's id.
+    const fiberOf = new Map<string, number>();
     const days: MealPlanDay[] = plan.days.map((day, dayIndex) => {
       const orderedMeals = inOrder[dayIndex]!;
       // A day before a change of the plan's diet, split or base target goes on aiming as the plan did then.
@@ -3074,16 +3095,26 @@ export class MealPlansService {
       const dayLabel = roundLabel(
         sumLabels([...meals.map((m) => m.label), ...toppings, ...(entered ? [entered.label] : [])]),
       );
+      // The fibre the day's diet takes off its carbohydrate (`countedMacros`): of its dishes and their toppings, and
+      // what its diary counts so; none of a meal of one's own.
+      const mealFiber = meals.map((m, at) =>
+        m.source === 'CATALOGUE'
+          ? labelFiber(m.label) +
+            (toppingFiguresOf(orderedMeals[at]!, toppingFoods)?.label.fiber?.grams ?? 0)
+          : 0,
+      );
+      const dayFiber = mealFiber.reduce((sum, grams) => sum + grams, 0) + (entered?.fiber ?? 0);
+      fiberOf.set(day.id, dayFiber);
+      const counted = countedMacros(aimed.dietType, dayNutrition, dayFiber);
       const overrides = parseDayOverrides(day.overrides);
       const skipped = isSkipped(day);
       const standing = standingOf(dayNutrition.calories, day.calorieTarget, skipped);
-      const off =
-        !skipped && meals.length > 0 && macrosOff(dayNutrition, aimed, aimOfDay(day, plan));
+      const off = !skipped && meals.length > 0 && macrosOff(counted, aimed, aimOfDay(day, plan));
       const targetMacros = shownTarget(
         aimOfDay(day, plan),
         day.calorieTarget,
         aimed.dietType,
-        dayNutrition.carbs,
+        counted,
       );
       return {
         id: day.id,
@@ -3117,13 +3148,14 @@ export class MealPlansService {
           !skipped && meals.length > 0 && proteinShortOf(dayNutrition, targetMacros, off),
         macrosOffWhy: off
           ? whyMacrosOff({
-              held: dayNutrition,
+              held: { ...dayNutrition, fiber: dayFiber },
               aim: energyShares(aimOfDay(day, plan)) ?? sharesOfPlanDay(aimed, aimed.calorieTarget),
               dietType: aimed.dietType,
               meals: meals.map((meal, at) => {
                 const row = orderedMeals[at]!;
                 return {
                   nutrition: meal.nutrition,
+                  fiber: mealFiber[at]!,
                   fixed:
                     row.eatenAt !== null ||
                     row.source === 'USER_CUSTOM' ||
@@ -3131,7 +3163,7 @@ export class MealPlansService {
                   byHand: swapped.has(row.id) || meal.dietOverride,
                 };
               }),
-              besides: entered ? entered.nutrition : null,
+              besides: entered ? { ...entered.nutrition, fiber: entered.fiber } : null,
               overrides: parseDayOverrides(day.overrides),
               usualMeals,
               settings,
@@ -3157,6 +3189,14 @@ export class MealPlansService {
     // The days as they stand, their diary included: a day resized around its diary is no shortfall of the plan.
     const average = averageDay(
       days.map((day) => ({ skipped: day.skipped, nutrition: day.dayNutrition })),
+    );
+    // The same as the plan's diet counts it: the fibre an average of its days' as well.
+    const daysEaten = days.filter((day) => !day.skipped);
+    const averageCounted = countedMacros(
+      plan.dietType,
+      average,
+      daysEaten.reduce((sum, day) => sum + (fiberOf.get(day.id) ?? 0), 0) /
+        Math.max(1, daysEaten.length),
     );
     // What the days the plan eats on aim at, each by its own target.
     const eaten = plan.days.filter((day) => !isSkipped(day));
@@ -3193,11 +3233,11 @@ export class MealPlansService {
         macrosOfShares(plan.calorieTarget, planSplit),
         plan.calorieTarget,
         plan.dietType,
-        average.carbs,
+        averageCounted,
       ),
       averageOff: {
         calories: standingOf(average.calories, meanTarget, eaten.length === 0).offTarget,
-        macros: eaten.length > 0 && macrosOff(average, plan),
+        macros: eaten.length > 0 && macrosOff(averageCounted, plan),
       },
       ingredientReuseScore: plan.reuseScore,
       packs: keptMarked(
@@ -3659,6 +3699,11 @@ type MacroQuad = { calories: number; protein: number; fat: number; carbs: number
 interface RebalanceRow {
   id: string;
   per: MacroQuad;
+  /**
+   * The fibre of a baseline serving its diet takes off its carbohydrate (`countedMacros`): a recipe's and a topping's;
+   * none of a meal of one's own, nor of what the diary has of a product.
+   */
+  fiber: number;
   servings: number;
   quantityScale: number;
   locked: boolean;
@@ -3817,12 +3862,13 @@ interface RebalanceSummary {
   unabsorbedKcal?: number;
 }
 
-/** Prisma select for the per-serving macros the rebalancer reads off a recipe. */
+/** Prisma select for the per-serving macros the rebalancer reads off a recipe, and its label for the fibre a diet may take off. */
 const REBALANCE_MACRO_SELECT = {
   caloriesPerServing: true,
   proteinPerServing: true,
   fatPerServing: true,
   carbsPerServing: true,
+  labelPerServing: true,
 } as const;
 
 export type RebalanceMealRow = {
@@ -3843,6 +3889,7 @@ export type RebalanceMealRow = {
     proteinPerServing: number;
     fatPerServing: number;
     carbsPerServing: number;
+    labelPerServing: unknown;
   } | null;
 };
 
@@ -3886,6 +3933,8 @@ function toRebalanceRow(m: RebalanceMealRow): RebalanceRow {
   return {
     id: m.id,
     per,
+    // What its plate changes of a serving's fibre moves with it, as its figures do.
+    fiber: custom ? 0 : knownFiber(m.recipe!.labelPerServing) + (plate?.labelPerServing.fiber ?? 0),
     servings: m.servings,
     quantityScale: m.quantityScale,
     // Pinned out of the rebalance set: user-owned custom macros, already eaten, or a leftover, which is food there is.
@@ -3900,10 +3949,21 @@ function toRebalanceRow(m: RebalanceMealRow): RebalanceRow {
  * the day. Its id is no meal's.
  */
 function diaryRows(
-  diary: Pick<DiaryOnDay, 'nutrition'> | null | undefined,
+  diary: Pick<DiaryOnDay, 'nutrition' | 'fiber'> | null | undefined,
   id = 'diary',
 ): RebalanceRow[] {
-  return diary ? [{ id, per: diary.nutrition, servings: 1, quantityScale: 1, locked: true }] : [];
+  return diary
+    ? [
+        {
+          id,
+          per: diary.nutrition,
+          fiber: diary.fiber,
+          servings: 1,
+          quantityScale: 1,
+          locked: true,
+        },
+      ]
+    : [];
 }
 
 /** The rests of packs a day's meals finish, as rows the sizing of the day counts and never moves: grams of a pack, not a portion. */
@@ -3914,6 +3974,7 @@ function restRebalanceRows(
     restsOf(meal.rests).map((rest, index) => ({
       id: `rest:${meal.id}:${index}`,
       per: rest.figures,
+      fiber: labelFiber(rest.label),
       servings: 1,
       quantityScale: 1,
       locked: true,
@@ -3926,7 +3987,7 @@ function restRebalanceRows(
 function toppingRebalanceRow(
   mealId: string,
   mealType: string,
-  per100: MacroQuad,
+  per100: MacroQuad & { fiber: number },
   amount: number,
 ): RebalanceRow {
   const part = amount / 100;
@@ -3939,6 +4000,7 @@ function toppingRebalanceRow(
       fat: per100.fat * part,
       carbs: per100.carbs * part,
     },
+    fiber: per100.fiber * part,
     servings: 1,
     quantityScale: 1,
     locked: true,
@@ -3952,6 +4014,7 @@ const toEngineMeal = (r: RebalanceRow): RebalanceMeal => ({
   quantityScale: r.quantityScale,
   locked: r.locked,
   macros: { protein: r.per.protein, fat: r.per.fat, carbs: r.per.carbs },
+  fiber: r.fiber,
   ...(r.slot ? { slot: r.slot } : {}),
   ...(r.mostScale !== undefined ? { mostScale: r.mostScale } : {}),
 });

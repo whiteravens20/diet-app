@@ -145,6 +145,45 @@ describe('the diary of a profile', () => {
       expect(fresh).toMatchObject({ calories: 2000, protein: 150, carbs: 100, carbsFloor: 50 });
       expect([fresh.fat, within.fat, over.fat]).toEqual([133, 120, 111]);
     });
+
+    it("counts a catalogue food's carbohydrate less its fibre, and a product's as its label gives it", async () => {
+      await t.prisma.profile.update({
+        where: { id: profile.id },
+        data: { dietType: 'low_carb', manualCalorieTarget: 2000 },
+      });
+      // 100 g of oats: 68 g of carbohydrate, 10 g of it fibre, so 58 g as low-carb counts it, inside the band: fat may
+      // take what 58 g leave (whole, 68 g would leave it 125 g).
+      const oats = await ingredient('rolled-oats');
+      await written({
+        kind: 'ingredient',
+        ingredientId: oats.id,
+        amount: { quantity: 100, unit: 'g' },
+      });
+      const afterOats = (await dayOf(day(0))).target.fat;
+      // A product whose label gives 30 g of carbohydrate and 10 g of fibre: a European label's carbohydrate holds no
+      // fibre, so all 30 g count, 88 g in all (taking its fibre off as well would make it 78 g and fat 121 g).
+      const product = await t.prisma.product.create({
+        data: {
+          code: '5900000000017',
+          name: 'Baton',
+          searchText: 'baton',
+          unit: 'g',
+          calories: 400,
+          protein: 10,
+          fat: 20,
+          carbs: 30,
+          fiber: 10,
+          origin: 'imported',
+        },
+      });
+      await written({ kind: 'product', productId: product.id, quantity: 100 });
+      const afterProduct = (await dayOf(day(0))).target.fat;
+
+      expect([afterOats, afterProduct]).toEqual([
+        Math.round((2000 - 150 * 4 - 58 * 4) / 9),
+        Math.round((2000 - 150 * 4 - 88 * 4) / 9),
+      ]);
+    });
   });
 
   describe('an entry', () => {
