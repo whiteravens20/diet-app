@@ -71,6 +71,19 @@ describe('a topping on one plate of a joint plan', () => {
     );
   const read = (planId: string): Promise<MealPlan> =>
     t.app.get(MealPlansService).get(user.id, 'en', planId);
+  /**
+   * Ewa on a vegan diet: the dishes the two eat leave Adam's high-protein day off its split on most days, whatever the
+   * draw, so the plans have toppings to draw.
+   */
+  const veganEwa = async (): Promise<Profile> =>
+    (
+      await t
+        .http()
+        .patch(`/api/profiles/${ewa.id}`)
+        .set(as(user))
+        .send({ dietType: 'vegan' })
+        .expect(200)
+    ).body;
   const toppingsOf = (plan: MealPlan) =>
     plan.days.flatMap((day) =>
       day.meals.filter((meal) => meal.topping !== null).map((meal) => ({ day, meal })),
@@ -623,17 +636,7 @@ describe('a topping on one plate of a joint plan', () => {
   });
 
   it('is drawn again with the days made again for both, and goes with a dish made again for one alone', async () => {
-    // With a vegan partner the dishes both eat leave a high-protein day off its split on most days, whatever the
-    // draw: a week made again has toppings to draw.
-    const veganEwa: Profile = (
-      await t
-        .http()
-        .patch(`/api/profiles/${ewa.id}`)
-        .set(as(user))
-        .send({ dietType: 'vegan' })
-        .expect(200)
-    ).body;
-    const ewas = await together(veganEwa, adam);
+    const ewas = await together(await veganEwa(), adam);
     const again = (planId: string, forAll: boolean) =>
       t
         .http()
@@ -735,7 +738,7 @@ describe('a topping on one plate of a joint plan', () => {
   });
 
   it('goes from the meals not eaten of the other plan when one plan of the two is removed, and the days say so', async () => {
-    const ewas = await together(ewa, adam);
+    const ewas = await together(await veganEwa(), adam);
     const adams = await read(ewas.joint!.planId);
     const topped = toppingsOf(adams);
     expect(topped.length).toBeGreaterThan(1);
