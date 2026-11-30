@@ -51,7 +51,9 @@ The companion Android app lives in a separate repository:
 - **Fibre, sugars, salt and saturated fat** — of every serving, planned meal and day, from
   the catalogue's figures (USDA FoodData Central) and a product's label; a sum a part of
   which gives no figure says that it is at least so much. A profile may set a limit of
-  each, and a day that crosses one says so: the planner does not follow them.
+  each, and a day that crosses one says so. The planner weighs all four on every diet,
+  against the profile's limits or general reference values where none is set, as far as
+  the recipes allow, and holds each day to its protein beside them.
 - **Products with a barcode** — from [Open Food Facts](https://world.openfoodfacts.org)
   (ODbL), with their label's figures checked for whether they add up: the countries an
   operator names are imported once a week, and a code no import brought is asked about
