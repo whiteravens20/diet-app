@@ -468,6 +468,37 @@ describe('the settings of a day of a running plan', () => {
       ).toBeLessThanOrEqual(0.0051);
     });
 
+    it('says what the days after it take as their views count it, a pot of eggs taking them whole', async () => {
+      // Every day after it holds the same three dishes: a pot of eggs that grows takes no other egg, so it grows
+      // by less than its portion does.
+      const recipeOf = async (slug: string) =>
+        (await t.prisma.recipe.findFirstOrThrow({ where: { slug } })).id;
+      const pinned: Record<string, [string, number]> = {
+        breakfast: [await recipeOf('milk-porridge'), 2.06],
+        lunch: [await recipeOf('egg-fried-rice'), 1.52],
+        dinner: [await recipeOf('baked-tofu-with-broccoli'), 1.27],
+      };
+      for (const one of after(plan))
+        for (const meal of one.meals) {
+          const [recipeId, quantityScale] = pinned[meal.mealType]!;
+          await t.prisma.plannedMeal.update({
+            where: { id: meal.id },
+            data: { recipeId, servings: 1, quantityScale },
+          });
+        }
+      const eggs = (await t.http().get(`/api/meal-plans/${plan.id}`).set(as(user)).expect(200))
+        .body as MealPlan;
+      const change = { mealCount: 2, calorieTarget: dayOf(eggs).calorieTarget + 1500 };
+
+      const said = await preview(eggs, change);
+      expect(said.short!.spread.takes).toBeGreaterThan(0);
+      const spread = await apply(eggs, { ...change, spreadShort: true });
+
+      expect(Math.abs(held(spread) - held(eggs) - said.short!.spread.takes)).toBeLessThanOrEqual(
+        3 * after(eggs).length,
+      );
+    });
+
     it('says that a dish already at the most it may grow to stays as it is', async () => {
       const first = dayOf(plan).meals.find((meal) => meal.mealType === 'dinner')!;
       await t.prisma.plannedMeal.update({

@@ -279,12 +279,24 @@ export class DaySettingsService {
         ),
       },
     );
+    // What the pots of the days after it take whole counts as each day's view counts it, before the sizing and after.
+    const following = (planned?.dayRows ?? []).filter((day) => day.id !== context.day.id);
+    const laterMeals = following.flatMap((day) => day.rows.map((row) => row.id));
+    const [wholeBefore, wholeAfter] = await Promise.all([
+      pieceUsesOf(this.prisma, laterMeals),
+      pieceUsesOf(this.prisma, laterMeals, planned?.result.scales),
+    ]);
+    const whole = (
+      uses: ReadonlyMap<string, readonly PieceUse[]>,
+      day: (typeof following)[number],
+    ) => day.rows.reduce((sum, row) => sum + wholeAddition(uses.get(row.id) ?? [], 'calories'), 0);
     let takes = 0;
     const taking: string[] = [];
-    for (const day of planned?.dayRows ?? []) {
+    for (const day of following) {
       const { before, after } = planned!.kcal.get(day.id)!;
-      if (day.id === context.day.id || after - before < 0.5) continue;
-      takes += after - before;
+      const moved = after + whole(wholeAfter, day) - (before + whole(wholeBefore, day));
+      if (moved < 0.5) continue;
+      takes += moved;
       taking.push(day.date);
     }
     const taken = Math.min(kcal, Math.round(takes));
