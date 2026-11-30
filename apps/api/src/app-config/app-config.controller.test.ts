@@ -9,6 +9,7 @@ import type { TurnstileService } from '../auth/turnstile.service.js';
 import type { CatalogueCoverageService } from '../catalogue/catalogue-coverage.service.js';
 import type { Env } from '../config/env.js';
 import { recipesPerDietAndMeal } from '../engine/coverage.js';
+import { carbFloor } from '../engine/nutrition.js';
 import type { MailService } from '../mail/mail.service.js';
 import { AppConfigController } from './app-config.controller.js';
 
@@ -119,6 +120,12 @@ describe('GET /api/config', () => {
     expect(splits.mediterranean).toEqual({ protein: 22, fat: 37, carbs: 41 });
     for (const split of Object.values(splits))
       expect(split.protein + split.fat + split.carbs).toBe(100);
+  });
+
+  it('publishes the diets whose carbohydrate it counts less its fibre, as the engine does', async () => {
+    const { carbsLessFibre } = (await configOf({})).plans;
+    expect([...carbsLessFibre].sort()).toEqual(['keto', 'low_carb']);
+    expect(carbsLessFibre).toEqual(NamedDiet.options.filter((diet) => carbFloor(diet) !== null));
   });
 
   it('publishes what a plan that wastes less does on every diet with a split of its own: more of the pantry and the packs used, for fewer recipes', async () => {

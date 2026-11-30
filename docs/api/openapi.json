@@ -25887,6 +25887,12 @@
                   "keto",
                   "mediterranean"
                 ]
+              },
+              "carbsLessFibre": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NamedDiet"
+                }
               }
             },
             "required": [
@@ -25896,7 +25902,8 @@
               "lessWaste",
               "noWaste",
               "waste",
-              "splits"
+              "splits",
+              "carbsLessFibre"
             ],
             "additionalProperties": false
           }
