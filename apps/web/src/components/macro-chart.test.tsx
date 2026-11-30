@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
@@ -11,7 +11,11 @@ import { plain } from '@/testing/spaces';
 const shown = (locale: 'en' | 'pl' = 'en') =>
   render(
     <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : pl}>
-      <MacroChart grams={{ protein: 150, fat: 70, carbs: 200 }} kcal={2030} />
+      <MacroChart
+        grams={{ protein: 150, fat: 70, carbs: 200 }}
+        kcal={2030}
+        carbsLessFibre={false}
+      />
     </NextIntlClientProvider>,
   );
 
@@ -29,6 +33,23 @@ describe("the ring of a day's macronutrients", () => {
     shown();
 
     expect(screen.getByText('2030')).toBeInTheDocument();
+  });
+
+  it('names the carbohydrate of a diet that holds it less its fibre to its band so, in both languages', () => {
+    const keto = (locale: 'en' | 'pl') =>
+      render(
+        <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : pl}>
+          <MacroChart grams={{ protein: 125, fat: 160, carbs: 25 }} kcal={2000} carbsLessFibre />
+        </NextIntlClientProvider>,
+      );
+    const carbs = () =>
+      plain(within(screen.getByRole('list')).getAllByRole('listitem')[2]!.textContent);
+
+    keto('en');
+    expect(carbs()).toBe('25 gCarbs less fibre · 5%');
+    cleanup();
+    keto('pl');
+    expect(carbs()).toBe('25 gWęglowodany bez błonnika · 5%');
   });
 
   it('is said in the language of the page', () => {

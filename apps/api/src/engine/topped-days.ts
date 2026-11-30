@@ -62,18 +62,20 @@ function toppingRow(
     quantityScale: 1,
     locked: true,
     macros: { protein: per100.protein * part, fat: per100.fat * part, carbs: per100.carbs * part },
+    fiber: per100.fiber * part,
   };
 }
 
 /** What a day's meals hold at the given portions. */
 function figuresOf(meals: readonly RebalanceMeal[], scales: ReadonlyMap<string, number>): Figures {
-  const held = { calories: 0, protein: 0, fat: 0, carbs: 0 };
+  const held = { calories: 0, protein: 0, fat: 0, carbs: 0, fiber: 0 };
   for (const meal of meals) {
     const amount = meal.servings * (scales.get(meal.id) ?? meal.quantityScale);
     held.calories += meal.calories * amount;
     held.protein += (meal.macros?.protein ?? 0) * amount;
     held.fat += (meal.macros?.fat ?? 0) * amount;
     held.carbs += (meal.macros?.carbs ?? 0) * amount;
+    held.fiber += (meal.macros ? meal.fiber : 0) * amount;
   }
   return held;
 }
@@ -94,7 +96,7 @@ export function topAndSizeDay(
 ): { scales: Map<string, number>; toppings: ToppingChoice[] } {
   const per100Of = new Map(options.map((option) => [option.topping.key, option.per100]));
   const rows = [...meals];
-  let { scales } = sizeDay(rows, target, aim);
+  let { scales } = sizeDay(rows, target, aim, eater.diet);
   const toppings: ToppingChoice[] = [];
   // What the person had in the days around it, and what this day is given as it goes.
   const had = new Map(used);
@@ -116,7 +118,7 @@ export function topAndSizeDay(
     toppings.push(choice);
     had.set(choice.key, (had.get(choice.key) ?? 0) + 1);
     open = open.filter((place) => place.mealId !== choice.mealId);
-    ({ scales } = sizeDay(rows, target, aim));
+    ({ scales } = sizeDay(rows, target, aim, eater.diet));
   }
   for (const choice of toppings) scales.delete(toppingId(choice.mealId));
   return { scales, toppings };
@@ -181,7 +183,7 @@ export function topAssignments(
       plating.length > 0
         ? plateDay(
             rows,
-            sizeDay(rows, day.dailyCalorieTarget, aim).scales,
+            sizeDay(rows, day.dailyCalorieTarget, aim, eater.diet).scales,
             plating,
             aim,
             eater.diet,

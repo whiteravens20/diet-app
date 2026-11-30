@@ -6,9 +6,11 @@ import {
   calculateCalories,
   calculateMaintenance,
   carbFloor,
+  countedMacros,
+  countedShares,
   dayMacros,
   deficitForWeeklyTarget,
-  distanceOnDiet,
+  distanceOnDiet as distanceOnCounted,
   effectiveDayTarget,
   energyShares,
   estimatedMacros,
@@ -21,15 +23,30 @@ import {
   safetyFloor,
   scaledFigures,
   sharesOf,
-  shownTarget,
+  shownTarget as shownTargetOf,
   splitDistance,
   weekScale,
   weekScales,
   type CalorieEngineInput,
+  type CountedMacros,
+  type CountedShares,
   type DayType,
   type ProteinBody,
 } from './nutrition.js';
-import { SPLIT_SHARE_LIMITS, type DietType } from '@diet-app/shared';
+import { SPLIT_SHARE_LIMITS, type DietType, type Macros } from '@diet-app/shared';
+
+// The band's own tests give shares and carbohydrate as the diet counts them already (`countedMacros` has its own).
+const distanceOnDiet = (shares: Macros, aim: Macros, dietType: string) =>
+  distanceOnCounted(shares as CountedShares, aim, dietType);
+const shownTarget = (aim: Macros, calories: number, dietType: string, carbs?: number | null) =>
+  shownTargetOf(
+    aim,
+    calories,
+    dietType,
+    carbs === undefined || carbs === null
+      ? carbs
+      : ({ protein: 0, fat: 0, carbs } as CountedMacros),
+  );
 
 describe('the target of one day', () => {
   /** A day of a plan whose base the engine calculated, for somebody whose floor is 1200. */
@@ -1223,5 +1240,54 @@ describe('what something eaten comes to', () => {
     // 300 kcal left: 150 to fat and 150 to carbohydrate.
     expect(macros.fat * 9).toBeCloseTo(150);
     expect(macros.carbs * 4).toBeCloseTo(150);
+  });
+});
+
+describe('carbohydrate as a diet counts it', () => {
+  const day = { protein: 100, fat: 150, carbs: 60 };
+
+  it('takes the known fibre off on a diet whose carbohydrate is a ceiling, and nothing off on any other', () => {
+    expect(countedMacros('keto', day, 20)).toEqual({ protein: 100, fat: 150, carbs: 40 });
+    expect(countedMacros('low_carb', day, 20)).toEqual({ protein: 100, fat: 150, carbs: 40 });
+    for (const diet of [
+      'balanced',
+      'high_protein',
+      'vegetarian',
+      'vegan',
+      'mediterranean',
+      'custom',
+    ])
+      expect(countedMacros(diet, day, 20)).toEqual(day);
+  });
+
+  it('never counts less than no carbohydrate', () => {
+    expect(countedMacros('keto', { protein: 10, fat: 10, carbs: 3 }, 5).carbs).toBe(0);
+  });
+
+  it("gives the shares of the energy it counts, which a day's split is measured by", () => {
+    const shares = countedShares(countedMacros('keto', day, 20))!;
+    expect(shares.protein + shares.fat + shares.carbs).toBeCloseTo(1);
+    expect(shares.carbs).toBeCloseTo((40 * 4) / (100 * 4 + 150 * 9 + 40 * 4));
+  });
+
+  it('puts a keto day over its ceiling by its fibre alone inside it', () => {
+    const keto = macroSplitOf('keto');
+    // About 2000 kcal at a quarter protein, with 30 g of carbohydrate of which 12 g are fibre.
+    const held = { protein: 125, fat: 155.6, carbs: 30 };
+    expect(energyShares(held)!.carbs).toBeGreaterThan(keto.carbs);
+    const counted = countedShares(countedMacros('keto', held, 12))!;
+    expect(counted.carbs).toBeLessThan(keto.carbs);
+    expect(distanceOnCounted(counted, keto, 'keto')).toBeLessThan(
+      distanceOnCounted(countedShares(countedMacros('keto', held, 0))!, keto, 'keto'),
+    );
+  });
+
+  it("shows a low-carbohydrate day's fat by the carbohydrate it counts", () => {
+    const aim = { protein: 150, fat: 111, carbs: 100 };
+    const held = { protein: 150, fat: 100, carbs: 90 };
+    // 90 g with 30 g of fibre count as 60 g: fat takes what protein and those 60 g leave of 2000 kcal.
+    expect(shownTargetOf(aim, 2000, 'low_carb', countedMacros('low_carb', held, 30)).fat).toBe(
+      Math.round((2000 - 150 * 4 - 60 * 4) / 9),
+    );
   });
 });

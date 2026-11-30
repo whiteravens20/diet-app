@@ -1822,8 +1822,8 @@
     "dayUnder": "Poniżej celu",
     "dayToCheck": "Do sprawdzenia",
     "dayUnderHint": "Ten dzień ma o ponad jedną dziesiątą mniej kalorii niż jego cel. Dopasuj porcje, zamień posiłek albo dodaj jeden.",
-    "dayMacros": "Białko {protein, number, ::group-off} z {proteinTarget, number, ::group-off} g · tłuszcz {fat, number, ::group-off} z {fatTarget, number, ::group-off} g · {band, select, range {węglowodany {carbs, number, ::group-off} g, {standing, select, over {ponad normę} under {poniżej normy} other {w normie}} {carbsFloor, number, ::group-off}–⁠{carbsTarget, number, ::group-off} g} ceiling {węglowodany {carbs, number, ::group-off} g, {standing, select, over {ponad normę} other {w normie}} do {carbsTarget, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} z {carbsTarget, number, ::group-off} g}}",
-    "planMacros": "Dzień tego planu ma średnio: białko {protein, number, ::group-off} z {proteinTarget, number, ::group-off} g · tłuszcz {fat, number, ::group-off} z {fatTarget, number, ::group-off} g · {band, select, range {węglowodany {carbs, number, ::group-off} g, {standing, select, over {ponad normę} under {poniżej normy} other {w normie}} {carbsFloor, number, ::group-off}–⁠{carbsTarget, number, ::group-off} g} ceiling {węglowodany {carbs, number, ::group-off} g, {standing, select, over {ponad normę} other {w normie}} do {carbsTarget, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} z {carbsTarget, number, ::group-off} g}}.",
+    "dayMacros": "Białko {protein, number, ::group-off} z {proteinTarget, number, ::group-off} g · tłuszcz {fat, number, ::group-off} z {fatTarget, number, ::group-off} g · {band, select, range {węglowodany bez błonnika {carbs, number, ::group-off} g, {standing, select, over {ponad normę} under {poniżej normy} other {w normie}} {carbsFloor, number, ::group-off}–⁠{carbsTarget, number, ::group-off} g} ceiling {węglowodany bez błonnika {carbs, number, ::group-off} g, {standing, select, over {ponad normę} other {w normie}} do {carbsTarget, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} z {carbsTarget, number, ::group-off} g}}",
+    "planMacros": "Dzień tego planu ma średnio: białko {protein, number, ::group-off} z {proteinTarget, number, ::group-off} g · tłuszcz {fat, number, ::group-off} z {fatTarget, number, ::group-off} g · {band, select, range {węglowodany bez błonnika {carbs, number, ::group-off} g, {standing, select, over {ponad normę} under {poniżej normy} other {w normie}} {carbsFloor, number, ::group-off}–⁠{carbsTarget, number, ::group-off} g} ceiling {węglowodany bez błonnika {carbs, number, ::group-off} g, {standing, select, over {ponad normę} other {w normie}} do {carbsTarget, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} z {carbsTarget, number, ::group-off} g}}.",
     "daySkipped": "Pominięty",
     "dayBelowFloor": "Cel tego dnia jest niższy niż najniższy, jaki wylicza plan.",
     "rebalanceUndo": "Cofnij ostatnie przeliczenie",
@@ -1968,7 +1968,7 @@
       "take": "Wybierz ten dzień",
       "stays": "zostaje",
       "mealEnergy": "{kcal, number, ::group-off}\u00a0kcal",
-      "dayLine": "{kcal, number, ::group-off} z {target, number, ::group-off} kcal · białko {protein, number, ::group-off} g · tłuszcz {fat, number, ::group-off} g · węglowodany {carbs, number, ::group-off} g",
+      "dayLine": "{kcal, number, ::group-off} z {target, number, ::group-off} kcal · białko {protein, number, ::group-off} g · tłuszcz {fat, number, ::group-off} g · {counted, select, yes {węglowodany bez błonnika {carbs, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} g}}",
       "packsLine": "{wasted, plural, =0 {Z nim plan nie zostawiłby żadnego otwartego opakowania, z którego zostaje ponad jedna piąta.} one {Z nim plan zostawiłby {wasted, number, ::group-off}\u00a0otwarte opakowanie, z którego zostaje ponad jedna piąta.} few {Z nim plan zostawiłby {wasted, number, ::group-off}\u00a0otwarte opakowania, z których zostaje ponad jedna piąta.} many {Z nim plan zostawiłby {wasted, number, ::group-off}\u00a0otwartych opakowań, z których zostaje ponad jedna piąta.} other {Z nim plan zostawiłby {wasted, number, ::group-off}\u00a0otwartego opakowania, z którego zostaje ponad jedna piąta.}}",
       "none": "W limitach planu katalog nie daje innego wariantu tego dnia.",
       "errLoad": "Nie udało się ułożyć innych wariantów tego dnia.",
@@ -2026,7 +2026,7 @@
       "skipNote": "Dzień zostanie pominięty: zostaną tylko zjedzone posiłki, a dzień nie będzie liczony jako niedobór ani do średnich planu.",
       "targetSame": "Cel dnia bez zmian: {kcal} kcal.",
       "targetChange": "Cel dnia: {from} → {to} kcal.",
-      "targetMacros": "Makro celu: białko {protein} g, tłuszcz {fat} g, {band, select, range {węglowodany {carbsFloor}–⁠{carbs} g} ceiling {węglowodany do {carbs} g} other {węglowodany {carbs} g}}.",
+      "targetMacros": "Makro celu: białko {protein} g, tłuszcz {fat} g, {band, select, range {węglowodany bez błonnika {carbsFloor}–⁠{carbs} g} ceiling {węglowodany bez błonnika do {carbs} g} other {węglowodany {carbs} g}}.",
       "belowFloor": "Ten cel jest niższy niż najniższy, jaki wylicza plan.",
       "fateStays": "zostaje bez zmian",
       "fateStaysEaten": "zostaje, jest zjedzony",
@@ -2226,7 +2226,12 @@
     "proteinShort": "Za mało białka: {protein, number, ::group-off}\u00a0z\u00a0{target, number, ::group-off}\u00a0g, ponad jedną piątą mniej, niż zakłada dzień.",
     "macrosOffWhy": {
       "lean": "Za dużo {over}, za mało {under}.",
-      "macroOf": { "protein": "białka", "fat": "tłuszczu", "carbs": "węglowodanów" },
+      "macroOf": {
+        "protein": "białka",
+        "fat": "tłuszczu",
+        "carbs": "węglowodanów",
+        "carbsLessFibre": "węglowodanów bez błonnika"
+      },
       "fixed": "Posiłki, których plan nie zmienia (zjedzone, własne, resztki, wpisy w\u00a0dzienniku), to {share}% energii dnia i\u00a0same są daleko od celu.",
       "cookTime": "Limit {minutes}\u00a0min gotowania zostawia mało dań tej diety. Wydłuż go w\u00a0„Ustawienia dnia…” albo dodaj posiłek.",
       "fewerMeals": "Dzień ma {count, plural, one {{count, number, ::group-off}\u00a0posiłek} few {{count, number, ::group-off}\u00a0posiłki} many {{count, number, ::group-off}\u00a0posiłków} other {{count, number, ::group-off}\u00a0posiłku}}, mniej niż inne dni planu, więc mniej dań wyrównuje proporcje. Dodaj posiłek w\u00a0„Ustawienia dnia…”.",
@@ -2828,7 +2833,7 @@
     "within": "W granicach celu (±10%): {within, number, ::group-off}\u00a0z {counted, plural, one {{counted, number, ::group-off}\u00a0dnia} few {{counted, number, ::group-off}\u00a0dni} many {{counted, number, ::group-off}\u00a0dni} other {{counted, number, ::group-off}\u00a0dnia}}",
     "empty": "{empty, plural, one {{empty, number, ::group-off}\u00a0dzień bez wpisów} few {{empty, number, ::group-off}\u00a0dni bez wpisów} many {{empty, number, ::group-off}\u00a0dni bez wpisów} other {{empty, number, ::group-off}\u00a0dnia bez wpisów}}",
     "nothing": "W tych dniach nic nie zapisano.",
-    "macros": "Białko {protein, number, ::group-off} z {proteinTarget, number, ::group-off} g · tłuszcz {fat, number, ::group-off} z {fatTarget, number, ::group-off} g · {band, select, range {węglowodany {carbs, number, ::group-off} g, {standing, select, over {ponad normę} under {poniżej normy} other {w normie}} {carbsFloor, number, ::group-off}–⁠{carbsTarget, number, ::group-off} g} ceiling {węglowodany {carbs, number, ::group-off} g, {standing, select, over {ponad normę} other {w normie}} do {carbsTarget, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} z {carbsTarget, number, ::group-off} g}}",
+    "macros": "Białko {protein, number, ::group-off} z {proteinTarget, number, ::group-off} g · tłuszcz {fat, number, ::group-off} z {fatTarget, number, ::group-off} g · {band, select, range {węglowodany bez błonnika {carbs, number, ::group-off} g, {standing, select, over {ponad normę} under {poniżej normy} other {w normie}} {carbsFloor, number, ::group-off}–⁠{carbsTarget, number, ::group-off} g} ceiling {węglowodany bez błonnika {carbs, number, ::group-off} g, {standing, select, over {ponad normę} other {w normie}} do {carbsTarget, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} z {carbsTarget, number, ::group-off} g}}",
     "trend": "Waga: {pace} na tydzień.",
     "water": "Woda: średnio {average} z {target} dziennie, w celu {reached, number, ::group-off}\u00a0z {counted, plural, one {{counted, number, ::group-off}\u00a0dnia} few {{counted, number, ::group-off}\u00a0dni} many {{counted, number, ::group-off}\u00a0dni} other {{counted, number, ::group-off}\u00a0dnia}}.",
     "waterNoTarget": "Woda: średnio {average} dziennie.",
@@ -2893,6 +2898,7 @@
     "protein": "Białko",
     "fat": "Tłuszcz",
     "carbs": "Węglowodany",
+    "carbsLessFibre": "Węglowodany bez błonnika",
     "kcal": "kcal"
   },
   "labelFigures": {
@@ -2945,10 +2951,10 @@
       "very_active": "Praca fizyczna albo trening dwa razy dziennie."
     },
     "dietType": "Typ diety",
-    "dietAims": "Dzień tej diety celuje w {protein}% energii z białka, {fat}% z tłuszczów i {ceiling, select, yes {najwyżej {carbs}%} other {{carbs}%}} z węglowodanów.",
+    "dietAims": "Dzień tej diety celuje w {protein}% energii z białka, {fat}% z tłuszczów i {ceiling, select, yes {najwyżej {carbs}% z węglowodanów bez błonnika} other {{carbs}% z węglowodanów}}.",
     "dietLimitsOn": "Wybranie tej diety włącza dwa limity z etykiet, jeśli nie są ustawione: błonnik co najmniej 25 g i tłuszcze nasycone najwyżej jedna dziesiąta energii dnia.",
     "dietCaution": {
-      "lowCarb": "Zanim zaczniesz, porozmawiaj z lekarzem przy cukrzycy leczonej insuliną lub innymi lekami obniżającymi cukier, przy chorobie nerek, w ciąży lub gdy ją planujesz i przy zaburzeniach odżywiania, obecnych albo przebytych. Na tej diecie może wzrosnąć cholesterol LDL. Węglowodany liczone są razem z błonnikiem.",
+      "lowCarb": "Zanim zaczniesz, porozmawiaj z lekarzem przy cukrzycy leczonej insuliną lub innymi lekami obniżającymi cukier, przy chorobie nerek, w ciąży lub gdy ją planujesz i przy zaburzeniach odżywiania, obecnych albo przebytych. Na tej diecie może wzrosnąć cholesterol LDL. Węglowodany liczone są bez błonnika, a produkt z kodem kreskowym tak, jak podaje jego etykieta.",
       "vegan": "Potrzebne jest pewne źródło witaminy B12, na przykład suplement albo produkty wzbogacane. Aplikacja nie liczy witamin.",
       "highProtein": "Przy chorobie nerek nie stosuj tej diety bez zgody lekarza."
     },
@@ -3117,7 +3123,7 @@
     "held": "Cel redukcji jest wstrzymany: poniżej 18\u00a0lat i\u00a0przy niedowadze aplikacja nie planuje redukcji, więc celem jest Twoje zapotrzebowanie.",
     "under": "{kcal, number, ::group-off}\u00a0kcal dziennie poniżej Twojego zapotrzebowania.",
     "over": "{kcal, number, ::group-off}\u00a0kcal dziennie powyżej Twojego zapotrzebowania.",
-    "macros": "Białko {protein, number, ::group-off} g · tłuszcz {fat, number, ::group-off} g · {band, select, range {węglowodany {carbsFloor, number, ::group-off}–⁠{carbs, number, ::group-off} g} ceiling {węglowodany do {carbs, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} g}} dziennie.",
+    "macros": "Dziennie: białko {protein, number, ::group-off} g · tłuszcz {fat, number, ::group-off} g · {band, select, range {węglowodany bez błonnika {carbsFloor, number, ::group-off}–⁠{carbs, number, ::group-off} g} ceiling {węglowodany bez błonnika do {carbs, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} g}}.",
     "said": "Cel dzienny: {kcal, number, ::group-off}\u00a0kcal.",
     "saidMaintenance": "Zapotrzebowanie: {kcal, number, ::group-off}\u00a0kcal.",
     "targetNext": "Cel dzienny zobaczysz w następnym kroku, gdy wybierzesz tempo.",

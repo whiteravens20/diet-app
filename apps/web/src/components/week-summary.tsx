@@ -109,10 +109,13 @@ export function WeekSummaryCard({
                       proteinTarget: shown.target.protein,
                       fat: shown.eaten.fat,
                       fatTarget: shown.target.fat,
-                      carbs: shown.eaten.carbs,
+                      carbs: shown.eatenCountedCarbs ?? shown.eaten.carbs,
                       carbsTarget: shown.target.carbs,
                       ...bandValues(shown.target),
-                      standing: carbsStandingOf(shown.eaten.carbs, shown.target),
+                      standing: carbsStandingOf(
+                        shown.eatenCountedCarbs ?? shown.eaten.carbs,
+                        shown.target,
+                      ),
                     })}
                   </p>
                 </>

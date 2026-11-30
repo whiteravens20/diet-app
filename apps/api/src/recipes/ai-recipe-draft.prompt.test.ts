@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
+import { KETO_BELOW_CARB_ENERGY, LOW_CARB_BELOW_CARB_ENERGY } from '../engine/recipe-facts.js';
 import {
   buildDraftPrompt,
   type DraftPromptInput,
@@ -15,6 +16,8 @@ const CHICKEN: OfferedIngredient = {
   canonicalUnit: 'g',
   caloriesPer100: 120,
   proteinPer100: 22.54,
+  carbsPer100: 0,
+  fiberPer100: 0,
   gramsPerPiece: null,
 };
 const EGG: OfferedIngredient = {
@@ -25,6 +28,8 @@ const EGG: OfferedIngredient = {
   canonicalUnit: 'g',
   caloriesPer100: 143,
   proteinPer100: 12.6,
+  carbsPer100: 0.7,
+  fiberPer100: null,
   gramsPerPiece: 50,
 };
 const OIL: OfferedIngredient = {
@@ -35,6 +40,8 @@ const OIL: OfferedIngredient = {
   canonicalUnit: 'ml',
   caloriesPer100: 804,
   proteinPer100: 0,
+  carbsPer100: 0,
+  fiberPer100: 0,
   gramsPerPiece: null,
 };
 
@@ -66,6 +73,17 @@ describe('the prompt of a recipe a user asks a model for', () => {
     );
   });
 
+  it('lists what carbohydrate and fibre a food offered holds for a diet that counts them, and not for any other', () => {
+    const keto = prompt({ dietType: 'keto' }).user;
+    expect(keto).toContain(
+      '- large-egg: Large egg / Large egg (dairy; per 100 g: 143 kcal, 12.6 g protein, 0.7 g carbohydrate, fibre not known, a piece 50 g)',
+    );
+    expect(keto).toContain(
+      '- olive-oil: Olive oil / Oliwa z oliwek (fats_oils; per 100 ml: 804 kcal, 0 g protein, 0 g carbohydrate, 0 g fibre)',
+    );
+    expect(prompt({ dietType: 'balanced' }).user).not.toContain('carbohydrate, ');
+  });
+
   it('asks for the cuisine as a dish of that kitchen, and says nothing of one when none is asked for', () => {
     expect(prompt({ cuisine: 'middle_eastern' }).user).toContain(
       '- Cuisine: middle eastern. Write a dish a home cook of the middle eastern kitchen would recognise as theirs',
@@ -78,9 +96,11 @@ describe('the prompt of a recipe a user asks a model for', () => {
     expect(prompt({ mealType: 'snack' }).user).toContain('- Meal: snack, a small dish');
   });
 
-  it("states a diet's share of carbohydrate by the engine's own limits", () => {
-    expect(prompt({ dietType: 'keto' }).user).toContain('under 10 % of the dish');
-    expect(prompt({ dietType: 'low_carb' }).user).toContain('under 26 % of the dish');
+  it("states a diet's share of carbohydrate less its fibre by the engine's own limits", () => {
+    const said = (share: number) =>
+      `under ${Math.round(share * 100)} % of the dish's calories come from carbohydrate less its fibre`;
+    expect(prompt({ dietType: 'keto' }).user).toContain(said(KETO_BELOW_CARB_ENERGY));
+    expect(prompt({ dietType: 'low_carb' }).user).toContain(said(LOW_CARB_BELOW_CARB_ENERGY));
     expect(prompt({ dietType: 'vegan' }).user).toContain(
       '- Diet: vegan. Every ingredient of the catalogue fits it.',
     );

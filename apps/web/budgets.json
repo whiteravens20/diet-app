@@ -12,19 +12,19 @@
   "account": {
     "/dashboard": 210,
     "/diary": 217,
-    "/shopping-lists": 208,
+    "/shopping-lists": 209,
     "/inventory": 206,
     "/settings": 217,
     "/recipes": 210,
     "/favorites": 210,
-    "/admin": 221,
+    "/admin": 222,
     "/review": 195,
     "/split": 201
   },
   "contract": {
     "/profile": 252,
     "/products": 240,
-    "/calculator": 243,
+    "/calculator": 244,
     "/meal-plans": 280
   }
 }

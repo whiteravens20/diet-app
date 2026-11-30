@@ -90,7 +90,7 @@ describe('what the figures of a form come to', () => {
     expect(screen.getByText('1780 kcal')).toBeInTheDocument();
     expect(screen.getByText('550 kcal a day under your maintenance.')).toBeInTheDocument();
     expect(
-      screen.getByText('Protein 138 g · fat 74 g · carbohydrate 249 g a day.'),
+      screen.getByText('Per day: protein 138 g · fat 74 g · carbs 249 g.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Daily target: 2209 kcal.')).toBeInTheDocument();
   });

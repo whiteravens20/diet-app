@@ -19,9 +19,13 @@ import { storedProteinGrams, storedSplit } from '../common/stored-split.js';
 import type { HeldTarget } from '../profiles/profile-targets.js';
 import {
   aimOnDiet,
+  countedMacros,
+  countedShares,
   dayMacros,
   distanceOnDiet,
   energyShares,
+  type CountedMacros,
+  type CountedShares,
   keptProteinSplit,
   MACROS_OFF,
   macrosOfShares,
@@ -662,11 +666,11 @@ export function standingOf(
  * as the plan's diet measures it (`distanceOnDiet`).
  */
 export function macrosOff(
-  held: Macros,
+  held: CountedMacros,
   plan: { dietType: string; macroSplit: unknown; calorieTarget?: number },
   aim?: Macros,
 ): boolean {
-  const shares = energyShares(held);
+  const shares = countedShares(held);
   // Without a target, a plan of protein per kilogram is measured against its split as it was made.
   const split = (aim && energyShares(aim)) ?? sharesOfPlanDay(plan, plan.calorieTarget ?? 0);
   return shares !== null && distanceOnDiet(shares, split, plan.dietType) > MACROS_OFF;
@@ -733,6 +737,8 @@ const KINDS_PER_WEEK_OFF = 10;
 /** A meal of a day as the causes of its macros read it (`whyMacrosOff`). */
 export interface MealOfDay {
   nutrition: Amounts;
+  /** The fibre its diet takes off its carbohydrate (`countedMacros`): none for a meal of one's own. */
+  fiber: number;
   /** The plan leaves it as it is: eaten, a meal of one's own, a leftover. */
   fixed: boolean;
   /** Chosen by hand: swapped, or a dish off the plan's diet. */
@@ -750,14 +756,14 @@ const FIXED_SHARE = 0.25;
  * these, the diet's dishes themselves.
  */
 export function whyMacrosOff(day: {
-  /** What the day holds, its diary and other plans' eaten meals included. */
-  held: Amounts;
+  /** What the day holds, its diary and other plans' eaten meals included, with the fibre its diet takes off. */
+  held: Amounts & { fiber: number };
   /** The shares of energy the day aims at. */
   aim: Macros;
   dietType: string;
   meals: readonly MealOfDay[];
-  /** What the diary holds of the day and other plans' meals eaten on it. */
-  besides: Amounts | null;
+  /** What the diary holds of the day and other plans' meals eaten on it, with the fibre its diet takes off. */
+  besides: (Amounts & { fiber: number }) | null;
   overrides: { mealCount?: number; cookTimeBudgetMinutes?: number; useUpBy?: boolean } | null;
   /** How many meals the plan's days have where a day says nothing of its own. */
   usualMeals: number;
@@ -769,7 +775,9 @@ export function whyMacrosOff(day: {
    */
   settings?: PlanSettingsOff;
 }): MacrosOffWhy {
-  const shares = energyShares(day.held) ?? day.aim;
+  const shares =
+    countedShares(countedMacros(day.dietType, day.held, day.held.fiber)) ??
+    (day.aim as CountedShares);
   const against = aimOnDiet(shares, day.aim, day.dietType);
   const leans = (['protein', 'fat', 'carbs'] as const).map(
     (part) => [part, shares[part] - against[part]] as const,
@@ -777,16 +785,19 @@ export function whyMacrosOff(day: {
   const most = leans.reduce((a, b) => (b[1] > a[1] ? b : a));
   const least = leans.reduce((a, b) => (b[1] < a[1] ? b : a));
   const causes: MacrosOffCause[] = [];
+  const fixedMeals = day.meals.filter((meal) => meal.fixed);
   const fixed = sumNutrition([
-    ...day.meals.filter((meal) => meal.fixed).map((meal) => meal.nutrition),
+    ...fixedMeals.map((meal) => meal.nutrition),
     ...(day.besides ? [day.besides] : []),
   ]);
+  const fixedFiber =
+    fixedMeals.reduce((sum, meal) => sum + meal.fiber, 0) + (day.besides?.fiber ?? 0);
   const energy = (of: Macros) =>
     of.protein * KCAL_PER_GRAM.protein +
     of.fat * KCAL_PER_GRAM.fat +
     of.carbs * KCAL_PER_GRAM.carbs;
   const share = energy(day.held) > 0 ? energy(fixed) / energy(day.held) : 0;
-  const fixedShares = energyShares(fixed);
+  const fixedShares = countedShares(countedMacros(day.dietType, fixed, fixedFiber));
   if (
     share >= FIXED_SHARE &&
     fixedShares &&

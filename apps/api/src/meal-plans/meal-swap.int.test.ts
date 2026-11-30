@@ -1,7 +1,8 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { Prisma } from '@prisma/client';
 import type { MealPlan, MealSwapPreview, PlannedMeal } from '@diet-app/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aPlan, aProfile, aUser, as, type TestUser } from '../testing/factories.js';
@@ -90,6 +91,30 @@ describe('putting another recipe in the place of a planned meal', () => {
         day.dayNutrition.protein - lunch.nutrition.protein + preview.after.protein,
       );
       expect(preview).toMatchObject({ calorieTarget: day.calorieTarget, revision: plan.revision });
+    });
+
+    it('says the carbohydrate a diet whose carbohydrate is a ceiling counts, before and after, and none on any other', async () => {
+      const balanced: MealSwapPreview = (await offer().expect(201)).body;
+      expect(balanced.dayCountedCarbs).toBeNull();
+
+      await t.prisma.mealPlan.update({ where: { id: plan.id }, data: { dietType: 'low_carb' } });
+      const day = (await now()).days[0]!;
+      const meal = day.meals.find((one) => one.id === lunch.id)!;
+      const preview: MealSwapPreview = (await offer({ allowOffDiet: true }).expect(201)).body;
+
+      // Before is the day's own; after, the meal's carbohydrate and fibre taken out and the new dish's put in.
+      const fibre = (label: { fiber: { grams: number } | null }) => label.fiber?.grams ?? 0;
+      expect(preview.dayCountedCarbs!.before).toBe(day.countedCarbs);
+      expect(preview.dayCountedCarbs!.after).toBe(
+        Math.max(
+          0,
+          Math.round(
+            day.countedCarbs! +
+              (preview.after.carbs - preview.before.carbs) -
+              (fibre(preview.recipe.labelPerServing) * preview.servings - fibre(meal.label)),
+          ),
+        ),
+      );
     });
 
     it('writes nothing', async () => {
@@ -459,6 +484,93 @@ describe('putting another recipe in the place of a planned meal', () => {
 
         expect((await lunchNow()).modelPick).toBeNull();
       });
+    });
+
+    it("gives the model one carbohydrate on low-carb: less its fibre, as the day's aim holds it", async () => {
+      await t.prisma.mealPlan.update({ where: { id: plan.id }, data: { dietType: 'low_carb' } });
+      // The lunches of the tests' catalogue taken as low-carb, so that the model has some to choose from.
+      const tagged = await t.prisma.recipe.findMany({
+        where: { mealTypes: { has: 'lunch' } },
+        select: { id: true, dietTags: true },
+      });
+      await t.prisma.recipe.updateMany({
+        where: { mealTypes: { has: 'lunch' } },
+        data: { dietTags: { push: 'low_carb' } },
+      });
+      // One of them with 5 g of fibre a serving on its label.
+      const [withFibre] = await otherLunches();
+      const label = (await t.prisma.recipe.findUniqueOrThrow({ where: { id: withFibre! } }))
+        .labelPerServing;
+      await t.prisma.recipe.update({
+        where: { id: withFibre! },
+        data: {
+          labelPerServing: {
+            fiber: { grams: 5, atLeast: false },
+            sugars: null,
+            salt: null,
+            saturatedFat: null,
+          },
+        },
+      });
+      onTestFinished(async () => {
+        for (const recipe of tagged)
+          await t.prisma.recipe.update({
+            where: { id: recipe.id },
+            data: { dietTags: recipe.dietTags },
+          });
+        await t.prisma.recipe.update({
+          where: { id: withFibre! },
+          data: { labelPerServing: label ?? Prisma.JsonNull },
+        });
+      });
+      t.model.reply({ text: 'no idea' });
+
+      await t
+        .http()
+        .post('/api/meal-plans/ai-swap-meal/preview')
+        .set(as(user))
+        .send({ planId: plan.id, plannedMealId: lunch.id })
+        .expect(201);
+
+      const prompt = t.model.requests.at(-1)!.prompt;
+      expect(prompt).toContain(
+        "On the low_carb diet C is carbohydrate less its fibre, which is what the day's aim holds it to.",
+      );
+      // Each candidate's C is its carbohydrate less the fibre of its label.
+      const fibreOf = new Map(
+        (
+          await t.prisma.recipe.findMany({
+            select: { id: true, carbsPerServing: true, labelPerServing: true },
+          })
+        ).map((recipe) => [
+          recipe.id,
+          Math.round(
+            Math.max(
+              0,
+              recipe.carbsPerServing -
+                ((recipe.labelPerServing as { fiber: { grams: number } | null } | null)?.fiber
+                  ?.grams ?? 0),
+            ),
+          ),
+        ]),
+      );
+      const lines = prompt.split('\n').filter((line) => line.startsWith('- id='));
+      expect(lines.some((line) => line.includes(`id=${withFibre}`))).toBe(true);
+      for (const line of lines) {
+        const id = /id=([0-9a-f-]+)/.exec(line)![1]!;
+        expect(line).toContain(`/${fibreOf.get(id)}C |`);
+      }
+    });
+
+    it('says nothing of fibre to the model on a diet that counts all of its carbohydrate', async () => {
+      t.model.reply({ text: 'no idea' });
+      await t
+        .http()
+        .post('/api/meal-plans/ai-swap-meal/preview')
+        .set(as(user))
+        .send({ planId: plan.id, plannedMealId: lunch.id })
+        .expect(201);
+      expect(t.model.requests.at(-1)!.prompt).not.toContain('less its fibre');
     });
 
     it('is not shown the recipes this sitting has offered already, nor one another meal of the day holds', async () => {

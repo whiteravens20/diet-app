@@ -24,7 +24,13 @@ import {
   type RecipeForm,
   type StarchBase,
 } from '@diet-app/shared';
-import { distanceOnDiet, energyShares, MACROS_OFF } from './nutrition.js';
+import {
+  countedMacros,
+  countedShares,
+  distanceOnDiet,
+  energyShares,
+  MACROS_OFF,
+} from './nutrition.js';
 import type { Pack } from './packs.js';
 import { REBALANCE_TOLERANCE } from './rebalance.js';
 
@@ -301,6 +307,8 @@ export interface Figures {
   protein: number;
   fat: number;
   carbs: number;
+  /** The known fibre of the catalogue's foods in it, which a diet whose carbohydrate is a ceiling takes off (`countedMacros`). */
+  fiber: number;
 }
 
 /** A meal of the eater a topping may be put on (shared, not eaten, without one), which meal it is, and its dish's traits. */
@@ -336,6 +344,7 @@ const scaled = (per100: Figures, amount: number): Figures => ({
   protein: (per100.protein * amount) / 100,
   fat: (per100.fat * amount) / 100,
   carbs: (per100.carbs * amount) / 100,
+  fiber: (per100.fiber * amount) / 100,
 });
 
 /**
@@ -367,8 +376,8 @@ export function bestTopping(
 ): ToppingChoice | null {
   const aimed = energyShares(aim);
   if (aimed === null || target <= 0) return null;
-  const distance = (held: Macros): number => {
-    const shares = energyShares(held);
+  const distance = (held: Macros & { fiber: number }): number => {
+    const shares = countedShares(countedMacros(eater.diet, held, held.fiber));
     return shares === null ? Number.POSITIVE_INFINITY : distanceOnDiet(shares, aimed, eater.diet);
   };
   const off = distance(day) > MACROS_OFF;
@@ -400,12 +409,14 @@ export function bestTopping(
             protein: day.protein * rest + added.protein,
             fat: day.fat * rest + added.fat,
             carbs: day.carbs * rest + added.carbs,
+            fiber: day.fiber * rest + added.fiber,
           });
         } else {
           const held = {
             protein: day.protein + added.protein,
             fat: day.fat + added.fat,
             carbs: day.carbs + added.carbs,
+            fiber: day.fiber + added.fiber,
           };
           if (distance(held) > MACROS_OFF) continue;
           score = Math.abs(target - day.calories - added.calories) / target;

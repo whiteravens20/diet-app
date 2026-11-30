@@ -16,7 +16,7 @@ import { Answers } from '../common/answers.decorator.js';
 import { CatalogueCoverageService } from '../catalogue/catalogue-coverage.service.js';
 import type { Env } from '../config/env.js';
 import { supplyByMealCount } from '../engine/coverage.js';
-import { macroSplitOf, wholePercent } from '../engine/nutrition.js';
+import { carbFloor, macroSplitOf, wholePercent } from '../engine/nutrition.js';
 import { LESS_WASTE_EFFECT, NO_WASTE_EFFECT } from '../engine/optimizer.js';
 import { LESS_WASTE, NO_WASTE, NO_WASTE_DAYS } from '../engine/waste-levels.js';
 import { MailService } from '../mail/mail.service.js';
@@ -101,6 +101,8 @@ export class AppConfigController {
         splits: Object.fromEntries(
           NamedDiet.options.map((diet) => [diet, wholePercent(macroSplitOf(diet))]),
         ) as PublicConfig['plans']['splits'],
+        // The diets whose carbohydrate is a ceiling, which the engine counts less its fibre (`countedMacros`).
+        carbsLessFibre: NamedDiet.options.filter((diet) => carbFloor(diet) !== null),
       },
     };
   }

@@ -45,6 +45,7 @@ import {
   labelNotes,
   roundLabel,
   scaleLabel,
+  labelFiber,
   storedTotals,
   sumLabels,
   toStoredLabel,
@@ -52,6 +53,8 @@ import {
   type StoredLabel,
 } from '../engine/label-totals.js';
 import {
+  countedCarbsOf,
+  countedMacros,
   displayAmount,
   estimatedMacros,
   labelEntryFigures,
@@ -79,7 +82,7 @@ import {
 } from '../meal-plans/toppings-store.js';
 import { heldOfDay, heldOfDays, heldOn, targetOf, type Held } from '../profiles/profile-targets.js';
 import { pickIngredient, pickTitle } from '../recipes/recipes.service.js';
-import { wholeFigures } from './diary-days.js';
+import { eatenFiber, entryFiber, wholeFigures } from './diary-days.js';
 import { entryDto, entryWith, languages } from './diary-entries.js';
 import { ingredientEaten, productEaten } from './chosen-food.js';
 import { entryEaten } from './entry-eaten.js';
@@ -94,6 +97,8 @@ type Figures = Macros & { calories: number };
 export interface DayFigures {
   date: string;
   eaten: Figures;
+  /** Its carbohydrate as the day's diet counts it (`CountedCarbs`). */
+  countedCarbs: number | null;
   target: Figures & { carbsFloor: number | null };
   counted: boolean;
 }
@@ -310,15 +315,25 @@ export class DiaryService {
       ...elsewhere,
       ...entered,
     ]);
+    // The fibre a diet whose carbohydrate is a ceiling takes off it (`countedMacros`), each part as its kind has it:
+    // a recipe's and a food of the catalogue's, none of a product or of a meal of one's own.
+    const besidesFiber =
+      rows.reduce((sum, row) => sum + entryFiber(row), 0) +
+      otherPlans.reduce((sum, meal) => sum + eatenFiber(meal), 0);
+    const eatenDayFiber =
+      meals
+        .filter((meal) => meal.eaten && meal.recipeId !== null)
+        .reduce((sum, meal) => sum + labelFiber(meal.label), 0) + besidesFiber;
     const besides =
       rows.length > 0 || otherPlans.length > 0
-        ? { nutrition: sumNutrition([...elsewhere, ...entered]) }
+        ? { nutrition: sumNutrition([...elsewhere, ...entered]), fiber: besidesFiber }
         : null;
     const asOf = today ?? this.plans.today();
     const going = skipped ? null : planDay;
     // A day gone with no plan to go by aims at what the profile aimed at on it.
     const held = going === null && date < asOf ? await heldOn(this.prisma, profileId, date) : null;
     const aim = this.aimOf(profile, going, held);
+    const eatenCounted = countedMacros(aim.dietType, eaten, eatenDayFiber);
     const standing = standingOf(planned.calories, planDay?.calorieTarget ?? 0, skipped);
     // Offered where the day stands off its target, from today on, as the plan's view offers it.
     const resizes =
@@ -339,7 +354,7 @@ export class DiaryService {
       // On a diet whose carbohydrate is a ceiling, fat is what protein and the carbohydrate eaten leave.
       target: {
         ...aim.target,
-        ...shownTarget(aim.target, aim.target.calories, aim.dietType, eaten.carbs),
+        ...shownTarget(aim.target, aim.target.calories, aim.dietType, eatenCounted),
       },
       plan: planDay
         ? {
@@ -354,6 +369,7 @@ export class DiaryService {
       entries: rows.map((row) => entryDto(row, locale)),
       otherPlans: otherPlans.map((meal) => ({ ...diaryMealOf(meal, locale), planId: meal.planId })),
       eaten,
+      eatenCountedCarbs: countedCarbsOf(aim.dietType, eatenCounted),
       eatenLabel,
       labelNotes: labelNotes(eatenLabel, labelLimitsOf(profile.preferences)),
       estimated: rows.some((row) => row.estimated),
@@ -393,9 +409,9 @@ export class DiaryService {
         },
       }),
       this.prisma.diaryEntry.groupBy({
-        by: ['date'],
+        by: ['date', 'kind'],
         where: { profileId, date: range },
-        _sum: { calories: true, protein: true, fat: true, carbs: true },
+        _sum: { calories: true, protein: true, fat: true, carbs: true, fiber: true },
         _count: true,
       }),
       eatenMeals(this.prisma, profileId, range.gte, range.lte),
@@ -405,7 +421,36 @@ export class DiaryService {
     const planOf = new Map<string, (typeof planDays)[number]>();
     for (const day of planDays)
       if (!planOf.has(isoDate(day.date))) planOf.set(isoDate(day.date), day);
-    const entriesOf = new Map(sums.map((row) => [isoDate(row.date), row]));
+    // The entries of each day summed, with the fibre a diet whose carbohydrate is a ceiling takes off as each kind has it.
+    const entriesOf = new Map<
+      string,
+      {
+        calories: number;
+        protein: number;
+        fat: number;
+        carbs: number;
+        fiber: number;
+        count: number;
+      }
+    >();
+    for (const row of sums) {
+      const at = isoDate(row.date);
+      const day = entriesOf.get(at) ?? {
+        calories: 0,
+        protein: 0,
+        fat: 0,
+        carbs: 0,
+        fiber: 0,
+        count: 0,
+      };
+      day.calories += row._sum.calories ?? 0;
+      day.protein += row._sum.protein ?? 0;
+      day.fat += row._sum.fat ?? 0;
+      day.carbs += row._sum.carbs ?? 0;
+      day.fiber += entryFiber({ kind: row.kind, fiber: row._sum.fiber });
+      day.count += row._count;
+      entriesOf.set(at, day);
+    }
     const eatenOn = new Map<string, EatenMeal[]>();
     for (const meal of eatenInPlans)
       eatenOn.set(meal.date, [...(eatenOn.get(meal.date) ?? []), meal]);
@@ -422,20 +467,24 @@ export class DiaryService {
         going === null && date < today && held ? heldOfDay(held, date) : null,
       );
       const eaten = wholeFigures({
-        calories: meals.calories + (entries?._sum.calories ?? 0),
-        protein: meals.protein + (entries?._sum.protein ?? 0),
-        fat: meals.fat + (entries?._sum.fat ?? 0),
-        carbs: meals.carbs + (entries?._sum.carbs ?? 0),
+        calories: meals.calories + (entries?.calories ?? 0),
+        protein: meals.protein + (entries?.protein ?? 0),
+        fat: meals.fat + (entries?.fat ?? 0),
+        carbs: meals.carbs + (entries?.carbs ?? 0),
       });
+      const fiber =
+        (entries?.fiber ?? 0) + eatenMealsOfDay.reduce((sum, meal) => sum + eatenFiber(meal), 0);
+      const counted = countedMacros(aim.dietType, eaten, fiber);
       days.push({
         date,
         eaten,
+        countedCarbs: countedCarbsOf(aim.dietType, counted),
         // As the day's own view has it: on a diet whose carbohydrate is a ceiling, fat by the carbohydrate eaten.
         target: {
           calories: aim.target.calories,
-          ...shownTarget(aim.target, aim.target.calories, aim.dietType, eaten.carbs),
+          ...shownTarget(aim.target, aim.target.calories, aim.dietType, counted),
         },
-        counted: (entries?._count ?? 0) > 0 || eatenMealsOfDay.length > 0,
+        counted: (entries?.count ?? 0) > 0 || eatenMealsOfDay.length > 0,
       });
     }
     return days;

@@ -1719,6 +1719,14 @@ model CatalogueVersion {
   token String
 }
 
+// The version of a rule of the engine that stored results were worked out by, by the rule's name. A start of the
+// application that finds an older one than its own works them out again (`CarbTagsFollow`: the keto and low-carb
+// tags of recipes and drafts).
+model EngineRule {
+  name    String @id
+  version Int
+}
+
 // Tracks the curated DB version that last ran through the seeder. A single
 // row keyed by 'data'; `hash` is sha256 of the concatenated seed files. The
 // /admin DB-update flow uses it to surface "update available" when the current

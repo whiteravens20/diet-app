@@ -65,14 +65,16 @@ import { toppingKcal } from './toppings-store.js';
 import type { PieceUse } from '../engine/whole-pieces.js';
 import { pieceUsesOf, piecedDays } from './whole-pieces-store.js';
 import { potsOfPlan } from './pots.js';
+import { knownFiber } from '../engine/label-totals.js';
 
-/** What a meal's recipe is read for here: what a serving holds, and how long it takes. */
+/** What a meal's recipe is read for here: what a serving holds, with the fibre a diet may take off, and how long it takes. */
 const RECIPE = {
   select: {
     caloriesPerServing: true,
     proteinPerServing: true,
     fatPerServing: true,
     carbsPerServing: true,
+    labelPerServing: true,
     prepMinutes: true,
     cookMinutes: true,
   },
@@ -583,6 +585,7 @@ export class DaySettingsService {
           fat: recipe.fatPerServing * servings,
           carbs: recipe.carbsPerServing * servings,
         },
+        fiber: knownFiber(recipe.labelPerServing) * servings,
       };
     });
     spec.mealSlots = change.drawn;
