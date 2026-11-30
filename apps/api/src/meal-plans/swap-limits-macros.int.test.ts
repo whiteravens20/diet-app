@@ -203,7 +203,10 @@ describe('what a swap offers', () => {
   });
 
   describe('for the macros of the day', () => {
-    /** Three recipes for lunch, one nearly all protein, one nearly all carbohydrate, one nearly all fat. */
+    /**
+     * Three recipes for lunch alone, one nearly all protein, one nearly all carbohydrate, one nearly all fat: none can
+     * be on the day at another meal, which a swap never offers.
+     */
     const threeLunches = async () => {
       const [lean, starch, rich] = (await lunches()).slice(0, 3);
       const figures = (protein: number, fat: number, carbs: number) => ({
@@ -211,6 +214,7 @@ describe('what a swap offers', () => {
         proteinPerServing: protein,
         fatPerServing: fat,
         carbsPerServing: carbs,
+        mealTypes: ['lunch' as const],
       });
       await t.prisma.recipe.update({ where: { id: lean!.id }, data: figures(120, 5, 10) });
       await t.prisma.recipe.update({ where: { id: starch!.id }, data: figures(5, 5, 125) });
