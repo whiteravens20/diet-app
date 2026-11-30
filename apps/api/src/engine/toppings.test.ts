@@ -30,6 +30,7 @@ interface CatalogueFood {
   allergens: string[];
   dietCompatibility: string[];
   proteinKind?: string;
+  fiberPer100?: number | null;
 }
 const catalogue = new Map(
   (
@@ -56,6 +57,7 @@ const option = (key: string): ToppingOption => {
       protein: food.proteinPer100,
       fat: food.fatPer100,
       carbs: food.carbsPer100,
+      fiber: food.fiberPer100 ?? 0,
     },
   };
 };
@@ -289,7 +291,7 @@ describe('the topping a day is given', () => {
   // A high-protein day of 2,800 kcal aims at 245 g of protein, 93 g of fat and 245 g of carbohydrate.
   const highProtein: Macros = { protein: 245, fat: 93, carbs: 245 };
   // What shared balanced dishes give it: 2,800 kcal with only 140 g of protein.
-  const shortOfProtein: Figures = { calories: 2800, protein: 140, fat: 100, carbs: 335 };
+  const shortOfProtein: Figures = { calories: 2800, protein: 140, fat: 100, carbs: 335, fiber: 0 };
 
   it('makes up for protein a high-protein person lacks, at a shared plate', () => {
     const picked = bestTopping(
@@ -312,7 +314,7 @@ describe('the topping a day is given', () => {
   // A balanced day of 1,900 kcal aims at about 95 g of protein, 63 g of fat and 238 g of carbohydrate.
   const balanced: Macros = { protein: 95, fat: 63, carbs: 238 };
   // What low-carbohydrate shared dishes give it.
-  const shortOfCarbs: Figures = { calories: 1900, protein: 120, fat: 120, carbs: 85 };
+  const shortOfCarbs: Figures = { calories: 1900, protein: 120, fat: 120, carbs: 85, fiber: 0 };
 
   it('gives the starch a balanced person lacks beside a dish that has none, and never beside one that has', () => {
     const picked = bestTopping(
@@ -396,7 +398,7 @@ describe('the topping a day is given', () => {
 
   it('of those that bring the day back onto its split, takes the one the person had least of late, then the nearest', () => {
     // Just off its split: turkey, tofu and an egg each bring it back, turkey nearest, then tofu.
-    const nearly: Figures = { calories: 2800, protein: 158, fat: 98, carbs: 321.5 };
+    const nearly: Figures = { calories: 2800, protein: 158, fat: 98, carbs: 321.5, fiber: 0 };
     expect(shares(nearly, highProtein)).toBeGreaterThan(MACROS_OFF);
     const place: ToppingPlace[] = [{ mealId: 'lunch', meal: 'lunch', dish: PLATE }];
     const pick = (used: [string, number][]) =>
@@ -431,7 +433,7 @@ describe('the topping a day is given', () => {
   });
 
   it('in a plan that wastes less, takes from what the packs would leave first, and opens a pack that would be left only where nothing else brings the day back', () => {
-    const nearly: Figures = { calories: 2800, protein: 158, fat: 98, carbs: 321.5 };
+    const nearly: Figures = { calories: 2800, protein: 158, fat: 98, carbs: 321.5, fiber: 0 };
     const place: ToppingPlace[] = [{ mealId: 'lunch', meal: 'lunch', dish: PLATE }];
     const pick = (leaves: Record<string, number>, used: [string, number][] = []) =>
       bestTopping(
@@ -470,7 +472,7 @@ describe('the topping a day is given', () => {
 
   it('gives nothing to a day on its split and within a tenth of its target, or with no plate to put it on', () => {
     // 5 % under its target, on its split: a topping could bring it nearer, and it needs none.
-    const onTarget: Figures = { calories: 1800, protein: 90, fat: 60, carbs: 225 };
+    const onTarget: Figures = { calories: 1800, protein: 90, fat: 60, carbs: 225, fiber: 0 };
     expect(
       bestTopping(
         onTarget,
@@ -486,7 +488,7 @@ describe('the topping a day is given', () => {
 
   it('brings a day short of its calories nearer them without leaving its split', () => {
     // On its split but heavy in carbohydrate: rice, the nearest to the calories it lacks, would take it off the split.
-    const short: Figures = { calories: 1500, protein: 60, fat: 40, carbs: 225 };
+    const short: Figures = { calories: 1500, protein: 60, fat: 40, carbs: 225, fiber: 0 };
     const picked = bestTopping(
       short,
       1900,

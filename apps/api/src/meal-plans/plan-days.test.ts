@@ -1,11 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { aimOnDiet, energyShares } from '../engine/nutrition.js';
+import type { Macros } from '@diet-app/shared';
+import { aimOnDiet, countedMacros, countedShares } from '../engine/nutrition.js';
 import {
   aimOfDay,
   dayMealCount,
-  macrosOff,
+  macrosOff as macrosOffOf,
   mealLabel,
   planMealCount,
   planSettingsOff,
@@ -13,10 +14,30 @@ import {
   mealNutrition,
   restsOf,
   scaleRests,
-  whyMacrosOff,
+  whyMacrosOff as whyMacrosOffOf,
   type MealOfDay,
   type StoredRest,
 } from './plan-days.js';
+
+// Days of no fibre a diet could take off: what they hold is what their diet counts (the count has its own tests).
+const macrosOff = (
+  held: Macros,
+  plan: Parameters<typeof macrosOffOf>[1],
+  aim?: Parameters<typeof macrosOffOf>[2],
+) => macrosOffOf(countedMacros(plan.dietType, held, 0), plan, aim);
+type WhyDay = Parameters<typeof whyMacrosOffOf>[0];
+const whyMacrosOff = (
+  day: Omit<WhyDay, 'held' | 'meals' | 'besides'> & {
+    held: Omit<WhyDay['held'], 'fiber'> & { fiber?: number };
+    meals: readonly MealOfDay[];
+    besides: (Omit<NonNullable<WhyDay['besides']>, 'fiber'> & { fiber?: number }) | null;
+  },
+) =>
+  whyMacrosOffOf({
+    ...day,
+    held: { fiber: 0, ...day.held },
+    besides: day.besides && { fiber: 0, ...day.besides },
+  });
 
 describe('what a day of a plan aims at of protein, fat and carbohydrate', () => {
   const day = (calorieTarget: number, ownTarget?: number) => ({
@@ -92,6 +113,7 @@ describe("what makes a day's macros off", () => {
   /** A meal of the day the plan may change, chosen by the plan. */
   const planned = (calories: number, protein: number, fat: number, carbs: number): MealOfDay => ({
     nutrition: { calories, protein, fat, carbs },
+    fiber: 0,
     fixed: false,
     byHand: false,
   });
@@ -267,14 +289,14 @@ describe("what makes a day's macros off", () => {
                 held: nutrition,
                 aim: SPLITS[dietType],
                 dietType,
-                meals: [{ nutrition, fixed: false, byHand: false }],
+                meals: [{ nutrition, fiber: 0, fixed: false, byHand: false }],
                 besides: null,
                 overrides: null,
                 usualMeals: 1,
                 single: [],
               });
               // Too much and too little against the split as the diet measures the day.
-              const shares = energyShares(nutrition)!;
+              const shares = countedShares(countedMacros(dietType, nutrition, 0))!;
               const against = aimOnDiet(shares, SPLITS[dietType], dietType);
               expect(shares[over]).toBeGreaterThan(against[over]);
               expect(shares[under]).toBeLessThan(against[under]);

@@ -19,7 +19,13 @@ import { join } from 'node:path';
 import { DietType, MEAL_SLOTS_BY_COUNT, type MealType } from '@diet-app/shared';
 import { readCatalogue } from '../src/admin/seed/catalogue.js';
 import { closePacks } from '../src/engine/close-packs.js';
-import { distanceOnDiet, energyShares, MACROS_OFF, macroSplitOf } from '../src/engine/nutrition.js';
+import {
+  countedMacros,
+  countedShares,
+  distanceOnDiet,
+  MACROS_OFF,
+  macroSplitOf,
+} from '../src/engine/nutrition.js';
 import { optimisePlan, SCORE_WEIGHTS, uniformDays } from '../src/engine/optimizer.js';
 import { packRests } from '../src/engine/pack-rests.js';
 import { packUse, type Pack } from '../src/engine/packs.js';
@@ -122,7 +128,7 @@ for (const { label, level } of LEVELS) {
           } catch {
             continue; // No recipe for one of the meals on this diet.
           }
-          const sized = sizeAssignments(week, recipes, result.assignments, split);
+          const sized = sizeAssignments(week, recipes, result.assignments, split, diet);
           const closed = level
             ? closePacks({
                 plans: [
@@ -158,13 +164,14 @@ for (const { label, level } of LEVELS) {
           distinct += new Set(eaten.map((meal) => meal.recipeId)).size;
           for (let day = 0; day < DAYS; day += 1) {
             const energy = new Map<MealType, number>();
-            const held = { protein: 0, fat: 0, carbs: 0 };
+            const held = { protein: 0, fat: 0, carbs: 0, fiber: 0 };
             for (const meal of eaten.filter((one) => one.dayIndex === day)) {
               const recipe = byId.get(meal.recipeId)!;
               let kcal = recipe.caloriesPerServing * meal.servings;
               held.protein += recipe.proteinPerServing * meal.servings;
               held.fat += recipe.fatPerServing * meal.servings;
               held.carbs += recipe.carbsPerServing * meal.servings;
+              held.fiber += recipe.fiberPerServing * meal.servings;
               for (const rest of meal.rests) {
                 const food = ingredientOf.get(rest.ingredientId);
                 if (!food) continue;
@@ -172,6 +179,7 @@ for (const { label, level } of LEVELS) {
                 held.protein += (food.proteinPer100 * rest.amount) / 100;
                 held.fat += (food.fatPer100 * rest.amount) / 100;
                 held.carbs += (food.carbsPer100 * rest.amount) / 100;
+                held.fiber += ((food.fiberPer100 ?? 0) * rest.amount) / 100;
               }
               energy.set(meal.slot, (energy.get(meal.slot) ?? 0) + kcal);
             }
@@ -186,7 +194,7 @@ for (const { label, level } of LEVELS) {
               if (gap > 0.05) overFive += 1;
               lead = Math.max(lead, gap);
             }
-            const balance = energyShares(held);
+            const balance = countedShares(countedMacros(diet, held, held.fiber));
             if (balance) {
               const away = distanceOnDiet(balance, split, diet);
               off += away;

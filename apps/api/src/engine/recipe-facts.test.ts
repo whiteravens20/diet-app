@@ -155,6 +155,33 @@ describe('the diets a recipe qualifies for', () => {
     expect(at(6.5)).toEqual([]);
   });
 
+  it('counts carbohydrate less the fibre that is known, over the energy as ever', () => {
+    // 100 kcal with 3 g of carbohydrate: 12 % of the energy, 8 % once its 1 g of fibre is taken off.
+    const food = (fiberPer100: number | null) =>
+      ingredient([100, 0, 0, 3], { dietCompatibility: [], fiberPer100 });
+    expect(recipeFacts([g(food(1), 100)], 1).dietTags).toEqual(['low_carb', 'keto']);
+    expect(recipeFacts([g(food(null), 100)], 1).dietTags).toEqual(['low_carb']);
+  });
+
+  it('takes off only the fibre that is known: a food whose fibre is not known gives none', () => {
+    // 200 kcal and 12 g of carbohydrate in all (24 %): the known 4 g of the first food bring it to 16 %, never under.
+    const known = ingredient([100, 0, 0, 6], { dietCompatibility: [], fiberPer100: 4 });
+    const unknown = ingredient([100, 0, 0, 6], { dietCompatibility: [] });
+    expect(recipeFacts([g(known, 100), g(unknown, 100)], 1).dietTags).toEqual(['low_carb']);
+    const both = ingredient([100, 0, 0, 6], { dietCompatibility: [], fiberPer100: 4 });
+    // With both known, 4 g of carbohydrate are left of 200 kcal: 8 %, ketogenic.
+    expect(recipeFacts([g(known, 100), g(both, 100)], 1).dietTags).toEqual(['low_carb', 'keto']);
+  });
+
+  it('never loses a tag for the fibre it holds', () => {
+    const plain = [oats, banana, avocado, tofu, rice, milk, egg];
+    for (const food of plain)
+      for (const fibre of [0.5, 3, 7])
+        expect(recipeFacts([g({ ...food, fiberPer100: fibre }, 100)], 1).dietTags).toEqual(
+          expect.arrayContaining(recipeFacts([g(food, 100)], 1).dietTags),
+        );
+  });
+
   it('does not depend on how many servings the recipe makes or how big they are', () => {
     const lines = [g(chicken, 150), g(rice, 30), g(oliveOil, 10)];
     const doubled = lines.map((line) => ({ ...line, quantity: line.quantity * 2 }));

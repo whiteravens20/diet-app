@@ -25,6 +25,7 @@ const recipe = (
   proteinPerServing: (calories * 0.2) / 4,
   fatPerServing: (calories * 0.3) / 9,
   carbsPerServing: (calories * 0.5) / 4,
+  fiberPerServing: 0,
   ingredientIds: Object.keys(of),
   amounts: new Map(Object.entries(of)),
   difficulty: 'easy',
@@ -156,7 +157,9 @@ describe('the rest of a pack, into the meal that finishes it', () => {
       [0, [['chicken', 30]]],
     ]);
     // A day 9 % over its target already: 50 kcal more would take it out of its window.
-    expect(given(rests([plan({ days: days(1, { kept: [{ calories: 280 }] }) })]))).toEqual([]);
+    expect(
+      given(rests([plan({ days: days(1, { kept: [{ calories: 280, fiber: 0 }] }) })])),
+    ).toEqual([]);
   });
 
   it('counts each ingredient of a meal on a plate of its own at the plate’s share of it', () => {

@@ -250,8 +250,8 @@ export class MealPlansController {
   /**
    * Other ways to fill a day: the engine makes them as it makes a day again,
    * and a model puts them in order and says a sentence of each when the
-   * request asks for one. Nothing is written. One request makes the day up
-   * to eight times over, so it is held to half of what making a day again is.
+   * request asks for one. Nothing is written. One request makes the day five
+   * times over, so it is held to half of what making a day again is.
    */
   @Post(':id/days/:dayId/variations')
   @HttpCode(200)

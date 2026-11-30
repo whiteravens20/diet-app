@@ -216,6 +216,7 @@ export class RecipeGeneratorRunner {
           proteinPer100: c.proteinPer100,
           fatPer100: c.fatPer100,
           carbsPer100: c.carbsPer100,
+          fiberPer100: c.fiberPer100,
           allergens: c.allergens,
           dietCompatibility: c.dietCompatibility,
         });
@@ -493,6 +494,7 @@ export class RecipeGeneratorRunner {
         proteinPer100: true,
         fatPer100: true,
         carbsPer100: true,
+        fiberPer100: true,
         gramsPerPiece: true,
         density: true,
         allergens: true,
@@ -517,6 +519,7 @@ export class RecipeGeneratorRunner {
         proteinPer100: i.proteinPer100,
         fatPer100: i.fatPer100,
         carbsPer100: i.carbsPer100,
+        fiberPer100: i.fiberPer100,
         gramsPerPiece: i.gramsPerPiece,
         density: i.density,
         allergens: i.allergens,
@@ -621,6 +624,7 @@ export class RecipeGeneratorRunner {
       proteinPer100: Math.round(c.proteinPer100 * 10) / 10,
       fatPer100: Math.round(c.fatPer100 * 10) / 10,
       carbsPer100: Math.round(c.carbsPer100 * 10) / 10,
+      fiberPer100: c.fiberPer100 === null ? null : Math.round(c.fiberPer100 * 10) / 10,
     }));
   }
 

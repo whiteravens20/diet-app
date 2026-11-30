@@ -20,6 +20,13 @@ export type Macros = z.infer<typeof Macros>;
  * that band, leave of the energy. On the other diets `carbsFloor` is null.
  */
 export const TargetMacros = Macros.extend({ carbsFloor: z.number().min(0).nullable() });
+
+/**
+ * The carbohydrate of the figures beside it as their diet counts it, where that is not all of it: on keto and
+ * low-carb less the known fibre of the catalogue's foods, a product's as its label gives it, in whole grams. What the
+ * `carbs` and `carbsFloor` of the target beside it are held against. Null on a diet that counts all of it.
+ */
+export const CountedCarbs = z.number().int().min(0).nullable();
 export type TargetMacros = z.infer<typeof TargetMacros>;
 
 /** How much the protein, fat and carbohydrate of something change, in grams: under nothing for less. */

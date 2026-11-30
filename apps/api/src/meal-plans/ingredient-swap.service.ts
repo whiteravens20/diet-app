@@ -771,12 +771,9 @@ export class IngredientSwapService {
     req: AiSuggestIngredientRequest,
     clientToday: string | null = null,
   ): Promise<AiSuggestIngredientResponse> {
-    const meal = await this.plans.loadPlannedMeal(userId, req.planId, req.plannedMealId);
-    const mealRecipeId = swappableRecipeOf(meal, clientToday ?? this.plans.today());
-    const recipe = await this.prisma.recipe.findUniqueOrThrow({
-      where: { id: mealRecipeId },
-      include: { ingredients: { orderBy: { position: 'asc' } } },
-    });
+    // The meal as a substitution's preview judges it, so that what is offered here is judged the same way.
+    const subject = await this.subject(userId, req.planId, req.plannedMealId, clientToday);
+    const { meal, recipe } = subject;
     const line = recipe.ingredients.find((i) => i.ingredientId === req.fromIngredientId);
     if (!line) {
       throw new NotFoundException({
@@ -807,21 +804,29 @@ export class IngredientSwapService {
         NOT: { allergens: { hasSome: [...userAllergens] } },
         retiredAt: null,
       },
-      select: {
-        id: true,
-        name: true,
-        caloriesPer100: true,
-        proteinPer100: true,
-        fatPer100: true,
-        carbsPer100: true,
-        allergens: true,
-      },
+      include: { translations: true },
       orderBy: { id: 'asc' },
     });
+    // A food that suits the diet can still take the dish off it by its amount: keto avocado for lime. Before the cut,
+    // the engine tries every candidate on the dish as the preview would, and a candidate the preview would refuse is
+    // put before the model only where no other is left, the preview then saying why. That the dish stays what it may
+    // be weighs before what the profile would rather not eat.
+    const holds = (candidate: (typeof rawCandidates)[number]): boolean => {
+      try {
+        return this.workOut(subject, req.fromIngredientId, candidate).violations.length === 0;
+      } catch (err) {
+        if (!(err instanceof UnitConversionError)) throw err;
+        return false; // A substitute whose unit cannot be converted is no substitute.
+      }
+    };
+    const valid = rawCandidates.filter(holds);
     // What the profile would rather not eat is put before the model, and picked in its place, only where nothing else is there.
     const disliked = new Set(prefs?.dislikedIngredientIds ?? []);
-    const liked = rawCandidates.filter((candidate) => !disliked.has(candidate.id));
-    let pool = liked.length > 0 ? liked : rawCandidates;
+    const welcome = (list: typeof rawCandidates) => {
+      const liked = list.filter((candidate) => !disliked.has(candidate.id));
+      return liked.length > 0 ? liked : list;
+    };
+    let pool = welcome(valid.length > 0 ? valid : rawCandidates);
     if (pool.length === 0) {
       throw new NotFoundException({
         error: 'NO_ALTERNATIVE',

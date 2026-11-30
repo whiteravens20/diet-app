@@ -12,13 +12,17 @@ import type { MacroName, MacrosOffCause, MacrosOffWhy as Why, MealType } from '@
 export function MacrosOffWhy({
   why,
   mealName,
+  carbsLessFibre,
 }: {
   why: Why;
   /** The name of a time of day, as the plan's meals are named. */
   mealName: (slot: MealType) => string;
+  /** The day's diet holds carbohydrate less its fibre to its band, as the day's line of figures names it. */
+  carbsLessFibre: boolean;
 }) {
   const t = useTranslations('mealPlans.macrosOffWhy');
-  const macro = (name: MacroName) => t(`macroOf.${name}`);
+  const macro = (name: MacroName) =>
+    t(`macroOf.${name === 'carbs' && carbsLessFibre ? 'carbsLessFibre' : name}`);
   const lean = t('lean', { over: macro(why.over), under: macro(why.under) });
   const said = (cause: MacrosOffCause): string => {
     switch (cause.kind) {

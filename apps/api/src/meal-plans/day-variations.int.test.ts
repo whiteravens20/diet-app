@@ -1,7 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { DayVariations, MealPlan, Profile } from '@diet-app/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Prisma } from '@prisma/client';
+import {
+  RegenerateDayRequest,
+  type DayVariations,
+  type MealPlan,
+  type Profile,
+} from '@diet-app/shared';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ShoppingListsService } from '../shopping-lists/shopping-lists.service.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -10,6 +16,7 @@ import { plansTodayIs } from '../testing/plans-today.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { DayVariationsService } from './day-variations.service.js';
 import { MealPlansService } from './meal-plans.service.js';
+import { PlanGenerationService, SharedReads } from './plan-generation.service.js';
 
 describe('other ways to fill a day of a plan', () => {
   let t: TestApp;
@@ -47,6 +54,37 @@ describe('other ways to fill a day of a plan', () => {
   const recipesOf = (meals: { recipeId: string | null }[]): (string | null)[] =>
     meals.map((meal) => meal.recipeId);
   const read = (): Promise<MealPlan> => plans.get(user.id, 'en', plan.id);
+  /**
+   * The second day keeps the aim of a diet whose carbohydrate is held to a band (low-carb unless said), as a day does
+   * from before a change of its plan's diet (`planOfDay`): its carbohydrate is counted less its fibre, while the ways
+   * are drawn from the catalogue's dishes for the plan. The dishes of the tests' catalogue mostly have no fibre worked
+   * out: each gets 5 g a serving on its label meanwhile.
+   */
+  const bandedDay = async (diet: 'low_carb' | 'keto' = 'low_carb'): Promise<void> => {
+    const { calorieTarget } = await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } });
+    await t.prisma.mealPlanDay.update({
+      where: { id: day().id },
+      data: { aim: { dietType: diet, macroSplit: null, calorieTarget } },
+    });
+    const labels = await t.prisma.recipe.findMany({ select: { id: true, labelPerServing: true } });
+    await t.prisma.recipe.updateMany({
+      data: {
+        labelPerServing: {
+          fiber: { grams: 5, atLeast: false },
+          sugars: null,
+          salt: null,
+          saturatedFat: null,
+        },
+      },
+    });
+    onTestFinished(async () => {
+      for (const recipe of labels)
+        await t.prisma.recipe.update({
+          where: { id: recipe.id },
+          data: { labelPerServing: recipe.labelPerServing ?? Prisma.JsonNull },
+        });
+    });
+  };
 
   it('says, once one is taken, the lists it made stop matching', async () => {
     const list = await t.app.get(ShoppingListsService).generate(user.id, 'en', {
@@ -119,6 +157,8 @@ describe('other ways to fill a day of a plan', () => {
       const { variations: ways, current } = await offered();
 
       expect(current.dayNutrition).toEqual(day().dayNutrition);
+      // A balanced day counts all of its carbohydrate, and says no other figure of it.
+      expect(ways.map((way) => way.countedCarbs)).toEqual(ways.map(() => null));
       expect(current.packs).toEqual({
         bought: plan.packs.bought,
         used: plan.packs.used,
@@ -133,6 +173,184 @@ describe('other ways to fill a day of a plan', () => {
           day().calorieTarget * 0.1 + 1,
         );
         expect(way.packs.used).toBeLessThanOrEqual(way.packs.bought);
+      }
+    });
+
+    it("count each way's carbohydrate as the day's diet does, the figure the day says once the way is taken", async () => {
+      await bandedDay();
+      // A meal eaten, which stays on every way with its fibre, and oats in the diary, 5 g of fibre in 50 g.
+      const lunch = day().meals.find((meal) => meal.mealType === 'lunch')!;
+      plansTodayIs(day().date);
+      await t
+        .http()
+        .patch(`/api/meal-plans/${plan.id}/meals/${lunch.id}/eaten`)
+        .set(as(user))
+        .send({ eaten: true })
+        .expect(200);
+      // Written straight into the diary, which takes entries only near the day it is where the client is.
+      await t.prisma.diaryEntry.create({
+        data: {
+          profileId: profile.id,
+          date: new Date(day().date),
+          mealType: 'snack',
+          kind: 'ingredient',
+          ingredientId: (
+            await t.prisma.ingredient.findFirstOrThrow({ where: { slug: 'rolled-oats' } })
+          ).id,
+          name: 'Rolled oats',
+          quantity: 50,
+          unit: 'g',
+          calories: 190,
+          protein: 7,
+          fat: 3,
+          carbs: 34,
+          fiber: 5,
+        },
+      });
+
+      const { variations: ways } = await offered();
+
+      expect(ways.length).toBeGreaterThan(0);
+      // Less the fibre of its dishes and of the diary's oats, which the catalogue knows.
+      for (const way of ways) expect(way.countedCarbs).toBeLessThan(way.dayNutrition.carbs);
+      const after = await variations.take(user.id, 'en', plan.id, day().id, {
+        offer: ways[0]!.offer,
+      });
+      expect(after.days[1]!.countedCarbs).toBe(ways[0]!.countedCarbs);
+    });
+
+    it("are, of every way the draws found, the three nearest the day's band of carbohydrate, nearest first", async () => {
+      await bandedDay();
+      const { targetMacros } = (await read()).days[1]!;
+      const band = { floor: targetMacros.carbsFloor!, ceiling: targetMacros.carbs };
+      const off = (counted: number): number =>
+        counted < band.floor
+          ? band.floor - counted
+          : counted > band.ceiling
+            ? counted - band.ceiling
+            : 0;
+      const signature = (meals: readonly { slot: string; recipeId: string }[]): string =>
+        meals
+          .map((meal) => `${meal.slot}:${meal.recipeId}`)
+          .sort()
+          .join(' ');
+      // Each draw that comes to another way gives that way's dishes the fibre that puts it in the middle of the band,
+      // and every other dish none. The draws read the dishes once, before the first of them, so the ways are the same;
+      // what each way is counted, after the last draw, is not: the last way found is the one inside the band.
+      const seen = new Set([
+        signature(day().meals.map((meal) => ({ slot: meal.mealType, recipeId: meal.recipe!.id }))),
+      ]);
+      const found: string[] = [];
+      const generation = t.app.get(PlanGenerationService);
+      const draw = generation.draw.bind(generation);
+      const drawn = vi
+        .spyOn(generation, 'draw')
+        .mockImplementation(async (...args: Parameters<PlanGenerationService['draw']>) => {
+          const result = await draw(...args);
+          const { dayIndex } = args[1].filled[0]!;
+          const placed = result.assignments.filter((meal) => meal.dayIndex === dayIndex);
+          if (result.report.relaxations.some((entry) => entry.date === day().date)) return result;
+          if (placed.length === 0 || seen.has(signature(placed))) return result;
+          seen.add(signature(placed));
+          found.push(signature(placed));
+          const dishes = await t.prisma.recipe.findMany({
+            where: { id: { in: placed.map((meal) => meal.recipeId) } },
+            select: { id: true, carbsPerServing: true },
+          });
+          const carbsOf = new Map(dishes.map((dish) => [dish.id, dish.carbsPerServing]));
+          const carbs = placed.reduce(
+            (sum, meal) => sum + carbsOf.get(meal.recipeId)! * meal.servings * meal.quantityScale,
+            0,
+          );
+          const fibre = 1 - (band.floor + band.ceiling) / 2 / carbs;
+          const label = (grams: number) => ({
+            fiber: { grams, atLeast: false },
+            sugars: null,
+            salt: null,
+            saturatedFat: null,
+          });
+          await t.prisma.recipe.updateMany({ data: { labelPerServing: label(0) } });
+          for (const dish of dishes)
+            await t.prisma.recipe.update({
+              where: { id: dish.id },
+              data: { labelPerServing: label(dish.carbsPerServing * fibre) },
+            });
+          return result;
+        });
+      onTestFinished(() => drawn.mockRestore());
+
+      const { variations: ways } = await offered();
+
+      // Every draw is made, though three ways may be found sooner, and more ways are found than are offered.
+      expect(drawn).toHaveBeenCalledTimes(5);
+      expect(found.length).toBeGreaterThan(3);
+      expect(ways).toHaveLength(3);
+      const offeredWays = ways.map((way) =>
+        signature(way.meals.map((meal) => ({ slot: meal.mealType, recipeId: meal.recipeId! }))),
+      );
+      for (const one of offeredWays) expect(found).toContain(one);
+      // The last way found, inside the band, comes first; the others by how far they are from it.
+      expect(offeredWays[0]).toBe(found.at(-1));
+      expect(off(ways[0]!.countedCarbs!)).toBe(0);
+      const offs = ways.map((way) => off(way.countedCarbs!));
+      expect(offs).toEqual([...offs].sort((a, b) => a - b));
+    });
+
+    it('are drawn reading once what every draw reads, each the way the same draw comes to alone', async () => {
+      const generation = t.app.get(PlanGenerationService);
+      // A plan that wastes less, with food in the pantry and a package of chicken in the freezer: what closing the packs
+      // reads of the pantry and the freezer is shared too.
+      const ingredient = (slug: string) =>
+        t.prisma.ingredient.findFirstOrThrow({ where: { slug } });
+      for (const [slug, quantity, frozen] of [
+        ['white-rice', 600, false],
+        ['broccoli', 300, false],
+        ['chicken-breast', 150, true],
+      ] as const)
+        await t.prisma.inventoryItem.create({
+          data: {
+            profileId: profile.id,
+            ingredientId: (await ingredient(slug)).id,
+            quantity,
+            unit: 'g',
+            bestBefore: new Date('2026-03-01'),
+            frozen,
+            ...(frozen ? { parcel: 1 } : {}),
+          },
+        });
+      const wastingLess = await aPlan(t, user, profile, { durationDays: 3, lessWaste: true });
+
+      for (const [made, which] of [
+        [plan, 'the plan'],
+        [wastingLess, 'the plan that wastes less'],
+      ] as const) {
+        const date = made.days[1]!.date;
+        const prepared = await generation.prepare(
+          user.id,
+          made.id,
+          { from: date, to: date },
+          RegenerateDayRequest.parse({}),
+          made.startDate,
+        );
+        const { dayIndex } = prepared.filled[0]!;
+        const shared = new SharedReads();
+        // As the ways are drawn: each with the next seed, doing without what the day and the draws before it hold.
+        const avoid = new Set(made.days[1]!.meals.map((meal) => meal.recipe!.id));
+        for (let draw = 0; draw < 5; draw += 1) {
+          const asked = {
+            ...prepared,
+            days: prepared.days.map((other, index) =>
+              index === dayIndex ? { ...other, avoid: new Set(avoid) } : other,
+            ),
+          };
+          const together = await generation.draw(user.id, asked, 1000 + draw, shared);
+          const alone = await generation.draw(user.id, asked, 1000 + draw);
+          expect(together, `draw ${draw + 1} of ${which}`).toEqual(alone);
+          // The pantry counts in both: what is shared of it is there to be changed.
+          expect(together.report.pantry, which).toBe('counted');
+          for (const meal of together.assignments)
+            if (meal.dayIndex === dayIndex) avoid.add(meal.recipeId);
+        }
       }
     });
 
@@ -352,6 +570,47 @@ describe('other ways to fill a day of a plan', () => {
       expect(prompt).toContain(`breakfast: ${ways.find((way) => way.offer)!.meals[0]!.title}`);
       expect(prompt).toContain('opened packs left more than a fifth full: ');
       expect(prompt).not.toContain(plan.id);
+      // A balanced day has no band of carbohydrate: what matters first is the day's energy, then its protein.
+      expect(prompt).toContain(
+        'What matters, the most important first:\n1. How near the day comes to what it aims at, energy first, then protein.',
+      );
+      expect(prompt).not.toContain('band');
+    });
+
+    it('say to the model the carbohydrate of a diet that counts it less its fibre as the diet counts it, and that it does', async () => {
+      await bandedDay();
+      t.model.reply({ text: JSON.stringify({ order: ['a'] }) });
+
+      const { variations: ways } = await offered(true);
+
+      const { prompt } = t.model.requests[0]!;
+      expect(prompt).toContain(`Ways to fill ${day().date} of a low carb meal plan.`);
+      expect(prompt).toContain(
+        "On the low carb diet carbohydrate is counted less its fibre, which is what the day's aim holds it to, and so is every figure of carbohydrate here.",
+      );
+      for (const way of ways) expect(prompt).toContain(`carbohydrate ${way.countedCarbs} g |`);
+      // The day's band, and that how near a way comes to it matters before anything else.
+      const { targetMacros } = (await read()).days[1]!;
+      expect(targetMacros.carbsFloor).toBeGreaterThan(0);
+      expect(prompt).toContain(
+        `and between ${targetMacros.carbsFloor} and ${targetMacros.carbs} g of carbohydrate.`,
+      );
+      expect(prompt).toContain(
+        "What matters, the most important first:\n1. How near the day's carbohydrate comes to its band: a way inside it before one outside it, and of those outside it the fewer grams off the better.\n2. How near the day comes to what it aims at",
+      );
+    });
+
+    it("say to the model a keto day's ceiling of carbohydrate as its band", async () => {
+      await bandedDay('keto');
+      t.model.reply({ text: JSON.stringify({ order: ['a'] }) });
+
+      await offered(true);
+
+      const { prompt } = t.model.requests[0]!;
+      const { targetMacros } = (await read()).days[1]!;
+      expect(targetMacros.carbsFloor).toBe(0);
+      expect(prompt).toContain(`and at most ${targetMacros.carbs} g of carbohydrate.`);
+      expect(prompt).toContain("1. How near the day's carbohydrate comes to its band");
     });
 
     it("come back in the model's order with its sentences; the way it put first is written as its pick, and the plan says a model had a part in it", async () => {

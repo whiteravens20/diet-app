@@ -19,7 +19,7 @@ import {
   type Macros,
   type Supply,
 } from '@diet-app/shared';
-import { distanceOnDiet, energyShares, macroSplitOf } from './nutrition.js';
+import { countedMacros, countedShares, distanceOnDiet, macroSplitOf } from './nutrition.js';
 import { OptimizerError, optimisePlan, uniformDays, type OptimizerRecipe } from './optimizer.js';
 import { packUse, type Pack } from './packs.js';
 
@@ -130,6 +130,7 @@ export type ReachRecipe = Pick<
   | 'proteinPerServing'
   | 'fatPerServing'
   | 'carbsPerServing'
+  | 'fiberPerServing'
 > &
   Partial<Pick<OptimizerRecipe, 'ingredientIds' | 'amounts'>>;
 
@@ -192,14 +193,16 @@ export function macroReachByDiet(
           packs.used += week.used;
         }
         for (let day = 0; day < REACH.days; day += 1) {
-          const held = { protein: 0, fat: 0, carbs: 0 };
+          const held = { protein: 0, fat: 0, carbs: 0, fiber: 0 };
           for (const placed of assignments.filter((a) => a.dayIndex === day)) {
             const recipe = byId.get(placed.recipeId)!;
             held.protein += recipe.proteinPerServing * placed.servings;
             held.fat += recipe.fatPerServing * placed.servings;
             held.carbs += recipe.carbsPerServing * placed.servings;
+            held.fiber += recipe.fiberPerServing * placed.servings;
           }
-          const shares = energyShares(held);
+          // As the diet counts them: the split a day is measured by, here and in the planner.
+          const shares = countedShares(countedMacros(diet, held, held.fiber));
           if (!shares) continue;
           days += 1;
           sum.protein += shares.protein;

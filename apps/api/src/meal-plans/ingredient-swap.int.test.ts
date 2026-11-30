@@ -491,6 +491,131 @@ describe('the text of a recipe after an ingredient swap', () => {
       expect(await t.prisma.aiUsageLog.count({ where: { userId: user.id } })).toBe(0);
     });
   });
+
+  // In this block, whose application is the file's first: a model the later blocks start is not the one asked.
+  describe("a model's substitute for an ingredient of a dish on keto", () => {
+    /** A vegetable keto lets into a recipe, with its fibre: none of the tests' catalogue is marked so. */
+    const vegetable = (
+      slug: string,
+      per100: [number, number, number, number],
+      fiber: number,
+      id?: string,
+    ) =>
+      t.prisma.ingredient.create({
+        data: {
+          ...(id ? { id } : {}),
+          slug,
+          name: slug,
+          category: 'vegetables',
+          canonicalUnit: 'g',
+          caloriesPer100: per100[0],
+          proteinPer100: per100[1],
+          fatPer100: per100[2],
+          carbsPer100: per100[3],
+          fiberPer100: fiber,
+          dietCompatibility: ['balanced', 'low_carb', 'keto'],
+        },
+      });
+    let cauliflower: { id: string };
+    let zucchini: { id: string };
+    let parsnip: { id: string };
+
+    beforeEach(async () => {
+      await t.prisma.ingredient.deleteMany({ where: { slug: { startsWith: 'keto-test-' } } });
+      await t.prisma.mealPlan.update({ where: { id: plan.id }, data: { dietType: 'keto' } });
+      cauliflower = await vegetable('keto-test-cauliflower', [25, 1.9, 0.3, 5], 2);
+      // In the cauliflower's energy, courgette keeps the dish under a tenth of its energy from carbohydrate less fibre
+      // (8.5 %); parsnip takes it over (12 %).
+      zucchini = await vegetable('keto-test-zucchini', [17, 1.2, 0.3, 3.1], 1);
+      parsnip = await vegetable('keto-test-parsnip', [75, 1.2, 0.3, 18], 4.9);
+      const of = async (slug: string) =>
+        (await t.prisma.ingredient.findUniqueOrThrow({ where: { slug } })).id;
+      // Chicken, oil and cauliflower: 8.2 % of its energy from carbohydrate less fibre, a keto dish.
+      const dish = await t.prisma.recipe.create({
+        data: {
+          title: 'Chicken with cauliflower',
+          description: 'A keto dish of the tests.',
+          servings: 1,
+          mealTypes: ['lunch', 'dinner'],
+          dietTags: ['keto', 'low_carb'],
+          steps: ['Cook.'],
+          prepMinutes: 10,
+          cookMinutes: 20,
+          allergens: [],
+          origin: 'ai',
+          caloriesPerServing: 437,
+          proteinPerServing: 51,
+          fatPerServing: 20,
+          carbsPerServing: 15,
+          createdByUserId: user.id,
+          ingredients: {
+            create: [
+              { ingredientId: await of('chicken-breast'), quantity: 200, unit: 'g', position: 0 },
+              { ingredientId: await of('olive-oil'), quantity: 15, unit: 'g', position: 1 },
+              { ingredientId: cauliflower.id, quantity: 300, unit: 'g', position: 2 },
+            ],
+          },
+        },
+      });
+      await t.prisma.plannedMeal.update({ where: { id: mealId }, data: { recipeId: dish.id } });
+    });
+
+    const ask = () =>
+      t
+        .http()
+        .post('/api/meal-plans/swap-ingredient/ai-suggest')
+        .set(as(user))
+        .send({ planId: plan.id, plannedMealId: mealId, fromIngredientId: cauliflower.id })
+        .expect(201);
+
+    it('is chosen among the foods that keep the dish on the diet, never one that would take it off it', async () => {
+      t.model.reply({
+        text: JSON.stringify({ ingredientId: zucchini.id, reason: 'Close in kind.' }),
+      });
+
+      const answer = await ask();
+
+      const { prompt } = t.model.requests[0]!;
+      expect(prompt).toContain(`id=${zucchini.id}`);
+      expect(prompt).not.toContain(`id=${parsnip.id}`);
+      expect(answer.body.toIngredient.id).toBe(zucchini.id);
+    });
+
+    it('keeps the foods that would take the dish off the diet out of the cut as well, however many sort before the others', async () => {
+      // More foods that would take the dish off keto than the model is shown, all of them sorting before the courgette.
+      for (let n = 0; n < 30; n += 1)
+        await vegetable(
+          `keto-test-parsnip-${n}`,
+          [75, 1.2, 0.3, 18],
+          4.9,
+          `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        );
+      t.model.reply({
+        text: JSON.stringify({ ingredientId: zucchini.id, reason: 'Close in kind.' }),
+      });
+
+      await ask();
+
+      const { prompt } = t.model.requests[0]!;
+      expect(prompt).toContain(`id=${zucchini.id}`);
+      expect(prompt).not.toContain('id=00000000-0000-4000-8000-');
+    });
+
+    it('is offered the foods the dish has left where every one would take it off the diet, which the preview then says', async () => {
+      await t.prisma.ingredient.update({
+        where: { id: zucchini.id },
+        data: { retiredAt: new Date() },
+      });
+      t.model.reply({
+        text: JSON.stringify({ ingredientId: parsnip.id, reason: 'Close in kind.' }),
+      });
+
+      const answer = await ask();
+
+      expect(t.model.requests[0]!.prompt).toContain(`id=${parsnip.id}`);
+      expect(answer.body.toIngredient.id).toBe(parsnip.id);
+    });
+  });
 });
 
 describe("a model's substitute for an ingredient of a plan on the high-protein diet", () => {

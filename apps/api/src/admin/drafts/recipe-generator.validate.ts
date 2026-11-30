@@ -97,6 +97,8 @@ export interface ResolvedIngredient {
   proteinPer100: number;
   fatPer100: number;
   carbsPer100: number;
+  /** Its fibre in 100 g or ml where known: keto and low-carb take it off its carbohydrate (`countedMacros`). */
+  fiberPer100: number | null;
   allergens: string[];
   dietCompatibility: string[];
 }
@@ -378,7 +380,8 @@ export function validateRecipeBatch(opts: ValidateRecipeBatchOptions): RecipeVal
     const factLines = ingredients.map((line, li) => ({
       quantity: line.quantity,
       unit: line.unit,
-      ingredient: { ...resolved[li]!, ...NO_LABEL_PER_100 },
+      // Its diets as the engine works them out, the fibre it knows of each food taken off for keto and low-carb.
+      ingredient: { ...NO_LABEL_PER_100, ...resolved[li]! },
     }));
     for (const [li, line] of factLines.entries()) {
       try {

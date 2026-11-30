@@ -21,10 +21,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locale, MealType, DietType, Complexity, CookingMethod } from '@diet-app/shared';
 import { carbFloor, macroSplitOf } from '../../engine/nutrition.js';
+import { KETO_BELOW_CARB_ENERGY, LOW_CARB_BELOW_CARB_ENERGY } from '../../engine/recipe-facts.js';
+
+/** A share as the prompt writes it: whole per cent. */
+const percent = (share: number): number => Math.round(share * 100);
 import { slugify } from '../seed/catalogue.js';
 import { COMPLEXITY_BANDS } from './recipe-generator.complexity.js';
 
-export const RECIPE_GENERATOR_PROMPT_VERSION = 'recipe-generator.v12';
+export const RECIPE_GENERATOR_PROMPT_VERSION = 'recipe-generator.v13';
 
 const FEW_SHOT_DIR = join(__dirname, 'few-shot');
 
@@ -51,6 +55,8 @@ export interface CatalogueRow {
   proteinPer100: number;
   fatPer100: number;
   carbsPer100: number;
+  /** Fibre in 100 g or ml where known: what keto and low-carb take off the carbohydrate. */
+  fiberPer100: number | null;
   allergens: string[];
   dietCompatibility: string[];
 }
@@ -168,6 +174,7 @@ function renderCatalogue(catalogue: CatalogueRow[], targetLocales: readonly stri
     'P/100',
     'F/100',
     'C/100',
+    'Fib/100',
     'allergens',
     'diets',
   ].join('\t');
@@ -185,6 +192,7 @@ function renderCatalogue(catalogue: CatalogueRow[], targetLocales: readonly stri
       row.proteinPer100,
       row.fatPer100,
       row.carbsPer100,
+      row.fiberPer100 ?? '-',
       allergens,
       diets,
     ].join('\t');
@@ -235,7 +243,7 @@ export function buildRecipeGeneratorPrompt(input: RecipeGeneratorPromptInput): s
   const constraints: string[] = [];
   if (input.dietTags && input.dietTags.length > 0) {
     constraints.push(
-      `- Diets every recipe MUST qualify for: ${input.dietTags.join(', ')}. For vegetarian, vegan and mediterranean, every ingredient must list the diet in its diets column. For low_carb under 26 % of the recipe's calories may come from carbohydrate, for keto under 10 %: build those recipes around protein, fat and low-carbohydrate vegetables. The validator works this out from your ingredient list and rejects a recipe that misses.`,
+      `- Diets every recipe MUST qualify for: ${input.dietTags.join(', ')}. For vegetarian, vegan and mediterranean, every ingredient must list the diet in its diets column. For low_carb under ${percent(LOW_CARB_BELOW_CARB_ENERGY)} % of the recipe's calories may come from carbohydrate less its fibre (C/100 less Fib/100, all of C where Fib/100 is -), for keto under ${percent(KETO_BELOW_CARB_ENERGY)} %: build those recipes around protein, fat and low-carbohydrate vegetables. The validator works this out from your ingredient list and rejects a recipe that misses.`,
     );
   }
   // What the plans of a diet aim at is what its recipes are for: a dish that only passes the diet's rule leaves its plans far from their split.
@@ -243,18 +251,17 @@ export function buildRecipeGeneratorPrompt(input: RecipeGeneratorPromptInput): s
     // The custom diet aims at what a profile says, which no run knows.
     if (diet === 'custom') continue;
     const aim = macroSplitOf(diet);
-    const percent = (share: number): number => Math.round(share * 100);
     // Where carbohydrate is a ceiling, a day under it (and over its floor) is as near its aim as one at it.
     const floor = carbFloor(diet);
     const carbohydrate =
       floor === null
         ? null
         : floor > 0
-          ? `takes ${percent(floor)} to ${percent(aim.carbs)} % of its energy from carbohydrate`
-          : `takes at most ${percent(aim.carbs)} % of its energy from carbohydrate`;
+          ? `takes ${percent(floor)} to ${percent(aim.carbs)} % of its energy from carbohydrate less its fibre`
+          : `takes at most ${percent(aim.carbs)} % of its energy from carbohydrate less its fibre`;
     constraints.push(
       carbohydrate
-        ? `- A day on the ${diet} diet ${carbohydrate} and about ${percent(aim.protein)} % from protein, fat carrying the rest; anywhere in that range is as good as its top. Write dishes that keep their own carbohydrate at or under ${percent(aim.carbs)} %, with that protein; the engine works a dish's split out from your ingredient list.`
+        ? `- A day on the ${diet} diet ${carbohydrate} and about ${percent(aim.protein)} % from protein, fat carrying the rest; anywhere in that range is as good as its top. Write dishes that keep their own carbohydrate less fibre at or under ${percent(aim.carbs)} %, with that protein; the engine works a dish's split out from your ingredient list.`
         : `- A day on the ${diet} diet aims at about ${percent(aim.protein)} % of its energy from protein, ${percent(aim.fat)} % from fat and ${percent(aim.carbs)} % from carbohydrate. Write dishes whose own energy is split near that; the engine works a dish's split out from your ingredient list.`,
     );
   }

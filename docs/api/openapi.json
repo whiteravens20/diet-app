@@ -6203,7 +6203,7 @@
           "meal-plans"
         ],
         "summary": "Other ways to fill a day: the engine makes them as it makes a day again, and a model puts them in order and says a sentence of each when the request asks for one.",
-        "description": "Other ways to fill a day: the engine makes them as it makes a day again, and a model puts them in order and says a sentence of each when the request asks for one. Nothing is written. One request makes the day up to eight times over, so it is held to half of what making a day again is.\n\nAsked by an account.\n\nLimited to 10 in a minute, for each sender.",
+        "description": "Other ways to fill a day: the engine makes them as it makes a day again, and a model puts them in order and says a sentence of each when the request asks for one. Nothing is written. One request makes the day five times over, so it is held to half of what making a day again is.\n\nAsked by an account.\n\nLimited to 10 in a minute, for each sender.",
         "security": [
           {
             "account": []
@@ -13608,6 +13608,31 @@
           "dayAfter": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "dayCountedCarbs": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "after": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "before",
+                  "after"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "calorieTarget": {
             "type": "number"
           },
@@ -13671,6 +13696,7 @@
           "after",
           "dayBefore",
           "dayAfter",
+          "dayCountedCarbs",
           "calorieTarget",
           "targetMacros",
           "cooking",
@@ -15002,6 +15028,9 @@
           "averageDailyNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "averageCountedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "averageDailyLabel": {
             "$ref": "#/components/schemas/LabelTotals"
           },
@@ -15128,6 +15157,7 @@
           "dietMoved",
           "mealCountMoved",
           "averageDailyNutrition",
+          "averageCountedCarbs",
           "averageDailyLabel",
           "targetMacros",
           "averageOff",
@@ -15277,6 +15307,17 @@
           "profileId",
           "from",
           "to"
+        ]
+      },
+      "CountedCarbs": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "CoverageMatrix": {
@@ -16466,6 +16507,9 @@
           "dayNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "countedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "packs": {
             "$ref": "#/components/schemas/PackTally"
           },
@@ -16487,6 +16531,7 @@
         "required": [
           "meals",
           "dayNutrition",
+          "countedCarbs",
           "packs",
           "reason",
           "offer"
@@ -16749,6 +16794,9 @@
           "eaten": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "eatenCountedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "eatenLabel": {
             "$ref": "#/components/schemas/LabelTotals"
           },
@@ -16771,6 +16819,7 @@
           "entries",
           "otherPlans",
           "eaten",
+          "eatenCountedCarbs",
           "eatenLabel",
           "labelNotes",
           "estimated"
@@ -20753,6 +20802,9 @@
           "averageDailyNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "averageCountedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "averageDailyLabel": {
             "$ref": "#/components/schemas/LabelTotals"
           },
@@ -20869,6 +20921,7 @@
           "dietMoved",
           "mealCountMoved",
           "averageDailyNutrition",
+          "averageCountedCarbs",
           "averageDailyLabel",
           "targetMacros",
           "averageOff",
@@ -20902,6 +20955,9 @@
           },
           "dayNutrition": {
             "$ref": "#/components/schemas/Nutrition"
+          },
+          "countedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
           },
           "dayLabel": {
             "$ref": "#/components/schemas/LabelTotals"
@@ -21027,6 +21083,7 @@
           "date",
           "meals",
           "dayNutrition",
+          "countedCarbs",
           "dayLabel",
           "labelNotes",
           "diary",
@@ -21255,6 +21312,31 @@
           "dayAfter": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "dayCountedCarbs": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "after": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "before",
+                  "after"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "calorieTarget": {
             "type": "number"
           },
@@ -21282,6 +21364,7 @@
           "after",
           "dayBefore",
           "dayAfter",
+          "dayCountedCarbs",
           "calorieTarget",
           "targetMacros",
           "cooking",
@@ -22944,11 +23027,15 @@
               },
               "target": {
                 "$ref": "#/components/schemas/TargetMacros"
+              },
+              "countedCarbs": {
+                "$ref": "#/components/schemas/CountedCarbs"
               }
             },
             "required": [
               "planned",
-              "target"
+              "target",
+              "countedCarbs"
             ],
             "additionalProperties": false
           },
@@ -25800,6 +25887,12 @@
                   "keto",
                   "mediterranean"
                 ]
+              },
+              "carbsLessFibre": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NamedDiet"
+                }
               }
             },
             "required": [
@@ -25809,7 +25902,8 @@
               "lessWaste",
               "noWaste",
               "waste",
-              "splits"
+              "splits",
+              "carbsLessFibre"
             ],
             "additionalProperties": false
           }
@@ -29935,6 +30029,9 @@
               }
             ]
           },
+          "eatenCountedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "target": {
             "anyOf": [
               {
@@ -30007,6 +30104,7 @@
           "counted",
           "empty",
           "eaten",
+          "eatenCountedCarbs",
           "target",
           "withinTarget",
           "water",
