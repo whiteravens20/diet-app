@@ -414,8 +414,13 @@ describe('the settings of a day of a running plan', () => {
         expect(Math.abs(fate.portion!.calories.now - meal.nutrition.calories)).toBeLessThanOrEqual(
           1,
         );
-        expect(fate.portion!.calories.then).toBeGreaterThan(fate.portion!.calories.now);
       }
+      // A training day keeps the protein of a usual day and moves fat and carbohydrate (`dayMacros`): its dishes
+      // come to more together, while one rich in protein may take less of it.
+      expect(said.targetMacros.then.protein).toBe(said.targetMacros.now.protein);
+      const together = (of: 'now' | 'then') =>
+        said.meals.reduce((sum, fate) => sum + fate.portion!.calories[of], 0);
+      expect(together('then')).toBeGreaterThan(together('now'));
       const changed = dayOf(await apply(plan, { dayType: 'training' }));
       for (const fate of said.meals) {
         const meal = changed.meals.find((one) => one.id === fate.mealId)!;
