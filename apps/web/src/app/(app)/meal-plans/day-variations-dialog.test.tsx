@@ -37,6 +37,7 @@ const aWay = (offer: string, dinner: string, over: Partial<DayVariation> = {}): 
     aMeal('dinner', dinner, 700),
   ],
   dayNutrition: { calories: 1400, protein: 90, fat: 60, carbs: 180 },
+  countedCarbs: null,
   packs: { bought: 1500, used: 900, wasted: 1 },
   reason: null,
   offer,
@@ -182,6 +183,25 @@ describe('the window that offers other ways to fill a day', () => {
     expect(
       within(second!).getByText(
         'With it the plan would leave no opened pack more than a fifth full.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says the carbohydrate of a way on keto or low-carb less its fibre, as the line of the day does', async () => {
+    const { dialog } = await opened(
+      theWays([
+        aWay('offer-1', 'Salmon with greens', {
+          dayNutrition: { calories: 1400, protein: 90, fat: 100, carbs: 34 },
+          countedCarbs: 14,
+        }),
+      ]),
+    );
+
+    await dialog.findByText(/^As it is:/);
+    const [first] = ways(dialog);
+    expect(
+      within(first!).getByText(
+        '1400 of 2000 kcal · protein 90 g · fat 100 g · carbs less fibre 14 g',
       ),
     ).toBeInTheDocument();
   });

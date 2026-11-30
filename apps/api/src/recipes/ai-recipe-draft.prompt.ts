@@ -22,6 +22,9 @@ export interface OfferedIngredient {
   canonicalUnit: 'g' | 'ml' | 'piece';
   caloriesPer100: number;
   proteinPer100: number;
+  carbsPer100: number;
+  /** Null where its fibre is not known. */
+  fiberPer100: number | null;
   gramsPerPiece: number | null;
 }
 
@@ -75,14 +78,23 @@ function catalogueLine(
   ingredient: OfferedIngredient,
   locales: readonly Locale[],
   favouriteIds: ReadonlySet<string>,
+  carbs: boolean,
 ): string {
   const names = locales.map((locale) => ingredient.names[locale] ?? ingredient.names.en);
   const per = ingredient.canonicalUnit === 'ml' ? 'ml' : 'g';
   const piece = ingredient.gramsPerPiece ? `, a piece ${figure(ingredient.gramsPerPiece)} g` : '';
   const star = favouriteIds.has(ingredient.id) ? ' ⭐' : '';
+  // Where carbohydrate less fibre is the rule, what it is counted from.
+  const carbohydrate = carbs
+    ? `, ${figure(ingredient.carbsPer100)} g carbohydrate, ` +
+      (ingredient.fiberPer100 === null
+        ? 'fibre not known'
+        : `${figure(ingredient.fiberPer100)} g fibre`)
+    : '';
   return (
     `- ${ingredient.slug}: ${names.join(' / ')} (${ingredient.category}; per 100 ${per}: ` +
-    `${Math.round(ingredient.caloriesPer100)} kcal, ${figure(ingredient.proteinPer100)} g protein${piece})${star}`
+    `${Math.round(ingredient.caloriesPer100)} kcal, ${figure(ingredient.proteinPer100)} g protein` +
+    `${carbohydrate}${piece})${star}`
   );
 }
 
@@ -135,7 +147,8 @@ export function buildDraftPrompt(input: DraftPromptInput): { system: string; use
   asks.push(
     carbs !== null
       ? `- Diet: ${input.dietType}: under ${percent(carbs)} % of the dish's calories come from ` +
-          'carbohydrate. Build it on protein, fat and low-carbohydrate vegetables.'
+          'carbohydrate less its fibre (all of it where the fibre is not known). Build it on protein, fat and ' +
+          'low-carbohydrate vegetables.'
       : input.dietType === 'high_protein'
         ? `- Diet: ${input.dietType}. Every ingredient of the catalogue fits it. The dish is built on ` +
           'a protein-rich main ingredient.'
@@ -249,7 +262,9 @@ export function buildDraftPrompt(input: DraftPromptInput): { system: string; use
     ...rules,
     '',
     `Ingredient catalogue (slug: ${locales.map((locale) => `${languageName(locale)} name`).join(' / ')}):`,
-    ...input.catalogue.map((ingredient) => catalogueLine(ingredient, locales, input.favouriteIds)),
+    ...input.catalogue.map((ingredient) =>
+      catalogueLine(ingredient, locales, input.favouriteIds, carbs !== null),
+    ),
     '',
     'Respond with the JSON object only.',
   ].join('\n');

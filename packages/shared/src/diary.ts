@@ -10,6 +10,7 @@ import {
 } from './constants.js';
 import { CalendarDay, DisplayAmount, MealType, Unit } from './enums.js';
 import {
+  CountedCarbs,
   EnteredNutrition,
   LabelLimitNote,
   LabelNutrient,
@@ -298,6 +299,8 @@ export const DiaryDay = z.object({
   otherPlans: z.array(EatenInOtherPlan).max(MAX_OTHER_PLAN_MEALS_A_DAY),
   /** What was eaten: the meals marked as eaten in the plan and in the profile's other plans, and every entry. */
   eaten: Nutrition,
+  /** Its carbohydrate as the day's diet counts it (`CountedCarbs`): what `target` holds against its band. */
+  eatenCountedCarbs: CountedCarbs,
   /** Fibre, sugars, salt and saturated fat of the same. */
   eatenLabel: LabelTotals,
   /** The limits of the profile that what was eaten crosses. */

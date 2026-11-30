@@ -22,6 +22,7 @@ import { TodayCard } from '@/components/today-card';
 import { WeekSummaryCard } from '@/components/week-summary';
 import { WeightCard } from '@/components/weight-card';
 import { useFormat } from '@/lib/use-format';
+import { carbsBandOf } from '@/lib/carbs-band';
 
 /** Fetched when a ring is first shown: the charting library is the heaviest thing the dashboard has. */
 const MacroChart = dynamic(
@@ -85,7 +86,11 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
           <CardContent>
             {c ? (
               <>
-                <MacroChart grams={c.targetMacros} kcal={c.dailyTarget} />
+                <MacroChart
+                  grams={c.targetMacros}
+                  kcal={c.dailyTarget}
+                  carbsLessFibre={carbsBandOf(c.targetMacros) !== 'none'}
+                />
                 {c.customSplitHeld && (
                   <p className="mt-3 text-sm text-warning">{t('customSplitHeld')}</p>
                 )}

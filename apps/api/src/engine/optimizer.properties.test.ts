@@ -33,6 +33,7 @@ const dish = (
   proteinPerServing: 20,
   fatPerServing: 15,
   carbsPerServing: 40,
+  fiberPerServing: 0,
   ingredientIds: [`${id}-a`, `${id}-b`],
   difficulty: 'easy',
   isFavorite: false,
@@ -521,7 +522,11 @@ describe('the limits of a plan', () => {
 describe('meals that are in the plan already and stay', () => {
   const lunch = (kept?: string): OptimizerInput['days'][number] =>
     kept
-      ? { mealSlots: [], dailyCalorieTarget: 700, kept: [{ recipeId: kept, calories: 700 }] }
+      ? {
+          mealSlots: [],
+          dailyCalorieTarget: 700,
+          kept: [{ recipeId: kept, calories: 700, fiber: 0 }],
+        }
       : { mealSlots: ['lunch'], dailyCalorieTarget: 700 };
   const lunches = ['a', 'b', 'c'].map((id) => dish(id, ['lunch'], 700));
   const strict = (over: Partial<OptimizerInput>) =>
@@ -582,7 +587,7 @@ describe('meals that are in the plan already and stay', () => {
             {
               mealSlots: ['lunch', 'dinner'],
               dailyCalorieTarget: 1800,
-              kept: [{ recipeId: 'a', calories: 600 }],
+              kept: [{ recipeId: 'a', calories: 600, fiber: 0 }],
             },
           ],
           allowRelaxations: new Set(),
@@ -605,7 +610,7 @@ describe('meals that are in the plan already and stay', () => {
       {
         mealSlots: ['lunch' as const, 'dinner' as const],
         dailyCalorieTarget: 2000,
-        kept: [{ recipeId: 'eaten', calories: 1200 }],
+        kept: [{ recipeId: 'eaten', calories: 1200, fiber: 0 }],
       },
     ];
 
@@ -706,7 +711,7 @@ describe('the meals with one kind of protein', () => {
     const stay = {
       mealSlots: [] as MealType[],
       dailyCalorieTarget: 1900,
-      kept: [{ recipeId: 'eggs-0', calories: 640 }],
+      kept: [{ recipeId: 'eggs-0', calories: 640, fiber: 0 }],
     };
     const week = [
       stay,
@@ -721,7 +726,7 @@ describe('the meals with one kind of protein', () => {
     const morning = {
       mealSlots: ['lunch', 'dinner'] as MealType[],
       dailyCalorieTarget: 1900,
-      kept: [{ recipeId: 'eggs-1', calories: 640 }],
+      kept: [{ recipeId: 'eggs-1', calories: 640, fiber: 0 }],
     };
 
     for (let seed = 1; seed <= 20; seed += 1) {
@@ -761,7 +766,7 @@ describe('the meals with one kind of protein', () => {
     const day = {
       mealSlots: ['dinner'] as MealType[],
       dailyCalorieTarget: 1200,
-      kept: [{ recipeId: 'yogurt', calories: 500 }],
+      kept: [{ recipeId: 'yogurt', calories: 500, fiber: 0 }],
     };
 
     for (let seed = 1; seed <= 20; seed += 1) {
@@ -856,8 +861,8 @@ describe('the meals with one kind of protein', () => {
       mealSlots: ['dinner'] as MealType[],
       dailyCalorieTarget: 1700,
       kept: [
-        { recipeId: 'fish-breakfast', calories: 500 },
-        { recipeId: 'eggs-breakfast', calories: 500 },
+        { recipeId: 'fish-breakfast', calories: 500, fiber: 0 },
+        { recipeId: 'eggs-breakfast', calories: 500, fiber: 0 },
       ],
     };
     for (let seed = 1; seed <= 20; seed += 1) {
@@ -937,6 +942,7 @@ describe('the split of a day between protein, fat and carbohydrate', () => {
       proteinPerServing: (kcal * protein) / 4,
       fatPerServing: (kcal * fat) / 9,
       carbsPerServing: (kcal * carbs) / 4,
+      fiberPerServing: 0,
     });
   const KINDS: Record<string, [number, number, number]> = {
     lean: [0.45, 0.3, 0.25],
@@ -1040,7 +1046,14 @@ describe('the split of a day between protein, fat and carbohydrate', () => {
           {
             mealSlots: ['lunch' as const, 'dinner' as const],
             dailyCalorieTarget: 2000,
-            kept: [{ recipeId: 'eaten', calories: 600, ...(known ? { macros: breakfast } : {}) }],
+            kept: [
+              {
+                recipeId: 'eaten',
+                calories: 600,
+                fiber: 0,
+                ...(known ? { macros: breakfast } : {}),
+              },
+            ],
           },
         ];
         const total = { ...breakfast };
@@ -1142,5 +1155,56 @@ describe('the reuse of ingredients in a plan', () => {
 
   it('does not count a recipe that is eaten again as reuse', () => {
     expect(reuseScore([at(0, 'eggs'), at(1, 'eggs'), at(2, 'eggs')], [eggs, omelette])).toBe(0);
+  });
+});
+
+describe('a plan of a diet whose carbohydrate is a ceiling', () => {
+  // Low-carb at 30/50/20 of the energy, a lunch and a dinner of 1000 kcal each. Two dinners alike, with 100 g of
+  // carbohydrate: the day comes to 29 % of its energy from it, or 20 % where 55 g of the dinner's are fibre. The
+  // difference in how near the day is outweighs the draw of a seed (`seededJitter`).
+  const lowCarb = { protein: 0.3, fat: 0.5, carbs: 0.2 };
+  const at = (carbs: number, fiber: number) => ({
+    proteinPerServing: 75,
+    fatPerServing: 49.8,
+    carbsPerServing: carbs,
+    fiberPerServing: fiber,
+    dietTags: ['low_carb'],
+  });
+  const recipes = [
+    dish('lunch', ['lunch'], 1000, at(50, 0)),
+    dish('dinner-starch', ['dinner'], 1000, at(100, 0)),
+    dish('dinner-greens', ['dinner'], 1000, at(100, 55)),
+  ];
+
+  it('chooses the dish whose carbohydrate it counts is inside the band, of two alike but for their fibre', () => {
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const result = optimisePlan(
+        plan({
+          recipes,
+          days: uniformDays(1, ['lunch', 'dinner'], 2000),
+          dietType: 'low_carb',
+          macroSplit: lowCarb,
+          seed,
+        }),
+      );
+      expect(result.assignments.find((a) => a.slot === 'dinner')?.recipeId).toBe('dinner-greens');
+    }
+  });
+
+  it('chooses either on a diet that counts all of its carbohydrate, where fibre makes no difference', () => {
+    const chosen = new Set<string>();
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const result = optimisePlan(
+        plan({
+          recipes: recipes.map((recipe) => ({ ...recipe, dietTags: [] })),
+          days: uniformDays(1, ['lunch', 'dinner'], 2000),
+          dietType: 'balanced',
+          macroSplit: lowCarb,
+          seed,
+        }),
+      );
+      chosen.add(result.assignments.find((a) => a.slot === 'dinner')!.recipeId);
+    }
+    expect(chosen).toEqual(new Set(['dinner-starch', 'dinner-greens']));
   });
 });

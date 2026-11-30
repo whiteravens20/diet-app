@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { PrismaService } from '../prisma/prisma.service.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { JobState } from './job-state.js';
 
@@ -12,6 +13,48 @@ interface Run {
 }
 
 const idle = (): Run => ({ status: 'idle', finishedAt: null, error: null, written: 0 });
+
+/**
+ * The database as a process sees it whose first raw query from now on reaches the database late: only once the
+ * query after it has, or a while later where none comes. `held` is when that query is on its way, `landed` when it
+ * has reached the database. A job's heartbeat and its last write are both raw queries.
+ */
+function lateFirstQuery(prisma: PrismaService) {
+  let onHeld: () => void = () => undefined;
+  let onLanded: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (onHeld = resolve));
+  const landed = new Promise<void>((resolve) => (onLanded = resolve));
+  let stage: 'first' | 'second' | 'after' = 'first';
+  let release: () => void = () => undefined;
+  const late = new Proxy(prisma, {
+    get(target, key, receiver) {
+      const value: unknown = Reflect.get(target, key, receiver);
+      if (key !== '$queryRaw' || typeof value !== 'function') return value;
+      const query = value as (
+        strings: TemplateStringsArray,
+        ...values: unknown[]
+      ) => PromiseLike<unknown>;
+      return (strings: TemplateStringsArray, ...values: unknown[]) => {
+        const send = () => query.call(target, strings, ...values);
+        if (stage === 'first') {
+          stage = 'second';
+          const gate = new Promise<void>((resolve) => {
+            release = resolve;
+            setTimeout(resolve, 300);
+          });
+          onHeld();
+          return gate.then(send).finally(onLanded);
+        }
+        if (stage === 'second') {
+          stage = 'after';
+          return Promise.resolve(send()).finally(() => release());
+        }
+        return send();
+      };
+    },
+  });
+  return { prisma: late, held, landed };
+}
 const running = (written = 0): Run => ({
   status: 'running',
   finishedAt: null,
@@ -105,6 +148,26 @@ describe('where a background job stands, for an API of several processes', () =>
     there.local = running();
     expect(await there.begin()).toBe(true);
     await ended(there);
+  });
+
+  it('ends with the state its job ended with when a heartbeat was still on its way to the database', async () => {
+    const late = lateFirstQuery(t.prisma);
+    const slow = new JobState(late.prisma, 'a run', idle);
+    slow.local = running();
+    expect(await slow.begin()).toBe(true);
+    const run = begunIn(slow);
+    // A heartbeat is sent and has not reached the database when the job ends.
+    await late.held;
+    run.release();
+    await run.over;
+    await late.landed;
+
+    expect(await there.read()).toEqual({
+      status: 'done',
+      finishedAt: '2026-01-01T00:00:00.000Z',
+      error: null,
+      written: 3,
+    });
   });
 
   it('is told to stop from another process than the one that runs it', async () => {

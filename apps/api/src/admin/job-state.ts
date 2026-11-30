@@ -29,6 +29,11 @@ export class JobState<T extends Standing> {
   private current: T;
   private writing: ReturnType<typeof setInterval> | null = null;
   private stop = false;
+  /**
+   * The writes of the state, one after another: a heartbeat still on its way when the job ends would otherwise
+   * reach the database after the last state and leave the job running there, with what it held before.
+   */
+  private writes: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -120,8 +125,14 @@ export class JobState<T extends Standing> {
     return asked === 1;
   }
 
-  /** Write the state down, say that the process is alive, and hear whether a stop was asked for. */
-  private async write(): Promise<void> {
+  /** Write the state down after the writes before it, say that the process is alive, and hear whether a stop was asked for. */
+  private write(): Promise<void> {
+    const written = this.writes.then(() => this.writeNow());
+    this.writes = written.catch(() => undefined);
+    return written;
+  }
+
+  private async writeNow(): Promise<void> {
     const [row] = await this.prisma.$queryRaw<{ stopRequested: boolean }[]>`
       UPDATE "JobState" SET "state" = ${JSON.stringify(this.current)}::jsonb, "heartbeatAt" = NOW()
       WHERE "name" = ${this.name} RETURNING "stopRequested"`;

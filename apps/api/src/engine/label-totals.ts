@@ -127,6 +127,20 @@ export function storedTotals(value: unknown): LabelTotals | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** The fibre that is known of totals, in grams: none where nothing is. */
+export function labelFiber(totals: LabelTotals): number {
+  return totals.fiber?.grams ?? 0;
+}
+
+/**
+ * The fibre of a stored label of a recipe, in grams: what is known of it, none where nothing is. What a diet whose
+ * carbohydrate is a ceiling takes off a recipe's carbohydrate (`countedMacros`): a recipe is made of the catalogue's
+ * foods, whose carbohydrate holds their fibre.
+ */
+export function knownFiber(value: unknown): number {
+  return storedTotals(value)?.fiber?.grams ?? 0;
+}
+
 /** Whether two totals hold the same figures, whatever order their keys were kept in. */
 export function sameTotals(a: LabelTotals | null, b: LabelTotals | null): boolean {
   if (a === null || b === null) return a === b;

@@ -24,6 +24,7 @@ const CHICKEN: ResolvedIngredient = {
   proteinPer100: 31,
   fatPer100: 3.6,
   carbsPer100: 0,
+  fiberPer100: null,
   allergens: [],
   dietCompatibility: ['balanced', 'high_protein', 'mediterranean'],
 };
@@ -38,6 +39,7 @@ const RICE: ResolvedIngredient = {
   proteinPer100: 2.7,
   fatPer100: 0.3,
   carbsPer100: 28,
+  fiberPer100: null,
   allergens: [],
   dietCompatibility: ['balanced', 'vegan', 'vegetarian', 'mediterranean'],
 };
@@ -52,6 +54,7 @@ const SPINACH: ResolvedIngredient = {
   proteinPer100: 2.9,
   fatPer100: 0.4,
   carbsPer100: 3.6,
+  fiberPer100: null,
   allergens: [],
   dietCompatibility: ['balanced', 'vegan', 'vegetarian', 'keto', 'mediterranean'],
 };
@@ -66,6 +69,7 @@ const PEANUT: ResolvedIngredient = {
   proteinPer100: 25,
   fatPer100: 50,
   carbsPer100: 20,
+  fiberPer100: null,
   allergens: ['peanuts'],
   dietCompatibility: ['balanced', 'vegan', 'vegetarian', 'high_protein'],
 };
@@ -80,6 +84,7 @@ const OLIVE: ResolvedIngredient = {
   proteinPer100: 0,
   fatPer100: 100,
   carbsPer100: 0,
+  fiberPer100: null,
   allergens: [],
   dietCompatibility: ['balanced', 'vegan', 'vegetarian', 'keto', 'mediterranean', 'high_protein'],
 };
@@ -94,6 +99,7 @@ const GARLIC: ResolvedIngredient = {
   proteinPer100: 6.4,
   fatPer100: 0.5,
   carbsPer100: 33,
+  fiberPer100: null,
   allergens: [],
   dietCompatibility: ['balanced', 'vegan', 'vegetarian', 'keto', 'mediterranean', 'high_protein'],
 };
@@ -108,6 +114,7 @@ const LEMON: ResolvedIngredient = {
   proteinPer100: 1.1,
   fatPer100: 0.3,
   carbsPer100: 9.3,
+  fiberPer100: null,
   allergens: [],
   dietCompatibility: ['balanced', 'vegan', 'vegetarian', 'keto', 'mediterranean', 'high_protein'],
 };
@@ -269,6 +276,35 @@ describe('validateRecipeBatch', () => {
         expect(r.reason).toBe('diet-conflict');
         expect(r.details).toContain('asked for vegan');
       }
+    });
+
+    it('judge keto and low-carb by carbohydrate less the fibre the catalogue knows of each food', () => {
+      // Chicken, spinach and oil: 13 % of the energy from carbohydrate, 5 % once the spinach's fibre is taken off.
+      const dish = {
+        ingredients: [
+          { slug: 'chicken-breast', quantity: 100, unit: 'g' },
+          { slug: 'spinach', quantity: 300, unit: 'g' },
+          { slug: 'olive-oil', quantity: 10, unit: 'ml' },
+        ],
+        // Three ingredients in half an hour: a simple dish.
+        cookMinutes: 20,
+      };
+      const asked = (resolve: typeof resolveSlug) =>
+        validateRecipeBatch({
+          targetLocales: ['en', 'pl'],
+          rawOutput: wrap([recipeShell(dish)]),
+          resolveSlug: resolve,
+          requiredDiets: ['keto'],
+        });
+      const known = asked((slug) =>
+        slug === 'spinach' ? { ...SPINACH, fiberPer100: 2.2 } : resolveSlug(slug),
+      );
+      if (!known.ok) throw new Error(`expected ok, got ${known.reason} ${known.details ?? ''}`);
+      expect(known.candidates[0].dietTags).toEqual(expect.arrayContaining(['low_carb', 'keto']));
+      // Where its fibre is not known, all of its carbohydrate counts.
+      const unknown = asked(resolveSlug);
+      expect(unknown.ok).toBe(false);
+      if (!unknown.ok) expect(unknown.reason).toBe('diet-conflict');
     });
 
     it('let a recipe through that qualifies for every diet the run asked for', () => {

@@ -1,5 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { Prisma } from '@prisma/client';
 import { DietType, MEAL_SLOTS_BY_COUNT, MealType, VARIETY_DEPTH, fitsDiet } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { COVERAGE_TARGET } from '../engine/coverage.js';
@@ -144,6 +145,28 @@ describe('what the catalogue can serve', () => {
     expect(await coverage.macroReach()).toEqual(first);
   });
 
+  it("measures anew when a shared recipe's fibre changes, which keto and low-carb take off its carbohydrate", async () => {
+    const coverage = t.app.get(CatalogueCoverageService);
+    const first = await coverage.macroReach();
+    const recipe = await t.prisma.recipe.findFirstOrThrow({
+      where: { createdByUserId: null },
+      orderBy: { id: 'asc' },
+    });
+    const fiber = { grams: 12, atLeast: false };
+
+    await t.prisma.recipe.update({
+      where: { id: recipe.id },
+      data: { labelPerServing: { fiber, sugars: null, salt: null, saturatedFat: null } },
+    });
+    expect(await coverage.macroReach()).not.toBe(first);
+
+    await t.prisma.recipe.update({
+      where: { id: recipe.id },
+      data: { labelPerServing: recipe.labelPerServing ?? Prisma.JsonNull },
+    });
+    expect(await coverage.macroReach()).toEqual(first);
+  });
+
   it('keeps the measure while a shared recipe changes only in what the measure does not read', async () => {
     const coverage = t.app.get(CatalogueCoverageService);
     const first = await coverage.macroReach();
@@ -184,6 +207,26 @@ describe('what the catalogue can serve', () => {
       where: { id: line.ingredientId },
       data: { perishable, packSize },
     });
+    expect(await coverage.macroReach()).toEqual(first);
+  });
+
+  it('measures anew when an ingredient keeps an opened pack another number of days', async () => {
+    const coverage = t.app.get(CatalogueCoverageService);
+    const first = await coverage.macroReach();
+    const line = await t.prisma.recipeIngredient.findFirstOrThrow({
+      where: { recipe: { createdByUserId: null }, ingredient: { perishable: true } },
+      orderBy: { id: 'asc' },
+      include: { ingredient: true },
+    });
+    const { keepDays } = line.ingredient;
+
+    await t.prisma.ingredient.update({
+      where: { id: line.ingredientId },
+      data: { keepDays: (keepDays ?? 3) + 4 },
+    });
+    expect(await coverage.macroReach()).not.toBe(first);
+
+    await t.prisma.ingredient.update({ where: { id: line.ingredientId }, data: { keepDays } });
     expect(await coverage.macroReach()).toEqual(first);
   });
 

@@ -73,6 +73,7 @@ import {
   type ToppedAssignment,
   type ToppingOption,
 } from '../engine/index.js';
+import { knownFiber, labelFiber } from '../engine/label-totals.js';
 import { holdProfile } from '../common/hold.js';
 import { refuseUnderLeast } from '../common/typed-target.js';
 import type { Env } from '../config/env.js';
@@ -124,6 +125,24 @@ import { asWeekDay } from './plan-weeks.js';
 import { capsOnARecipe, mealsPerKind } from './plan-limits.js';
 import { writePlan, writePlans } from './plan-write.js';
 import { readReroll, rerollDayOf, rerollOutcome } from './reroll-reading.js';
+
+/**
+ * What a draw reads before it draws, read once by the draws of one request that share it (`draw`): the recipes the
+ * profile may be given, its pantry, what goes off by a day that uses it up, and its freezer. None of it depends on the
+ * seed, or on the recipes a day is to do without, which are all that tell those draws apart; a draw changes none of it.
+ */
+export class SharedReads {
+  private readonly reads = new Map<string, Promise<unknown>>();
+
+  /** What `read` comes to, read by the first draw that asks for it and taken as it is by every other. */
+  once<T>(of: string, read: () => Promise<T>): Promise<T> {
+    const found = this.reads.get(of) as Promise<T> | undefined;
+    if (found) return found;
+    const reading = read();
+    this.reads.set(of, reading);
+    return reading;
+  }
+}
 
 /**
  * Making a plan and making it again. Both are the deterministic optimiser's
@@ -831,6 +850,7 @@ export class PlanGenerationService {
                     proteinPerServing: true,
                     fatPerServing: true,
                     carbsPerServing: true,
+                    labelPerServing: true,
                   },
                 },
               },
@@ -926,6 +946,13 @@ export class PlanGenerationService {
             fat: perServing.fat * servings + plus('fat'),
             carbs: perServing.carbs * servings + plus('carbs'),
           },
+          // The fibre a diet whose carbohydrate is a ceiling takes off: of the recipe, its topping, rests and plate.
+          fiber: meal.recipe
+            ? knownFiber(meal.recipe.labelPerServing) * servings +
+              (topping?.fiber ?? 0) * part +
+              rests.reduce((sum, rest) => sum + labelFiber(rest.label), 0) +
+              (plate ? plate.labelPerServing.fiber * servings : 0)
+            : 0,
         };
       };
       if (reading.fate === 'outside' || reading.fate === 'past') {
@@ -995,6 +1022,7 @@ export class PlanGenerationService {
             fat: recipe.fatPerServing * servings,
             carbs: recipe.carbsPerServing * servings,
           },
+          fiber: knownFiber(recipe.labelPerServing) * servings,
         };
       };
       return {
@@ -1058,9 +1086,12 @@ export class PlanGenerationService {
     };
   }
 
-  /** One way to fill the days that were prepared, by the draws of `seed`. Nothing is written. */
-  draw(userId: string, prepared: Prepared, seed: number) {
-    return this.drawFor(userId, prepared, seed);
+  /**
+   * One way to fill the days that were prepared, by the draws of `seed`. Nothing is written. Draws of the same days that
+   * differ only by their seed and what their days do without read what they share once (`SharedReads`).
+   */
+  draw(userId: string, prepared: Prepared, seed: number, shared?: SharedReads) {
+    return this.drawFor(userId, prepared, seed, shared);
   }
 
   /** Fill days of a plan again (see `prepare`), and write what the draw came to: the revision it wrote it from. */
@@ -1233,12 +1264,16 @@ export class PlanGenerationService {
    * The draw of `draw`: one plan made again by itself, its packs closed with what
    * stays in it and with the other plan of a joint plan.
    */
-  private drawFor(userId: string, prepared: Prepared, seed: number): Promise<Optimised> {
-    return this.optimiseFor(
-      userId,
-      prepared.profile,
-      this.askOf(prepared, seed, [...prepared.fixed.own, ...prepared.fixed.partner]),
-    );
+  private drawFor(
+    userId: string,
+    prepared: Prepared,
+    seed: number,
+    shared?: SharedReads,
+  ): Promise<Optimised> {
+    return this.optimiseFor(userId, prepared.profile, {
+      ...this.askOf(prepared, seed, [...prepared.fixed.own, ...prepared.fixed.partner]),
+      ...(shared ? { shared } : {}),
+    });
   }
 
   /**
@@ -1663,14 +1698,20 @@ export class PlanGenerationService {
        */
       topped?: { slots: readonly MealType[] | 'shared'; options: readonly ToppingOption[] };
       seed: number;
+      /** What the other draws of the same days read, which this one takes instead of reading it again. */
+      shared?: SharedReads;
     },
   ): Promise<Drawn> {
     // The level of a plan that wastes less, where it is one.
     const level = !opts.lessWaste ? null : opts.noWaste ? NO_WASTE : LESS_WASTE;
-    const loaded = await this.loadEligibleRecipes(ownerUserId, profile, {
-      respectExclusions: opts.respectExclusions,
-      ...(level ? { keepDays: level.keepDays, freezes: level.freezes } : {}),
-    });
+    const once = <T>(of: string, read: () => Promise<T>): Promise<T> =>
+      opts.shared ? opts.shared.once(of, read) : read();
+    const loaded = await once('recipes', () =>
+      this.loadEligibleRecipes(ownerUserId, profile, {
+        respectExclusions: opts.respectExclusions,
+        ...(level ? { keepDays: level.keepDays, freezes: level.freezes } : {}),
+      }),
+    );
     const { requirementsByRecipe, beforeProfileRules, perishablePacks } = loaded;
     const joint = opts.joint;
     // At a time of day both plans share, only a dish both may be given, without what either would rather not eat;
@@ -1737,15 +1778,17 @@ export class PlanGenerationService {
           ]);
     // A plan that wastes less counts the pantry, whatever the request says of it.
     const countsPantry = opts.respectInventory !== false || opts.lessWaste === true;
-    const pantry = await this.resolveInventoryBias(
-      profile.id,
-      countsPantry,
-      opts.lessWaste === true,
-      optimizerRecipes,
-      requirementsByRecipe,
-      opts.today,
-      joint?.profileId,
-      opts.self,
+    const pantry = await once('pantry', () =>
+      this.resolveInventoryBias(
+        profile.id,
+        countsPantry,
+        opts.lessWaste === true,
+        optimizerRecipes,
+        requirementsByRecipe,
+        opts.today,
+        joint?.profileId,
+        opts.self,
+      ),
     );
     const inventoryCoverage = pantry.coverage;
 
@@ -1759,11 +1802,8 @@ export class PlanGenerationService {
       // ISO dates sort as text.
       const planStart = new Date(opts.days.map((d) => d.isoDate).sort()[0]!);
       for (const iso of dates) {
-        const map = await this.expiringCoverageForDate(
-          profile.id,
-          planStart,
-          new Date(iso),
-          requirementsByRecipe,
+        const map = await once(`expiring by ${iso}`, () =>
+          this.expiringCoverageForDate(profile.id, planStart, new Date(iso), requirementsByRecipe),
         );
         if (map) expiringByDate.set(iso, map);
       }
@@ -1830,7 +1870,7 @@ export class PlanGenerationService {
     // (`eatenWhole`); any other stays frozen.
     const thawFrom = [dates[0]!, opts.today].sort()[1]!;
     const frozen = countsPantry
-      ? await frozenPackages(this.prisma, profile.id)
+      ? await once('freezer', () => frozenPackages(this.prisma, profile.id))
       : new Map<string, FrozenPackage[]>();
     const fromDay = dates.findIndex((date) => date >= thawFrom);
     const held = new Map<string, HeldPackage[]>(
@@ -1891,7 +1931,7 @@ export class PlanGenerationService {
       const kitchen = menuNeeds(opts.fixed ?? [], days.length);
       const drawnPacks = new Map([...kitchen.packs, ...perishablePacks]);
       let result = draw(inventoryCoverage);
-      let sized = sizeAssignments(days, optimizerRecipes, result.assignments, split);
+      let sized = sizeAssignments(days, optimizerRecipes, result.assignments, split, opts.dietType);
       let pantryStock = pantry.stock;
       // A package of the freezer the days drawn would not take out, neither eaten whole nor dated soon, draws no dish:
       // where the choice counted it as pantry, the plan is drawn once more without it.
@@ -1917,7 +1957,7 @@ export class PlanGenerationService {
       if (stays.size > 0) {
         pantryStock = withoutPackages(pantryStock!, stays);
         result = draw(coverageOf(optimizerRecipes, requirementsByRecipe, pantryStock));
-        sized = sizeAssignments(days, optimizerRecipes, result.assignments, split);
+        sized = sizeAssignments(days, optimizerRecipes, result.assignments, split, opts.dietType);
       }
       const topped = opts.topped;
       return {
@@ -2186,6 +2226,7 @@ export class PlanGenerationService {
         proteinPerServing: true,
         fatPerServing: true,
         carbsPerServing: true,
+        labelPerServing: true,
         difficulty: true,
         cuisine: true,
         prepMinutes: true,
@@ -2249,6 +2290,7 @@ export class PlanGenerationService {
       proteinPerServing: r.proteinPerServing,
       fatPerServing: r.fatPerServing,
       carbsPerServing: r.carbsPerServing,
+      fiberPerServing: knownFiber(r.labelPerServing),
       ingredientIds: r.ingredients.map((i) => i.ingredientId),
       amounts: amountsPerServing(requirementsByRecipe.get(r.id) ?? []),
       proteinKinds: proteinKindsOf(r),
@@ -2877,7 +2919,7 @@ function resolvePlanDays(input: {
 function keptOfDiary(diary: DiaryOnDay | undefined): KeptMeal[] {
   if (!diary) return [];
   const { calories, ...macros } = diary.nutrition;
-  return [{ calories, macros }];
+  return [{ calories, macros, fiber: diary.fiber }];
 }
 
 /** Nested `days.create` payload from resolved days + optimiser assignments. */

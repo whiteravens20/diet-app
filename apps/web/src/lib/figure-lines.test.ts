@@ -179,7 +179,7 @@ describe('a line of figures joined by dots', () => {
     ]);
   });
 
-  it("breaks the carbohydrate of a day on low-carb or keto, said as the diet's band, nowhere inside it", () => {
+  it("breaks the carbohydrate of a day on low-carb or keto, said as the diet's band, only after its comma", () => {
     const day = {
       protein: 156,
       proteinTarget: 163,
@@ -200,7 +200,8 @@ describe('a line of figures joined by dots', () => {
     ).toEqual([
       'Białko 156 z 163 g ·',
       'tłuszcz 152 z 142 g ·',
-      'węglowodany 59 g, w normie 54–108 g',
+      'węglowodany bez błonnika 59 g,',
+      'w normie 54–108 g',
     ]);
     expect(
       pieces(
@@ -211,8 +212,13 @@ describe('a line of figures joined by dots', () => {
           standing: 'in',
         }),
       ),
-    ).toEqual(['Protein 156 of 163 g ·', 'fat 152 of 142 g ·', 'carbs 59 g, at most 108 g']);
-    // Over or under the band, it says so, and breaks nowhere inside that either.
+    ).toEqual([
+      'Protein 156 of 163 g ·',
+      'fat 152 of 142 g ·',
+      'carbs less fibre 59 g,',
+      'at most 108 g',
+    ]);
+    // Over or under the band, it says so, and breaks there only after its comma too.
     expect(
       pieces(
         say('pl')('mealPlans.dayMacros', {
@@ -222,8 +228,8 @@ describe('a line of figures joined by dots', () => {
           carbsFloor: 54,
           standing: 'over',
         }),
-      ).at(-1),
-    ).toBe('węglowodany 140 g, ponad normę 54–108 g');
+      ).slice(-2),
+    ).toEqual(['węglowodany bez błonnika 140 g,', 'ponad normę 54–108 g']);
     expect(
       pieces(
         say('pl')('mealPlans.dayMacros', {
@@ -233,8 +239,8 @@ describe('a line of figures joined by dots', () => {
           carbsFloor: 54,
           standing: 'under',
         }),
-      ).at(-1),
-    ).toBe('węglowodany 40 g, poniżej normy 54–108 g');
+      ).slice(-2),
+    ).toEqual(['węglowodany bez błonnika 40 g,', 'poniżej normy 54–108 g']);
     expect(
       pieces(
         say('en')('mealPlans.dayMacros', {
@@ -244,9 +250,79 @@ describe('a line of figures joined by dots', () => {
           carbsFloor: 0,
           standing: 'over',
         }),
-      ).at(-1),
-    ).toBe('carbs 120 g, above the limit of 108 g');
+      ).slice(-2),
+    ).toEqual(['carbs less fibre 120 g,', 'above the limit of 108 g']);
   });
+
+  /**
+   * The widest figures a line that says carbohydrate as its diet counts it may hold: grams of three digits, calories
+   * of four. Such a line stands at its narrowest in the calculator's panel beside its form, 270 px wide at 14 px, where
+   * a line of about 40 characters goes (measured on 2026-11-30): a piece longer than `LONGEST` would be cut inside a
+   * word there, or on a narrow phone.
+   */
+  const WIDEST = {
+    protein: 888,
+    proteinTarget: 888,
+    fat: 888,
+    fatTarget: 888,
+    carbs: 888,
+    carbsTarget: 888,
+    carbsFloor: 888,
+    kcal: 8888,
+    target: 8888,
+  };
+  const LONGEST = 36;
+  const BANDED = [
+    'mealPlans.dayMacros',
+    'mealPlans.planMacros',
+    'weekSummary.macros',
+    'caloriePreview.macros',
+    'mealPlans.variations.dayLine',
+  ];
+
+  it.each(['pl', 'en'] as const)(
+    'keeps every piece of a line of %s that says carbohydrate as its diet counts it short enough for a narrow box, each name with its figure, and names it as counted on keto and low-carb',
+    (locale) => {
+      const said = BANDED.flatMap((key) =>
+        (['none', 'range', 'ceiling'] as const).flatMap((band) =>
+          (['in', 'over', 'under'] as const).map((standing) => ({
+            line: `${key} (${band}, ${standing})`,
+            band,
+            pieces: pieces(
+              say(locale)(key, {
+                ...WIDEST,
+                band,
+                standing,
+                counted: band === 'none' ? 'no' : 'yes',
+              }),
+            ),
+          })),
+        ),
+      );
+      expect(
+        said.flatMap(({ line, pieces }) =>
+          pieces.filter((piece) => piece.length > LONGEST).map((piece) => `${line}: ${piece}`),
+        ),
+      ).toEqual([]);
+      // A name of a macronutrient never ends a piece: it goes to a line with its figure.
+      expect(
+        said.flatMap(({ line, pieces }) =>
+          pieces
+            .filter((piece) =>
+              /(białko|tłuszcz|węglowodany|błonnika|protein|fat|carbs|fibre)$/i.test(piece),
+            )
+            .map((piece) => `${line}: ${piece}`),
+        ),
+      ).toEqual([]);
+      // Where a diet counts carbohydrate less its fibre, every such line names it so.
+      const lessFibre = locale === 'pl' ? 'bez błonnika' : 'less fibre';
+      expect(
+        said
+          .filter(({ band, pieces }) => band !== 'none' && !pieces.join(' ').includes(lessFibre))
+          .map(({ line }) => line),
+      ).toEqual([]);
+    },
+  );
 
   it('keeps the letters of a diary entry with their grams', () => {
     expect(pieces(say('pl')('diary.entryMacros', { protein: 12, fat: 5, carbs: 30 }))).toEqual([

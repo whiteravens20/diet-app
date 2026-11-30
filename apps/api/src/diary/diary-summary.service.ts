@@ -90,6 +90,7 @@ export class DiarySummaryService {
       counted: counted.length,
       empty: days.length - counted.length,
       eaten: average(counted.map((day) => day.eaten)),
+      eatenCountedCarbs: averageCounted(counted.map((day) => day.countedCarbs)),
       target: averageTarget(counted.map((day) => day.target)),
       withinTarget: counted.filter(
         (day) =>
@@ -299,6 +300,13 @@ function average(figures: readonly DayFigures['eaten'][]): Nutrition | null {
     fat: mean('fat'),
     carbs: mean('carbs'),
   };
+}
+
+/** The average of the days' carbohydrate as their diets count it, where every day counts it so; null where one does not. */
+function averageCounted(carbs: readonly (number | null)[]): number | null {
+  const known = carbs.filter((day): day is number => day !== null);
+  if (carbs.length === 0 || known.length < carbs.length) return null;
+  return Math.round(known.reduce((sum, day) => sum + day, 0) / known.length);
 }
 
 /** The average of the targets of the days that count, the floor of carbohydrate where every day has one. */
