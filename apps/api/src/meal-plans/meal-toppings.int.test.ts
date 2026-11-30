@@ -623,7 +623,17 @@ describe('a topping on one plate of a joint plan', () => {
   });
 
   it('is drawn again with the days made again for both, and goes with a dish made again for one alone', async () => {
-    const ewas = await together(ewa, adam);
+    // With a vegan partner the dishes both eat leave a high-protein day off its split on most days, whatever the
+    // draw: a week made again has toppings to draw.
+    const veganEwa: Profile = (
+      await t
+        .http()
+        .patch(`/api/profiles/${ewa.id}`)
+        .set(as(user))
+        .send({ dietType: 'vegan' })
+        .expect(200)
+    ).body;
+    const ewas = await together(veganEwa, adam);
     const again = (planId: string, forAll: boolean) =>
       t
         .http()
