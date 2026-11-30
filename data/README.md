@@ -26,9 +26,11 @@ works all three out from the ingredient table for every recipe: calories and mac
 per serving, the allergens of its ingredients, and the diets it qualifies for.
 A recipe is vegetarian, vegan or mediterranean when every one of its ingredients
 lists that diet; it is low-carb when under 26 % of its energy comes from
-carbohydrate, and keto when under 10 % does. Those are the limits of the nutrition
-literature, about 130 g and 50 g of carbohydrate a day at 2,000 kcal (Feinman et
-al., _Nutrition_ 31, 2015). Balanced and high-protein plans take any recipe. A
+carbohydrate less its fibre, and keto when under 10 % does. Those are the limits of the
+nutrition literature, about 130 g and 50 g of carbohydrate a day at 2,000 kcal (Feinman
+et al., _Nutrition_ 31, 2015). The fibre taken off is what the table knows of each
+ingredient: one whose fibre it does not know gives none, so a recipe never counts less
+carbohydrate than it holds less its fibre. Balanced and high-protein plans take any recipe. A
 `dietTags` or `allergens` key written into a recipe is ignored.
 `npm run data:lint` prints how many recipes each diet can draw on for each meal,
 and fails when a diet has fewer than six for a meal: a week without the same dish
