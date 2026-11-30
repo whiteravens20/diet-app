@@ -16,7 +16,7 @@
  */
 import type { Macros, ProteinKind } from '@diet-app/shared';
 import { starchKindOf, type TraitsIngredient } from './dish-traits.js';
-import { distanceOnDiet, energyShares } from './nutrition.js';
+import { countedMacros, countedShares, distanceOnDiet, energyShares } from './nutrition.js';
 import type { RebalanceMeal } from './rebalance.js';
 
 /** The part of a dish an ingredient line is. */
@@ -71,11 +71,14 @@ export function partOf(ingredient: PartIngredient): PlatePart {
 /** What a part of a portion holds: its energy and the grams of each macronutrient. */
 export type PartFigures = Macros & { calories: number };
 
+/** A part's figures with the known fibre of the catalogue's foods in it, which a diet whose carbohydrate is a ceiling takes off. */
+type PartHeld = PartFigures & { fiber: number };
+
 export interface PlateInput {
   /** What each part of the person's portion holds as the recipe has it. */
-  parts: Record<PlatePart, PartFigures>;
-  /** What the rest of the person's day holds: every other meal of it. */
-  day: Macros;
+  parts: Record<PlatePart, PartHeld>;
+  /** What the rest of the person's day holds: every other meal of it, with the fibre its diet may take off. */
+  day: Macros & { fiber: number };
   /** The split the person's day aims at, and their diet, whose ceilings of carbohydrate the distance knows. */
   aim: Macros;
   dietType: string;
@@ -113,8 +116,9 @@ export function plateOf(input: PlateInput): Plate {
       held.protein += input.parts[part].protein * by;
       held.fat += input.parts[part].fat * by;
       held.carbs += input.parts[part].carbs * by;
+      held.fiber += input.parts[part].fiber * by;
     }
-    const shares = energyShares(held);
+    const shares = countedShares(countedMacros(input.dietType, held, held.fiber));
     if (!shares) return Number.POSITIVE_INFINITY;
     const away = MOVING_PARTS.reduce((sum, part) => sum + Math.abs(plate[part] - 1), 0) / STEP;
     return distanceOnDiet(shares, input.aim, input.dietType) + NEAR_THE_RECIPE * away;
@@ -228,7 +232,7 @@ export function plateDay(
   for (const place of places) {
     const own = meals.find((meal) => meal.id === place.mealId);
     if (!own) continue;
-    const day = { protein: 0, fat: 0, carbs: 0 };
+    const day = { protein: 0, fat: 0, carbs: 0, fiber: 0 };
     for (const meal of withPlates(
       meals.filter((meal) => meal !== own),
       plates,
@@ -239,6 +243,7 @@ export function plateDay(
       day.protein += meal.macros.protein * amount;
       day.fat += meal.macros.fat * amount;
       day.carbs += meal.macros.carbs * amount;
+      day.fiber += meal.fiber * amount;
     }
     const amount = amountOf(own);
     const parts = Object.fromEntries(
@@ -251,10 +256,11 @@ export function plateDay(
             protein: figures.protein * amount,
             fat: figures.fat * amount,
             carbs: figures.carbs * amount,
+            fiber: place.dish.labels[part].fiber * amount,
           },
         ];
       }),
-    ) as Record<PlatePart, PartFigures>;
+    ) as Record<PlatePart, PartHeld>;
     const plate = plateOf({ parts, day, aim: shares, dietType, now: place.now ?? null });
     if (!isWholePlate(plate)) plates.set(place.mealId, plate);
   }
@@ -271,10 +277,11 @@ export function withPlates(
     const plate = plates.get(meal.id);
     const dish = places.get(meal.id)?.dish;
     if (!plate || !dish) return meal;
-    const change = plateChange(dish, plate).perServing;
+    const { perServing: change, labelPerServing } = plateChange(dish, plate);
     return {
       ...meal,
       calories: meal.calories + change.calories,
+      fiber: meal.fiber + labelPerServing.fiber,
       ...(meal.macros
         ? {
             macros: {

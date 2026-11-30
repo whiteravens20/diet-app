@@ -8,6 +8,7 @@ import {
   type CoverageMatrix,
   type MacroReach,
 } from '../engine/coverage.js';
+import { knownFiber } from '../engine/label-totals.js';
 import { amountsPerServing, requirementsPerServing } from '../engine/optimizer.js';
 import { keepDaysOf, type Pack } from '../engine/packs.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -93,6 +94,7 @@ export class CatalogueCoverageService {
         proteinPerServing: true,
         fatPerServing: true,
         carbsPerServing: true,
+        labelPerServing: true,
         ingredients: {
           orderBy: { position: 'asc' },
           select: {
@@ -123,8 +125,9 @@ export class CatalogueCoverageService {
         });
     }
     const reach = macroReachByDiet(
-      recipes.map(({ ingredients, mealTypes, servings, ...recipe }) => ({
+      recipes.map(({ ingredients, mealTypes, servings, labelPerServing, ...recipe }) => ({
         ...recipe,
+        fiberPerServing: knownFiber(labelPerServing),
         mealTypes: mealTypes as MealType[],
         ingredientIds: ingredients.map((line) => line.ingredientId),
         amounts: amountsPerServing(requirementsPerServing({ servings, ingredients })),

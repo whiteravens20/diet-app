@@ -2,9 +2,9 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  rebalanceDays,
-  sizeAssignments,
-  sizeDay,
+  rebalanceDays as rebalanceDaysOn,
+  sizeAssignments as sizeAssignmentsOn,
+  sizeDay as sizeDayOn,
   type RebalanceMeal,
   type DayToRebalance,
 } from './rebalance.js';
@@ -24,8 +24,24 @@ function meal(
     ...(opts.macros ? { macros: opts.macros } : {}),
     ...(opts.slot ? { slot: opts.slot } : {}),
     ...(opts.mostScale !== undefined ? { mostScale: opts.mostScale } : {}),
+    fiber: opts.fiber ?? 0,
   };
 }
+
+// These sizings are of a diet that counts all of its carbohydrate, where fibre changes nothing; a ceiling's count has
+// its own tests below.
+const sizeDay = (meals: RebalanceMeal[], target: number, aim: Parameters<typeof sizeDayOn>[2]) =>
+  sizeDayOn(meals, target, aim, 'balanced');
+const sizeAssignments = (
+  ...args: Parameters<typeof sizeAssignmentsOn> extends [...infer A, string] ? A : never
+) => sizeAssignmentsOn(...args, 'balanced');
+/** A day to rebalance whose diet counts all of its carbohydrate, unless it says otherwise. */
+type Day = Omit<DayToRebalance, 'dietType'> & { dietType?: string };
+const rebalanceDays = (days: Day[], tolerance?: number) =>
+  rebalanceDaysOn(
+    days.map((day) => ({ dietType: 'balanced', ...day })),
+    tolerance,
+  );
 
 /** A day that aims at nothing in particular: only its energy counts. */
 const NO_AIM = { protein: 0, fat: 0, carbs: 0 };
@@ -372,7 +388,7 @@ describe('lunch, the main meal of a day', () => {
   });
 
   it('brings dinner down to lunch on a day the run of days sizes again', () => {
-    const over: DayToRebalance = {
+    const over: Day = {
       target: 1700,
       meals: [
         meal('a-breakfast', 600, { slot: 'breakfast' }),
@@ -380,7 +396,7 @@ describe('lunch, the main meal of a day', () => {
         meal('a-dinner', 1000, { slot: 'dinner' }),
       ],
     };
-    const other: DayToRebalance = {
+    const other: Day = {
       target: 2000,
       meals: [
         meal('b-breakfast', 600, { slot: 'breakfast' }),
@@ -496,7 +512,9 @@ describe('sizing what a run of the planner placed', () => {
     const sized = sizeAssignments(
       [
         day({
-          kept: [{ calories: 1000, servings: 1, macros: { protein: 40, fat: 40, carbs: 100 } }],
+          kept: [
+            { calories: 1000, servings: 1, macros: { protein: 40, fat: 40, carbs: 100 }, fiber: 0 },
+          ],
         }),
       ],
       recipes,
@@ -525,15 +543,15 @@ describe('sizing what a run of the planner placed', () => {
 describe('rebalancing a run of days', () => {
   const TARGET = 2000;
   /** A day of three meals that add up to its target. */
-  const onTarget = (name: string): DayToRebalance => ({
+  const onTarget = (name: string): Day => ({
     target: TARGET,
     meals: [meal(`${name}-1`, 700), meal(`${name}-2`, 700), meal(`${name}-3`, 600)],
   });
   /** A day the user skips: it has no meals, and keeps its target. */
-  const skipped = (): DayToRebalance => ({ target: TARGET, meals: [] });
-  const totals = (days: DayToRebalance[], scales: Map<string, number>) =>
+  const skipped = (): Day => ({ target: TARGET, meals: [] });
+  const totals = (days: Day[], scales: Map<string, number>) =>
     days.map((day) => Math.round(dayKcal(day.meals, scales)));
-  const insideItsWindow = (day: DayToRebalance, scales: Map<string, number>) =>
+  const insideItsWindow = (day: Day, scales: Map<string, number>) =>
     Math.abs(dayKcal(day.meals, scales) - day.target) <= 0.1 * day.target + 1e-6;
 
   it('leaves days alone of which every one is inside its window', () => {
@@ -563,7 +581,7 @@ describe('rebalancing a run of days', () => {
 
   it('brings a day that is over back with its own meals, and leaves the other days as they are', () => {
     // Day 1 was corrected earlier: a custom meal of 900 kcal, and its two meals scaled to 0.55 to make room.
-    const corrected: DayToRebalance = {
+    const corrected: Day = {
       target: TARGET,
       meals: [
         meal('custom', 900, { locked: true }),
@@ -572,7 +590,7 @@ describe('rebalancing a run of days', () => {
       ],
     };
     // Day 5 has just taken a snack of 600 kcal: 30 % over.
-    const over: DayToRebalance = {
+    const over: Day = {
       target: TARGET,
       meals: [meal('snack', 600, { locked: true }), meal('o1', 1000), meal('o2', 1000)],
     };
@@ -598,7 +616,7 @@ describe('rebalancing a run of days', () => {
 
   it('spreads what a day cannot absorb itself over the others, and takes none of them out of its window', () => {
     // A custom lunch of 1500 kcal on a day of 1570; its three other meals cannot go under half a serving.
-    const heavy: DayToRebalance = {
+    const heavy: Day = {
       target: 1570,
       meals: [
         meal('lunch', 1500, { locked: true }),
@@ -608,11 +626,11 @@ describe('rebalancing a run of days', () => {
       ],
     };
     // A day that was at the lower edge already: 7.4 % under.
-    const low: DayToRebalance = {
+    const low: Day = {
       target: 1570,
       meals: [meal('l1', 500), meal('l2', 500), meal('l3', 454)],
     };
-    const others = Array.from({ length: 5 }, (_, i): DayToRebalance => ({
+    const others = Array.from({ length: 5 }, (_, i): Day => ({
       target: 1570,
       meals: [meal(`n${i}-1`, 550), meal(`n${i}-2`, 550), meal(`n${i}-3`, 470)],
     }));
@@ -630,8 +648,7 @@ describe('rebalancing a run of days', () => {
       expect(insideItsWindow(day, result.scales)).toBe(true);
     }
     // The day with the least room gave the least.
-    const given = (day: DayToRebalance) =>
-      dayKcal(day.meals, new Map()) - dayKcal(day.meals, result.scales);
+    const given = (day: Day) => dayKcal(day.meals, new Map()) - dayKcal(day.meals, result.scales);
     expect(given(low)).toBeLessThan(given(others[0]!));
     // What the days could not take is said, not hidden.
     const absorbed = [low, ...others].reduce((sum, day) => sum + given(day), 0);
@@ -641,7 +658,7 @@ describe('rebalancing a run of days', () => {
 
   it('absorbs a surplus whole when the other days have the room', () => {
     // 300 kcal over on a day whose meals are all eaten; six days with room for 200 each.
-    const eaten: DayToRebalance = {
+    const eaten: Day = {
       target: TARGET,
       meals: [meal('e1', 1150, { locked: true }), meal('e2', 1150, { locked: true })],
     };
@@ -657,7 +674,7 @@ describe('rebalancing a run of days', () => {
 
   it('says what is left when the other days have not the room for it', () => {
     // 2000 kcal over, all of it eaten; six days with room for 200 each.
-    const eaten: DayToRebalance = {
+    const eaten: Day = {
       target: TARGET,
       meals: [meal('e1', 2000, { locked: true }), meal('e2', 2000, { locked: true })],
     };
@@ -671,7 +688,7 @@ describe('rebalancing a run of days', () => {
   });
 
   it('spreads a shortfall the same way, upwards', () => {
-    const short: DayToRebalance = {
+    const short: Day = {
       target: TARGET,
       meals: [meal('s1', 700, { locked: true }), meal('s2', 700, { locked: true })],
     };
@@ -681,5 +698,28 @@ describe('rebalancing a run of days', () => {
 
     expect(totals(others, result.scales)).toEqual(others.map(() => 2100));
     expect(result.unabsorbed).toBeCloseTo(0, 6);
+  });
+});
+
+describe('sizing a day of a diet whose carbohydrate is a ceiling', () => {
+  // Keto at 2000 kcal: 125 g of protein, 156 g of fat and 25 g of carbohydrate as the diet counts it.
+  const aim = { protein: 125, fat: 156, carbs: 25 };
+  const steak = meal('steak', 1600, { macros: { protein: 120, fat: 133, carbs: 0 } });
+  // A salad of 60 g of carbohydrate, of which 30 g are fibre: the day holds 60 g, or 30 g as keto counts it.
+  const salad = (fiber: number) =>
+    meal('salad', 400, { macros: { protein: 5, fat: 10, carbs: 60 }, fiber });
+
+  it('holds the carbohydrate it counts against the aim, not the fibre in it', () => {
+    const counted = sizeDayOn([salad(30), steak], 2000, aim, 'keto').scales.get('salad')!;
+    const whole = sizeDayOn([salad(0), steak], 2000, aim, 'keto').scales.get('salad')!;
+    // Both days take some energy off the salad; the one whose fibre is not carbohydrate keeps more of it.
+    expect(whole).toBeLessThan(1);
+    expect(counted).toBeGreaterThan(whole);
+  });
+
+  it('counts all of it on a diet whose carbohydrate is an aim', () => {
+    expect(sizeDayOn([salad(30), steak], 2000, aim, 'balanced').scales).toEqual(
+      sizeDayOn([salad(0), steak], 2000, aim, 'balanced').scales,
+    );
   });
 });

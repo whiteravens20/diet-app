@@ -36,6 +36,7 @@ export async function toppingOptionsOf(
       proteinPer100: true,
       fatPer100: true,
       carbsPer100: true,
+      fiberPer100: true,
       category: true,
       packSize: true,
       perishable: true,
@@ -60,6 +61,7 @@ export async function toppingOptionsOf(
           protein: food.proteinPer100,
           fat: food.fatPer100,
           carbs: food.carbsPer100,
+          fiber: food.fiberPer100 ?? 0,
         },
         ...(food.perishable && food.packSize
           ? { pack: { size: food.packSize, keepDays: keepDaysOf(food) } }

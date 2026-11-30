@@ -92,6 +92,8 @@ export function aPublicConfig(overrides: Partial<PublicConfig> = {}): PublicConf
         keto: { protein: 25, fat: 70, carbs: 5 },
         mediterranean: { protein: 22, fat: 37, carbs: 41 },
       },
+      // The diets whose carbohydrate it counts less its fibre.
+      carbsLessFibre: ['low_carb', 'keto'],
     },
     ...overrides,
   };

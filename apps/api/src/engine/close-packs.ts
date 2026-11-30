@@ -36,7 +36,7 @@ import {
   type ProteinKind,
 } from '@diet-app/shared';
 import { cookAhead } from './cook-ahead.js';
-import { distanceOnDiet, energyShares } from './nutrition.js';
+import { countedMacros, countedShares, distanceOnDiet, energyShares } from './nutrition.js';
 import {
   fitServings,
   kindMealsAround,
@@ -55,6 +55,9 @@ import {
   type Pack,
 } from './packs.js';
 import { aimOfPlanned, type SizedAssignment } from './rebalance.js';
+
+/** What a day holds, in grams, with the fibre its diet may take off its carbohydrate (`countedMacros`). */
+type DayHeld = Macros & { fiber: number };
 
 /** A recipe in a meal's place comes, at the serving nearest the meal's energy, within this share of it. */
 const ENERGY_WINDOW = 0.1;
@@ -346,13 +349,14 @@ export function closePacks(input: ClosingInput): SizedAssignment[][] {
     p: number,
     day: number,
     swapped?: ReadonlyMap<number, { recipe: OptimizerRecipe; amount: number }>,
-  ): Macros => {
-    const held: Macros = { protein: 0, fat: 0, carbs: 0 };
+  ): DayHeld => {
+    const held: DayHeld = { protein: 0, fat: 0, carbs: 0, fiber: 0 };
     for (const kept of plans[p]!.days[day]?.kept ?? []) {
       if (!kept.macros) continue;
       held.protein += kept.macros.protein;
       held.fat += kept.macros.fat;
       held.carbs += kept.macros.carbs;
+      held.fiber += kept.fiber;
     }
     for (const index of byDay[p]![day] ?? []) {
       const other = swapped?.get(index);
@@ -363,14 +367,15 @@ export function closePacks(input: ClosingInput): SizedAssignment[][] {
       held.protein += recipe.proteinPerServing * amount;
       held.fat += recipe.fatPerServing * amount;
       held.carbs += recipe.carbsPerServing * amount;
+      held.fiber += recipe.fiberPerServing * amount;
     }
     return held;
   };
   const aims = plans.map((plan) =>
     plan.days.map((day) => energyShares(aimOfPlanned(day, plan.split)) ?? plan.split),
   );
-  const distanceOn = (p: number, day: number, held: Macros): number => {
-    const shares = energyShares(held);
+  const distanceOn = (p: number, day: number, held: DayHeld): number => {
+    const shares = countedShares(countedMacros(plans[p]!.dietType, held, held.fiber));
     return shares ? distanceOnDiet(shares, aims[p]![day]!, plans[p]!.dietType) : 0;
   };
   const bounds = plans.map((plan, p) =>

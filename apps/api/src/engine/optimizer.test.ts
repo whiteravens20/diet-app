@@ -31,6 +31,7 @@ function recipe(
     proteinPerServing: 20,
     fatPerServing: 15,
     carbsPerServing: 40,
+    fiberPerServing: 0,
     ingredientIds: [`${id}-a`, `${id}-b`, 'shared'],
     difficulty: 'easy',
     isFavorite: false,
@@ -758,7 +759,7 @@ describe('a day that is to do without some recipes', () => {
 
   it('takes one of them before it lets a limit give way for another', () => {
     // The other lunch was eaten on the two days before: a third day running is outside the limit.
-    const kept = { calories: 800, servings: 1 };
+    const kept = { calories: 800, servings: 1, fiber: 0 };
     const days = [
       { mealSlots: [], dailyCalorieTarget: 2000, kept: [{ ...kept, recipeId: 'l2' }] },
       { mealSlots: [], dailyCalorieTarget: 2000, kept: [{ ...kept, recipeId: 'l2' }] },
@@ -954,6 +955,7 @@ describe('a split whose carbohydrate is a ceiling', () => {
     proteinPerServing: protein,
     fatPerServing: fat,
     carbsPerServing: carbs,
+    fiberPerServing: 0,
   });
   const recipes = [
     // One breakfast with a fifth of its energy from carbohydrate, three with almost none and the same protein.

@@ -23,13 +23,17 @@ import { ModelPickService, type DayOffer } from '../ai/model-pick.service.js';
 import { DAY_VARIATIONS } from '../ai/operations.js';
 import { WeighService } from '../ai/weigh.service.js';
 import { packUse, tallyOf } from '../engine/index.js';
+import { labelFiber } from '../engine/label-totals.js';
+import { countedCarbsOf, countedMacros, shownTarget } from '../engine/nutrition.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertMayEnter, CANDIDATE, pickIndex, restrictionsFor } from './eligibility.js';
 import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.service.js';
 import {
   aimOfDay,
   isoDate,
+  mealLabel,
   mealNutrition,
+  planOfDay,
   restsAsJson,
   restsOf,
   sumNutrition,
@@ -37,7 +41,7 @@ import {
   mealRank,
 } from './plan-days.js';
 import { toppingFiguresOf, toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
-import { PlanGenerationService } from './plan-generation.service.js';
+import { PlanGenerationService, SharedReads } from './plan-generation.service.js';
 import { menuNeeds, packedMealsOf, PACKED_LINES, type PackedMeal } from './plan-menu.js';
 import { partnerPacked } from './plan-packs-store.js';
 import { writePlan } from './plan-write.js';
@@ -46,8 +50,33 @@ import { pieced, piecesOfOffer, pieceUsesOf, WHOLE_LINES } from './whole-pieces-
 
 /** How many ways to fill a day are offered at most. */
 const MOST_WAYS = 3;
-/** How many draws are made to find them: a few more than are offered, since a draw can come to a day that was there already, or to one outside the limits. */
+/**
+ * How many draws are made to find them: more than are offered, since a draw can come to a day that was there already,
+ * or to one outside the limits, and on keto and low-carb the ways nearest the diet's band are the ones offered.
+ */
 const DRAWS = 5;
+
+/**
+ * The ways of a day nearest its diet's band first: on keto and low-carb, those whose carbohydrate less fibre is inside
+ * the band, then the others by how far they are from it; among equals in the order they were drawn, so that the same
+ * plan gives the same ways in the same order. On any other diet (no band), as they were drawn.
+ */
+export function nearestTheBand<T extends { countedCarbs: number | null }>(
+  ways: readonly T[],
+  band: { floor: number; ceiling: number } | null,
+): T[] {
+  if (!band) return [...ways];
+  const off = (counted: number | null): number =>
+    counted === null
+      ? 0
+      : counted < band.floor
+        ? band.floor - counted
+        : counted > band.ceiling
+          ? counted - band.ceiling
+          : 0;
+  // A sort keeps the order of ways that are as near.
+  return [...ways].sort((a, b) => off(a.countedCarbs) - off(b.countedCarbs));
+}
 
 /** The lines of a recipe as the count of packs reads them. */
 const titleOf = (
@@ -102,6 +131,19 @@ export class DayVariationsService {
     const entered = prepared.diary.get(date)?.nutrition ?? null;
     const withDiary = (meals: readonly Nutrition[]): Nutrition =>
       sumNutrition([...meals, ...(entered ? [entered] : [])]);
+    // A day's carbohydrate as its diet counts it (`countedMacros`), as the plan's own day says it
+    // (`MealPlanDay.countedCarbs`): less the fibre of its dishes and their toppings, and of what its diary counts so.
+    const { dietType } = planOfDay(day, plan);
+    const enteredFiber = prepared.diary.get(date)?.fiber ?? 0;
+    const countedOf = (nutrition: Nutrition, mealFiber: readonly number[]) =>
+      countedCarbsOf(
+        dietType,
+        countedMacros(
+          dietType,
+          nutrition,
+          mealFiber.reduce((sum, grams) => sum + grams, enteredFiber),
+        ),
+      );
 
     // A way is another way when the meals it places are not those the day has, nor those of a way found before it.
     const signature = (placed: readonly { slot: string; recipeId: string }[]): string =>
@@ -130,7 +172,9 @@ export class DayVariationsService {
     // The draws go by the plan as it stands: asked again of the same plan, the same ways come back, which is what
     // lets a model be asked about the ways that are on the screen.
     const firstSeed = pickIndex(`${planId}:${dayId}:${plan.revision}`, 2 ** 31 - DRAWS);
-    for (let draw = 0; draw < DRAWS && ways.length < MOST_WAYS; draw += 1) {
+    // What the draws read before they draw is the same for them all: read once.
+    const shared = new SharedReads();
+    for (let draw = 0; draw < DRAWS; draw += 1) {
       let result;
       try {
         result = await this.generation.draw(
@@ -142,6 +186,7 @@ export class DayVariationsService {
             ),
           },
           firstSeed + draw,
+          shared,
         );
       } catch (err) {
         // A draw that could only fill the day by letting a limit give way is no way to offer.
@@ -207,6 +252,8 @@ export class DayVariationsService {
           proteinPerServing: true,
           fatPerServing: true,
           carbsPerServing: true,
+          // Its fibre, which a diet whose carbohydrate is a ceiling takes off it (`countedMacros`).
+          labelPerServing: true,
           ingredients: PACKED_LINES,
           translations: { select: { locale: true, title: true } },
         },
@@ -256,6 +303,17 @@ export class DayVariationsService {
       const topping = toppingFiguresOf(meal, toppingFoods);
       return topping ? sumNutrition([mealNutrition(meal), topping.nutrition]) : mealNutrition(meal);
     };
+    // And the fibre its diet may take off the carbohydrate of a meal that stays: of a dish and its topping, none of a
+    // meal of one's own.
+    const stayingFiber = day.meals
+      .filter((meal) => stays.has(meal.id) && meal.source === 'CATALOGUE')
+      .map((row) => {
+        const meal = pieced(row, pieces);
+        return (
+          labelFiber(mealLabel(meal)) +
+          (toppingFiguresOf(meal, toppingFoods)?.label.fiber?.grams ?? 0)
+        );
+      });
     const stayingMeals: DayVariationMeal[] = day.meals
       .filter((meal) => stays.has(meal.id))
       .map((meal) => ({
@@ -273,32 +331,39 @@ export class DayVariationsService {
 
     let variations: (Omit<DayVariation, 'offer'> & { way: (typeof ways)[number] })[] = ways.map(
       (way) => {
-        const placed: DayVariationMeal[] = way.placed.map((meal) => {
+        const offered = way.placed.map((meal) => {
           const recipe = recipeOf.get(meal.recipeId)!;
           const amount = meal.servings * meal.quantityScale;
-          return {
+          const served = {
+            servings: meal.servings,
+            quantityScale: meal.quantityScale,
+            rests: meal.rests,
+            // An offer is made in the recipe's own proportions; a shared meal gets its plates where it is taken.
+            plate: null,
+            pieces: piecesOfOffer(wholeOf.get(recipe.id)!, amount),
+            source: 'CATALOGUE',
+            customMacros: null,
+            recipe,
+          };
+          const placed: DayVariationMeal = {
             mealType: meal.slot,
             title: titleOf(recipe, locale),
             recipeId: recipe.id,
             servings: amount,
-            nutrition: mealNutrition({
-              servings: meal.servings,
-              quantityScale: meal.quantityScale,
-              rests: meal.rests,
-              // An offer is made in the recipe's own proportions; a shared meal gets its plates where it is taken.
-              plate: null,
-              pieces: piecesOfOffer(wholeOf.get(recipe.id)!, amount),
-              source: 'CATALOGUE',
-              customMacros: null,
-              recipe,
-            }),
+            nutrition: mealNutrition(served),
             stays: false,
           };
+          return { placed, fiber: labelFiber(mealLabel(served)) };
         });
-        const meals = inOrder([...stayingMeals, ...placed]);
+        const meals = inOrder([...stayingMeals, ...offered.map(({ placed }) => placed)]);
+        const dayNutrition = withDiary(meals.map((meal) => meal.nutrition));
         return {
           meals,
-          dayNutrition: withDiary(meals.map((meal) => meal.nutrition)),
+          dayNutrition,
+          countedCarbs: countedOf(dayNutrition, [
+            ...stayingFiber,
+            ...offered.map(({ fiber }) => fiber),
+          ]),
           packs: tally([
             ...rest,
             ...way.placed.flatMap((meal) => {
@@ -339,6 +404,12 @@ export class DayVariationsService {
         };
       },
     );
+    // The ways offered: on keto and low-carb those nearest the day's band, among every way the draws found.
+    const aims = aimOfDay(day, plan);
+    const target = shownTarget(aims, day.calorieTarget, dietType);
+    const band =
+      target.carbsFloor === null ? null : { floor: target.carbsFloor, ceiling: target.carbs };
+    variations = nearestTheBand(variations, band).slice(0, MOST_WAYS);
 
     const current = {
       dayNutrition: withDiary(day.meals.map(withTopping)),
@@ -347,17 +418,26 @@ export class DayVariationsService {
     let aiMeta: DayVariations['aiMeta'] = null;
     let picked = false;
     if (req.weigh && variations.length > 0) {
-      const aims = aimOfDay(day, plan);
       const letter = (index: number): string => String.fromCharCode(97 + index);
       const weighed = await this.weigher.weigh(userId, DAY_VARIATIONS, {
         choice:
-          `Ways to fill ${date} of a ${plan.dietType.replace('_', ' ')} meal plan. The day aims at ${Math.round(day.calorieTarget)} kcal, ` +
-          `${aims.protein} g of protein, ${aims.fat} g of fat and ${aims.carbs} g of carbohydrate. ` +
+          `Ways to fill ${date} of a ${dietType.replace('_', ' ')} meal plan. The day aims at ${Math.round(day.calorieTarget)} kcal, ` +
+          `${aims.protein} g of protein, ${aims.fat} g of fat and ` +
+          // On keto and low-carb the model is told the day's band of carbohydrate, and how near a way comes to it matters first.
+          (band === null
+            ? `${aims.carbs} g of carbohydrate. `
+            : `${band.floor > 0 ? `between ${band.floor} and ${band.ceiling}` : `at most ${band.ceiling}`} g of carbohydrate. ` +
+              `On the ${dietType.replace('_', ' ')} diet carbohydrate is counted less its fibre, which is what the day's aim holds it to, and so is every figure of carbohydrate here. `) +
           `As it is now the day holds ${current.dayNutrition.calories} kcal, and the plan leaves ${current.packs.wasted} opened packs of food that does not keep more than a fifth full.` +
           (entered
             ? ` Every figure of the day counts ${entered.calories} kcal the user wrote down as eaten besides its meals.`
             : ''),
         matters: [
+          ...(band === null
+            ? []
+            : [
+                "How near the day's carbohydrate comes to its band: a way inside it before one outside it, and of those outside it the fewer grams off the better.",
+              ]),
           'How near the day comes to what it aims at, energy first, then protein.',
           'How few opened packs the plan would leave more than a fifth full.',
           'How well the meals of the day go together, and how much there is to cook.',
@@ -366,7 +446,7 @@ export class DayVariationsService {
           id: letter(index),
           facts:
             `${variation.meals.map((meal) => `${meal.mealType.replace('_', ' ')}: ${meal.title}${meal.stays ? ' (stays)' : ''}`).join('; ')} | ` +
-            `${variation.dayNutrition.calories} kcal, protein ${variation.dayNutrition.protein} g, fat ${variation.dayNutrition.fat} g, carbohydrate ${variation.dayNutrition.carbs} g | ` +
+            `${variation.dayNutrition.calories} kcal, protein ${variation.dayNutrition.protein} g, fat ${variation.dayNutrition.fat} g, carbohydrate ${variation.countedCarbs ?? variation.dayNutrition.carbs} g | ` +
             `opened packs left more than a fifth full: ${variation.packs.wasted}`,
         })),
         language: LANGUAGE[locale],

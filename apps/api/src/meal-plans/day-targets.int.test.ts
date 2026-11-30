@@ -264,10 +264,71 @@ describe('the calorie target of a profile, and of the days of its plans', () => 
         // A tenth of the day's energy is the floor, a fifth (its split's share) the ceiling.
         expect(carbsFloor).toBe(Math.round((day.calorieTarget * 0.1) / 4));
         expect(carbs).toBe(Math.round((day.calorieTarget * 0.2) / 4));
-        const held = Math.min(carbs, Math.max(carbsFloor!, day.dayNutrition.carbs));
+        // The day's carbohydrate as low-carb counts it: less the fibre of its dishes, all of them the catalogue's.
+        const counted = day.dayNutrition.carbs - (day.dayLabel.fiber?.grams ?? 0);
+        const held = Math.min(carbs, Math.max(carbsFloor!, counted));
         expect(fat).toBe(Math.round((day.calorieTarget - 4 * protein - 4 * held) / 9));
       }
       expect(plan.targetMacros.carbsFloor).toBe(50);
+    });
+
+    it("on low-carb holds the day's carbohydrate less the fibre of its dishes against the band", async () => {
+      const profile = await aProfile(t, user, { manualCalorieTarget: 2000 });
+      const made = await aPlan(t, user, profile, { durationDays: 1 });
+      await t.prisma.mealPlan.update({ where: { id: made.id }, data: { dietType: 'low_carb' } });
+      // The day's one dish: 68 g of carbohydrate, 10 g of it fibre, inside the band of 50 to 100 g either way.
+      const oats = await t.prisma.ingredient.findFirstOrThrow({ where: { slug: 'rolled-oats' } });
+      const dish = await t.prisma.recipe.create({
+        data: {
+          title: 'Oats with oil',
+          description: 'A dish of one day.',
+          servings: 1,
+          mealTypes: ['lunch'],
+          dietTags: ['vegetarian', 'vegan'],
+          steps: ['Mix.'],
+          prepMinutes: 5,
+          cookMinutes: 0,
+          allergens: ['gluten'],
+          origin: 'ai',
+          caloriesPerServing: 1440,
+          proteinPerServing: 13,
+          fatPerServing: 127,
+          carbsPerServing: 68,
+          labelPerServing: {
+            fiber: { grams: 10, atLeast: false },
+            sugars: null,
+            salt: null,
+            saturatedFat: null,
+          },
+          createdByUserId: user.id,
+          ingredients: { create: [{ ingredientId: oats.id, quantity: 100, unit: 'g' }] },
+        },
+      });
+      const stored = await t.prisma.mealPlanDay.findFirstOrThrow({
+        where: { planId: made.id },
+        include: { meals: { orderBy: { mealType: 'asc' } } },
+      });
+      const [kept, ...others] = stored.meals;
+      await t.prisma.plannedMeal.deleteMany({
+        where: { id: { in: others.map((meal) => meal.id) } },
+      });
+      await t.prisma.plannedMeal.update({
+        where: { id: kept!.id },
+        data: { recipeId: dish.id, servings: 1, quantityScale: 1 },
+      });
+
+      const plan: MealPlan = (
+        await t.http().get(`/api/meal-plans/${made.id}`).set(as(user)).expect(200)
+      ).body;
+
+      const [day] = plan.days;
+      expect(day!.dayNutrition.carbs).toBe(68);
+      expect(day!.countedCarbs).toBe(58);
+      expect(plan.averageCountedCarbs).toBe(58);
+      // 58 g counted: fat takes what the protein and 58 g leave (on all of it, 68 g, it would take 4 g less).
+      expect(day!.targetMacros.fat).toBe(
+        Math.round((day!.calorieTarget - 4 * day!.targetMacros.protein - 4 * 58) / 9),
+      );
     });
 
     it('is the split of its diet over the target of the plan, and over the target of each day', async () => {

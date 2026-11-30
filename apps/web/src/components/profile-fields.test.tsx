@@ -145,10 +145,10 @@ describe('the choice of a diet', () => {
     );
 
     await userEvent.selectOptions(select, 'keto');
-    // Keto's carbohydrate is a ceiling, and its caution comes with it.
+    // Keto's carbohydrate less its fibre is a ceiling, and its caution comes with it.
     expect(
       screen.getByText(
-        'A day of this diet aims at 25% of its energy from protein, 70% from fat and at most 5% from carbohydrate.',
+        'A day of this diet aims at 25% of its energy from protein, 70% from fat and at most 5% from carbohydrate less its fibre.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(texts.dietCaution.lowCarb)).toBeInTheDocument();
@@ -172,7 +172,7 @@ describe('the choice of a diet', () => {
     expect(
       screen.getByText(
         plain(
-          'Dzień tej diety celuje w 30% energii z białka, 50% z tłuszczów i najwyżej 20% z węglowodanów.',
+          'Dzień tej diety celuje w 30% energii z białka, 50% z tłuszczów i najwyżej 20% z węglowodanów bez błonnika.',
         ),
       ),
     ).toBeInTheDocument();
