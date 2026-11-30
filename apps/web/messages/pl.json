@@ -3097,7 +3097,7 @@
       "help": "Jeśli kontrola jedzenia stała się sposobem radzenia sobie z\u00a0emocjami, porozmawiaj z\u00a0lekarzem."
     },
     "labelLimits": "Limity z etykiet",
-    "labelLimitsHint": "Dzień planu lub dziennika, który przekroczy limit, dostaje notatkę. Planer ich nie bierze pod uwagę.",
+    "labelLimitsHint": "Dzień planu lub dziennika, który przekroczy limit, dostaje notatkę. Planer układa dni tak, żeby mieściły się w\u00a0limitach, na ile pozwalają przepisy; bez ustawionego limitu trzyma się zaleceń.",
     "labelLimit": {
       "saltAtMost": "Sól najwyżej",
       "fiberAtLeast": "Błonnik co najmniej",

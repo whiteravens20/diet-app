@@ -3097,7 +3097,7 @@
       "help": "If controlling food has become a way to cope with feelings, talk to a doctor."
     },
     "labelLimits": "Limits from labels",
-    "labelLimitsHint": "A day of a plan or of the diary that crosses one gets a note. The planner does not follow them.",
+    "labelLimitsHint": "A day of a plan or of the diary that crosses one gets a note. The planner makes days that keep to them as far as the recipes allow; with none set, it keeps to the usual advice.",
     "labelLimit": {
       "saltAtMost": "Salt at most",
       "fiberAtLeast": "Fibre at least",
