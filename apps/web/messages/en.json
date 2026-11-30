@@ -1968,7 +1968,7 @@
       "take": "Take this day",
       "stays": "stays",
       "mealEnergy": "{kcal, number, ::group-off}\u00a0kcal",
-      "dayLine": "{kcal, number, ::group-off} of {target, number, ::group-off} kcal · protein {protein, number, ::group-off} g · fat {fat, number, ::group-off} g · carbs {carbs, number, ::group-off} g",
+      "dayLine": "{kcal, number, ::group-off} of {target, number, ::group-off} kcal · protein {protein, number, ::group-off} g · fat {fat, number, ::group-off} g · {counted, select, yes {carbs less fibre {carbs, number, ::group-off} g} other {carbs {carbs, number, ::group-off} g}}",
       "packsLine": "With it the plan would leave {wasted, plural, =0 {no opened pack} one {{wasted, number, ::group-off}\u00a0opened pack} other {{wasted, number, ::group-off}\u00a0opened packs}} more than a fifth full.",
       "none": "The catalogue leaves no other way to fill this day inside the limits of the plan.",
       "errLoad": "Could not work out other ways for this day.",

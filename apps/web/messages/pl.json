@@ -1968,7 +1968,7 @@
       "take": "Wybierz ten dzień",
       "stays": "zostaje",
       "mealEnergy": "{kcal, number, ::group-off}\u00a0kcal",
-      "dayLine": "{kcal, number, ::group-off} z {target, number, ::group-off} kcal · białko {protein, number, ::group-off} g · tłuszcz {fat, number, ::group-off} g · węglowodany {carbs, number, ::group-off} g",
+      "dayLine": "{kcal, number, ::group-off} z {target, number, ::group-off} kcal · białko {protein, number, ::group-off} g · tłuszcz {fat, number, ::group-off} g · {counted, select, yes {węglowodany bez błonnika {carbs, number, ::group-off} g} other {węglowodany {carbs, number, ::group-off} g}}",
       "packsLine": "{wasted, plural, =0 {Z nim plan nie zostawiłby żadnego otwartego opakowania, z którego zostaje ponad jedna piąta.} one {Z nim plan zostawiłby {wasted, number, ::group-off}\u00a0otwarte opakowanie, z którego zostaje ponad jedna piąta.} few {Z nim plan zostawiłby {wasted, number, ::group-off}\u00a0otwarte opakowania, z których zostaje ponad jedna piąta.} many {Z nim plan zostawiłby {wasted, number, ::group-off}\u00a0otwartych opakowań, z których zostaje ponad jedna piąta.} other {Z nim plan zostawiłby {wasted, number, ::group-off}\u00a0otwartego opakowania, z którego zostaje ponad jedna piąta.}}",
       "none": "W limitach planu katalog nie daje innego wariantu tego dnia.",
       "errLoad": "Nie udało się ułożyć innych wariantów tego dnia.",
