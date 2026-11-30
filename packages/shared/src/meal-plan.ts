@@ -1659,6 +1659,8 @@ export const DayVariation = z.object({
   /** The meals of the day in the order they are eaten, those that stay among them. */
   meals: z.array(DayVariationMeal),
   dayNutrition: Nutrition,
+  /** Its carbohydrate as the day's diet counts it (`CountedCarbs`). */
+  countedCarbs: CountedCarbs,
   /** What the menu of the whole plan would come to in packs with the day filled this way. */
   packs: PackTally,
   /** A model's sentence on this way: what speaks for it and what against. Null when no model was asked, or it said none. */

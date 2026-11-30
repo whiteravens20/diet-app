@@ -16507,6 +16507,9 @@
           "dayNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
+          "countedCarbs": {
+            "$ref": "#/components/schemas/CountedCarbs"
+          },
           "packs": {
             "$ref": "#/components/schemas/PackTally"
           },
@@ -16528,6 +16531,7 @@
         "required": [
           "meals",
           "dayNutrition",
+          "countedCarbs",
           "packs",
           "reason",
           "offer"

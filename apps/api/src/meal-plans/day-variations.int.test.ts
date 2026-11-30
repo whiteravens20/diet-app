@@ -1,7 +1,8 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { Prisma } from '@prisma/client';
 import type { DayVariations, MealPlan, Profile } from '@diet-app/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { ShoppingListsService } from '../shopping-lists/shopping-lists.service.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -47,6 +48,36 @@ describe('other ways to fill a day of a plan', () => {
   const recipesOf = (meals: { recipeId: string | null }[]): (string | null)[] =>
     meals.map((meal) => meal.recipeId);
   const read = (): Promise<MealPlan> => plans.get(user.id, 'en', plan.id);
+  /**
+   * The second day keeps low-carb's aim, as a day does from before a change of its plan's diet (`planOfDay`): its
+   * carbohydrate is counted less its fibre, while the ways are drawn from the catalogue's dishes for the plan. The
+   * dishes of the tests' catalogue mostly have no fibre worked out: each gets 5 g a serving on its label meanwhile.
+   */
+  const lowCarbDay = async (): Promise<void> => {
+    const { calorieTarget } = await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } });
+    await t.prisma.mealPlanDay.update({
+      where: { id: day().id },
+      data: { aim: { dietType: 'low_carb', macroSplit: null, calorieTarget } },
+    });
+    const labels = await t.prisma.recipe.findMany({ select: { id: true, labelPerServing: true } });
+    await t.prisma.recipe.updateMany({
+      data: {
+        labelPerServing: {
+          fiber: { grams: 5, atLeast: false },
+          sugars: null,
+          salt: null,
+          saturatedFat: null,
+        },
+      },
+    });
+    onTestFinished(async () => {
+      for (const recipe of labels)
+        await t.prisma.recipe.update({
+          where: { id: recipe.id },
+          data: { labelPerServing: recipe.labelPerServing ?? Prisma.JsonNull },
+        });
+    });
+  };
 
   it('says, once one is taken, the lists it made stop matching', async () => {
     const list = await t.app.get(ShoppingListsService).generate(user.id, 'en', {
@@ -119,6 +150,8 @@ describe('other ways to fill a day of a plan', () => {
       const { variations: ways, current } = await offered();
 
       expect(current.dayNutrition).toEqual(day().dayNutrition);
+      // A balanced day counts all of its carbohydrate, and says no other figure of it.
+      expect(ways.map((way) => way.countedCarbs)).toEqual(ways.map(() => null));
       expect(current.packs).toEqual({
         bought: plan.packs.bought,
         used: plan.packs.used,
@@ -134,6 +167,49 @@ describe('other ways to fill a day of a plan', () => {
         );
         expect(way.packs.used).toBeLessThanOrEqual(way.packs.bought);
       }
+    });
+
+    it("count each way's carbohydrate as the day's diet does, the figure the day says once the way is taken", async () => {
+      await lowCarbDay();
+      // A meal eaten, which stays on every way with its fibre, and oats in the diary, 5 g of fibre in 50 g.
+      const lunch = day().meals.find((meal) => meal.mealType === 'lunch')!;
+      plansTodayIs(day().date);
+      await t
+        .http()
+        .patch(`/api/meal-plans/${plan.id}/meals/${lunch.id}/eaten`)
+        .set(as(user))
+        .send({ eaten: true })
+        .expect(200);
+      // Written straight into the diary, which takes entries only near the day it is where the client is.
+      await t.prisma.diaryEntry.create({
+        data: {
+          profileId: profile.id,
+          date: new Date(day().date),
+          mealType: 'snack',
+          kind: 'ingredient',
+          ingredientId: (
+            await t.prisma.ingredient.findFirstOrThrow({ where: { slug: 'rolled-oats' } })
+          ).id,
+          name: 'Rolled oats',
+          quantity: 50,
+          unit: 'g',
+          calories: 190,
+          protein: 7,
+          fat: 3,
+          carbs: 34,
+          fiber: 5,
+        },
+      });
+
+      const { variations: ways } = await offered();
+
+      expect(ways.length).toBeGreaterThan(0);
+      // Less the fibre of its dishes and of the diary's oats, which the catalogue knows.
+      for (const way of ways) expect(way.countedCarbs).toBeLessThan(way.dayNutrition.carbs);
+      const after = await variations.take(user.id, 'en', plan.id, day().id, {
+        offer: ways[0]!.offer,
+      });
+      expect(after.days[1]!.countedCarbs).toBe(ways[0]!.countedCarbs);
     });
 
     it("keep on the day what was eaten and what is the user's own, and say so", async () => {
@@ -352,6 +428,20 @@ describe('other ways to fill a day of a plan', () => {
       expect(prompt).toContain(`breakfast: ${ways.find((way) => way.offer)!.meals[0]!.title}`);
       expect(prompt).toContain('opened packs left more than a fifth full: ');
       expect(prompt).not.toContain(plan.id);
+    });
+
+    it('say to the model the carbohydrate of a diet that counts it less its fibre as the diet counts it, and that it does', async () => {
+      await lowCarbDay();
+      t.model.reply({ text: JSON.stringify({ order: ['a'] }) });
+
+      const { variations: ways } = await offered(true);
+
+      const { prompt } = t.model.requests[0]!;
+      expect(prompt).toContain(`Ways to fill ${day().date} of a low carb meal plan.`);
+      expect(prompt).toContain(
+        "On the low carb diet carbohydrate is counted less its fibre, which is what the day's aim holds it to, and so is every figure of carbohydrate here.",
+      );
+      for (const way of ways) expect(prompt).toContain(`carbohydrate ${way.countedCarbs} g |`);
     });
 
     it("come back in the model's order with its sentences; the way it put first is written as its pick, and the plan says a model had a part in it", async () => {

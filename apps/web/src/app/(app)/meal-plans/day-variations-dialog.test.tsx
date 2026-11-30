@@ -37,6 +37,7 @@ const aWay = (offer: string, dinner: string, over: Partial<DayVariation> = {}): 
     aMeal('dinner', dinner, 700),
   ],
   dayNutrition: { calories: 1400, protein: 90, fat: 60, carbs: 180 },
+  countedCarbs: null,
   packs: { bought: 1500, used: 900, wasted: 1 },
   reason: null,
   offer,

@@ -23,13 +23,17 @@ import { ModelPickService, type DayOffer } from '../ai/model-pick.service.js';
 import { DAY_VARIATIONS } from '../ai/operations.js';
 import { WeighService } from '../ai/weigh.service.js';
 import { packUse, tallyOf } from '../engine/index.js';
+import { labelFiber } from '../engine/label-totals.js';
+import { carbFloor, countedCarbsOf, countedMacros } from '../engine/nutrition.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertMayEnter, CANDIDATE, pickIndex, restrictionsFor } from './eligibility.js';
 import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.service.js';
 import {
   aimOfDay,
   isoDate,
+  mealLabel,
   mealNutrition,
+  planOfDay,
   restsAsJson,
   restsOf,
   sumNutrition,
@@ -102,6 +106,19 @@ export class DayVariationsService {
     const entered = prepared.diary.get(date)?.nutrition ?? null;
     const withDiary = (meals: readonly Nutrition[]): Nutrition =>
       sumNutrition([...meals, ...(entered ? [entered] : [])]);
+    // A day's carbohydrate as its diet counts it (`countedMacros`), as the plan's own day says it
+    // (`MealPlanDay.countedCarbs`): less the fibre of its dishes and their toppings, and of what its diary counts so.
+    const { dietType } = planOfDay(day, plan);
+    const enteredFiber = prepared.diary.get(date)?.fiber ?? 0;
+    const countedOf = (nutrition: Nutrition, mealFiber: readonly number[]) =>
+      countedCarbsOf(
+        dietType,
+        countedMacros(
+          dietType,
+          nutrition,
+          mealFiber.reduce((sum, grams) => sum + grams, enteredFiber),
+        ),
+      );
 
     // A way is another way when the meals it places are not those the day has, nor those of a way found before it.
     const signature = (placed: readonly { slot: string; recipeId: string }[]): string =>
@@ -207,6 +224,8 @@ export class DayVariationsService {
           proteinPerServing: true,
           fatPerServing: true,
           carbsPerServing: true,
+          // Its fibre, which a diet whose carbohydrate is a ceiling takes off it (`countedMacros`).
+          labelPerServing: true,
           ingredients: PACKED_LINES,
           translations: { select: { locale: true, title: true } },
         },
@@ -256,6 +275,17 @@ export class DayVariationsService {
       const topping = toppingFiguresOf(meal, toppingFoods);
       return topping ? sumNutrition([mealNutrition(meal), topping.nutrition]) : mealNutrition(meal);
     };
+    // And the fibre its diet may take off the carbohydrate of a meal that stays: of a dish and its topping, none of a
+    // meal of one's own.
+    const stayingFiber = day.meals
+      .filter((meal) => stays.has(meal.id) && meal.source === 'CATALOGUE')
+      .map((row) => {
+        const meal = pieced(row, pieces);
+        return (
+          labelFiber(mealLabel(meal)) +
+          (toppingFiguresOf(meal, toppingFoods)?.label.fiber?.grams ?? 0)
+        );
+      });
     const stayingMeals: DayVariationMeal[] = day.meals
       .filter((meal) => stays.has(meal.id))
       .map((meal) => ({
@@ -273,32 +303,39 @@ export class DayVariationsService {
 
     let variations: (Omit<DayVariation, 'offer'> & { way: (typeof ways)[number] })[] = ways.map(
       (way) => {
-        const placed: DayVariationMeal[] = way.placed.map((meal) => {
+        const offered = way.placed.map((meal) => {
           const recipe = recipeOf.get(meal.recipeId)!;
           const amount = meal.servings * meal.quantityScale;
-          return {
+          const served = {
+            servings: meal.servings,
+            quantityScale: meal.quantityScale,
+            rests: meal.rests,
+            // An offer is made in the recipe's own proportions; a shared meal gets its plates where it is taken.
+            plate: null,
+            pieces: piecesOfOffer(wholeOf.get(recipe.id)!, amount),
+            source: 'CATALOGUE',
+            customMacros: null,
+            recipe,
+          };
+          const placed: DayVariationMeal = {
             mealType: meal.slot,
             title: titleOf(recipe, locale),
             recipeId: recipe.id,
             servings: amount,
-            nutrition: mealNutrition({
-              servings: meal.servings,
-              quantityScale: meal.quantityScale,
-              rests: meal.rests,
-              // An offer is made in the recipe's own proportions; a shared meal gets its plates where it is taken.
-              plate: null,
-              pieces: piecesOfOffer(wholeOf.get(recipe.id)!, amount),
-              source: 'CATALOGUE',
-              customMacros: null,
-              recipe,
-            }),
+            nutrition: mealNutrition(served),
             stays: false,
           };
+          return { placed, fiber: labelFiber(mealLabel(served)) };
         });
-        const meals = inOrder([...stayingMeals, ...placed]);
+        const meals = inOrder([...stayingMeals, ...offered.map(({ placed }) => placed)]);
+        const dayNutrition = withDiary(meals.map((meal) => meal.nutrition));
         return {
           meals,
-          dayNutrition: withDiary(meals.map((meal) => meal.nutrition)),
+          dayNutrition,
+          countedCarbs: countedOf(dayNutrition, [
+            ...stayingFiber,
+            ...offered.map(({ fiber }) => fiber),
+          ]),
           packs: tally([
             ...rest,
             ...way.placed.flatMap((meal) => {
@@ -351,8 +388,11 @@ export class DayVariationsService {
       const letter = (index: number): string => String.fromCharCode(97 + index);
       const weighed = await this.weigher.weigh(userId, DAY_VARIATIONS, {
         choice:
-          `Ways to fill ${date} of a ${plan.dietType.replace('_', ' ')} meal plan. The day aims at ${Math.round(day.calorieTarget)} kcal, ` +
+          `Ways to fill ${date} of a ${dietType.replace('_', ' ')} meal plan. The day aims at ${Math.round(day.calorieTarget)} kcal, ` +
           `${aims.protein} g of protein, ${aims.fat} g of fat and ${aims.carbs} g of carbohydrate. ` +
+          (carbFloor(dietType) === null
+            ? ''
+            : `On the ${dietType.replace('_', ' ')} diet carbohydrate is counted less its fibre, which is what the day's aim holds it to, and so is every figure of carbohydrate here. `) +
           `As it is now the day holds ${current.dayNutrition.calories} kcal, and the plan leaves ${current.packs.wasted} opened packs of food that does not keep more than a fifth full.` +
           (entered
             ? ` Every figure of the day counts ${entered.calories} kcal the user wrote down as eaten besides its meals.`
@@ -366,7 +406,7 @@ export class DayVariationsService {
           id: letter(index),
           facts:
             `${variation.meals.map((meal) => `${meal.mealType.replace('_', ' ')}: ${meal.title}${meal.stays ? ' (stays)' : ''}`).join('; ')} | ` +
-            `${variation.dayNutrition.calories} kcal, protein ${variation.dayNutrition.protein} g, fat ${variation.dayNutrition.fat} g, carbohydrate ${variation.dayNutrition.carbs} g | ` +
+            `${variation.dayNutrition.calories} kcal, protein ${variation.dayNutrition.protein} g, fat ${variation.dayNutrition.fat} g, carbohydrate ${variation.countedCarbs ?? variation.dayNutrition.carbs} g | ` +
             `opened packs left more than a fifth full: ${variation.packs.wasted}`,
         })),
         language: LANGUAGE[locale],
