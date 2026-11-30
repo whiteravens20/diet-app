@@ -130,6 +130,8 @@ export class AiRecipeDraftService {
         canonicalUnit: true,
         caloriesPer100: true,
         proteinPer100: true,
+        carbsPer100: true,
+        fiberPer100: true,
         gramsPerPiece: true,
         perTeaspoon: true,
         translations: {
@@ -172,6 +174,8 @@ export class AiRecipeDraftService {
           canonicalUnit: row.canonicalUnit,
           caloriesPer100: row.caloriesPer100,
           proteinPer100: row.proteinPer100,
+          carbsPer100: row.carbsPer100,
+          fiberPer100: row.fiberPer100,
           gramsPerPiece: row.gramsPerPiece,
         })),
       favouriteIds,

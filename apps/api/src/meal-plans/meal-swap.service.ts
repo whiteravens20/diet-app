@@ -29,6 +29,7 @@ import { MEAL_SWAP } from '../ai/operations.js';
 import type { Env } from '../config/env.js';
 import { diaryDays } from '../diary/diary-days.js';
 import {
+  carbFloor,
   countedMacros,
   countedShares,
   distanceOnDiet,
@@ -250,6 +251,7 @@ export class MealSwapService {
       currentKcal: Math.round(slot.current.caloriesPerServing),
       dayWithoutIt: slot.rest,
       dayAim: slot.aim,
+      dietType: meal.day.plan.dietType,
       candidates: pool.map((candidate) => ({
         ...candidate,
         toppings: toppings.get(candidate.id) ?? [],
@@ -963,6 +965,8 @@ interface SwapPromptCandidate {
   proteinPerServing: number;
   fatPerServing: number;
   carbsPerServing: number;
+  /** Its stored label: the fibre a diet whose carbohydrate is a ceiling takes off its carbohydrate. */
+  labelPerServing: unknown;
   ingredients: { ingredient: { name: string } }[];
   /** The toppings that may go on this person's plate beside it; none where their day needs none. */
   toppings: readonly string[];
@@ -978,18 +982,26 @@ function buildSwapPrompt(input: {
   budget: number;
   currentTitle: string;
   currentKcal: number;
-  dayWithoutIt: Macros;
+  dayWithoutIt: Macros & { fiber: number };
   dayAim: Macros;
+  dietType: string;
   candidates: SwapPromptCandidate[];
   locale: Locale;
 }): { system: string; user: string } {
+  // One carbohydrate in the prompt: as the diet counts it, which the day's aim is held to.
+  const carbsOf = (held: Macros, fiber: number): number =>
+    Math.round(countedMacros(input.dietType, held, fiber).carbs);
   const lines = input.candidates.map((c) => {
     const mains = c.ingredients
       .map((x) => x.ingredient.name)
       .slice(0, 4)
       .join(', ');
     const toppings = c.toppings.length > 0 ? ` | toppings: ${c.toppings.join(', ')}` : '';
-    return `- id=${c.id} | ${c.title} | ${Math.round(c.caloriesPerServing)} kcal · ${Math.round(c.proteinPerServing)}P/${Math.round(c.fatPerServing)}F/${Math.round(c.carbsPerServing)}C | ${mains}${toppings}`;
+    const carbs = carbsOf(
+      { protein: c.proteinPerServing, fat: c.fatPerServing, carbs: c.carbsPerServing },
+      knownFiber(c.labelPerServing),
+    );
+    return `- id=${c.id} | ${c.title} | ${Math.round(c.caloriesPerServing)} kcal · ${Math.round(c.proteinPerServing)}P/${Math.round(c.fatPerServing)}F/${carbs}C | ${mains}${toppings}`;
   });
   const withToppings = input.candidates.some((c) => c.toppings.length > 0);
 
@@ -1008,7 +1020,12 @@ function buildSwapPrompt(input: {
     `Slot: ${input.slot}`,
     `Slot calorie budget: ~${Math.round(input.budget)} kcal`,
     `Currently planned: ${input.currentTitle} (${input.currentKcal} kcal per serving)`,
-    `The rest of the day holds ${Math.round(input.dayWithoutIt.protein)}P/${Math.round(input.dayWithoutIt.fat)}F/${Math.round(input.dayWithoutIt.carbs)}C; the whole day aims at ${Math.round(input.dayAim.protein)}P/${Math.round(input.dayAim.fat)}F/${Math.round(input.dayAim.carbs)}C.`,
+    `The rest of the day holds ${Math.round(input.dayWithoutIt.protein)}P/${Math.round(input.dayWithoutIt.fat)}F/${carbsOf(input.dayWithoutIt, input.dayWithoutIt.fiber)}C; the whole day aims at ${Math.round(input.dayAim.protein)}P/${Math.round(input.dayAim.fat)}F/${Math.round(input.dayAim.carbs)}C.`,
+    ...(carbFloor(input.dietType) === null
+      ? []
+      : [
+          `On the ${input.dietType} diet C is carbohydrate less its fibre, which is what the day's aim holds it to.`,
+        ]),
     '',
     'Pick the candidate that:',
     '1. stays closest to the slot calorie budget at one serving,',
