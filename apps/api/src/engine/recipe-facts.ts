@@ -53,6 +53,13 @@ export interface RecipeFacts {
 export const KETO_BELOW_CARB_ENERGY = 0.1;
 export const LOW_CARB_BELOW_CARB_ENERGY = 0.26;
 
+/**
+ * The version of the rule by which a recipe is tagged keto and low-carb, which stored tags were worked out by: 1
+ * counted all carbohydrate, 2 carbohydrate less the fibre that is known. A start of the application that finds tags
+ * of an older one works them out again (`CarbTagsFollow`).
+ */
+export const CARB_TAGS_RULE = 2;
+
 const KCAL_PER_GRAM_OF_CARBOHYDRATE = 4;
 
 /** The diets a recipe qualifies for only when every one of its ingredients does. */
