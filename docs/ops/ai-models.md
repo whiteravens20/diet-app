@@ -187,6 +187,17 @@ On an instance with `openai/gpt-6-luna` as its model, the same calls and a
 rewording made through the application all completed, in 1.2 to 5.4 seconds
 each and none at its cap.
 
+On 2026-12-01, `openai/gpt-6-luna` through OpenRouter as accounts' own keys,
+for eaters of every diet: 40 meal swaps, 24 substitutes, 16 weighings of a
+day's other ways, 8 of the swaps that use food up, 8 of a list's proposals
+and 12 swaps of a dish two people eat. Every swap was of the eater's diet and
+none held an allergen of theirs; 23 substitutes left the dish valid by the
+engine, and for one ingredient the catalogue had no substitute to offer;
+every weighing of the ways and of the swaps that use food up kept the
+engine's offers and their figures. On keto and low-carb days the way it put
+first kept the day inside its band of carbohydrate on all four days asked.
+The 108 calls cost $0.018.
+
 #### Measured for a recipe a user drafts
 
 On 2026-11-06, through OpenRouter, for one profile of a live instance
@@ -261,6 +272,12 @@ request after it:
   halves, before the engine counts the dish, and holds the rounded dish to the
   fifth of the calories asked; the prompt asks for such amounts.
 
+On 2026-12-01, the same model and way, 100 drafts for eaters of every diet: 98
+kept by the app's rules (one used an ingredient that was not offered, one
+came back malformed), none with an allergen of the eater, off the diet or for
+another meal; a keto draft held a median 3.1 % of its energy in carbohydrate
+less fibre. $0.06 in all.
+
 #### Measured for the admin recipe batch
 
 The same run on 2026-10-13, through OpenRouter: twelve recipes in English and
@@ -303,6 +320,12 @@ them the recipes asked for by diet and meal, every run complete.
 Whatever the model, a batch is held to the same rules by the validator: a
 recipe that breaks one is refused and asked for again, and a person approves
 every draft before it ships.
+
+On 2026-12-01, `openai/gpt-6-luna` in 50 runs of two drafts each, every diet
+and meal: 99 drafts, the engine's energy equal to the draft's in every one.
+Told the band of a low-carb dish (10 to 25 % of its energy from carbohydrate
+less fibre), it kept to it in 20 low-carb drafts of 20; before the prompt
+named that band, in 5 of 20. The runs cost $0.17.
 
 ### Tier 2 — Self-hosted Ollama on a real GPU
 
