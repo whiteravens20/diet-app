@@ -69,6 +69,14 @@ import { DOT, held } from '@/lib/figure-line';
 import { bandValues, carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
 
 /** Fetched when a plan is printed: the sheet is drawn for the printer alone. */
+/**
+ * A conflict of a meal that is the user's own choice, not something ruled out since: a breakfast with meat or fish set
+ * by hand in a plan whose breakfasts are without them. It is said quietly, and nothing of the day or plan is to check.
+ */
+const CHOSEN_BY_HAND: ReadonlySet<
+  MealPlan['days'][number]['meals'][number]['restrictionConflicts'][number]
+> = new Set(['meat_at_breakfast']);
+
 const PlanPrintSheet = dynamic(() => import('./plan-print').then((sheet) => sheet.PlanPrintSheet), {
   ssr: false,
 });
@@ -482,12 +490,14 @@ export function PlanCard({
     skipped: t('daySkipped'),
   };
   // The meals that hold something the profile has ruled out since the plan was made; a dish outside a diet the
-  // profile took since is said by the note of the profile that moved.
+  // profile took since is said by the note of the profile that moved, and a breakfast chosen by hand is no fault.
   const conflicts =
     plan?.days.reduce(
       (count, day) =>
         count +
-        day.meals.filter((meal) => meal.restrictionConflicts.some((one) => one !== 'diet')).length,
+        day.meals.filter((meal) =>
+          meal.restrictionConflicts.some((one) => one !== 'diet' && !CHOSEN_BY_HAND.has(one)),
+        ).length,
       0,
     ) ?? 0;
   // What the pantry had to do with the plan is said where it says something: not of an empty pantry, nor of one left aside on request.
@@ -629,8 +639,10 @@ export function PlanCard({
                   {tFreezer('thawChip')}
                 </span>
               )}
-              {/* What the profile has ruled out is not to stay behind a fold. */}
-              {day.meals.some((meal) => meal.restrictionConflicts.length > 0) && (
+              {/* What the profile has ruled out is not to stay behind a fold; what was chosen by hand is nothing to check. */}
+              {day.meals.some((meal) =>
+                meal.restrictionConflicts.some((one) => !CHOSEN_BY_HAND.has(one)),
+              ) && (
                 <span className="whitespace-nowrap rounded bg-destructive/15 px-1.5 py-0.5 text-2xs font-medium text-destructive">
                   {t('dayToCheck')}
                 </span>
@@ -1054,7 +1066,12 @@ export function PlanCard({
                             {m.restrictionConflicts.map((conflict) => (
                               <span
                                 key={conflict}
-                                className="ml-2 whitespace-nowrap rounded bg-destructive/15 px-1.5 py-0.5 text-2xs font-medium text-destructive"
+                                className={cn(
+                                  'ml-2 whitespace-nowrap rounded px-1.5 py-0.5 text-2xs',
+                                  CHOSEN_BY_HAND.has(conflict)
+                                    ? 'bg-muted text-muted-foreground'
+                                    : 'bg-destructive/15 font-medium text-destructive',
+                                )}
                               >
                                 {t(`conflictChip.${conflict}`)}
                               </span>
@@ -1528,7 +1545,15 @@ export function PlanCard({
                       <MacrosLine nutrition={m.nutrition} />
                       {/* What the profile has ruled out since the meal was planned comes first: the plan is not rewritten, it says so. */}
                       {m.restrictionConflicts.map((conflict) => (
-                        <p key={conflict} className="ml-6 text-xs text-destructive">
+                        <p
+                          key={conflict}
+                          className={cn(
+                            'ml-6 text-xs',
+                            CHOSEN_BY_HAND.has(conflict)
+                              ? 'text-muted-foreground'
+                              : 'text-destructive',
+                          )}
+                        >
                           {t(`conflictHint.${conflict}`)}
                         </p>
                       ))}

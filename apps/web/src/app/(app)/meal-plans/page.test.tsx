@@ -3960,6 +3960,27 @@ describe('the plan page, on how a plan reads', () => {
     expect(headOf(plan, '2026-01-06')).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('says a breakfast with meat chosen by hand quietly, and counts nothing on its day or plan to check', async () => {
+    onTheDay('2026-03-01');
+    const plan = daysLong(2);
+    const day = plan.days[1]!;
+    plan.days[1] = {
+      ...day,
+      meals: day.meals.map((meal, at) =>
+        at === 0 ? { ...meal, restrictionConflicts: ['meat_at_breakfast'] } : meal,
+      ),
+    };
+    await open(plan);
+
+    expect(headOf(plan, '2026-01-06')).not.toHaveTextContent(messages.mealPlans.dayToCheck);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(headOf(plan, '2026-01-06'));
+    const chip = screen.getByText(plain(messages.mealPlans.conflictChip.meat_at_breakfast));
+    expect(chip).not.toHaveClass('text-destructive');
+    const hint = screen.getByText(plain(messages.mealPlans.conflictHint.meat_at_breakfast));
+    expect(hint).not.toHaveClass('text-destructive');
+  });
+
   it('says on the head of a folded day that it holds what the profile has ruled out', async () => {
     onTheDay('2026-03-01');
     const plan = daysLong(2);
