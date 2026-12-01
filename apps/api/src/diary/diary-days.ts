@@ -3,6 +3,7 @@
 import { Prisma, type DiaryEntryKind } from '@prisma/client';
 import type { LabelTotals } from '@diet-app/shared';
 import { fromStoredLabel, roundLabel, sumLabels } from '../engine/label-totals.js';
+import { heldApart, type HeldApart } from '../engine/nutrient-rows.js';
 import { isoDate } from '../meal-plans/plan-days.js';
 import { eatenMeals, type EatenMeal } from './eaten-meals.js';
 
@@ -30,6 +31,11 @@ export interface DiaryOnDay {
    */
   fiber: number;
   otherPlans: EatenMeal[];
+  /**
+   * Its entries and the meals of the other plans as a day of a plan's planner holds them, each part saying what it knows
+   * of the four figures (`heldApart`): a figure an entry does not know never counts as none.
+   */
+  apart: HeldApart;
 }
 
 type Db = Pick<
@@ -155,6 +161,7 @@ function besidePlan(
       entries: number;
       nutrition: Amounts;
       labels: LabelTotals[];
+      parts: { calories: number; label: LabelTotals }[];
       fiber: number;
       otherPlans: EatenMeal[];
     }
@@ -164,6 +171,7 @@ function besidePlan(
       entries: 0,
       nutrition: { calories: 0, protein: 0, fat: 0, carbs: 0 },
       labels: [],
+      parts: [],
       fiber: 0,
       otherPlans: [],
     };
@@ -178,6 +186,7 @@ function besidePlan(
     day.nutrition.fat += entry.fat;
     day.nutrition.carbs += entry.carbs;
     day.labels.push(fromStoredLabel(entry));
+    day.parts.push({ calories: entry.calories, label: fromStoredLabel(entry) });
     day.fiber += entryFiber(entry);
   }
   // The entries are summed before they are rounded, as a day of the diary sums them; a meal is whole figures already.
@@ -188,6 +197,7 @@ function besidePlan(
     const day = dayOf(meal.date);
     day.otherPlans.push(meal);
     day.labels.push(meal.label);
+    day.parts.push({ calories: meal.nutrition.calories, label: meal.label });
     day.fiber += eatenFiber(meal);
   }
   return new Map(
@@ -208,6 +218,7 @@ function besidePlan(
           label: roundLabel(sumLabels(day.labels)),
           fiber: day.fiber,
           otherPlans: day.otherPlans,
+          apart: heldApart(day.parts),
         },
       ];
     }),

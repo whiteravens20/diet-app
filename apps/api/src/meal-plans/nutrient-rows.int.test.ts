@@ -3,6 +3,7 @@
 import {
   ProfileInput,
   type DaySettings,
+  type DiaryEntry,
   type MealPlan,
   type MealPlanDay,
   type Profile,
@@ -50,6 +51,28 @@ describe('what the planner is handed of fibre, sugars, salt and saturated fat', 
 
   const handed = (): OptimizerInput[] => vi.mocked(optimisePlan).mock.calls.map((call) => call[0]);
   const dayOf = (of: MealPlan): MealPlanDay => of.days.find((d) => d.date === DATE)!;
+  /** Gives the plan's day one meal more, and returns the plan as it was before and the meals the planner kept. */
+  const oneMealMore = async (planId: string) => {
+    const before = (await t.http().get(`/api/meal-plans/${planId}`).set(as(user)).expect(200))
+      .body as MealPlan;
+    const settings: DaySettings = {
+      dayType: 'normal',
+      skip: false,
+      mealCount: dayOf(before).mealCount + 1,
+      calorieTarget: null,
+      cookTimeBudgetMinutes: null,
+      useUpBy: false,
+    };
+    vi.mocked(optimisePlan).mockClear();
+    await t
+      .http()
+      .put(`/api/meal-plans/${planId}/days/${dayOf(before).id}/settings`)
+      .set(as(user))
+      .set('X-Client-Date', day(0))
+      .send({ ...settings, revision: before.revision })
+      .expect(200);
+    return { before, kept: handed().flatMap((input) => input.days.flatMap((d) => d.kept ?? [])) };
+  };
 
   it("is the profile's own limits, where it sets them", async () => {
     await t
@@ -81,9 +104,31 @@ describe('what the planner is handed of fibre, sugars, salt and saturated fat', 
       .set('X-Client-Date', DATE)
       .send({ eaten: true })
       .expect(200);
+    // The breakfast was eaten with 110 g of egg on it.
+    await t.prisma.plannedMeal.update({
+      where: { id: breakfast!.id },
+      data: { toppingKey: 'egg', toppingAmount: 110 },
+    });
     const milkPorridge = (
       await t.prisma.recipe.findFirstOrThrow({ where: { slug: 'milk-porridge' } })
     ).id;
+    const porridge = (
+      await t
+        .http()
+        .post('/api/diary/entries')
+        .set(as(user))
+        .set('X-Client-Date', DATE)
+        .send({
+          profileId: profile.id,
+          date: DATE,
+          mealType: 'snack',
+          kind: 'recipe',
+          recipeId: milkPorridge,
+          servings: 2,
+        })
+        .expect(201)
+    ).body as DiaryEntry;
+    // And a meal out, of which only its energy is written.
     await t
       .http()
       .post('/api/diary/entries')
@@ -93,32 +138,14 @@ describe('what the planner is handed of fibre, sugars, salt and saturated fat', 
         profileId: profile.id,
         date: DATE,
         mealType: 'snack',
-        kind: 'recipe',
-        recipeId: milkPorridge,
-        servings: 2,
+        kind: 'meal',
+        name: 'Out',
+        nutrition: { calories: 400 },
       })
       .expect(201);
-    const eaten = (await t.http().get(`/api/meal-plans/${plan.id}`).set(as(user)).expect(200))
-      .body as MealPlan;
-    const settings: DaySettings = {
-      dayType: 'normal',
-      skip: false,
-      mealCount: dayOf(eaten).mealCount + 1,
-      calorieTarget: null,
-      cookTimeBudgetMinutes: null,
-      useUpBy: false,
-    };
-    vi.mocked(optimisePlan).mockClear();
 
-    await t
-      .http()
-      .put(`/api/meal-plans/${plan.id}/days/${dayOf(eaten).id}/settings`)
-      .set(as(user))
-      .set('X-Client-Date', day(0))
-      .send({ ...settings, revision: eaten.revision })
-      .expect(200);
+    const { kept } = await oneMealMore(plan.id);
 
-    const kept = handed().flatMap((input) => input.days.flatMap((d) => d.kept ?? []));
     expect(kept.length).toBeGreaterThan(0);
     // The breakfast eaten and the dishes that stay at their times, each with its label.
     for (const meal of [breakfast!, ...dishes])
@@ -126,13 +153,52 @@ describe('what the planner is handed of fibre, sugars, salt and saturated fat', 
         kept.find((one) => one.recipeId === meal.recipe!.id)?.label,
         meal.mealType,
       ).toBeDefined();
-    // The diary's two servings of porridge, whose oats and milk give all four.
-    expect(kept.find((one) => one.recipeId === undefined)?.label).toEqual({
-      fiber: { grams: 12, atLeast: false },
-      sugars: { grams: 26.2, atLeast: false },
-      salt: { grams: 0.5, atLeast: false },
-      saturatedFat: { grams: 10.9, atLeast: false },
+    // Its egg by itself, with what the egg holds.
+    const topped = kept.find((one) => one.recipeId === breakfast!.recipe!.id && one.apart);
+    expect(topped?.apart?.calories).toBeCloseTo(157.3);
+    expect(topped?.apart?.grams.sugars).toBeCloseTo(0.44);
+    expect(topped?.apart?.grams.salt).toBeCloseTo(0.396);
+    expect(topped?.apart?.grams.saturatedFat).toBeCloseTo(3.41);
+    expect(topped?.apart?.unknownKcal).toEqual({ fiber: 0, sugars: 0, salt: 0, saturatedFat: 0 });
+    // The diary's two servings of porridge, whose oats and milk give all four, and the meal out, which gives none of
+    // them: its energy counts as not known of each, never as holding none.
+    const diary = kept.find((one) => one.recipeId === undefined);
+    expect(diary?.label).toBeUndefined();
+    expect(diary?.apart).toEqual({
+      calories: porridge.nutrition.calories + 400,
+      grams: { fiber: 12, sugars: 26.2, salt: 0.52, saturatedFat: 10.94 },
+      unknownKcal: { fiber: 400, sugars: 400, salt: 400, saturatedFat: 400 },
     });
+    expect(diary?.calories).toBe(porridge.nutrition.calories + 400);
+  });
+
+  it('is what the meals eaten that day from another plan hold, as the diary of the day', async () => {
+    const older = await aPlan(t, user, profile, { startDate: day(-2) });
+    const breakfast = dayOf(older).meals.find((meal) => meal.mealType === 'breakfast')!;
+    await t
+      .http()
+      .patch(`/api/meal-plans/${older.id}/meals/${breakfast.id}/eaten`)
+      .set(as(user))
+      .set('X-Client-Date', DATE)
+      .send({ eaten: true })
+      .expect(200);
+    const newer = await aPlan(t, user, profile, { startDate: day(-2) });
+
+    const { before, kept } = await oneMealMore(newer.id);
+
+    const [eaten] = dayOf(before).diary!.otherPlans;
+    expect(eaten?.id).toBe(breakfast.id);
+    const diary = kept.find((one) => one.recipeId === undefined);
+    expect(diary?.label).toBeUndefined();
+    expect(diary?.apart?.calories).toBe(eaten!.nutrition.calories);
+    expect(diary?.calories).toBe(eaten!.nutrition.calories);
+    for (const nutrient of ['fiber', 'sugars', 'salt', 'saturatedFat'] as const) {
+      const figure = eaten!.label[nutrient];
+      expect(diary?.apart?.grams[nutrient], nutrient).toBeCloseTo(figure?.grams ?? 0);
+      expect(diary?.apart?.unknownKcal[nutrient], nutrient).toBe(
+        figure === null ? eaten!.nutrition.calories : 0,
+      );
+    }
   });
 
   it("is what the dishes that stay hold, when the days from today take the profile's new number of meals", async () => {

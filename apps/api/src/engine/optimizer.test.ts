@@ -2,7 +2,7 @@
 
 import type { LabelNutrient, LabelTotals, ProteinKind } from '@diet-app/shared';
 import { describe, expect, it } from 'vitest';
-import { NUTRIENT_ROWS, type NutrientFigures } from './nutrient-rows.js';
+import { heldApart, NUTRIENT_ROWS, type NutrientFigures } from './nutrient-rows.js';
 import {
   LESS_WASTE_WEIGHTS,
   OptimizerError,
@@ -1096,6 +1096,77 @@ describe('a plan that weighs the nutrients besides the macros', () => {
     expect(
       firstTaken(day('salt', 1.25, 0.2, saltyKept(false)), weighing('salt', 4)),
     ).toBeGreaterThan(0);
+  });
+
+  it('counts a part of the diary whose figure is not known as the limit allows, never as none', () => {
+    /** The diary of the day: 300 kcal with 1.5 g of salt, and 400 kcal whose salt is none or not known. */
+    const diary = (none: boolean): Partial<OptimizerInput> => {
+      const known = (grams: number) => ({ grams, atLeast: false });
+      const label = (salt: number | null): LabelTotals => ({
+        fiber: known(0),
+        sugars: known(0),
+        salt: salt === null ? null : known(salt),
+        saturatedFat: known(0),
+      });
+      return {
+        days: [
+          {
+            mealSlots: ['breakfast', 'lunch', 'dinner'],
+            dailyCalorieTarget: 2000,
+            kept: [
+              {
+                calories: 700,
+                fiber: 0,
+                apart: heldApart([
+                  { calories: 300, label: label(1.5) },
+                  { calories: 400, label: label(none ? 0 : null) },
+                ]),
+              },
+            ],
+          },
+        ],
+      };
+    };
+    // Taken at the limit, the 400 kcal hold 1 g: with the saltier breakfast the day holds 3.75 g in 1200 kcal, over
+    // its 3 g.
+    expect(firstTaken(day('salt', 1.25, 0.2, diary(false)), weighing('salt', 4))).toBe(0);
+    // Were they none, both breakfasts would keep to it, and the draw decides.
+    expect(firstTaken(day('salt', 1.25, 0.2, diary(true)), weighing('salt', 4))).toBeGreaterThan(0);
+  });
+
+  it("counts a meal's topping by itself, and what its label does not know only of the rest of the meal", () => {
+    /** A meal of 700 kcal kept on the day whose salt is not known, with a topping of 400 kcal of it holding `salt`. */
+    const topped = (salt: number): Partial<OptimizerInput> => {
+      const known = (grams: number) => ({ grams, atLeast: false });
+      const label = (of: number | null): LabelTotals => ({
+        fiber: known(0),
+        sugars: known(0),
+        salt: of === null ? null : known(of),
+        saturatedFat: known(0),
+      });
+      return {
+        days: [
+          {
+            mealSlots: ['breakfast', 'lunch', 'dinner'],
+            dailyCalorieTarget: 2000,
+            kept: [
+              {
+                calories: 700,
+                fiber: 0,
+                label: label(null),
+                apart: heldApart([{ calories: 400, label: label(salt) }]),
+              },
+            ],
+          },
+        ],
+      };
+    };
+    // The 300 kcal the label holds are taken at the limit, 0.75 g: beside 1.5 g of the topping the saltier breakfast
+    // takes the day over its 3 g in 1200 kcal, and beside 0.75 g it does not.
+    expect(firstTaken(day('salt', 1.25, 0.2, topped(1.5)), weighing('salt', 4))).toBe(0);
+    expect(firstTaken(day('salt', 1.25, 0.2, topped(0.75)), weighing('salt', 4))).toBeGreaterThan(
+      0,
+    );
   });
 
   it("keeps a day to the profile's own limit where it sets one", () => {

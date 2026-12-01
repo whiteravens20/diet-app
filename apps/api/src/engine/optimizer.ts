@@ -61,6 +61,7 @@ import {
   nutrientsFit,
   type DayNutrients,
   type DayRows,
+  type HeldApart,
   type NutrientFigures,
   type NutrientRow,
 } from './nutrient-rows.js';
@@ -149,8 +150,16 @@ export interface KeptMeal {
   macros?: Macros;
   /** The known fibre of the catalogue's foods in the meal, in grams: none for a meal of the user's own. */
   fiber: number;
-  /** What the meal holds of fibre, sugars, salt and saturated fat (`mealLabel`). Left out: none of them is known. */
+  /**
+   * What the meal holds of fibre, sugars, salt and saturated fat (`mealLabel`), beside what is held apart. Left out:
+   * none of them is known.
+   */
   label?: LabelTotals;
+  /**
+   * A part of the meal held apart from `label`, its energy within `calories`: the topping of a meal, or the whole of what
+   * the diary holds of the day, whose parts each say what they know (`heldApart`).
+   */
+  apart?: HeldApart;
 }
 
 export interface OptimizerInput {
@@ -744,7 +753,19 @@ function fill(
     for (const meal of spec.kept ?? []) {
       const share =
         meal.recipeId !== undefined ? recipeById.get(meal.recipeId)?.nutrients : undefined;
-      holdNutrients(dayNutrients, keptNutrients(meal.label, share), meal.calories, 1);
+      // What is held apart counts by itself, and the label the rest of the meal's energy.
+      const apart = meal.apart;
+      holdNutrients(
+        dayNutrients,
+        keptNutrients(meal.label, share),
+        Math.max(0, meal.calories - (apart?.calories ?? 0)),
+        1,
+      );
+      if (apart)
+        for (const nutrient of Object.keys(apart.grams) as (keyof HeldApart['grams'])[]) {
+          dayNutrients[nutrient].grams += apart.grams[nutrient];
+          dayNutrients[nutrient].unknownKcal += apart.unknownKcal[nutrient];
+        }
       dayKcal.kcal += meal.calories;
     }
     const nutrientRows = dayRows(

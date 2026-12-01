@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   averageDensities,
   dayRows,
+  heldApart,
+  heldOf,
   holdNutrients,
   keptNutrients,
   noDayNutrients,
@@ -325,5 +327,88 @@ describe('what a meal on a day already holds', () => {
     expect(got.fiber).toEqual({ grams: 3, unknown: 0 });
     expect(got.sugars).toEqual({ grams: 7, unknown: 0.4 });
     expect(got.salt).toEqual({ grams: 0, unknown: 1 });
+  });
+});
+
+describe('what a day holds of parts held apart', () => {
+  it('adds the grams of each figure, and of one known only in part what is known of it', () => {
+    const got = heldApart([
+      {
+        calories: 300,
+        label: {
+          fiber: { grams: 3, atLeast: false },
+          sugars: { grams: 5, atLeast: false },
+          salt: { grams: 1.5, atLeast: false },
+          saturatedFat: { grams: 1, atLeast: false },
+        },
+      },
+      {
+        calories: 200,
+        label: {
+          fiber: { grams: 2, atLeast: false },
+          sugars: { grams: 2, atLeast: true },
+          salt: { grams: 0.5, atLeast: false },
+          saturatedFat: { grams: 0.4, atLeast: false },
+        },
+      },
+    ]);
+    expect(got).toEqual({
+      calories: 500,
+      grams: { fiber: 5, sugars: 7, salt: 2, saturatedFat: 1.4 },
+      unknownKcal: { fiber: 0, sugars: 0, salt: 0, saturatedFat: 0 },
+    });
+  });
+
+  it('counts the whole energy of a part that knows nothing of a figure as not known, never as none', () => {
+    const got = heldApart([
+      {
+        calories: 300,
+        label: {
+          fiber: { grams: 3, atLeast: false },
+          sugars: { grams: 5, atLeast: false },
+          salt: { grams: 1.5, atLeast: false },
+          saturatedFat: { grams: 1, atLeast: false },
+        },
+      },
+      {
+        calories: 400,
+        label: {
+          fiber: null,
+          sugars: { grams: 2, atLeast: false },
+          salt: null,
+          saturatedFat: null,
+        },
+      },
+    ]);
+    expect(got.calories).toBe(700);
+    expect(got.grams).toEqual({ fiber: 3, sugars: 7, salt: 1.5, saturatedFat: 1 });
+    expect(got.unknownKcal).toEqual({ fiber: 400, sugars: 0, salt: 400, saturatedFat: 400 });
+    // Which the day takes at the limit: 1 g of salt more in 400 kcal of a day of 5 g in 2000.
+    const day = noDayNutrients();
+    day.salt.grams += got.grams.salt;
+    day.salt.unknownKcal += got.unknownKcal.salt;
+    const rows = only('salt');
+    const salt = rows.findIndex((row) => row.nutrient === 'salt');
+    expect(
+      heldOf(
+        day,
+        salt,
+        rows[salt]!,
+        dayRows(
+          rows,
+          TARGET,
+          undefined,
+          rows.map(() => null),
+        ),
+      ),
+    ).toBeCloseTo(2.5);
+  });
+
+  it('is nothing of no parts', () => {
+    expect(heldApart([])).toEqual({
+      calories: 0,
+      grams: { fiber: 0, sugars: 0, salt: 0, saturatedFat: 0 },
+      unknownKcal: { fiber: 0, sugars: 0, salt: 0, saturatedFat: 0 },
+    });
   });
 });

@@ -73,8 +73,8 @@ import {
   type ToppedAssignment,
   type ToppingOption,
 } from '../engine/index.js';
-import { knownFiber, labelFiber } from '../engine/label-totals.js';
-import { recipeNutrients } from '../engine/nutrient-rows.js';
+import { knownFiber, labelFiber, UNKNOWN_LABEL } from '../engine/label-totals.js';
+import { heldApart, recipeNutrients } from '../engine/nutrient-rows.js';
 import { labelLimitsOf, type LabelLimitColumns } from '../common/label-limits.js';
 import { holdProfile } from '../common/hold.js';
 import { refuseUnderLeast } from '../common/typed-target.js';
@@ -99,7 +99,13 @@ import {
 import { settleProfileFreezer } from './freezer-repick.js';
 import { othersTake, type OwnPlans } from '../shopping-lists/shopping-lists.service.js';
 import { keptFreezer, reportOf, StoredReport, withDaysAgain } from './generation-report.js';
-import { dishTraitsOf, eaterOf, toppingOptionsOf } from './toppings-store.js';
+import {
+  dishTraitsOf,
+  eaterOf,
+  toppingFiguresOf,
+  toppingFoodsOf,
+  toppingOptionsOf,
+} from './toppings-store.js';
 import { plateDishesOf } from './plates-store.js';
 import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.service.js';
 import {
@@ -908,13 +914,16 @@ export class PlanGenerationService {
     // A plan made again shares each week's base among its days as a new plan does.
     const scales = weekScales(plan.days.map(asWeekDay));
     // A topping a staying meal has counts with it, eaten or about to be.
+    const topped = plan.days.some((day) => day.meals.some((meal) => meal.toppingKey !== null));
     const toppingPer100 = new Map(
-      plan.days.some((day) => day.meals.some((meal) => meal.toppingKey !== null))
+      topped
         ? (await toppingOptionsOf(this.prisma)).map(
             (option) => [option.topping.key, option.per100] as const,
           )
         : [],
     );
+    // And with its fibre, sugars, salt and saturated fat, as its food gives them.
+    const toppingFoods = topped ? await toppingFoodsOf(this.prisma) : new Map();
     const days = plan.days.map((day, dayIndex): ResolvedDay => {
       const iso = dates[dayIndex]!;
       const o = parseDayOverrides(day.overrides);
@@ -956,8 +965,18 @@ export class PlanGenerationService {
               rests.reduce((sum, rest) => sum + labelFiber(rest.label), 0) +
               (plate ? plate.labelPerServing.fiber * servings : 0)
             : 0,
-          // Its fibre, sugars, salt and saturated fat, as the day shows them.
+          // Its fibre, sugars, salt and saturated fat, as the day shows them; its topping's held apart.
           label: mealLabel({ ...meal, pieces: [] }),
+          ...(topping
+            ? {
+                apart: heldApart([
+                  {
+                    calories: topping.calories * part,
+                    label: toppingFiguresOf(meal, toppingFoods)?.label ?? UNKNOWN_LABEL,
+                  },
+                ]),
+              }
+            : {}),
         };
       };
       if (reading.fate === 'outside' || reading.fate === 'past') {
@@ -2941,7 +2960,9 @@ function resolvePlanDays(input: {
 function keptOfDiary(diary: DiaryOnDay | undefined): KeptMeal[] {
   if (!diary) return [];
   const { calories, ...macros } = diary.nutrition;
-  return [{ calories, macros, fiber: diary.fiber, label: diary.label }];
+  // Each entry and meal says what it knows of the four figures (`DiaryOnDay.apart`): the sum's label would count an
+  // entry that does not know one as holding none of it.
+  return [{ calories, macros, fiber: diary.fiber, apart: diary.apart }];
 }
 
 /** Nested `days.create` payload from resolved days + optimiser assignments. */

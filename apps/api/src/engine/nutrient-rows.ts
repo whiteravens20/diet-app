@@ -109,6 +109,41 @@ export function recipeNutrients(
 }
 
 /**
+ * A part of a meal on a day held apart from its label (`KeptMeal.apart`): what the day knows of it, and the energy of
+ * it whose figure is not known.
+ */
+export interface HeldApart {
+  calories: number;
+  grams: Record<LabelNutrient, number>;
+  unknownKcal: Record<LabelNutrient, number>;
+}
+
+/**
+ * `parts`, each its energy and its label, as a day holds them: a figure adds its grams, and one known only in part
+ * what is known of it, as a kept meal whose recipe's own figures are not at hand (`keptNutrients`); a figure not known
+ * at all counts the whole energy of its part as not known, which the rows take at the worse of the limit and the
+ * diet's average (`dayRows`), never as nothing.
+ */
+export function heldApart(parts: readonly { calories: number; label: LabelTotals }[]): HeldApart {
+  const none = (): Record<LabelNutrient, number> => ({
+    fiber: 0,
+    sugars: 0,
+    salt: 0,
+    saturatedFat: 0,
+  });
+  const apart: HeldApart = { calories: 0, grams: none(), unknownKcal: none() };
+  for (const part of parts) {
+    apart.calories += part.calories;
+    for (const nutrient of NUTRIENTS) {
+      const figure = part.label[nutrient];
+      if (figure === null) apart.unknownKcal[nutrient] += part.calories;
+      else apart.grams[nutrient] += figure.grams;
+    }
+  }
+  return apart;
+}
+
+/**
  * What a meal that is on a day already holds of each nutrient: its label's grams, and of a figure that is only a
  * part the share its recipe leaves unknown (`share`, from the recipe's own figures where they are at hand, else none).
  * A meal without a label, as a meal of one's own, is not known at all.
