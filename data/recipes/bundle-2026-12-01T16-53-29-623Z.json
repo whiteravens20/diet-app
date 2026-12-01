@@ -1,0 +1,4209 @@
+[
+  {
+    "slug": "mushroom-cheddar-scrambled-eggs",
+    "title": {
+      "en": "Mushroom and cheddar scrambled eggs",
+      "pl": "Jajecznica z pieczarkami i cheddarem"
+    },
+    "description": {
+      "en": "Soft scrambled eggs with buttery mushrooms and melted cheddar, served straight from the pan.",
+      "pl": "Delikatna jajecznica z maślanymi pieczarkami i roztopionym cheddarem, podawana prosto z patelni."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 10,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "butter",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Slice the mushrooms and grate the cheddar.",
+        "Melt the butter in a skillet over medium heat and cook the mushrooms until tender.",
+        "Beat the eggs, pour them into the skillet, and stir gently until softly set.",
+        "Fold in the cheddar and serve while it is just melted."
+      ],
+      "pl": [
+        "Pokrój pieczarki w plasterki i zetrzyj cheddar.",
+        "Roztop masło na patelni na średnim ogniu i smaż pieczarki, aż zmiękną.",
+        "Roztrzep jajka, wlej je na patelnię i delikatnie mieszaj, aż się zetną, ale pozostaną miękkie.",
+        "Dodaj cheddar, wymieszaj i podawaj, gdy ser się roztopi."
+      ]
+    }
+  },
+  {
+    "slug": "spinach-and-mozzarella-omelet",
+    "title": {
+      "en": "Spinach and mozzarella omelet",
+      "pl": "Omlet ze szpinakiem i mozzarellą"
+    },
+    "description": {
+      "en": "A tender omelet with wilted spinach and soft, melted mozzarella.",
+      "pl": "Delikatny omlet z podduszoną na patelni spinach i miękką, roztopioną mozzarellą."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 8,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "mozzarella",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Whisk the eggs until combined.",
+        "Warm the olive oil in a non-stick pan and wilt the spinach for about a minute.",
+        "Pour in the eggs and cook gently, lifting the edges as they set.",
+        "Scatter the mozzarella over one half, fold the omelet, and cook until the cheese melts."
+      ],
+      "pl": [
+        "Roztrzep jajka, aż się połączą.",
+        "Rozgrzej oliwę na patelni z nieprzywierającą powłoką i podsmaż szpinak przez około minutę, aż zwiędnie.",
+        "Wlej jajka i smaż na małym ogniu, unosząc ścięte brzegi.",
+        "Rozłóż mozzarellę na jednej połowie omletu, złóż go i smaż, aż ser się roztopi."
+      ]
+    }
+  },
+  {
+    "slug": "feta-scrambled-eggs-with-avocado",
+    "title": {
+      "en": "Feta scrambled eggs with avocado",
+      "pl": "Jajecznica z fetą i awokado"
+    },
+    "description": {
+      "en": "Soft scrambled eggs with salty feta, served alongside creamy avocado.",
+      "pl": "Delikatna jajecznica ze słoną fetą, podana z kremowym awokado."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 5,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "avocado",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Halve the avocado, remove the stone, and scoop the flesh onto a plate.",
+        "Whisk the eggs, then cook them gently in olive oil, stirring until softly set.",
+        "Crumble the feta over the eggs and serve with the avocado."
+      ],
+      "pl": [
+        "Przekrój awokado na pół, usuń pestkę i wyłóż miąższ na talerz.",
+        "Roztrzep jajka, a następnie smaż je delikatnie na oliwie, mieszając, aż lekko się zetną.",
+        "Pokrusz fetę na jajka i podawaj z awokado."
+      ]
+    }
+  },
+  {
+    "slug": "mushroom-gouda-scrambled-eggs",
+    "title": {
+      "en": "Mushroom and Gouda scrambled eggs",
+      "pl": "Jajecznica z pieczarkami i goudą"
+    },
+    "description": {
+      "en": "Soft scrambled eggs with golden mushrooms and melted Gouda.",
+      "pl": "Delikatna jajecznica ze złocistymi pieczarkami i roztopioną goudą."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 10,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "gouda-cheese",
+        "quantity": 35,
+        "unit": "g"
+      },
+      {
+        "slug": "butter",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Slice the mushrooms and grate the Gouda.",
+        "Melt the butter in a small pan and cook the mushrooms until tender and lightly browned.",
+        "Beat the eggs with the black pepper, pour them into the pan, and stir gently until softly set.",
+        "Fold in the Gouda and serve while it is melting."
+      ],
+      "pl": [
+        "Pokrój pieczarki w plasterki, a goudę zetrzyj na tarce.",
+        "Rozpuść masło na małej patelni i smaż pieczarki, aż zmiękną i lekko się zrumienią.",
+        "Roztrzep jajka z czarnym pieprzem, wlej je na patelnię i delikatnie mieszaj, aż się zetną.",
+        "Dodaj goudę i podawaj, gdy zacznie się roztapiać."
+      ]
+    }
+  },
+  {
+    "slug": "zucchini-cheddar-avocado-breakfast-frittata",
+    "title": {
+      "en": "Zucchini and cheddar breakfast frittata with avocado",
+      "pl": "Śniadaniowa frittata z cukinią, cheddarem i awokado"
+    },
+    "description": {
+      "en": "A tender zucchini frittata with sharp cheddar and fresh dill, served with creamy avocado.",
+      "pl": "Delikatna frittata z cukinią, wyrazistym cheddarem i świeżym koperkiem, podana z kremowym awokado."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 12,
+    "cookMinutes": 15,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "avocado",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "dill",
+        "quantity": 4,
+        "unit": "g"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Grate the zucchini and squeeze out excess moisture.",
+        "Whisk the eggs with the black pepper.",
+        "Melt the olive oil in an oven-safe skillet and cook the zucchini until softened.",
+        "Pour in the eggs, sprinkle with cheddar and dill, and cook gently until the edges begin to set.",
+        "Finish cooking under a grill until the top is set, then serve with sliced avocado."
+      ],
+      "pl": [
+        "Zetrzyj cukinię i odciśnij z niej nadmiar wody.",
+        "Roztrzep jajka z czarnym pieprzem.",
+        "Rozgrzej oliwę na patelni nadającej się do piekarnika i smaż cukinię, aż zmięknie.",
+        "Wlej jajka, posyp cheddarem i koperkiem, a następnie smaż na małym ogniu, aż brzegi zaczną się ścinać.",
+        "Dopiecz frittatę pod grillem, aż wierzch się zetnie, i podaj z pokrojonym awokado."
+      ]
+    }
+  },
+  {
+    "slug": "feta-eggs-with-pepper-and-tomato",
+    "title": {
+      "en": "Feta eggs with bell pepper and tomato",
+      "pl": "Jajka z fetą, papryką i pomidorem"
+    },
+    "description": {
+      "en": "Softly baked eggs with a little bell pepper, tomato, and crumbled feta, finished with parsley.",
+      "pl": "Delikatnie zapiekane jajka z papryką, pomidorem i pokruszoną fetą, podane z natką pietruszki."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 12,
+    "cookMinutes": 18,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "heavy-cream",
+        "quantity": 20,
+        "unit": "ml"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cumin",
+        "quantity": 1,
+        "unit": "g"
+      },
+      {
+        "slug": "parsley",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 190°C.",
+        "Dice the bell pepper and tomato.",
+        "Whisk the eggs with the cumin and heavy cream.",
+        "Warm the olive oil in a small oven-safe pan and briefly soften the bell pepper and tomato.",
+        "Pour in the egg mixture and crumble the feta over it.",
+        "Bake until the eggs are just set, then finish with chopped parsley."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C.",
+        "Pokrój paprykę i pomidora w drobną kostkę.",
+        "Roztrzep jajka z kminem rzymskim i śmietanką.",
+        "Rozgrzej oliwę na małej patelni nadającej się do piekarnika i krótko podsmaż paprykę z pomidorem.",
+        "Wlej masę jajeczną i pokrusz na wierzchu fetę.",
+        "Piecz, aż jajka się zetną, a na koniec posyp posiekaną natką pietruszki."
+      ]
+    }
+  },
+  {
+    "slug": "broccoli-and-feta-egg-bake",
+    "title": {
+      "en": "Broccoli and feta egg bake",
+      "pl": "Zapiekanka jajeczna z brokułem i fetą"
+    },
+    "description": {
+      "en": "A tender baked egg dish with small pieces of broccoli and salty feta.",
+      "pl": "Delikatna zapiekanka jajeczna z kawałkami brokułu i słoną fetą."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 18,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "broccoli",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 15,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Preheat the oven to 190°C and lightly oil a small baking dish.",
+        "Cut the broccoli into small florets and cook until just tender.",
+        "Whisk the eggs, crumble in the feta, and stir in the broccoli.",
+        "Pour the mixture into the dish and bake until set, about 15 minutes."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C i lekko natłuść małe naczynie do zapiekania.",
+        "Podziel brokuł na małe różyczki i ugotuj, aż będzie lekko miękki.",
+        "Roztrzep jajka, dodaj pokruszoną fetę i wymieszaj z brokułem.",
+        "Przelej masę do naczynia i piecz około 15 minut, aż się zetnie."
+      ]
+    }
+  },
+  {
+    "slug": "spinach-gouda-and-walnut-breakfast-frittata",
+    "title": {
+      "en": "Spinach, Gouda and walnut breakfast frittata",
+      "pl": "Śniadaniowa frittata ze szpinakiem, goudą i orzechami włoskimi"
+    },
+    "description": {
+      "en": "A golden, oven-set frittata with wilted spinach, Gouda and crunchy walnuts.",
+      "pl": "Rumiana frittata zapiekana w piekarniku, ze zwiędniętym szpinakiem, goudą i chrupiącymi orzechami włoskimi."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 12,
+    "cookMinutes": 22,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "gouda-cheese",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "walnuts",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "butter",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "dill",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Preheat the oven to 190°C.",
+        "Chop the spinach and dill, grate the Gouda, and roughly chop the walnuts.",
+        "Melt the butter in an ovenproof skillet and cook the spinach until wilted.",
+        "Whisk the eggs with the Gouda and dill, then pour the mixture over the spinach.",
+        "Scatter the walnuts over the top and bake until the center is set, about 15 minutes."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C.",
+        "Posiekaj szpinak i koperek, zetrzyj goudę, a orzechy włoskie grubo posiekaj.",
+        "Roztop masło na patelni, którą można wstawić do piekarnika, i podsmaż szpinak, aż zwiędnie.",
+        "Roztrzep jajka z goudą i koperkiem, a następnie wlej masę na szpinak.",
+        "Posyp wierzch orzechami i piecz około 15 minut, aż środek się zetnie."
+      ]
+    }
+  },
+  {
+    "slug": "quinoa-skillet-with-zucchini-tomato-and-feta",
+    "title": {
+      "en": "Quinoa skillet with zucchini, tomato, egg, and feta",
+      "pl": "Komosa ryżowa z cukinią, pomidorem, jajkiem i fetą"
+    },
+    "description": {
+      "en": "A warm breakfast skillet of fluffy quinoa, tender vegetables, a softly cooked egg, and crumbled feta.",
+      "pl": "Ciepłe śniadanie z puszystej komosy ryżowej, miękkich warzyw, delikatnie ściętego jajka i pokruszonej fety."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 25,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "quinoa",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "dried-oregano",
+        "quantity": 1,
+        "unit": "g"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 0.5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Rinse the quinoa and simmer it in water until tender, about 15 minutes.",
+        "Dice the zucchini and tomato.",
+        "Heat the olive oil in a skillet and cook the zucchini for 4 minutes.",
+        "Add the tomato and oregano, then cook for 3 minutes.",
+        "Stir in the cooked quinoa and black pepper.",
+        "Make a space in the skillet, crack in the egg, and cook until set to your liking.",
+        "Crumble the feta over the skillet and serve warm."
+      ],
+      "pl": [
+        "Opłucz komosę ryżową i gotuj ją w wodzie przez około 15 minut, aż zmięknie.",
+        "Pokrój cukinię i pomidora w kostkę.",
+        "Rozgrzej oliwę na patelni i smaż cukinię przez 4 minuty.",
+        "Dodaj pomidora i oregano, a następnie smaż przez 3 minuty.",
+        "Dodaj ugotowaną komosę ryżową i czarny pieprz, po czym wymieszaj.",
+        "Zrób miejsce na patelni, wbij jajko i smaż, aż zetnie się tak, jak lubisz.",
+        "Pokrusz fetę na wierzchu i podawaj na ciepło."
+      ]
+    }
+  },
+  {
+    "slug": "chickpea-sweet-potato-breakfast-skillet",
+    "title": {
+      "en": "Chickpea and sweet potato breakfast skillet with vegetables and yogurt",
+      "pl": "Śniadaniowa patelnia z ciecierzycą, batatem, warzywami i jogurtem"
+    },
+    "description": {
+      "en": "A colourful skillet of spiced chickpeas and sweet potato with tender vegetables, finished with a cool spoonful of Greek yogurt.",
+      "pl": "Kolorowa patelnia z przyprawioną ciecierzycą, batatem i miękkimi warzywami, podana z porcją chłodnego jogurtu greckiego."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "potatoes",
+    "ingredients": [
+      {
+        "slug": "chickpeas",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "sweet-potato",
+        "quantity": 220,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "red-onion",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "cumin",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 80,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Dice the sweet potato, bell pepper, zucchini, and red onion; chop the tomato.",
+        "Heat the olive oil in a large skillet and cook the sweet potato with the cumin and paprika for 5 minutes, stirring often.",
+        "Add the red onion and bell pepper and cook for 4 minutes.",
+        "Stir in the zucchini, tomato, and chickpeas.",
+        "Cover and cook for 10–12 minutes, stirring occasionally, until the sweet potato is tender.",
+        "Fold in the spinach and cook uncovered until it wilts.",
+        "Divide the skillet between plates and serve with Greek yogurt."
+      ],
+      "pl": [
+        "Pokrój batata, paprykę, cukinię i czerwoną cebulę w kostkę, a pomidora posiekaj.",
+        "Rozgrzej oliwę na dużej patelni i smaż batata z kminem rzymskim oraz mieloną papryką przez 5 minut, często mieszając.",
+        "Dodaj czerwoną cebulę i paprykę, po czym smaż przez 4 minuty.",
+        "Dodaj cukinię, pomidora i ciecierzycę, a następnie wymieszaj.",
+        "Przykryj patelnię i gotuj przez 10–12 minut, od czasu do czasu mieszając, aż batat zmięknie.",
+        "Dodaj szpinak i gotuj bez przykrycia, aż zwiędnie.",
+        "Rozłóż danie na talerze i podawaj z jogurtem greckim."
+      ]
+    }
+  },
+  {
+    "slug": "greek-yogurt-bowl-with-banana-almonds-and-honey",
+    "title": {
+      "en": "Greek yogurt bowl with banana, almonds, and honey",
+      "pl": "Miska jogurtu greckiego z bananem, migdałami i miodem"
+    },
+    "description": {
+      "en": "Creamy Greek yogurt topped with sliced banana, crunchy almonds, and a little honey.",
+      "pl": "Kremowy jogurt grecki z plasterkami banana, chrupiącymi migdałami i odrobiną miodu."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "greek-yogurt",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "banana",
+        "quantity": 90,
+        "unit": "g"
+      },
+      {
+        "slug": "almonds",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Spoon the Greek yogurt into a bowl.",
+        "Slice the banana and arrange it over the yogurt.",
+        "Scatter the almonds on top and drizzle with honey."
+      ],
+      "pl": [
+        "Przełóż jogurt grecki do miski.",
+        "Pokrój banana w plasterki i ułóż je na jogurcie.",
+        "Posyp migdałami i polej miodem."
+      ]
+    }
+  },
+  {
+    "slug": "warm-chickpeas-with-tomato-and-feta",
+    "title": {
+      "en": "Warm chickpeas with tomato and feta",
+      "pl": "Ciepła ciecierzyca z pomidorem i fetą"
+    },
+    "description": {
+      "en": "A warm, savoury breakfast bowl of tender chickpeas, juicy tomato and crumbled feta.",
+      "pl": "Ciepłe, wytrawne śniadanie z miękką ciecierzycą, soczystym pomidorem i pokruszoną fetą."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 10,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "chickpeas",
+        "quantity": 240,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Warm the olive oil in a small pan over medium heat.",
+        "Add the chickpeas and cook for 4 minutes, stirring gently.",
+        "Stir in the chopped tomato and cook until warmed through and just softened.",
+        "Spoon into bowls and crumble the feta over the top."
+      ],
+      "pl": [
+        "Rozgrzej oliwę na małej patelni na średnim ogniu.",
+        "Dodaj ciecierzycę i smaż przez 4 minuty, delikatnie mieszając.",
+        "Dodaj pokrojonego pomidora i podgrzewaj, aż zmięknie.",
+        "Przełóż do miseczek i pokrusz na wierzchu fetę."
+      ]
+    }
+  },
+  {
+    "slug": "potato-spinach-and-feta-breakfast-frittata",
+    "title": {
+      "en": "Potato, spinach and feta breakfast frittata",
+      "pl": "Śniadaniowa frittata z ziemniakami, szpinakiem i fetą"
+    },
+    "description": {
+      "en": "A soft-centred skillet frittata with tender potato, wilted spinach and tangy feta.",
+      "pl": "Delikatna frittata z patelni z miękkimi ziemniakami, szpinakiem i wyrazistą fetą."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 12,
+    "cookMinutes": 30,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "potatoes",
+    "ingredients": [
+      {
+        "slug": "potato",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 3,
+        "unit": "piece"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 40,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Dice the potato and onion, and chop the tomato.",
+        "Boil the potato until just tender, then drain.",
+        "Heat the olive oil in an oven-safe skillet and cook the onion until softened.",
+        "Add the tomato and spinach and cook until the spinach wilts.",
+        "Stir in the potato, then pour in the beaten eggs.",
+        "Crumble the feta over the top and cook gently until the edges begin to set.",
+        "Finish under a hot grill until the centre is set, then serve warm."
+      ],
+      "pl": [
+        "Pokrój ziemniaka i cebulę w kostkę, a pomidora posiekaj.",
+        "Ugotuj ziemniaka do miękkości i odcedź.",
+        "Rozgrzej oliwę na patelni nadającej się do piekarnika i zeszklij cebulę.",
+        "Dodaj pomidora i szpinak, a następnie smaż, aż szpinak zwiędnie.",
+        "Dodaj ziemniaka i wlej roztrzepane jajka.",
+        "Pokrusz fetę na wierzchu i smaż na małym ogniu, aż brzegi się zetną.",
+        "Wstaw pod rozgrzany grill, aż środek się zetnie, i podawaj na ciepło."
+      ]
+    }
+  },
+  {
+    "slug": "whole-grain-toast-with-mushroom-spinach-and-feta-eggs",
+    "title": {
+      "en": "Whole-grain toast with mushroom, spinach and feta eggs",
+      "pl": "Grzanki pełnoziarniste z jajkami, pieczarkami, szpinakiem i fetą"
+    },
+    "description": {
+      "en": "Toasted whole-grain bread topped with softly cooked eggs, mushrooms, spinach and crumbled feta.",
+      "pl": "Pełnoziarniste grzanki z delikatnie ściętymi jajkami, pieczarkami, szpinakiem i pokruszoną fetą."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 15,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "sandwich",
+    "starchBase": "bread",
+    "ingredients": [
+      {
+        "slug": "whole-grain-bread",
+        "quantity": 160,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 3,
+        "unit": "piece"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Toast the whole-grain bread until crisp.",
+        "Slice the mushrooms and roughly chop the spinach.",
+        "Warm the olive oil in a pan and cook the mushrooms until tender.",
+        "Add the spinach and stir until wilted.",
+        "Beat the eggs, pour them into the pan and stir gently until softly set.",
+        "Spoon the eggs and vegetables over the toast, crumble the feta on top and serve."
+      ],
+      "pl": [
+        "Opiecz chleb pełnoziarnisty, aż będzie chrupiący.",
+        "Pokrój pieczarki w plasterki, a szpinak z grubsza posiekaj.",
+        "Rozgrzej oliwę na patelni i smaż pieczarki, aż zmiękną.",
+        "Dodaj szpinak i mieszaj, aż zwiędnie.",
+        "Roztrzep jajka, wlej je na patelnię i delikatnie mieszaj, aż się zetną.",
+        "Nałóż jajka z warzywami na grzanki, pokrusz na wierzchu fetę i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "tomato-mozzarella-and-basil-breakfast-bake",
+    "title": {
+      "en": "Tomato, mozzarella, and basil breakfast bake",
+      "pl": "Zapiekanka śniadaniowa z pomidorami, mozzarellą i bazylią"
+    },
+    "description": {
+      "en": "A small savoury bake of juicy tomatoes, soft eggs, and melting mozzarella, finished with fresh basil.",
+      "pl": "Mała wytrawna zapiekanka z soczystymi pomidorami, jajkami i roztopioną mozzarellą, wykończona świeżą bazylią."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 8,
+    "cookMinutes": 15,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "cherry-tomatoes",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "mozzarella",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "basil",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 190°C and lightly oil a small baking dish.",
+        "Halve the cherry tomatoes and arrange them in the dish.",
+        "Beat the eggs and pour them over the tomatoes.",
+        "Tear the mozzarella over the top and bake for 12–15 minutes, until the eggs are set.",
+        "Scatter basil over the bake and serve warm."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C i lekko natłuść małe naczynie do zapiekania.",
+        "Przekrój pomidorki koktajlowe na pół i ułóż je w naczyniu.",
+        "Roztrzep jajka i wlej je na pomidory.",
+        "Porwij mozzarellę na kawałki, rozłóż na wierzchu i piecz przez 12–15 minut, aż jajka się zetną.",
+        "Posyp zapiekankę bazylią i podawaj na ciepło."
+      ]
+    }
+  },
+  {
+    "slug": "baked-couscous-with-chickpeas-and-garden-vegetables",
+    "title": {
+      "en": "Baked couscous with chickpeas and garden vegetables",
+      "pl": "Zapiekany kuskus z ciecierzycą i warzywami"
+    },
+    "description": {
+      "en": "A golden, savoury breakfast bake combining fluffy couscous, chickpeas, tender vegetables, and a lightly set egg.",
+      "pl": "Złocista, wytrawna zapiekanka śniadaniowa z puszystym kuskusem, ciecierzycą, miękkimi warzywami i lekko ściętym jajkiem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 20,
+    "cookMinutes": 35,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "couscous",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "chickpeas",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "cherry-tomatoes",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "red-onion",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "dried-oregano",
+        "quantity": 2,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 190°C and lightly oil a baking dish.",
+        "Put the couscous in a bowl, cover it with hot water, and leave it until fluffy; then fluff it with a fork.",
+        "Dice the zucchini and red onion, halve the cherry tomatoes, and mince the garlic.",
+        "Warm the olive oil in a pan and cook the onion and garlic until fragrant.",
+        "Add the zucchini and cherry tomatoes, and cook until the zucchini begins to soften.",
+        "Stir in the chickpeas, spinach, and oregano, and cook until the spinach wilts.",
+        "Fold the vegetables and chickpeas into the couscous, then spoon the mixture into the baking dish.",
+        "Beat the eggs, pour them evenly over the mixture, and crumble the feta on top.",
+        "Bake for 20–25 minutes, until set and golden at the edges."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C i lekko natłuść naczynie do zapiekania.",
+        "Wsyp kuskus do miski, zalej gorącą wodą i odstaw, aż napęcznieje; następnie spulchnij go widelcem.",
+        "Pokrój cukinię i czerwoną cebulę w kostkę, przekrój pomidorki koktajlowe na pół i posiekaj czosnek.",
+        "Rozgrzej oliwę na patelni i smaż cebulę z czosnkiem, aż zaczną pachnieć.",
+        "Dodaj cukinię i pomidorki koktajlowe, po czym smaż, aż cukinia zacznie mięknąć.",
+        "Dodaj ciecierzycę, szpinak i oregano, a następnie smaż, aż szpinak zwiędnie.",
+        "Wymieszaj warzywa i ciecierzycę z kuskusem, po czym przełóż całość do naczynia do zapiekania.",
+        "Roztrzep jajka, równomiernie polej nimi składniki i pokrusz na wierzchu fetę.",
+        "Piecz przez 20–25 minut, aż zapiekanka się zetnie i zarumieni na brzegach."
+      ]
+    }
+  },
+  {
+    "slug": "brown-rice-breakfast-skillet-with-broccoli-mushrooms-and-feta",
+    "title": {
+      "en": "Brown rice breakfast skillet with broccoli, mushrooms, and feta",
+      "pl": "Śniadaniowa patelnia z brązowym ryżem, brokułem, pieczarkami i fetą"
+    },
+    "description": {
+      "en": "A warm skillet of tender brown rice, vegetables, softly set eggs, and crumbled feta.",
+      "pl": "Ciepłe danie z patelni: miękki brązowy ryż, warzywa, delikatnie ścięte jajka i pokruszona feta."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 35,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "rice",
+    "ingredients": [
+      {
+        "slug": "brown-rice",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "broccoli",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "red-onion",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 40,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cook the brown rice in water until tender, then drain any excess water.",
+        "Chop the broccoli, slice the mushrooms, and finely dice the red onion.",
+        "Heat the olive oil in a large skillet and cook the red onion and mushrooms until softened.",
+        "Add the broccoli and a splash of water, cover, and cook until just tender.",
+        "Stir in the cooked rice and spread the mixture evenly across the skillet.",
+        "Make small spaces in the rice mixture, add the eggs, cover, and cook until the whites are set.",
+        "Crumble the feta over the top and serve warm."
+      ],
+      "pl": [
+        "Ugotuj brązowy ryż w wodzie do miękkości, a następnie odlej jej nadmiar.",
+        "Posiekaj brokuł, pokrój pieczarki w plasterki, a czerwoną cebulę drobno posiekaj.",
+        "Rozgrzej oliwę na dużej patelni i smaż czerwoną cebulę z pieczarkami, aż zmiękną.",
+        "Dodaj brokuł i odrobinę wody, przykryj i gotuj, aż będzie prawie miękki.",
+        "Dodaj ugotowany ryż i równomiernie rozprowadź składniki na patelni.",
+        "Zrób w ryżu niewielkie wgłębienia, wbij jajka, przykryj i gotuj, aż białka się zetną.",
+        "Pokrusz fetę na wierzchu i podawaj na ciepło."
+      ]
+    }
+  },
+  {
+    "slug": "beef-and-vegetable-stuffed-peppers-with-cheddar",
+    "title": {
+      "en": "Beef and vegetable stuffed peppers with cheddar",
+      "pl": "Papryki faszerowane wołowiną i warzywami z cheddarem"
+    },
+    "description": {
+      "en": "Bell peppers filled with a savoury mixture of ground beef, zucchini, mushrooms, tomato, and spinach, topped with cheddar.",
+      "pl": "Papryki wypełnione wyrazistym farszem z mielonej wołowiny, cukinii, pieczarek, pomidora i szpinaku, zapieczone z cheddarem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 25,
+    "cookMinutes": 40,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "ground-beef",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 4,
+        "unit": "g"
+      },
+      {
+        "slug": "salt",
+        "quantity": 3,
+        "unit": "g"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 200°C and halve the bell peppers lengthwise, removing the seeds.",
+        "Dice the onion, zucchini, mushrooms, and tomato, and mince the garlic.",
+        "Heat the olive oil in a pan and cook the ground beef with the onion until the beef is browned.",
+        "Stir in the garlic, zucchini, mushrooms, tomato, paprika, salt, and black pepper; cook until the vegetables begin to soften.",
+        "Fold in the spinach and cook just until wilted.",
+        "Spoon the filling into the pepper halves and arrange them in a baking dish.",
+        "Scatter the cheddar over the peppers and bake for 25–30 minutes, until the peppers are tender."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 200°C. Przekrój papryki wzdłuż na pół i usuń gniazda nasienne.",
+        "Pokrój w kostkę cebulę, cukinię, pieczarki i pomidora, a czosnek posiekaj.",
+        "Rozgrzej oliwę na patelni i smaż mieloną wołowinę z cebulą, aż mięso się zarumieni.",
+        "Dodaj czosnek, cukinię, pieczarki, pomidora, paprykę mieloną, sól i czarny pieprz; smaż, aż warzywa zaczną mięknąć.",
+        "Dodaj szpinak i mieszaj, aż zwiędnie.",
+        "Nałóż farsz do połówek papryki i ułóż je w naczyniu do zapiekania.",
+        "Posyp papryki cheddarem i piecz przez 25–30 minut, aż zmiękną."
+      ]
+    }
+  },
+  {
+    "slug": "lemon-broccoli-with-seared-turkey",
+    "title": {
+      "en": "Seared turkey with lemon broccoli",
+      "pl": "Smażony indyk z brokułem i cytryną"
+    },
+    "description": {
+      "en": "Golden turkey and tender broccoli get a bright finish from lemon juice.",
+      "pl": "Zrumieniony indyk i miękki brokuł zyskują świeży, cytrynowy akcent."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 18,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "turkey-breast",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "broccoli",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "lemon-juice",
+        "quantity": 15,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the broccoli into small florets and slice the turkey into strips.",
+        "Heat the olive oil in a large pan and sear the turkey until cooked through and golden.",
+        "Add the broccoli and a small splash of water, cover, and cook until tender-crisp.",
+        "Stir in the lemon juice and serve."
+      ],
+      "pl": [
+        "Podziel brokuł na małe różyczki, a indyka pokrój w paski.",
+        "Rozgrzej oliwę na dużej patelni i smaż indyka, aż będzie rumiany i usmażony w środku.",
+        "Dodaj brokuł i odrobinę wody, przykryj i gotuj, aż będzie miękki, ale jędrny.",
+        "Wlej sok z cytryny, wymieszaj i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "tofu-edamame-and-spinach-skillet",
+    "title": {
+      "en": "Tofu, edamame, and spinach skillet",
+      "pl": "Tofu z edamame i szpinakiem z patelni"
+    },
+    "description": {
+      "en": "Golden tofu and tender edamame meet fresh spinach in a simple skillet meal.",
+      "pl": "Złociste tofu i delikatne edamame łączą się ze świeżym szpinakiem w prostym daniu z patelni."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 8,
+    "cookMinutes": 14,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the tofu into bite-sized cubes.",
+        "Heat the olive oil in a skillet and brown the tofu on several sides.",
+        "Add the edamame and a small splash of water, then cook until heated through.",
+        "Stir in the spinach and cook until just wilted."
+      ],
+      "pl": [
+        "Pokrój tofu w kostkę na jeden kęs.",
+        "Rozgrzej oliwę na patelni i zrumień tofu z kilku stron.",
+        "Dodaj edamame i odrobinę wody, a następnie podgrzewaj, aż będzie gorące.",
+        "Dodaj szpinak i mieszaj, aż lekko zwiędnie."
+      ]
+    }
+  },
+  {
+    "slug": "lime-ginger-tofu-edamame-and-green-beans",
+    "title": {
+      "en": "Lime-ginger tofu, edamame, and green beans",
+      "pl": "Tofu z edamame i fasolką szparagową z limonką i imbirem"
+    },
+    "description": {
+      "en": "A bright skillet of seared tofu, edamame, and crisp-tender vegetables with ginger, soy sauce, and lime juice.",
+      "pl": "Wyraziste danie z patelni: podsmażone tofu, edamame i chrupiące warzywa z imbirem, sosem sojowym i sokiem z limonki."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 160,
+        "unit": "g"
+      },
+      {
+        "slug": "green-beans",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "cauliflower",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "ginger",
+        "quantity": 12,
+        "unit": "g"
+      },
+      {
+        "slug": "soy-sauce",
+        "quantity": 20,
+        "unit": "ml"
+      },
+      {
+        "slug": "lime-juice",
+        "quantity": 20,
+        "unit": "ml"
+      },
+      {
+        "slug": "sesame-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the tofu into cubes and trim the green beans.",
+        "Heat the sesame oil in a large skillet and brown the tofu.",
+        "Add the ginger and cook briefly, stirring so it does not burn.",
+        "Stir in the green beans and cauliflower with a splash of water; cover and cook until nearly tender.",
+        "Add the edamame and soy sauce, then cook uncovered until everything is hot.",
+        "Take the skillet off the heat and stir in the lime juice before serving."
+      ],
+      "pl": [
+        "Pokrój tofu w kostkę i odetnij końcówki fasolki szparagowej.",
+        "Rozgrzej olej sezamowy na dużej patelni i zrumień tofu.",
+        "Dodaj imbir i krótko smaż, mieszając, żeby się nie przypalił.",
+        "Dodaj fasolkę szparagową i kalafior oraz odrobinę wody; przykryj i gotuj, aż warzywa będą prawie miękkie.",
+        "Dodaj edamame i sos sojowy, a następnie gotuj bez przykrycia, aż całość będzie gorąca.",
+        "Zdejmij patelnię z ognia i przed podaniem wmieszaj sok z limonki."
+      ]
+    }
+  },
+  {
+    "slug": "roasted-tofu-edamame-and-tahini-vegetables",
+    "title": {
+      "en": "Roasted tofu and edamame with tahini vegetables",
+      "pl": "Pieczone tofu i edamame z warzywami i tahini"
+    },
+    "description": {
+      "en": "A hearty tray of spiced tofu, edamame, and roasted vegetables finished with a tangy tahini sauce.",
+      "pl": "Sycąca porcja tofu z przyprawami, edamame i pieczonymi warzywami, podana z wyrazistym sosem tahini."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 20,
+    "cookMinutes": 35,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "broccoli",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "cauliflower",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "tahini",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "lemon-juice",
+        "quantity": 20,
+        "unit": "ml"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "cumin",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 220°C and line a baking tray.",
+        "Cut the tofu into cubes and break the broccoli and cauliflower into florets.",
+        "Put the tofu, broccoli, cauliflower, and mushrooms on the tray; toss with olive oil, cumin, and paprika.",
+        "Roast for 25–30 minutes, turning once, until the tofu is golden and the vegetables are tender.",
+        "Cook the edamame in simmering water until tender, then drain.",
+        "Stir the tahini, lemon juice, minced garlic, and a little water together until smooth.",
+        "Add the spinach to the hot tray and toss until it begins to wilt.",
+        "Serve the roasted mixture with the edamame and spoon the tahini sauce over the top."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 220°C i wyłóż blachę papierem do pieczenia.",
+        "Pokrój tofu w kostkę, a brokuł i kalafior podziel na różyczki.",
+        "Ułóż na blasze tofu, brokuł, kalafior i pieczarki; wymieszaj z oliwą, kminem rzymskim i papryką.",
+        "Piecz przez 25–30 minut, raz obracając składniki, aż tofu się zrumieni, a warzywa zmiękną.",
+        "Gotuj edamame w lekko wrzącej wodzie, aż zmięknie, a następnie odcedź.",
+        "Wymieszaj tahini, sok z cytryny, posiekany czosnek i odrobinę wody na gładki sos.",
+        "Dodaj szpinak do gorącej blachy i wymieszaj, aż zacznie więdnąć.",
+        "Podawaj pieczone składniki z edamame i polej sosem tahini."
+      ]
+    }
+  },
+  {
+    "slug": "ginger-tofu-edamame-and-cauliflower-skillet",
+    "title": {
+      "en": "Ginger tofu, edamame, and cauliflower skillet",
+      "pl": "Tofu z edamame i kalafiorem z patelni z imbirem"
+    },
+    "description": {
+      "en": "A savory skillet of browned tofu and edamame with tender cauliflower and fresh ginger.",
+      "pl": "Wytrawne danie z patelni z przyrumienionym tofu, edamame, miękkim kalafiorem i świeżym imbirem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 15,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "cauliflower",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "ginger",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the tofu into cubes and break the cauliflower into small florets.",
+        "Heat the olive oil in a pan and cook the tofu until lightly browned.",
+        "Add the cauliflower and edamame with a small splash of water, cover, and cook until tender.",
+        "Grate the ginger into the pan, stir well, and serve."
+      ],
+      "pl": [
+        "Pokrój tofu w kostkę, a kalafior podziel na małe różyczki.",
+        "Rozgrzej oliwę na patelni i smaż tofu, aż lekko się przyrumieni.",
+        "Dodaj kalafior i edamame oraz odrobinę wody, przykryj i gotuj, aż warzywa zmiękną.",
+        "Zetrzyj imbir do potrawy, dokładnie wymieszaj i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "red-lentil-and-tofu-curry-with-spinach",
+    "title": {
+      "en": "Red lentil and tofu curry with spinach",
+      "pl": "Curry z czerwonej soczewicy, tofu i szpinaku"
+    },
+    "description": {
+      "en": "A gently spiced tomato curry with red lentils, tofu, and spinach, simmered until thick and comforting.",
+      "pl": "Aromatyczne, pomidorowe curry z czerwoną soczewicą, tofu i szpinakiem, duszone do gęstości."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 35,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "red-lentils",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 220,
+        "unit": "g"
+      },
+      {
+        "slug": "canned-tomatoes",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "curry-powder",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Dice the onion, mince the garlic, and cut the tofu into cubes.",
+        "Warm the olive oil in a pot and soften the onion for a few minutes.",
+        "Stir in the garlic and curry powder and cook briefly.",
+        "Add the red lentils, canned tomatoes, and enough water to cover the lentils generously.",
+        "Bring to a simmer and cook, stirring occasionally, until the lentils are tender.",
+        "Stir in the tofu and spinach and simmer until the spinach wilts and the curry is thick."
+      ],
+      "pl": [
+        "Pokrój cebulę w kostkę, posiekaj czosnek i pokrój tofu w kostkę.",
+        "Rozgrzej oliwę w garnku i smaż cebulę przez kilka minut, aż zmięknie.",
+        "Dodaj czosnek i curry, po czym krótko podsmaż.",
+        "Wsyp czerwoną soczewicę, dodaj pomidory z puszki i dolej tyle wody, by obficie przykryła soczewicę.",
+        "Doprowadź do lekkiego wrzenia i gotuj, od czasu do czasu mieszając, aż soczewica zmięknie.",
+        "Dodaj tofu i szpinak, a następnie gotuj, aż szpinak zwiędnie, a curry zgęstnieje."
+      ]
+    }
+  },
+  {
+    "slug": "cumin-tofu-with-black-beans-and-pepper",
+    "title": {
+      "en": "Cumin tofu with black beans and pepper",
+      "pl": "Tofu z kuminem, czarną fasolą i papryką"
+    },
+    "description": {
+      "en": "Cumin-scented tofu and black beans served with a fresh tomato and pepper topping, lime juice, and toasted pumpkin seeds.",
+      "pl": "Tofu i czarna fasola pachnące kuminem, podane ze świeżym dodatkiem z pomidora i papryki, sokiem z limonki oraz prażonymi pestkami dyni."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 20,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 240,
+        "unit": "g"
+      },
+      {
+        "slug": "black-beans",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "red-onion",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "lime-juice",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "cumin",
+        "quantity": 3,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the tofu into cubes and dice the bell pepper, tomato, and red onion.",
+        "Toast the pumpkin seeds in a dry pan until fragrant, then set them aside.",
+        "Add the tofu to the pan with a splash of water and cook until lightly browned.",
+        "Stir in the black beans and cumin and cook until heated through.",
+        "Mix the bell pepper, tomato, and red onion with the lime juice.",
+        "Serve the tofu and beans topped with the fresh mixture and toasted pumpkin seeds."
+      ],
+      "pl": [
+        "Pokrój tofu w kostkę, a paprykę, pomidora i czerwoną cebulę w drobną kostkę.",
+        "Upraż pestki dyni na suchej patelni, aż zaczną pachnieć, i odłóż je na bok.",
+        "Wrzuć tofu na patelnię z odrobiną wody i smaż, aż lekko się przyrumieni.",
+        "Dodaj czarną fasolę i kumin, a następnie podgrzej całość.",
+        "Wymieszaj paprykę, pomidora i czerwoną cebulę z sokiem z limonki.",
+        "Podawaj tofu z fasolą, świeżymi warzywami i uprażonymi pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "paprika-tofu-edamame-and-broccoli-skillet",
+    "title": {
+      "en": "Paprika tofu, edamame, and broccoli skillet",
+      "pl": "Tofu z edamame i brokułem z patelni z papryką"
+    },
+    "description": {
+      "en": "Golden tofu, tender edamame, and broccoli come together in a warmly spiced skillet.",
+      "pl": "Złociste tofu, delikatne edamame i brokuł łączą się na patelni z aromatyczną papryką."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 15,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "broccoli",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 3,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the tofu into cubes and the broccoli into small florets.",
+        "Heat the olive oil in a large skillet and brown the tofu on all sides.",
+        "Add the broccoli, edamame, and paprika, then stir to coat.",
+        "Add a small splash of water, cover, and cook until the broccoli is tender, about 7 minutes."
+      ],
+      "pl": [
+        "Pokrój tofu w kostkę, a brokuł podziel na małe różyczki.",
+        "Rozgrzej oliwę na dużej patelni i zrumień tofu z każdej strony.",
+        "Dodaj brokuł, edamame i paprykę, a następnie wymieszaj.",
+        "Wlej odrobinę wody, przykryj i gotuj około 7 minut, aż brokuł zmięknie."
+      ]
+    }
+  },
+  {
+    "slug": "quinoa-red-lentil-and-tofu-stew",
+    "title": {
+      "en": "Quinoa, red lentil, and tofu stew",
+      "pl": "Gulasz z komosy ryżowej, czerwonej soczewicy i tofu"
+    },
+    "description": {
+      "en": "A hearty tomato stew with soft lentils, fluffy quinoa, tofu, and wilted spinach.",
+      "pl": "Sycący pomidorowy gulasz z miękką soczewicą, puszystą komosą ryżową, tofu i szpinakiem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 12,
+    "cookMinutes": 32,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "soup",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "quinoa",
+        "quantity": 70,
+        "unit": "g"
+      },
+      {
+        "slug": "red-lentils",
+        "quantity": 70,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "cumin",
+        "quantity": 3,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Dice the onion and cut the tofu into bite-sized cubes.",
+        "Warm the olive oil in a pot and cook the onion until softened.",
+        "Stir in the cumin and tofu, and cook for 3 minutes.",
+        "Add the red lentils, quinoa, and tomato, then pour in enough water to cover.",
+        "Bring to a gentle simmer and cook, stirring occasionally, until the lentils and quinoa are tender, about 20 minutes.",
+        "Fold in the spinach and cook until wilted, adding a little water if the stew becomes too thick."
+      ],
+      "pl": [
+        "Pokrój cebulę w kostkę, a tofu w niewielkie kawałki.",
+        "Rozgrzej oliwę w garnku i smaż cebulę, aż zmięknie.",
+        "Dodaj kmin rzymski i tofu, po czym smaż przez 3 minuty.",
+        "Wsyp czerwoną soczewicę i komosę ryżową, dodaj pomidora, a następnie wlej tyle wody, by przykryła składniki.",
+        "Doprowadź do łagodnego wrzenia i gotuj około 20 minut, od czasu do czasu mieszając, aż soczewica i komosa zmiękną.",
+        "Dodaj szpinak i gotuj, aż zwiędnie; jeśli gulasz będzie zbyt gęsty, dolej trochę wody."
+      ]
+    }
+  },
+  {
+    "slug": "quinoa-tofu-and-edamame-stuffed-peppers",
+    "title": {
+      "en": "Quinoa, tofu, and edamame stuffed peppers",
+      "pl": "Papryki faszerowane komosą ryżową, tofu i edamame"
+    },
+    "description": {
+      "en": "Oven-baked peppers filled with quinoa, tofu, edamame, and tomato, finished with pumpkin seeds and lime.",
+      "pl": "Pieczone papryki nadziewane komosą ryżową, tofu, edamame i pomidorem, podane z pestkami dyni i limonką."
+    },
+    "servings": 3,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 20,
+    "cookMinutes": 50,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "bell-pepper",
+        "quantity": 450,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "quinoa",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "cumin",
+        "quantity": 3,
+        "unit": "g"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 3,
+        "unit": "g"
+      },
+      {
+        "slug": "lime-juice",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "fresh-coriander",
+        "quantity": 10,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 200°C.",
+        "Rinse the quinoa and simmer it in water until tender, about 15 minutes.",
+        "Halve the bell peppers lengthwise and remove the seeds.",
+        "Dice the onion and tomato, mince the garlic, and cut the tofu into small cubes.",
+        "Heat the olive oil in a skillet and soften the onion for 4 minutes.",
+        "Stir in the garlic, cumin, and paprika, then add the tofu, edamame, tomato, and cooked quinoa.",
+        "Cook the filling for 5 minutes, stirring gently, then mix in the lime juice and chopped fresh coriander.",
+        "Spoon the filling into the pepper halves, arrange them in a baking dish, and bake until the peppers are tender, about 25 minutes.",
+        "Scatter the pumpkin seeds over the peppers and serve."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 200°C.",
+        "Opłucz komosę ryżową i gotuj ją w wodzie około 15 minut, aż zmięknie.",
+        "Przekrój papryki wzdłuż na pół i usuń gniazda nasienne.",
+        "Pokrój cebulę i pomidora w kostkę, posiekaj czosnek, a tofu pokrój na małe kawałki.",
+        "Rozgrzej oliwę na patelni i smaż cebulę przez 4 minuty, aż zmięknie.",
+        "Dodaj czosnek, kmin rzymski i paprykę mieloną, a następnie tofu, edamame, pomidora i ugotowaną komosę ryżową.",
+        "Smaż farsz przez 5 minut, delikatnie mieszając, po czym wmieszaj sok z limonki i posiekaną świeżą kolendrę.",
+        "Nałóż farsz do połówek papryki, ułóż je w naczyniu do pieczenia i piecz około 25 minut, aż papryki zmiękną.",
+        "Posyp papryki pestkami dyni i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "cumin-tofu-edamame-and-black-bean-skillet",
+    "title": {
+      "en": "Cumin tofu, edamame, and black bean skillet",
+      "pl": "Tofu z edamame i czarną fasolą z patelni z kminem rzymskim"
+    },
+    "description": {
+      "en": "A hearty skillet of crisp-edged tofu, edamame, and black beans with tender vegetables and warm cumin.",
+      "pl": "Sycące danie z patelni: tofu zrumienione na brzegach, edamame i czarna fasola z miękkimi warzywami i aromatycznym kminem rzymskim."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "black-beans",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "cumin",
+        "quantity": 3,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Dice the tofu, bell pepper, and tomato, and finely chop the onion.",
+        "Heat the olive oil in a large skillet over medium heat.",
+        "Add the onion and bell pepper and cook for 5 minutes, stirring occasionally.",
+        "Stir in the tofu and cumin, then cook for 5 minutes, turning the tofu so it browns on several sides.",
+        "Add the tomato, edamame, and black beans.",
+        "Cook for 8–10 minutes, stirring gently, until the vegetables are tender and everything is hot."
+      ],
+      "pl": [
+        "Pokrój tofu, paprykę i pomidora w kostkę, a cebulę drobno posiekaj.",
+        "Rozgrzej oliwę na dużej patelni na średnim ogniu.",
+        "Dodaj cebulę i paprykę, a następnie smaż przez 5 minut, od czasu do czasu mieszając.",
+        "Dodaj tofu i kmin rzymski, po czym smaż przez 5 minut, obracając tofu, aby zrumieniło się z kilku stron.",
+        "Dodaj pomidora, edamame i czarną fasolę.",
+        "Gotuj przez 8–10 minut, delikatnie mieszając, aż warzywa zmiękną, a wszystkie składniki będą gorące."
+      ]
+    }
+  },
+  {
+    "slug": "spinach-and-cottage-cheese-omelette",
+    "title": {
+      "en": "Spinach and cottage cheese omelette",
+      "pl": "Omlet ze szpinakiem i serkiem wiejskim"
+    },
+    "description": {
+      "en": "A tender omelette filled with creamy cottage cheese and wilted spinach.",
+      "pl": "Delikatny omlet z kremowym serkiem wiejskim i podsmażonym szpinakiem."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 12,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "cottage-cheese",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Rinse the spinach and beat the eggs in a bowl.",
+        "Heat the olive oil in a small frying pan and cook the spinach until wilted.",
+        "Pour in the eggs and cook gently until nearly set.",
+        "Spoon the cottage cheese over one half, fold the omelette, and serve."
+      ],
+      "pl": [
+        "Opłucz szpinak i roztrzep jajka w misce.",
+        "Rozgrzej oliwę na małej patelni i smaż szpinak, aż zwiędnie.",
+        "Wlej jajka i smaż na małym ogniu, aż prawie się zetną.",
+        "Nałóż serek wiejski na połowę omletu, złóż go i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "baked-pasta-with-red-lentils-spinach-and-cottage-cheese",
+    "title": {
+      "en": "Baked pasta with red lentils, spinach and cottage cheese",
+      "pl": "Zapiekany makaron z czerwoną soczewicą, szpinakiem i twarogiem"
+    },
+    "description": {
+      "en": "A hearty tomato pasta bake layered with red lentils, mushrooms, spinach, cottage cheese and melted mozzarella.",
+      "pl": "Sycąca zapiekanka makaronowa z pomidorami, czerwoną soczewicą, pieczarkami, szpinakiem, twarogiem i roztopioną mozzarellą."
+    },
+    "servings": 3,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 20,
+    "cookMinutes": 55,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "pasta",
+    "ingredients": [
+      {
+        "slug": "pasta",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "red-lentils",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "curd-cheese",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "mozzarella",
+        "quantity": 90,
+        "unit": "g"
+      },
+      {
+        "slug": "canned-tomatoes",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "dried-oregano",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "salt",
+        "quantity": 4,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 200°C.",
+        "Cook the pasta in water until just shy of tender, then drain.",
+        "Dice the onion, mince the garlic and slice the mushrooms.",
+        "Warm the olive oil in a large pan and cook the onion and mushrooms until softened.",
+        "Stir in the garlic, canned tomatoes, red lentils, dried oregano, salt and 250 ml water.",
+        "Simmer until the lentils are tender, adding a little water if the sauce becomes too thick.",
+        "Fold the spinach into the sauce until wilted, then stir in the drained pasta.",
+        "Spoon half the pasta mixture into a baking dish and dot with half the curd cheese.",
+        "Add the remaining pasta mixture and curd cheese, then scatter the mozzarella over the top.",
+        "Bake until bubbling and golden on top, about 20 minutes."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 200°C.",
+        "Ugotuj makaron w wodzie, tak aby pozostał lekko twardy, a następnie go odcedź.",
+        "Pokrój cebulę w kostkę, posiekaj czosnek i pokrój pieczarki w plasterki.",
+        "Rozgrzej oliwę na dużej patelni i smaż cebulę z pieczarkami, aż zmiękną.",
+        "Dodaj czosnek, pomidory z puszki, czerwoną soczewicę, oregano, sól i 250 ml wody.",
+        "Gotuj na wolnym ogniu, aż soczewica zmięknie; jeśli sos zrobi się zbyt gęsty, dolej trochę wody.",
+        "Dodaj szpinak i mieszaj, aż zwiędnie, a następnie wmieszaj odcedzony makaron.",
+        "Przełóż połowę makaronu z sosem do naczynia żaroodpornego i rozłóż na nim połowę twarogu.",
+        "Dodaj resztę makaronu i twarogu, a wierzch posyp mozzarellą.",
+        "Piecz około 20 minut, aż zapiekanka zacznie bulgotać i przyrumieni się z wierzchu."
+      ]
+    }
+  },
+  {
+    "slug": "quinoa-bake-with-cottage-cheese-spinach-and-broccoli",
+    "title": {
+      "en": "Quinoa bake with cottage cheese, spinach and broccoli",
+      "pl": "Zapiekanka z komosy ryżowej, twarogu, szpinaku i brokułu"
+    },
+    "description": {
+      "en": "A savoury, golden bake combining fluffy quinoa with creamy cottage cheese and tender vegetables.",
+      "pl": "Wytrawna, rumiana zapiekanka z puszystą komosą ryżową, kremowym twarogiem i delikatnymi warzywami."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 45,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "quinoa",
+        "quantity": 160,
+        "unit": "g"
+      },
+      {
+        "slug": "cottage-cheese",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "broccoli",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 6,
+        "unit": "g"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 3,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Preheat the oven to 190°C.",
+        "Rinse the quinoa and simmer it in water until tender, about 15 minutes.",
+        "Cut the broccoli into small florets and steam or simmer until just tender.",
+        "Chop the spinach and mince the garlic.",
+        "Mix the cottage cheese, eggs, garlic and paprika in a large bowl.",
+        "Fold in the cooked quinoa, broccoli and spinach.",
+        "Brush a baking dish with olive oil, add the mixture and spread it evenly.",
+        "Bake for 25–30 minutes, until set and lightly golden."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C.",
+        "Opłucz komosę ryżową i gotuj ją w wodzie przez około 15 minut, aż będzie miękka.",
+        "Podziel brokuł na małe różyczki i ugotuj na parze lub w wodzie, aż będzie prawie miękki.",
+        "Posiekaj szpinak i czosnek.",
+        "W dużej misce wymieszaj twaróg, jajka, czosnek i paprykę.",
+        "Dodaj ugotowaną komosę, brokuł i szpinak, po czym wymieszaj.",
+        "Posmaruj naczynie do pieczenia oliwą, przełóż do niego masę i wyrównaj.",
+        "Piecz przez 25–30 minut, aż zapiekanka się zetnie i lekko zarumieni."
+      ]
+    }
+  },
+  {
+    "slug": "spinach-curd-cheese-oat-cakes",
+    "title": {
+      "en": "Spinach curd-cheese oat cakes",
+      "pl": "Placuszki twarogowo-owsiane ze szpinakiem"
+    },
+    "description": {
+      "en": "Tender curd-cheese cakes with oats and spinach, pan-fried until golden.",
+      "pl": "Delikatne placuszki z twarogu, płatków owsianych i szpinaku, usmażone na złoty kolor."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 12,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "curd-cheese",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "rolled-oats",
+        "quantity": 35,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Finely chop the spinach.",
+        "Mix the curd cheese, egg, rolled oats, and spinach in a bowl.",
+        "Let the mixture stand for five minutes so the oats can absorb some moisture.",
+        "Heat the olive oil in a non-stick pan and shape the mixture into small cakes.",
+        "Fry the cakes over medium heat for about four minutes per side, until golden and cooked through."
+      ],
+      "pl": [
+        "Drobno posiekaj szpinak.",
+        "W misce wymieszaj twaróg, jajko, płatki owsiane i szpinak.",
+        "Odstaw masę na pięć minut, aby płatki wchłonęły część wilgoci.",
+        "Rozgrzej oliwę na patelni z nieprzywierającą powłoką i uformuj z masy małe placuszki.",
+        "Smaż placuszki na średnim ogniu po około cztery minuty z każdej strony, aż się zarumienią i będą usmażone w środku."
+      ]
+    }
+  },
+  {
+    "slug": "red-lentil-tofu-stew-with-spinach",
+    "title": {
+      "en": "Red lentil and tofu stew with spinach",
+      "pl": "Gulasz z czerwonej soczewicy i tofu ze szpinakiem"
+    },
+    "description": {
+      "en": "A warming tomato stew with red lentils and tofu, finished with spinach and a spoonful of Greek yogurt.",
+      "pl": "Rozgrzewający gulasz pomidorowy z czerwoną soczewicą i tofu, ze szpinakiem i łyżką jogurtu greckiego."
+    },
+    "servings": 3,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 12,
+    "cookMinutes": 35,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "soup",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "red-lentils",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "canned-tomatoes",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 2,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Dice the onion, mince the garlic, and cut the tofu into bite-sized cubes.",
+        "Warm the olive oil in a saucepan and cook the onion for five minutes, until softened.",
+        "Stir in the garlic and paprika and cook for 30 seconds.",
+        "Add the red lentils and canned tomatoes, then pour in enough water to cover the lentils by a couple of centimetres.",
+        "Bring to a gentle simmer and cook for about 20 minutes, stirring occasionally, until the lentils are tender.",
+        "Stir in the tofu and spinach and cook for five minutes, until the spinach wilts and the tofu is hot.",
+        "Serve with a spoonful of Greek yogurt on each portion."
+      ],
+      "pl": [
+        "Pokrój cebulę w kostkę, posiekaj czosnek i pokrój tofu na niewielkie kawałki.",
+        "Rozgrzej oliwę w garnku i smaż cebulę przez pięć minut, aż zmięknie.",
+        "Dodaj czosnek i paprykę mieloną, po czym smaż przez 30 sekund.",
+        "Dodaj czerwoną soczewicę i pomidory z puszki, a następnie wlej tyle wody, by przykryła soczewicę na kilka centymetrów.",
+        "Doprowadź do łagodnego wrzenia i gotuj przez około 20 minut, od czasu do czasu mieszając, aż soczewica zmięknie.",
+        "Dodaj tofu i szpinak, a następnie gotuj przez pięć minut, aż szpinak zwiędnie, a tofu będzie gorące.",
+        "Podawaj każdą porcję z łyżką jogurtu greckiego."
+      ]
+    }
+  },
+  {
+    "slug": "quinoa-edamame-cottage-cheese-salad",
+    "title": {
+      "en": "Quinoa salad with edamame and cottage cheese",
+      "pl": "Sałatka z komosy ryżowej, edamame i serka wiejskiego"
+    },
+    "description": {
+      "en": "A bright quinoa salad with tender edamame, crisp vegetables, and creamy cottage cheese.",
+      "pl": "Lekka sałatka z komosy ryżowej, miękkiego edamame, chrupiących warzyw i kremowego serka wiejskiego."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 15,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "salad",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "quinoa",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "cottage-cheese",
+        "quantity": 160,
+        "unit": "g"
+      },
+      {
+        "slug": "cucumber",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "cherry-tomatoes",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "lemon-juice",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "parsley",
+        "quantity": 10,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Rinse the quinoa, then simmer it in water until tender, about 15 minutes; drain any excess water and let it cool slightly.",
+        "Cook the edamame according to its package directions, then drain.",
+        "Halve the cherry tomatoes and dice the cucumber.",
+        "Whisk the lemon juice and olive oil together in a large bowl.",
+        "Add the quinoa, edamame, tomatoes, cucumber, and chopped parsley to the bowl and toss to coat.",
+        "Gently fold in the cottage cheese and serve."
+      ],
+      "pl": [
+        "Opłucz komosę ryżową, a następnie gotuj ją w wodzie przez około 15 minut, aż zmięknie; odcedź nadmiar wody i lekko przestudź.",
+        "Ugotuj edamame zgodnie z instrukcją na opakowaniu, a następnie odcedź.",
+        "Przekrój pomidorki koktajlowe na pół, a ogórka pokrój w kostkę.",
+        "W dużej misce wymieszaj sok z cytryny z oliwą.",
+        "Dodaj do miski komosę ryżową, edamame, pomidorki, ogórka i posiekaną natkę pietruszki, po czym wymieszaj.",
+        "Delikatnie wmieszaj serek wiejski i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "paprika-pork-skillet-with-zucchini-and-mushrooms",
+    "title": {
+      "en": "Paprika pork skillet with zucchini and mushrooms",
+      "pl": "Wieprzowina z cukinią i pieczarkami w sosie paprykowym"
+    },
+    "description": {
+      "en": "Golden pork and tender vegetables simmer briefly in a creamy paprika sauce.",
+      "pl": "Zrumieniona wieprzowina i miękkie warzywa krótko duszone w kremowym sosie paprykowym."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "pork-tenderloin",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "sour-cream",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "onion",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 2,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Slice the pork tenderloin, zucchini, and mushrooms; dice the onion and mince the garlic.",
+        "Heat the olive oil in a large skillet and brown the pork on both sides, then transfer it to a plate.",
+        "Add the onion and mushrooms to the skillet and cook until softened.",
+        "Stir in the garlic and paprika, then add the zucchini and tomato.",
+        "Return the pork to the skillet and cook gently until cooked through and the zucchini is tender.",
+        "Stir in the sour cream and warm the sauce gently without letting it boil."
+      ],
+      "pl": [
+        "Pokrój polędwiczkę wieprzową, cukinię i pieczarki; pokrój cebulę w kostkę i posiekaj czosnek.",
+        "Rozgrzej oliwę na dużej patelni i obsmaż wieprzowinę z obu stron, a następnie przełóż ją na talerz.",
+        "Wrzuć na patelnię cebulę i pieczarki, po czym smaż, aż zmiękną.",
+        "Dodaj czosnek i paprykę mieloną, a następnie cukinię i pomidora.",
+        "Włóż wieprzowinę z powrotem na patelnię i duś delikatnie, aż mięso będzie gotowe, a cukinia miękka.",
+        "Dodaj śmietanę i podgrzej sos na małym ogniu, nie doprowadzając go do wrzenia."
+      ]
+    }
+  },
+  {
+    "slug": "roasted-salmon-with-vegetables-and-lemon-yogurt",
+    "title": {
+      "en": "Roasted salmon with vegetables and lemon yogurt",
+      "pl": "Pieczony łosoś z warzywami i jogurtem cytrynowym"
+    },
+    "description": {
+      "en": "Oven-roasted salmon with a generous tray of vegetables, served with a bright lemon-yogurt sauce.",
+      "pl": "Łosoś pieczony w piekarniku z porcją warzyw, podany z wyrazistym sosem cytrynowo-jogurtowym."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 20,
+    "cookMinutes": 25,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "salmon-fillet",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "cauliflower",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "cherry-tomatoes",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "lemon-juice",
+        "quantity": 20,
+        "unit": "ml"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "dill",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "salt",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 210°C and line a baking tray.",
+        "Cut the cauliflower into small florets, slice the zucchini and bell pepper, and halve the cherry tomatoes.",
+        "Toss the vegetables with half of the olive oil, then spread them on the tray and roast for 10 minutes.",
+        "Season the salmon with salt and black pepper, place it among the vegetables, and drizzle with the remaining olive oil.",
+        "Roast for 12–15 minutes, until the salmon is cooked through and the vegetables are tender.",
+        "Mince the garlic and stir it into the Greek yogurt with the lemon juice.",
+        "Roughly chop the spinach and dill.",
+        "Serve the salmon and roasted vegetables with the spinach, dill, and lemon yogurt."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 210°C i wyłóż blachę papierem do pieczenia.",
+        "Podziel kalafior na małe różyczki, pokrój cukinię i paprykę w plastry, a pomidorki koktajlowe przekrój na pół.",
+        "Wymieszaj warzywa z połową oliwy, rozłóż je na blasze i piecz przez 10 minut.",
+        "Dopraw łososia solą i pieprzem, ułóż go między warzywami i skrop pozostałą oliwą.",
+        "Piecz przez 12–15 minut, aż łosoś będzie upieczony, a warzywa miękkie.",
+        "Posiekaj czosnek i wymieszaj go z jogurtem greckim oraz sokiem z cytryny.",
+        "Grubo posiekaj szpinak i koperek.",
+        "Podawaj łososia i pieczone warzywa ze szpinakiem, koperkiem i jogurtem cytrynowym."
+      ]
+    }
+  },
+  {
+    "slug": "grilled-chicken-with-broccoli-and-avocado",
+    "title": {
+      "en": "Grilled chicken with broccoli and avocado",
+      "pl": "Grillowany kurczak z brokułem i awokado"
+    },
+    "description": {
+      "en": "Juicy grilled chicken with tender broccoli and creamy avocado, finished with olive oil.",
+      "pl": "Soczysty grillowany kurczak z miękkim brokułem i kremowym awokado, skropiony oliwą."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 15,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "chicken-breast",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "broccoli",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "avocado",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the broccoli into florets and steam or boil until just tender.",
+        "Brush the chicken with a little olive oil and grill over medium heat until cooked through, turning once.",
+        "Halve and slice the avocado.",
+        "Serve the chicken with the broccoli and avocado, drizzled with the remaining olive oil."
+      ],
+      "pl": [
+        "Podziel brokuł na różyczki i ugotuj na parze lub w wodzie, aż będzie miękki, ale jędrny.",
+        "Posmaruj kurczaka odrobiną oliwy i grilluj na średnim ogniu, aż będzie gotowy w środku, obracając go raz.",
+        "Przekrój awokado na pół i pokrój w plasterki.",
+        "Podaj kurczaka z brokułem i awokado, skropionymi pozostałą oliwą."
+      ]
+    }
+  },
+  {
+    "slug": "baked-cod-with-garlicky-vegetables",
+    "title": {
+      "en": "Baked cod with garlicky vegetables",
+      "pl": "Pieczony dorsz z warzywami i czosnkiem"
+    },
+    "description": {
+      "en": "A bright tray-bake of flaky cod, cauliflower, bell pepper, tomato, and spinach with lemon and garlic.",
+      "pl": "Lekki obiad z pieczonym dorszem, kalafiorem, papryką, pomidorem i szpinakiem, z cytryną i czosnkiem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "cod-fillet",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "cauliflower",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 20,
+        "unit": "ml"
+      },
+      {
+        "slug": "lemon-juice",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 1,
+        "unit": "piece"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 200°C.",
+        "Cut the cauliflower into small florets, slice the bell pepper, chop the tomato, and mince the garlic.",
+        "Toss the cauliflower, bell pepper, tomato, and garlic with the olive oil in a baking dish.",
+        "Bake the vegetables for 15 minutes, then stir in the spinach.",
+        "Place the cod among the vegetables and drizzle the lemon juice over everything.",
+        "Bake for another 10 minutes, or until the cod flakes easily."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 200°C.",
+        "Podziel kalafior na małe różyczki, pokrój paprykę i pomidora, a czosnek posiekaj.",
+        "Wymieszaj kalafior, paprykę, pomidora i czosnek z oliwą w naczyniu do zapiekania.",
+        "Piecz warzywa przez 15 minut, a następnie wmieszaj szpinak.",
+        "Ułóż dorsza między warzywami i skrop wszystko sokiem z cytryny.",
+        "Piecz jeszcze 10 minut, aż dorsz będzie łatwo rozdzielał się na płatki."
+      ]
+    }
+  },
+  {
+    "slug": "paprika-turkey-skillet-with-zucchini-and-mushrooms",
+    "title": {
+      "en": "Paprika turkey skillet with zucchini and mushrooms",
+      "pl": "Indyk z cukinią i pieczarkami w sosie paprykowym"
+    },
+    "description": {
+      "en": "Tender turkey and browned vegetables come together in a creamy paprika sauce.",
+      "pl": "Delikatny indyk i przyrumienione warzywa w kremowym sosie z papryką."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 30,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "turkey-breast",
+        "quantity": 220,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 70,
+        "unit": "g"
+      },
+      {
+        "slug": "sour-cream",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "butter",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "salt",
+        "quantity": 2,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Slice the turkey, zucchini, and mushrooms, and finely chop the onion.",
+        "Melt the butter in a large skillet over medium heat.",
+        "Add the turkey and onion, sprinkle with paprika and salt, and cook until the turkey is lightly browned.",
+        "Add the zucchini and mushrooms and cook, stirring occasionally, until tender.",
+        "Lower the heat and stir in the sour cream.",
+        "Warm gently without letting the sauce boil, then serve."
+      ],
+      "pl": [
+        "Pokrój indyka, cukinię i pieczarki w plasterki, a cebulę drobno posiekaj.",
+        "Rozpuść masło na dużej patelni na średnim ogniu.",
+        "Dodaj indyka i cebulę, posyp papryką i solą, a następnie smaż, aż indyk lekko się przyrumieni.",
+        "Dodaj cukinię i pieczarki. Smaż, od czasu do czasu mieszając, aż warzywa zmiękną.",
+        "Zmniejsz ogień i wmieszaj śmietanę.",
+        "Delikatnie podgrzej sos, nie doprowadzając go do wrzenia, i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "beef-stuffed-zucchini-with-cauliflower-and-mozzarella",
+    "title": {
+      "en": "Beef-stuffed zucchini with cauliflower and mozzarella",
+      "pl": "Cukinia faszerowana wołowiną z kalafiorem i mozzarellą"
+    },
+    "description": {
+      "en": "Oven-baked zucchini filled with seasoned beef, tomato, and bell pepper, served with roasted cauliflower and melted mozzarella.",
+      "pl": "Pieczona cukinia nadziewana doprawioną wołowiną, pomidorem i papryką, podana z pieczonym kalafiorem i roztopioną mozzarellą."
+    },
+    "servings": 4,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 25,
+    "cookMinutes": 40,
+    "difficulty": "hard",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "ground-beef",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "slug": "cauliflower",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "slug": "cherry-tomatoes",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "mozzarella",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "basil",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "paprika",
+        "quantity": 4,
+        "unit": "g"
+      },
+      {
+        "slug": "salt",
+        "quantity": 4,
+        "unit": "g"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 200°C and line a large baking tray with baking paper.",
+        "Cut the zucchini in half lengthwise and scoop out the centers, leaving sturdy shells; chop the scooped zucchini.",
+        "Cut the cauliflower into florets, toss with half the olive oil, and spread on one side of the tray.",
+        "Place the zucchini shells on the tray beside the cauliflower and roast for 12 minutes.",
+        "Finely chop the onion and garlic, dice the bell pepper, and cut the cherry tomatoes in half.",
+        "Heat the remaining olive oil in a skillet and cook the onion and bell pepper until softened.",
+        "Add the ground beef, chopped zucchini, garlic, paprika, salt, and black pepper; cook, breaking up the beef, until browned.",
+        "Stir in the cherry tomatoes and cook until they begin to soften, then fold in the chopped basil.",
+        "Fill the zucchini shells with the beef mixture and return them to the tray.",
+        "Roast for 15 minutes, then scatter the mozzarella over the zucchini and roast for 5 more minutes, until melted and the cauliflower is tender."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 200°C i wyłóż dużą blachę papierem do pieczenia.",
+        "Przekrój cukinie wzdłuż i wydrąż środki, zostawiając solidne łódeczki; wydrążony miąższ posiekaj.",
+        "Podziel kalafior na różyczki, wymieszaj z połową oliwy i rozłóż z jednej strony blachy.",
+        "Ułóż łódeczki z cukinii obok kalafiora i piecz przez 12 minut.",
+        "Drobno posiekaj cebulę i czosnek, pokrój paprykę w kostkę, a pomidorki koktajlowe przekrój na pół.",
+        "Rozgrzej resztę oliwy na patelni i smaż cebulę z papryką, aż zmiękną.",
+        "Dodaj mieloną wołowinę, posiekaną cukinię, czosnek, paprykę mieloną, sól i pieprz; smaż, rozdrabniając mięso, aż się zrumieni.",
+        "Dodaj pomidorki koktajlowe i smaż, aż zaczną mięknąć, a następnie wmieszaj posiekaną bazylię.",
+        "Napełnij łódeczki z cukinii farszem wołowym i ponownie ułóż je na blasze.",
+        "Piecz przez 15 minut, następnie posyp cukinie mozzarellą i piecz jeszcze 5 minut, aż ser się roztopi, a kalafior będzie miękki."
+      ]
+    }
+  },
+  {
+    "slug": "chicken-skillet-with-peppers-tomatoes-and-onion",
+    "title": {
+      "en": "Chicken skillet with peppers, tomatoes, and onion",
+      "pl": "Kurczak z papryką, pomidorami i cebulą z patelni"
+    },
+    "description": {
+      "en": "Juicy chicken cooked in olive oil with tender peppers, tomatoes, and sweet onion.",
+      "pl": "Soczysty kurczak smażony na oliwie z miękką papryką, pomidorami i cebulą."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 20,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "chicken-breast",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "onion",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 30,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Slice the chicken, cut the bell pepper into strips, chop the tomatoes, and thinly slice the onion.",
+        "Heat the olive oil in a large skillet over medium heat.",
+        "Add the chicken and onion, and cook for 6–8 minutes, turning the chicken until browned and nearly cooked through.",
+        "Stir in the bell pepper and tomatoes, then cook for 6–8 minutes until the vegetables are tender and the chicken is cooked through.",
+        "Divide between plates and serve hot."
+      ],
+      "pl": [
+        "Pokrój kurczaka w paski, paprykę w paski, pomidory w kawałki, a cebulę w cienkie plasterki.",
+        "Rozgrzej oliwę na dużej patelni na średnim ogniu.",
+        "Dodaj kurczaka i cebulę, smaż przez 6–8 minut, obracając mięso, aż się zrumieni i prawie będzie gotowe.",
+        "Dodaj paprykę i pomidory, a następnie smaż przez 6–8 minut, aż warzywa zmiękną, a kurczak będzie całkowicie usmażony.",
+        "Rozłóż danie na talerze i podawaj na gorąco."
+      ]
+    }
+  },
+  {
+    "slug": "garlic-pork-tenderloin-with-broccoli",
+    "title": {
+      "en": "Garlic pork tenderloin with broccoli",
+      "pl": "Polędwiczka wieprzowa z brokułem i czosnkiem"
+    },
+    "description": {
+      "en": "Pan-seared pork tenderloin with tender broccoli and fragrant garlic.",
+      "pl": "Polędwiczka wieprzowa z patelni z miękkim brokułem i aromatycznym czosnkiem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 20,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "pork-tenderloin",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "broccoli",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 1,
+        "unit": "piece"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the broccoli into small florets and mince the garlic.",
+        "Heat the olive oil in a large pan and sear the pork until browned on both sides and cooked through.",
+        "Transfer the pork to a plate. Add the broccoli and a splash of water to the pan, cover, and cook until tender.",
+        "Stir in the garlic and cook for one minute. Slice the pork and serve with the broccoli."
+      ],
+      "pl": [
+        "Podziel brokuł na małe różyczki i posiekaj czosnek.",
+        "Rozgrzej oliwę na dużej patelni i obsmaż polędwiczkę z obu stron, aż się zarumieni i będzie gotowa w środku.",
+        "Przełóż mięso na talerz. Wrzuć na patelnię brokuł i odrobinę wody, przykryj i duś do miękkości.",
+        "Dodaj czosnek i smaż przez minutę. Pokrój polędwiczkę i podawaj z brokułem."
+      ]
+    }
+  },
+  {
+    "slug": "coconut-curry-chicken-with-edamame-and-vegetables",
+    "title": {
+      "en": "Coconut curry chicken with edamame and vegetables",
+      "pl": "Kurczak curry z mleczkiem kokosowym, edamame i warzywami"
+    },
+    "description": {
+      "en": "A gently spiced coconut curry with chicken, edamame, zucchini, bell pepper, and carrot.",
+      "pl": "Łagodne curry na mleczku kokosowym z kurczakiem, edamame, cukinią, papryką i marchewką."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "chicken-breast",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "edamame",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "carrot",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "coconut-milk",
+        "quantity": 200,
+        "unit": "ml"
+      },
+      {
+        "slug": "ginger",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "curry-powder",
+        "quantity": 4,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Cut the chicken into bite-sized pieces. Slice the zucchini and bell pepper, and cut the carrot into thin matchsticks.",
+        "Warm a little of the coconut milk in a deep pan and stir in the curry powder and grated ginger.",
+        "Add the chicken and cook, stirring, until the pieces are no longer pink on the outside.",
+        "Stir in the carrot, bell pepper, zucchini, edamame, and the remaining coconut milk.",
+        "Cover and simmer until the chicken is cooked through and the vegetables are tender, about 15 minutes.",
+        "Taste the sauce and serve the curry hot."
+      ],
+      "pl": [
+        "Pokrój kurczaka na małe kawałki. Pokrój cukinię i paprykę, a marchew potnij w cienkie słupki.",
+        "Podgrzej w głębokiej patelni niewielką ilość mleczka kokosowego, po czym wmieszaj curry i starty imbir.",
+        "Dodaj kurczaka i smaż, mieszając, aż kawałki przestaną być różowe z zewnątrz.",
+        "Dodaj marchew, paprykę, cukinię, edamame i resztę mleczka kokosowego.",
+        "Przykryj i duś około 15 minut, aż kurczak będzie gotowy, a warzywa zmiękną.",
+        "Spróbuj sosu i podawaj curry na gorąco."
+      ]
+    }
+  },
+  {
+    "slug": "baked-herring-with-cauliflower-and-dill-cream",
+    "title": {
+      "en": "Baked herring with cauliflower and dill cream",
+      "pl": "Pieczony śledź z kalafiorem i kremem koperkowym"
+    },
+    "description": {
+      "en": "Oven-baked herring served with roasted cauliflower, red onion, and cherry tomatoes, with a bright dill and lemon cream.",
+      "pl": "Śledź pieczony z kalafiorem, czerwoną cebulą i pomidorkami koktajlowymi, podany z kremem koperkowo-cytrynowym."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 27,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "herring-fillet",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "cauliflower",
+        "quantity": 450,
+        "unit": "g"
+      },
+      {
+        "slug": "red-onion",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "cherry-tomatoes",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "sour-cream",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "dill",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "lemon-juice",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 200°C. Cut the cauliflower into florets, slice the red onion, and halve the cherry tomatoes.",
+        "Toss the cauliflower, red onion, and cherry tomatoes with the olive oil in a baking dish.",
+        "Roast the vegetables for 15 minutes, stirring once.",
+        "Season the herring with black pepper, place it among the vegetables, and bake until cooked through, about 12 minutes.",
+        "Mix the sour cream with the lemon juice and chopped dill.",
+        "Serve the baked herring and vegetables with the dill cream."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 200°C. Podziel kalafior na różyczki, pokrój czerwoną cebulę i przekrój pomidorki koktajlowe na pół.",
+        "Wymieszaj kalafior, czerwoną cebulę i pomidorki koktajlowe z oliwą w naczyniu do pieczenia.",
+        "Piecz warzywa przez 15 minut, raz je mieszając.",
+        "Dopraw śledzia pieprzem, ułóż między warzywami i piecz około 12 minut, aż będzie gotowy.",
+        "Wymieszaj śmietanę z sokiem z cytryny i posiekanym koperkiem.",
+        "Podawaj pieczonego śledzia z warzywami i kremem koperkowym."
+      ]
+    }
+  },
+  {
+    "slug": "buttery-cheddar-omelet",
+    "title": {
+      "en": "Buttery cheddar omelet",
+      "pl": "Maślany omlet z cheddarem"
+    },
+    "description": {
+      "en": "A tender omelet with melted cheddar and a buttery finish.",
+      "pl": "Delikatny omlet z roztopionym cheddarem i maślanym aromatem."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 3,
+    "cookMinutes": 8,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "butter",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Beat the eggs until the yolks and whites are combined.",
+        "Melt the butter in a small non-stick pan over medium-low heat, then pour in the eggs.",
+        "As the eggs begin to set, scatter the cheddar over one half and fold the omelet over it. Cook until just set."
+      ],
+      "pl": [
+        "Roztrzep jajka, aż żółtka połączą się z białkami.",
+        "Rozpuść masło na małej patelni z nieprzywierającą powłoką, na średnio małym ogniu, a następnie wlej jajka.",
+        "Gdy jajka zaczną się ścinać, rozsyp cheddar na jednej połowie i złóż omlet. Smaż, aż będzie gotowy."
+      ]
+    }
+  },
+  {
+    "slug": "zucchini-pepper-cheddar-egg-bake",
+    "title": {
+      "en": "Zucchini, pepper, and cheddar egg bake",
+      "pl": "Zapiekanka jajeczna z cukinią, papryką i cheddarem"
+    },
+    "description": {
+      "en": "A savory baked egg dish with tender zucchini, sweet pepper, and melted cheddar.",
+      "pl": "Wytrawna zapiekanka jajeczna z miękką cukinią, słodką papryką i roztopionym cheddarem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 12,
+    "cookMinutes": 19,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 240,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 3,
+        "unit": "g"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 70,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "dried-oregano",
+        "quantity": 1,
+        "unit": "g"
+      },
+      {
+        "slug": "salt",
+        "quantity": 2,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Preheat the oven to 190°C.",
+        "Beat the eggs with the salt and dried oregano.",
+        "Dice the zucchini and bell pepper, and mince the garlic.",
+        "Warm the olive oil in an oven-safe skillet over medium heat.",
+        "Add the zucchini, bell pepper, and garlic; cook for 4 minutes, stirring occasionally.",
+        "Pour in the eggs and scatter the cheddar over the top.",
+        "Bake for 12–15 minutes, until the eggs are set, then serve warm."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C.",
+        "Roztrzep jajka z solą i suszonym oregano.",
+        "Pokrój cukinię i paprykę w kostkę, a czosnek drobno posiekaj.",
+        "Rozgrzej oliwę na średnim ogniu na patelni, którą można wstawić do piekarnika.",
+        "Dodaj cukinię, paprykę i czosnek; smaż przez 4 minuty, od czasu do czasu mieszając.",
+        "Wlej jajka i posyp całość cheddarem.",
+        "Piecz przez 12–15 minut, aż jajka się zetną, i podawaj na ciepło."
+      ]
+    }
+  },
+  {
+    "slug": "avocado-spinach-cheddar-omelet",
+    "title": {
+      "en": "Avocado, spinach, and cheddar omelet",
+      "pl": "Omlet z awokado, szpinakiem i cheddarem"
+    },
+    "description": {
+      "en": "A tender folded omelet with melted cheddar, wilted spinach, and creamy avocado.",
+      "pl": "Delikatny, składany omlet z roztopionym cheddarem, szpinakiem i kremowym awokado."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 8,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "avocado",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 40,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Whisk the eggs in a bowl.",
+        "Heat a non-stick pan over medium heat and pour in the eggs.",
+        "When the eggs begin to set, scatter the spinach and cheddar over one half.",
+        "Fold the omelet, cook until the cheese melts, and serve with sliced avocado."
+      ],
+      "pl": [
+        "Roztrzep jajka w misce.",
+        "Rozgrzej nieprzywierającą patelnię na średnim ogniu i wlej jajka.",
+        "Gdy jajka zaczną się ścinać, rozłóż szpinak i cheddar na jednej połowie.",
+        "Złóż omlet, smaż, aż ser się roztopi, i podaj z pokrojonym awokado."
+      ]
+    }
+  },
+  {
+    "slug": "cauliflower-cheddar-breakfast-cakes",
+    "title": {
+      "en": "Cauliflower and cheddar breakfast cakes",
+      "pl": "Placuszki śniadaniowe z kalafiora i cheddara"
+    },
+    "description": {
+      "en": "Golden pan-fried cakes with tender cauliflower and melted cheddar.",
+      "pl": "Złociste placuszki z delikatnym kalafiorem i roztopionym cheddarem."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 12,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "cauliflower",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "butter",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Grate the cauliflower and steam it until just tender, then drain well and let it cool slightly.",
+        "Beat the egg and stir in the cauliflower and grated cheddar.",
+        "Melt the butter in a skillet over medium heat.",
+        "Spoon the mixture into small cakes and cook for 3–4 minutes per side, until golden and set."
+      ],
+      "pl": [
+        "Zetrzyj kalafior, ugotuj go na parze, aż będzie prawie miękki, a następnie dobrze odsącz i lekko przestudź.",
+        "Roztrzep jajko i wymieszaj je z kalafiorem oraz startym cheddarem.",
+        "Roztop masło na patelni na średnim ogniu.",
+        "Nakładaj porcje masy, formując małe placuszki, i smaż po 3–4 minuty z każdej strony, aż się zarumienią i zetną."
+      ]
+    }
+  },
+  {
+    "slug": "caprese-egg-skillet-with-spinach-and-olives",
+    "title": {
+      "en": "Caprese egg skillet with spinach and olives",
+      "pl": "Jajka z patelni po caprese ze szpinakiem i oliwkami"
+    },
+    "description": {
+      "en": "A warm skillet of eggs, melted mozzarella, cherry tomatoes, spinach, and briny olives, finished with fresh basil.",
+      "pl": "Ciepłe danie z patelni z jajkami, roztopioną mozzarellą, pomidorkami koktajlowymi, szpinakiem i wyrazistymi oliwkami, wykończone świeżą bazylią."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 12,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "mozzarella",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "cherry-tomatoes",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "black-olives",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "basil",
+        "quantity": 3,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Warm the olive oil in a small skillet over medium heat.",
+        "Add the spinach and cook, stirring, until it begins to wilt.",
+        "Add the cherry tomatoes and black olives, then cook for 2 minutes.",
+        "Make two small spaces in the vegetables and crack the eggs into them.",
+        "Scatter the mozzarella over the skillet, cover, and cook until the eggs are set to your liking.",
+        "Tear the basil over the top and serve warm."
+      ],
+      "pl": [
+        "Rozgrzej oliwę na małej patelni na średnim ogniu.",
+        "Dodaj szpinak i smaż, mieszając, aż zacznie więdnąć.",
+        "Dodaj pomidorki koktajlowe i czarne oliwki, a następnie smaż przez 2 minuty.",
+        "Zrób w warzywach dwa małe wgłębienia i wbij w nie jajka.",
+        "Posyp całość mozzarellą, przykryj i smaż, aż jajka zetną się tak, jak lubisz.",
+        "Porwij bazylię na wierzch i podawaj na ciepło."
+      ]
+    }
+  },
+  {
+    "slug": "spinach-feta-folded-omelet",
+    "title": {
+      "en": "Spinach and feta folded omelet",
+      "pl": "Składany omlet ze szpinakiem i fetą"
+    },
+    "description": {
+      "en": "A tender folded omelet filled with wilted spinach and salty feta.",
+      "pl": "Delikatny, składany omlet z podsmażonym szpinakiem i słoną fetą."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 8,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "spinach",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 35,
+        "unit": "g"
+      },
+      {
+        "slug": "butter",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Beat the eggs in a small bowl.",
+        "Melt the butter in a non-stick pan and wilt the spinach.",
+        "Pour in the eggs and cook gently until mostly set.",
+        "Scatter the feta over one half, fold the omelet, and serve."
+      ],
+      "pl": [
+        "Roztrzep jajka w małej misce.",
+        "Rozpuść masło na patelni z powłoką nieprzywierającą i podsmaż szpinak, aż zwiędnie.",
+        "Wlej jajka i smaż na małym ogniu, aż prawie całkowicie się zetną.",
+        "Posyp jedną połowę fetą, złóż omlet i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "cheddar-eggs-with-avocado-and-coriander",
+    "title": {
+      "en": "Cheddar eggs with avocado and coriander",
+      "pl": "Jajka z cheddarem, awokado i kolendrą"
+    },
+    "description": {
+      "en": "A skillet of gently baked eggs with cheddar, served with a fresh avocado, tomato, and coriander topping.",
+      "pl": "Jajka delikatnie zapiekane na patelni z cheddarem, podane z dodatkiem awokado, pomidora i świeżej kolendry."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 20,
+    "cookMinutes": 20,
+    "difficulty": "hard",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "avocado",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "jalapeno",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "tomato",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "sour-cream",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cumin",
+        "quantity": 1,
+        "unit": "g"
+      },
+      {
+        "slug": "fresh-coriander",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "salt",
+        "quantity": 1,
+        "unit": "g"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 0.5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 190°C.",
+        "Dice the bell pepper and jalapeño, and mince the tomato.",
+        "Warm the olive oil in an oven-safe skillet and cook the bell pepper and jalapeño until just tender.",
+        "Season with cumin, salt, and black pepper, then add the tomato.",
+        "Make four small spaces in the vegetables and crack in the eggs.",
+        "Scatter the cheddar over the skillet and bake until the eggs are set to your liking.",
+        "Dice the avocado and chop the fresh coriander.",
+        "Serve the baked eggs topped with avocado, coriander, and sour cream."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C.",
+        "Pokrój paprykę i jalapeño w kostkę, a pomidora drobno posiekaj.",
+        "Rozgrzej oliwę na patelni, którą można wstawić do piekarnika, i smaż paprykę z jalapeño, aż lekko zmiękną.",
+        "Dopraw kminem rzymskim, solą i pieprzem, a następnie dodaj pomidora.",
+        "Zrób w warzywach cztery małe wgłębienia i wbij w nie jajka.",
+        "Posyp zawartość patelni cheddarem i piecz, aż jajka zetną się tak, jak lubisz.",
+        "Pokrój awokado w kostkę i posiekaj świeżą kolendrę.",
+        "Podawaj zapiekane jajka z awokado, kolendrą i śmietaną."
+      ]
+    }
+  },
+  {
+    "slug": "avocado-poached-eggs-with-feta",
+    "title": {
+      "en": "Avocado with poached eggs and feta",
+      "pl": "Awokado z jajkami w koszulkach i fetą"
+    },
+    "description": {
+      "en": "Soft poached eggs and creamy avocado topped with crumbled feta make a simple, savoury breakfast.",
+      "pl": "Delikatne jajka w koszulkach i kremowe awokado z pokruszoną fetą tworzą proste, wytrawne śniadanie."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 8,
+    "difficulty": "easy",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "avocado",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "feta-cheese",
+        "quantity": 25,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Bring a pan of water to a gentle simmer and poach the eggs until the whites are set.",
+        "Halve the avocado, remove the stone, and scoop the flesh onto a plate.",
+        "Set the poached eggs on the avocado and crumble the feta over the top."
+      ],
+      "pl": [
+        "Doprowadź wodę w rondlu do lekkiego wrzenia i ugotuj jajka w koszulkach, aż białka się zetną.",
+        "Przekrój awokado na pół, usuń pestkę i wyłóż miąższ na talerz.",
+        "Ułóż jajka na awokado i pokrusz na wierzchu fetę."
+      ]
+    }
+  },
+  {
+    "slug": "bell-pepper-mushroom-cheddar-frittata",
+    "title": {
+      "en": "Bell pepper and mushroom cheddar frittata",
+      "pl": "Frittata z papryką, pieczarkami i cheddarem"
+    },
+    "description": {
+      "en": "A golden, savoury frittata with tender mushrooms, bell pepper, and melted cheddar.",
+      "pl": "Złocista, wytrawna frittata z miękkimi pieczarkami, papryką i roztopionym cheddarem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 15,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "cheddar-cheese",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "bell-pepper",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "mushrooms",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "garlic",
+        "quantity": 3,
+        "unit": "g"
+      },
+      {
+        "slug": "salt",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Slice the mushrooms and bell pepper, and finely chop the garlic.",
+        "Heat the olive oil in an oven-safe skillet and cook the mushrooms and bell pepper until softened.",
+        "Add the garlic and stir briefly, then season with salt and black pepper.",
+        "Beat the eggs, pour them into the skillet, and scatter the cheddar over the top.",
+        "Cook gently until the edges begin to set, then finish under a hot grill until the centre is set."
+      ],
+      "pl": [
+        "Pokrój pieczarki i paprykę, a czosnek drobno posiekaj.",
+        "Rozgrzej oliwę na patelni żaroodpornej i smaż pieczarki z papryką, aż zmiękną.",
+        "Dodaj czosnek i krótko wymieszaj, a następnie dopraw solą i pieprzem.",
+        "Roztrzep jajka, wlej je na patelnię i posyp cheddarem.",
+        "Smaż na małym ogniu, aż brzegi zaczną się ścinać, a potem zapiecz pod mocno rozgrzanym grillem, aż środek będzie gotowy."
+      ]
+    }
+  },
+  {
+    "slug": "zucchini-walnut-mozzarella-baked-eggs",
+    "title": {
+      "en": "Baked eggs with zucchini, walnuts, and mozzarella",
+      "pl": "Jajka zapiekane z cukinią, orzechami włoskimi i mozzarellą"
+    },
+    "description": {
+      "en": "Baked eggs with tender zucchini, toasted walnuts, fresh basil, and a melted mozzarella topping.",
+      "pl": "Jajka zapiekane z miękką cukinią, podprażonymi orzechami włoskimi, świeżą bazylią i roztopioną mozzarellą."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 20,
+    "difficulty": "medium",
+    "taste": "savoury",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "zucchini",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "walnuts",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "mozzarella",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "basil",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "black-pepper",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 190°C and lightly oil a small baking dish with the olive oil.",
+        "Slice the zucchini and arrange it in the dish.",
+        "Crack the eggs over the zucchini and sprinkle with black pepper.",
+        "Scatter the mozzarella and walnuts over the eggs, then add the basil.",
+        "Bake until the egg whites are set and the mozzarella is melted, about 15 minutes."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C i lekko natłuść oliwą małe naczynie do zapiekania.",
+        "Pokrój cukinię w plasterki i ułóż ją w naczyniu.",
+        "Wbij jajka na cukinię i posyp pieprzem.",
+        "Posyp jajka mozzarellą i orzechami włoskimi, a na koniec dodaj bazylię.",
+        "Piecz około 15 minut, aż białka się zetną, a mozzarella roztopi."
+      ]
+    }
+  }
+]
