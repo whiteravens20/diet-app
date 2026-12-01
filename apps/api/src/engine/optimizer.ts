@@ -44,7 +44,13 @@ import {
   type ProteinKind,
   type Unit,
 } from '@diet-app/shared';
-import { countedMacros, countedShares, distanceOnDiet, energyShares } from './nutrition.js';
+import {
+  carbFloor,
+  countedMacros,
+  countedShares,
+  distanceOnDiet,
+  energyShares,
+} from './nutrition.js';
 import {
   averageDensities,
   dayRows,
@@ -316,6 +322,9 @@ export const SCORE_WEIGHTS = {
   // How near the day comes to its protein (`proteinHold`): beside the nutrient rows, which lean from dishes rich in
   // protein, as much as one of them weighs.
   proteinHold: 0.5,
+  // How well a keto day keeps its carbohydrate less fibre under its ceiling (`carbHold`): the least weight measured
+  // that holds keto days in their band as often as before the nutrient rows had dishes to lean to.
+  carbHold: 2,
 };
 export type ScoreWeights = Omit<typeof SCORE_WEIGHTS, 'nutrients'> & {
   nutrients: readonly NutrientRow[];
@@ -1168,6 +1177,7 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
     weights.macroFit * macroFit(recipe, servings, ctx) +
     nutrients +
     weights.proteinHold * proteinHold(recipe, servings, ctx) +
+    weights.carbHold * carbHold(recipe, servings, ctx) +
     weights.reuse * reuse +
     weights.variety * variety +
     weights.favorite * favorite +
@@ -1229,6 +1239,37 @@ function proteinHold(
     (ctx.proteinAim * (ctx.proteinKcal + recipe.caloriesPerServing * servings)) / target;
   if (wanted <= 0) return 0;
   return Math.min(1, (ctx.dayMacros.protein + recipe.proteinPerServing * servings) / wanted);
+}
+
+/**
+ * How well the day so far with this meal on it keeps under the ceiling of a diet whose carbohydrate is a ceiling
+ * and nothing else (keto), as a row of `NUTRIENT_ROWS` keeps to a most: 1 where the day's carbohydrate less fibre is
+ * at most the ceiling's share of its energy, else the ceiling's share of what it holds. The keto tag lets a dish hold
+ * up to twice the day's ceiling, and the nutrient rows lean to such dishes for their fibre: without this, `macroFit`
+ * barely tells a day at 7 % from one at 5 %. On the base of 238 recipes at 2000 kcal, beside the rows, keto days in
+ * their band went from 73 % to 98 % with this at two points (64 to 99 % at 1400 kcal, 82 to 98 % at 2800), the
+ * fibre of a day from 26.9 to 25.1 g and the different recipes of a week from 24.2 to 23.9
+ * (`scripts/tune-nutrient-weights.ts`). Nothing on any other diet, or where the plan aims at no split.
+ */
+function carbHold(
+  recipe: OptimizerRecipe,
+  servings: number,
+  ctx: Pick<PickContext, 'dayMacros' | 'dayFiber' | 'macroSplit' | 'dietType'>,
+): number {
+  if (!ctx.macroSplit || carbFloor(ctx.dietType) !== 0) return 0;
+  const shares = countedShares(
+    countedMacros(
+      ctx.dietType,
+      {
+        protein: ctx.dayMacros.protein + recipe.proteinPerServing * servings,
+        fat: ctx.dayMacros.fat + recipe.fatPerServing * servings,
+        carbs: ctx.dayMacros.carbs + recipe.carbsPerServing * servings,
+      },
+      ctx.dayFiber + recipe.fiberPerServing * servings,
+    ),
+  );
+  if (!shares || shares.carbs <= ctx.macroSplit.carbs) return 1;
+  return ctx.macroSplit.carbs / shares.carbs;
 }
 
 /**

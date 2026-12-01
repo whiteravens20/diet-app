@@ -1174,3 +1174,82 @@ describe('a plan that holds a day to its protein', () => {
     expect(firstTaken(day(37.5, 60, kept), holding(2))).toBeGreaterThan(0);
   });
 });
+
+describe('a plan that holds a keto day under its carbohydrate', () => {
+  /** The weights with only the hold of carbohydrate, at `hold`: neither the split nor a nutrient row has a say. */
+  const holding = (hold: number): ScoreWeights => ({
+    ...SCORE_WEIGHTS,
+    macroFit: 0,
+    nutrients: NUTRIENT_ROWS.map((row) => ({ ...row, weight: 0 })),
+    proteinHold: 0,
+    carbHold: hold,
+  });
+  const KETO = { protein: 0.25, fat: 0.7, carbs: 0.05 };
+  /**
+   * Two keto breakfasts of 31 g protein and 39 g fat alike in all but their carbohydrate: 5 g is 4 % of their energy,
+   * 10.3 g is 8 %, over the ceiling of 5 %.
+   */
+  const dish = (
+    id: string,
+    slots: OptimizerRecipe['mealTypes'],
+    carbs: number,
+    fibre = 0,
+    tag = 'keto',
+  ) => ({
+    ...recipe(id, slots, 475 + carbs * 4),
+    dietTags: [tag],
+    proteinPerServing: 31,
+    fatPerServing: 39,
+    carbsPerServing: carbs,
+    fiberPerServing: fibre,
+  });
+  const day =
+    (over: { carbs: number; fibre?: number }, under: number, input: Partial<OptimizerInput> = {}) =>
+    (seed: number): OptimizerInput => ({
+      ...baseInput,
+      recipes: [
+        dish('b-over', ['breakfast'], over.carbs, over.fibre),
+        dish('b-under', ['breakfast'], under),
+        dish('l1', ['lunch'], 5),
+        dish('d1', ['dinner'], 5),
+      ],
+      days: uniformDays(1, ['breakfast', 'lunch', 'dinner'], 2000),
+      macroSplit: KETO,
+      dietType: 'keto',
+      seed,
+      ...input,
+    });
+  const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+  const overTaken = (input: (seed: number) => OptimizerInput, weights: ScoreWeights): number =>
+    SEEDS.filter(
+      (seed) =>
+        optimisePlan(input(seed), weights).assignments.find((a) => a.slot === 'breakfast')!
+          .recipeId === 'b-over',
+    ).length;
+
+  it('takes, of two keto breakfasts alike, the one that keeps the day under the ceiling', () => {
+    expect(overTaken(day({ carbs: 10.3 }, 5), holding(1))).toBe(0);
+    expect(overTaken(day({ carbs: 10.3 }, 5), holding(0))).toBeGreaterThan(0);
+  });
+
+  it('counts carbohydrate less its fibre, as keto does', () => {
+    // 10.3 g of which 5.3 g is fibre count as 5 g: both breakfasts keep under the ceiling, and the draw decides.
+    expect(overTaken(day({ carbs: 10.3, fibre: 5.3 }, 5), holding(2))).toBeGreaterThan(0);
+  });
+
+  it('asks nothing of a diet whose carbohydrate has a floor', () => {
+    const lowCarb = (seed: number): OptimizerInput => ({
+      ...day({ carbs: 10.3 }, 5)(seed),
+      recipes: [
+        // 37.5 g is 24 % of the energy: over the low-carb ceiling of 20 %, still a low-carb dish.
+        dish('b-over', ['breakfast'], 37.5, 0, 'low_carb'),
+        dish('b-under', ['breakfast'], 5, 0, 'low_carb'),
+        dish('l1', ['lunch'], 5, 0, 'low_carb'),
+        dish('d1', ['dinner'], 5, 0, 'low_carb'),
+      ],
+      macroSplit: { protein: 0.3, fat: 0.5, carbs: 0.2 },
+      dietType: 'low_carb',
+    });
+    expect(overTaken(lowCarb, holding(2))).toBeGreaterThan(0);
+  });
+});

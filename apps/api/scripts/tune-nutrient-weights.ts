@@ -10,8 +10,9 @@
  * many days are off the split or short of their protein as a plan's day says it. The first row is a plan as it was
  * made before the rows ("today": no row, no hold of protein); then each row is tried alone, the last time at a weight
  * past any it would be given, to show what the catalogue can reach, then all of them together, each beside the hold
- * of protein of `SCORE_WEIGHTS`; then the rows of `NUTRIENT_ROWS` beside other weights of that hold. The weights in
- * `NUTRIENT_ROWS` and of `proteinHold` were chosen from this table; run it again when the catalogue has grown.
+ * of protein of `SCORE_WEIGHTS`; then the rows of `NUTRIENT_ROWS` beside other weights of that hold, and beside weights
+ * of the hold of a keto day's carbohydrate (`carbHold`). The weights in `NUTRIENT_ROWS`, of `proteinHold` and of
+ * `carbHold` were chosen from this table; run it again when the catalogue has grown.
  *
  *   npx tsx scripts/tune-nutrient-weights.ts [data directory] [--tsv file]
  */
@@ -72,8 +73,9 @@ const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
 const weighted = (weightOf: (row: NutrientRow) => number): NutrientRow[] =>
   NUTRIENT_ROWS.map((row) => ({ ...row, weight: weightOf(row) }));
 const HOLDS = [0, 0.25, 0.5, 1, 2];
-const configs: { label: string; rows: NutrientRow[]; hold?: number }[] = [
-  { label: 'today', rows: weighted(() => 0), hold: 0 },
+const CARB_HOLDS = [0, 0.25, 0.5, 1, 2];
+const configs: { label: string; rows: NutrientRow[]; hold?: number; carbHold?: number }[] = [
+  { label: 'today', rows: weighted(() => 0), hold: 0, carbHold: 0 },
   ...NUTRIENT_ROWS.flatMap((alone) =>
     ALONE.map((weight) => ({
       label: `${alone.nutrient} ${weight}`,
@@ -85,6 +87,11 @@ const configs: { label: string; rows: NutrientRow[]; hold?: number }[] = [
     label: `rows, protein ${hold}`,
     rows: NUTRIENT_ROWS.map((row) => ({ ...row })),
     hold,
+  })),
+  ...CARB_HOLDS.map((carbHold) => ({
+    label: `rows, protein, keto carbs ${carbHold}`,
+    rows: NUTRIENT_ROWS.map((row) => ({ ...row })),
+    carbHold,
   })),
 ];
 
@@ -133,7 +140,7 @@ for (const diet of DietType.options.filter((option) => option !== 'custom')) {
     const limitOf = (nutrient: LabelNutrient) => of.limits[indexOf(nutrient)]!;
     const aimed = macrosForCalories(target, diet);
     const band = shownTarget(aimed, target, diet);
-    for (const { label, rows, hold } of configs) {
+    for (const { label, rows, hold, carbHold } of configs) {
       const sum = { fiber: 0, satShare: 0, salt: 0, sugars: 0, off: 0 };
       const count = {
         under: 0,
@@ -175,7 +182,12 @@ for (const diet of DietType.options.filter((option) => option !== 'custom')) {
                 perishablePacks,
                 seed,
               },
-              { ...SCORE_WEIGHTS, nutrients: rows, proteinHold: hold ?? SCORE_WEIGHTS.proteinHold },
+              {
+                ...SCORE_WEIGHTS,
+                nutrients: rows,
+                proteinHold: hold ?? SCORE_WEIGHTS.proteinHold,
+                carbHold: carbHold ?? SCORE_WEIGHTS.carbHold,
+              },
             );
           } catch {
             continue; // No recipe for one of the meals on this diet.
