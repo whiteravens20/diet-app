@@ -377,11 +377,11 @@ export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3 
 export const LESS_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
   balanced: { pantry: { now: 28, less: 58 }, packs: { now: 76, less: 87 }, fewerRecipes: 21 },
   high_protein: { pantry: { now: 37, less: 58 }, packs: { now: 77, less: 90 }, fewerRecipes: 13 },
-  low_carb: { pantry: { now: 48, less: 62 }, packs: { now: 72, less: 86 }, fewerRecipes: 21 },
+  low_carb: { pantry: { now: 48, less: 62 }, packs: { now: 71, less: 86 }, fewerRecipes: 21 },
   vegetarian: { pantry: { now: 35, less: 62 }, packs: { now: 82, less: 89 }, fewerRecipes: 24 },
   vegan: { pantry: { now: 54, less: 69 }, packs: { now: 80, less: 89 }, fewerRecipes: 26 },
   keto: { pantry: { now: 52, less: 55 }, packs: { now: 62, less: 81 }, fewerRecipes: 30 },
-  mediterranean: { pantry: { now: 49, less: 64 }, packs: { now: 63, less: 84 }, fewerRecipes: 25 },
+  mediterranean: { pantry: { now: 50, less: 64 }, packs: { now: 63, less: 84 }, fewerRecipes: 25 },
 };
 
 /**
@@ -394,11 +394,11 @@ export const LESS_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
 export const NO_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
   balanced: { pantry: { now: 28, less: 39 }, packs: { now: 76, less: 92 }, fewerRecipes: 46 },
   high_protein: { pantry: { now: 37, less: 45 }, packs: { now: 77, less: 94 }, fewerRecipes: 35 },
-  low_carb: { pantry: { now: 48, less: 45 }, packs: { now: 72, less: 93 }, fewerRecipes: 41 },
+  low_carb: { pantry: { now: 48, less: 45 }, packs: { now: 71, less: 93 }, fewerRecipes: 41 },
   vegetarian: { pantry: { now: 35, less: 43 }, packs: { now: 82, less: 92 }, fewerRecipes: 49 },
   vegan: { pantry: { now: 54, less: 47 }, packs: { now: 80, less: 96 }, fewerRecipes: 50 },
   keto: { pantry: { now: 52, less: 41 }, packs: { now: 62, less: 88 }, fewerRecipes: 44 },
-  mediterranean: { pantry: { now: 49, less: 47 }, packs: { now: 63, less: 93 }, fewerRecipes: 46 },
+  mediterranean: { pantry: { now: 50, less: 47 }, packs: { now: 63, less: 93 }, fewerRecipes: 46 },
 };
 
 /** A day that is this far from its split, or further, gets nothing for it. */
