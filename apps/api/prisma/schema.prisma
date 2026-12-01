@@ -684,6 +684,8 @@ model ProfilePreference {
   fiberAtLeast               Float?
   saturatedFatAtMost         Float?
   sugarsAtMost               Float?
+  // Breakfasts without meat or fish: the next plan's form starts from it (PlanOptions.meatlessBreakfasts keeps a plan's).
+  meatlessBreakfasts         Boolean  @default(false)
 }
 
 // ── Curated product database (SEED DATA — source of truth) ────────────────────

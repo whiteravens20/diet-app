@@ -1690,6 +1690,8 @@
     "errGenerate": "Nie udało się ułożyć planu.",
     "errSaveTargets": "Nie udało się zapisać celów diety własnej w profilu, więc plan nie został ułożony.",
     "noRecipeInCatalogue": "W diecie „{diet}” nie ma przepisu na posiłek „{meal}”, więc planu nie udało się ułożyć. {advice, select, fewer {Zmień dietę albo zmniejsz liczbę posiłków dziennie: w formularzu powyżej dla tego planu albo w profilu dla wszystkich planów.} other {Zmień dietę: w formularzu powyżej dla tego planu albo w profilu dla wszystkich planów.}}",
+    "noMeatlessLeft": "Alergeny, pomijane składniki i\u00a0przepisy oznaczone do unikania wykluczają w\u00a0tym profilu wszystkie śniadania bez mięsa i\u00a0ryb w\u00a0diecie „{diet}”, więc planu nie udało się ułożyć. Wyłącz „Śniadania bez mięsa i\u00a0ryb” w\u00a0opcjach zaawansowanych albo zmień dietę.",
+    "noMeatlessInCatalogue": "W\u00a0diecie „{diet}” nie ma śniadania bez mięsa i\u00a0ryb, więc planu nie udało się ułożyć. Wyłącz „Śniadania bez mięsa i\u00a0ryb” w\u00a0opcjach zaawansowanych albo zmień dietę.",
     "noRecipeLeft": "Alergeny, pomijane składniki i przepisy oznaczone do unikania wykluczają w tym profilu {count, plural, one {jedyny przepis} few {wszystkie {count, number, ::group-off}\u00a0przepisy} many {wszystkie {count, number, ::group-off}\u00a0przepisów} other {wszystkie {count, number, ::group-off}\u00a0przepisu}} na posiłek „{meal}” w diecie „{diet}”, więc planu nie udało się ułożyć.",
     "errRecalculate": "Nie udało się ułożyć planu ponownie.",
     "errChangeDay": "Nie udało się zmienić dnia.",
@@ -1781,12 +1783,14 @@
     "dislikedChip": "Nielubiane",
     "dislikedHint": "Zawiera: {foods}. Ten profil woli tego nie jeść: przy układaniu nic innego nie pasowało do posiłku albo profil dodał to później. Zamień posiłek, żeby to zmienić.",
     "conflictChip": {
+      "meat_at_breakfast": "Śniadanie z\u00a0mięsem",
       "allergen": "Alergen",
       "excluded_ingredient": "Pomijany składnik",
       "avoided": "Do unikania",
       "diet": "Poza dietą"
     },
     "conflictHint": {
+      "meat_at_breakfast": "To śniadanie ma mięso albo rybę: zostaje, bo wybrano je ręcznie. Pozostałe śniadania planu są bez mięsa i\u00a0ryb.",
       "allergen": "Ten przepis zawiera alergen, którego profil teraz unika. Zamień posiłek.",
       "excluded_ingredient": "Ten przepis zawiera składnik, który profil teraz pomija. Zamień posiłek albo składnik.",
       "avoided": "Ten przepis jest w profilu oznaczony do unikania. Zamień posiłek.",
@@ -1829,6 +1833,7 @@
     "rebalanceUndo": "Cofnij ostatnie przeliczenie",
     "rebalanceDismiss": "Zamknij",
     "advanced": {
+      "legendMeatless": "Śniadania bez mięsa i\u00a0ryb: plan daje na śniadanie tylko takie dania (jajka i\u00a0nabiał mogą być); posiłek przypięty ręcznie albo z\u00a0zestawu ulubionych zostaje.",
       "perDayJoint": "Ustawienia dni zmienisz po utworzeniu, w\u00a0planie każdej osoby.",
       "toggle": "Pokaż opcje zaawansowane",
       "hint": "Dostosuj każdy dzień osobno. Dni, których nie zmienisz, korzystają z ustawień planu.",
@@ -3164,6 +3169,7 @@
     },
     "merged": "Przepis ma już składnik {name}: jego ilość rośnie i nie powstaje druga pozycja.",
     "violation": {
+      "meat_at_breakfast": "Śniadania tego planu są bez mięsa i\u00a0ryb.",
       "off_diet": "Z nim przepis przestaje pasować do diety planu.",
       "allergen": "Zawiera alergen, którego profil unika.",
       "excluded_ingredient": "Profil pomija ten składnik."
@@ -3558,5 +3564,13 @@
     "restInPot": "Zostaje w garnku",
     "wholePlated": "Talerze tego posiłku mają różne proporcje: dziel go składnik po składniku.",
     "emptyPotHint": "Zważ pusty garnek, zanim zaczniesz gotować: przyda się przy podziale."
+  },
+  "meatlessBreakfasts": {
+    "label": "Śniadania bez mięsa i\u00a0ryb",
+    "profileHint": "Plan daje na śniadanie tylko dania bez mięsa i\u00a0ryb; jajka i\u00a0nabiał mogą być. Drugie śniadanie i\u00a0pozostałe posiłki bez zmian.",
+    "planHint": "Ustawione jak w\u00a0profilu; zmiana tutaj dotyczy tylko tego planu.",
+    "planHintJoint": "Włączone, jeśli któryś profil tak woli; obowiązuje oba plany.",
+    "already": "Ta dieta i\u00a0tak nie ma mięsa ani ryb.",
+    "thin": "Dla tej diety jest za mało śniadań bez mięsa i\u00a0ryb: {count, number, ::group-off}, a\u00a0potrzeba co najmniej {least, number, ::group-off}."
   }
 }

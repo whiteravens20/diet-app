@@ -60,6 +60,7 @@ const aProfile = (name: string, over: Partial<Profile> = {}): Profile => ({
       saturatedFatAtMost: null,
       sugarsAtMost: null,
     },
+    meatlessBreakfasts: false,
   },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',

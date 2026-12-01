@@ -108,6 +108,11 @@ const preferenceFields = {
   inventoryBiasResetEvery: z.number().int().min(0).max(20),
   /** At most so much salt, sugars and saturated fat and at least so much fibre a day: notes on a day. */
   labelLimits: LabelLimits,
+  /**
+   * Breakfasts without meat or fish: the form of a new plan starts from it, and the plan keeps what its form said
+   * (`PlanOptions.meatlessBreakfasts`). Nothing on the vegetarian and vegan diets, whose breakfasts hold neither.
+   */
+  meatlessBreakfasts: z.boolean(),
 };
 
 /** What a new profile prefers until it says otherwise. */
@@ -124,6 +129,7 @@ const PREFERENCE_DEFAULTS = {
   kindLimits: [],
   inventoryBiasResetEvery: 5,
   labelLimits: NO_LABEL_LIMITS,
+  meatlessBreakfasts: false,
 } satisfies { [Key in keyof typeof preferenceFields]: z.infer<(typeof preferenceFields)[Key]> };
 
 /** Free-form preference bundle attached to a profile. A part that a new profile leaves out starts at its default. */
@@ -158,6 +164,9 @@ export const ProfilePreferences = z.object({
     PREFERENCE_DEFAULTS.inventoryBiasResetEvery,
   ),
   labelLimits: preferenceFields.labelLimits.default(PREFERENCE_DEFAULTS.labelLimits),
+  meatlessBreakfasts: preferenceFields.meatlessBreakfasts.default(
+    PREFERENCE_DEFAULTS.meatlessBreakfasts,
+  ),
 });
 export type ProfilePreferences = z.infer<typeof ProfilePreferences>;
 
@@ -292,8 +301,12 @@ export const ProfileUpdate = z
     // Protein per kilogram came later still: left out, the split that is sent is the custom diet's way.
     customProteinPerKg: profileFields.customProteinPerKg.default(null),
     // The limits of a label came after the clients that send every other part: left out, they
-    // stay as they are.
-    preferences: z.object({ ...preferenceFields, labelLimits: LabelLimits.optional() }),
+    // stay as they are; so do breakfasts without meat or fish, which came later still.
+    preferences: z.object({
+      ...preferenceFields,
+      labelLimits: LabelLimits.optional(),
+      meatlessBreakfasts: preferenceFields.meatlessBreakfasts.optional(),
+    }),
   })
   .refine(hasItsSplit, SPLIT_MISSING);
 export type ProfileUpdate = z.infer<typeof ProfileUpdate>;

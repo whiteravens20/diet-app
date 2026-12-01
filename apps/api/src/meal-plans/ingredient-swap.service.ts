@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import {
   fitsDiet,
+  fitsMeatless,
   Locale as LocaleEnum,
   PlanOptions,
   SubstitutionViolation,
@@ -573,6 +574,8 @@ export class IngredientSwapService {
     const waived = {
       diet: !fitsDiet(recipe.dietTags, planOfDay(meal.day, meal.day.plan).dietType),
       meal: !recipe.mealTypes.includes(meal.mealType),
+      // A breakfast with meat or fish chosen by hand stays one: only one without them is held to it.
+      meatless: !fitsMeatless(recipe.dietTags, meal.mealType, restrictions.meatlessBreakfasts),
     };
     const found = violations(
       candidate,

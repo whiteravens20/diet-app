@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dislikedIn,
   pickIndex,
+  poolWhere,
   violations,
   welcome,
   type Candidate,
@@ -17,6 +18,7 @@ const restrictions = (overrides: Partial<Restrictions> = {}): Restrictions => ({
   excludedIngredientIds: [],
   avoidedRecipeIds: [],
   dislikedIngredientIds: [],
+  meatlessBreakfasts: false,
   ...overrides,
 });
 
@@ -125,6 +127,35 @@ describe('violations', () => {
         waived,
       );
       expect(found).toEqual(['not_available', 'allergen', 'excluded_ingredient', 'avoided']);
+    });
+  });
+
+  describe('of a plan whose breakfasts are without meat or fish', () => {
+    const meatless = restrictions({ meatlessBreakfasts: true });
+    const withMeat = recipe({ mealTypes: ['breakfast', 'second_breakfast'], dietTags: [] });
+
+    it('refuses a breakfast without the vegetarian tag', () => {
+      expect(violations(withMeat, meatless, 'breakfast')).toEqual(['meat_at_breakfast']);
+      expect(violations(recipe({ mealTypes: ['breakfast'] }), meatless, 'breakfast')).toEqual([]);
+    });
+
+    it('holds the second breakfast and every other meal as they are, and a plan that does not ask', () => {
+      expect(violations(withMeat, meatless, 'second_breakfast')).toEqual([]);
+      expect(violations(withMeat, restrictions(), 'breakfast')).toEqual([]);
+    });
+
+    it('lets a breakfast with meat stay where it was chosen by hand, and nothing else go', () => {
+      expect(violations(withMeat, meatless, 'breakfast', { meatless: true })).toEqual([]);
+      expect(violations(withMeat, meatless, 'breakfast', { diet: true, meal: true })).toEqual([
+        'meat_at_breakfast',
+      ]);
+    });
+
+    it('asks the database for breakfasts with the vegetarian tag alone, where it is not waived', () => {
+      expect(poolWhere(meatless, 'breakfast').AND).toEqual([{ dietTags: { has: 'vegetarian' } }]);
+      expect(poolWhere(meatless, 'second_breakfast').AND).toBeUndefined();
+      expect(poolWhere(restrictions(), 'breakfast').AND).toBeUndefined();
+      expect(poolWhere(meatless, 'breakfast', { meatless: true }).AND).toBeUndefined();
     });
   });
 });

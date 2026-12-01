@@ -28,6 +28,7 @@
  */
 import {
   fitsDiet,
+  fitsMeatless,
   MEAL_SLOTS_BY_COUNT,
   THAWED_KEEPS_DAYS,
   type DietType,
@@ -87,6 +88,8 @@ export interface ClosingPlan {
   /** The split the plan aims at, where a day has no aim of its own. */
   split: Macros;
   dietType: DietType;
+  /** Its breakfasts are without meat or fish, as the planner held them (`OptimizerInput.meatlessBreakfasts`). */
+  meatlessBreakfasts?: boolean;
   mealPrepFriendly: boolean;
   limits: ClosingLimits;
   /** What the profile would rather not eat. */
@@ -397,7 +400,10 @@ export function closePacks(input: ClosingInput): SizedAssignment[][] {
       if (!found) {
         found = plan.recipes
           .filter(
-            (recipe) => recipe.mealTypes.includes(slot) && fitsDiet(recipe.dietTags, plan.dietType),
+            (recipe) =>
+              recipe.mealTypes.includes(slot) &&
+              fitsDiet(recipe.dietTags, plan.dietType) &&
+              fitsMeatless(recipe.dietTags, slot, plan.meatlessBreakfasts ?? false),
           )
           .sort((a, b) => (nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : 0));
         bySlot.set(slot, found);
@@ -416,7 +422,8 @@ export function closePacks(input: ClosingInput): SizedAssignment[][] {
       if (!recipe || !before) return null;
       if (
         !recipe.mealTypes.includes(meal.slot) ||
-        !fitsDiet(recipe.dietTags, plans[place.plan]!.dietType)
+        !fitsDiet(recipe.dietTags, plans[place.plan]!.dietType) ||
+        !fitsMeatless(recipe.dietTags, meal.slot, plans[place.plan]!.meatlessBreakfasts ?? false)
       )
         return null;
       if (disliked[place.plan]!(recipe)) return null;

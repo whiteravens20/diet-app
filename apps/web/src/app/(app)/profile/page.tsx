@@ -28,6 +28,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AllergenPicker } from '@/components/allergen-picker';
+import { MeatlessBreakfasts } from '@/components/meatless-breakfasts';
 import { IngredientPicker } from '@/components/ingredient-picker';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -84,6 +85,7 @@ export default function ProfilePage() {
   const tDiet = useTranslations('enums.dietType');
   const tCuisine = useTranslations('enums.cuisine');
   const tWizard = useTranslations('profile.wizard');
+  const tMeatless = useTranslations('meatlessBreakfasts');
   const errorText = useErrorText();
   const qc = useQueryClient();
   const profiles = useQuery({
@@ -255,6 +257,7 @@ export default function ProfilePage() {
           kindLimits: [],
           inventoryBiasResetEvery: 5,
           labelLimits: NO_LABEL_LIMITS,
+          meatlessBreakfasts: false,
         }),
         maxConsecutiveDaysSameMeal: Number(f.get('maxConsecutiveDaysSameMeal')) || 2,
         maxTimesPerWeekSameMeal: Number(f.get('maxTimesPerWeekSameMeal')) || 3,
@@ -693,6 +696,16 @@ export default function ProfilePage() {
                     selected={preferencesOf(p).allergens}
                     disabled={savePrefs.isPending}
                     onChange={(allergens) => changePrefs(p, { allergens })}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <MeatlessBreakfasts
+                    id={`meatless-${p.id}`}
+                    diet={p.dietType}
+                    checked={preferencesOf(p).meatlessBreakfasts}
+                    disabled={savePrefs.isPending}
+                    onChange={(meatlessBreakfasts) => changePrefs(p, { meatlessBreakfasts })}
+                    hint={tMeatless('profileHint')}
                   />
                 </div>
                 <IngredientPicker

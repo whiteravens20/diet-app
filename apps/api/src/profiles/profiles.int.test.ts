@@ -542,6 +542,17 @@ describe('changing a profile', () => {
       DEFAULT_PROFILES_PER_ACCOUNT,
     );
   });
+  it('keeps breakfasts without meat or fish where a whole profile from a client of before leaves them out', async () => {
+    await patch({ meatlessBreakfasts: true }).expect(200);
+    // What a client from before the setting sends: every other preference.
+    const older: Record<string, unknown> = { ...(await stored()).preferences };
+    delete older.meatlessBreakfasts;
+
+    await put({ ...whole(), preferences: older }).expect(200);
+
+    expect((await stored()).preferences.meatlessBreakfasts).toBe(true);
+  });
+
   describe('a move into keto or low-carb', () => {
     const profilePatch = (body: object) =>
       t.http().patch(`/api/profiles/${profile.id}`).set(as(user)).send(body).expect(200);

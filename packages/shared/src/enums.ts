@@ -48,6 +48,23 @@ export function fitsDiet(dietTags: readonly string[], diet: DietType): boolean {
   return !RecipeDietTag.safeParse(diet).success || dietTags.includes(diet);
 }
 
+/**
+ * Whether a plan's breakfasts without meat or fish (`PlanOptions.meatlessBreakfasts`) hold anything on `diet`: not on
+ * the vegetarian and vegan diets, whose breakfasts hold neither already.
+ */
+export function meatlessHolds(diet: DietType, meatlessBreakfasts: boolean): boolean {
+  return meatlessBreakfasts && diet !== 'vegetarian' && diet !== 'vegan';
+}
+
+/**
+ * Whether a recipe may be a plan's `meal` where its breakfasts are without meat or fish (`meatlessHolds`): a breakfast
+ * carries the recipe's `vegetarian` tag (no meat, no fish or seafood; eggs and dairy yes), and every other meal is as
+ * it was.
+ */
+export function fitsMeatless(dietTags: readonly string[], meal: string, holds: boolean): boolean {
+  return !holds || meal !== 'breakfast' || dietTags.includes('vegetarian');
+}
+
 /** Weekly fat-loss target in kg. Drives the daily calorie deficit. */
 export const WeeklyLossTarget = z.enum(['0.25', '0.5', '0.75', '1.0']);
 export type WeeklyLossTarget = z.infer<typeof WeeklyLossTarget>;

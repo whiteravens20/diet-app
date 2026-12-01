@@ -1324,3 +1324,68 @@ describe('a plan that holds a keto day under its carbohydrate', () => {
     expect(overTaken(lowCarb, holding(2))).toBeGreaterThan(0);
   });
 });
+
+describe('a plan whose breakfasts are without meat or fish', () => {
+  const veg = (r: OptimizerRecipe): OptimizerRecipe => ({ ...r, dietTags: ['vegetarian'] });
+  /** Two breakfasts with meat, one without, a second breakfast with meat alone, over four weeks. */
+  const input = (over: Partial<OptimizerInput> = {}): OptimizerInput => ({
+    ...baseInput,
+    recipes: [
+      recipe('b-ham', ['breakfast'], 450),
+      recipe('b-salmon', ['breakfast'], 480),
+      veg(recipe('b-eggs', ['breakfast'], 470)),
+      recipe('sb-ham', ['second_breakfast'], 250),
+      ...baseInput.recipes.filter((r) => !r.mealTypes.includes('breakfast')),
+    ],
+    days: uniformDays(28, ['breakfast', 'second_breakfast', 'lunch', 'dinner'], 2200),
+    maxConsecutiveDaysSameMeal: 28,
+    maxTimesPerWeekSameMeal: 7,
+    ...over,
+  });
+  const breakfasts = (result: ReturnType<typeof optimisePlan>) =>
+    new Set(result.assignments.filter((a) => a.slot === 'breakfast').map((a) => a.recipeId));
+
+  it('takes every breakfast from the recipes with the vegetarian tag, and the second breakfast as ever', () => {
+    const result = optimisePlan(input({ meatlessBreakfasts: true }));
+    expect(breakfasts(result)).toEqual(new Set(['b-eggs']));
+    expect(result.assignments.filter((a) => a.slot === 'second_breakfast')).toHaveLength(28);
+  });
+
+  it('takes breakfasts with meat where the plan does not ask', () => {
+    expect([...breakfasts(optimisePlan(input()))].some((id) => id !== 'b-eggs')).toBe(true);
+  });
+
+  it('keeps a breakfast with meat pinned by hand', () => {
+    const days = uniformDays(28, ['breakfast', 'second_breakfast', 'lunch', 'dinner'], 2200);
+    days[3] = { ...days[3]!, lockedSlots: [{ slot: 'breakfast', recipeId: 'b-ham' }] };
+    const result = optimisePlan(input({ meatlessBreakfasts: true, days }));
+    expect(
+      result.assignments.find((a) => a.dayIndex === 3 && a.slot === 'breakfast')?.recipeId,
+    ).toBe('b-ham');
+    expect(
+      result.assignments
+        .filter((a) => a.slot === 'breakfast' && a.dayIndex !== 3)
+        .map((a) => a.recipeId),
+    ).toEqual(Array.from({ length: 27 }, () => 'b-eggs'));
+  });
+
+  it('names a breakfast it cannot fill without meat or fish as such', () => {
+    const run = () =>
+      optimisePlan(
+        input({
+          meatlessBreakfasts: true,
+          recipes: input().recipes.filter((r) => r.id !== 'b-eggs'),
+        }),
+      );
+    expect(run).toThrow(OptimizerError);
+    try {
+      run();
+    } catch (err) {
+      expect((err as OptimizerError).gap).toEqual({
+        slot: 'breakfast',
+        dietType: 'balanced',
+        meatless: true,
+      });
+    }
+  });
+});

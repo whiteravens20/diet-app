@@ -301,6 +301,7 @@ export function DietFields({
   weightKg = null,
   meals = true,
   errorOf,
+  onDietChange,
 }: {
   diet: DietType;
   /** The form writes a profile: keto and low-carb say that they switch on its limits of fibre and saturated fat. */
@@ -314,6 +315,8 @@ export function DietFields({
   weightKg?: number | null;
   meals?: boolean;
   errorOf?: ErrorOf;
+  /** Told of every diet chosen, for what beside the fields follows it. */
+  onDietChange?: (diet: DietType) => void;
 }) {
   const t = useTranslations('profile');
   const tCatalogue = useTranslations('catalogue');
@@ -337,7 +340,10 @@ export function DietFields({
           className={selectClass}
           defaultValue={firstDiet}
           aria-describedby={aims || caution || switchesOn ? aboutId : undefined}
-          onChange={(e) => setDiet(e.target.value as DietType)}
+          onChange={(e) => {
+            setDiet(e.target.value as DietType);
+            onDietChange?.(e.target.value as DietType);
+          }}
         >
           {diets.map((d) => {
             const level = meals ? supplyOf(supply, d, mealCount)?.level : undefined;

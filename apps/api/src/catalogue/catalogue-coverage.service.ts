@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import type { DietType, MealType } from '@diet-app/shared';
 import {
   macroReachByDiet,
+  meatlessBreakfastsPerDiet,
   recipesPerDietAndMeal,
   type CoverageMatrix,
   type MacroReach,
@@ -19,6 +20,8 @@ const KEPT_FOR_MS = 60_000;
 /** The shared catalogue as counted: its recipes per diet and meal, and how many recipes and ingredients it holds. */
 export interface CatalogueCounts {
   matrix: CoverageMatrix;
+  /** The breakfasts without meat or fish of each diet (`meatlessBreakfastsPerDiet`). */
+  meatlessBreakfasts: Record<DietType, number>;
   recipes: number;
   ingredients: number;
 }
@@ -48,7 +51,12 @@ export class CatalogueCoverageService {
       select: { dietTags: true, mealTypes: true },
     });
     const ingredients = await this.prisma.ingredient.count({ where: { retiredAt: null } });
-    const counts = { matrix: recipesPerDietAndMeal(recipes), recipes: recipes.length, ingredients };
+    const counts = {
+      matrix: recipesPerDietAndMeal(recipes),
+      meatlessBreakfasts: meatlessBreakfastsPerDiet(recipes),
+      recipes: recipes.length,
+      ingredients,
+    };
     this.kept = { at: Date.now(), counts };
     return counts;
   }

@@ -144,6 +144,7 @@ describe('regenerating a plan', () => {
         respectInventory: false,
         lessWaste: true,
         noWaste: false,
+        meatlessBreakfasts: false,
         maxRepeatsPerRecipe: 3,
         allowRelaxations: [],
       });
@@ -157,6 +158,7 @@ describe('regenerating a plan', () => {
         respectInventory: true,
         lessWaste: false,
         noWaste: false,
+        meatlessBreakfasts: false,
         maxRepeatsPerRecipe: null,
         allowRelaxations: [],
       });

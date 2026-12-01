@@ -13,6 +13,7 @@ import {
   CalendarDay,
   MAX_CALORIE_TARGET,
   MIN_CALORIE_TARGET,
+  meatlessHolds,
   PLAN_RELAXATIONS,
   RelaxationNeeded,
   UnfilledMeal,
@@ -280,6 +281,23 @@ function MealPlansContent() {
   });
   // The diet and the number of meals the plan is made for: the form's, or the profile's.
   const planDiet = diet || active?.dietType || 'balanced';
+  // Breakfasts without meat or fish: as the profile prefers, of a plan made together as either does, until the form
+  // says otherwise for this plan. Off where the diet's catalogue holds too few of them for a week.
+  const partner = list.find((one) => one.id === withProfileId && one.id !== activeId) ?? null;
+  const meatlessKey = `${activeId}:${partner?.id ?? ''}`;
+  const [meatlessChoice, setMeatlessChoice] = useState<{ key: string; value: boolean } | null>(
+    null,
+  );
+  const meatlessChosen =
+    meatlessChoice?.key === meatlessKey
+      ? meatlessChoice.value
+      : (active?.preferences.meatlessBreakfasts ?? false) ||
+        (partner?.preferences.meatlessBreakfasts ?? false);
+  const meatlessOffered = config?.plans.meatlessBreakfasts;
+  const meatlessThin =
+    meatlessOffered !== undefined &&
+    meatlessHolds(planDiet, true) &&
+    (meatlessOffered.byDiet[planDiet] ?? 0) < meatlessOffered.least;
   // The custom diet for a profile that has no targets of its own yet: the form asks for them, and keeps them in the profile.
   const asksTargets = diet === 'custom' && active !== null && active.customMacroSplit === null;
   // A calorie target of the plan's own, where the field holds one the plan may have: at least what the body may type.
@@ -331,8 +349,11 @@ function MealPlansContent() {
   const unfilledMeal = (e: ApiClientError): string | null => {
     const gap = e.code === 'NO_ELIGIBLE_RECIPE' ? UnfilledMeal.safeParse(e.details) : null;
     if (!gap?.success) return null;
-    const { slot, dietType, ruledOut } = gap.data;
+    const { slot, dietType, ruledOut, meatless } = gap.data;
     const named = { meal: tMeal(slot), diet: tDiet(dietType) };
+    // A breakfast held to dishes without meat or fish: turning that off would help, which the message says.
+    if (meatless)
+      return t(ruledOut > 0 ? 'noMeatlessLeft' : 'noMeatlessInCatalogue', { diet: named.diet });
     if (ruledOut > 0) return t('noRecipeLeft', { ...named, count: ruledOut });
     // Fewer meals a day help only with a meal that the shortest day does not have.
     return t('noRecipeInCatalogue', {
@@ -729,6 +750,7 @@ function MealPlansContent() {
       respectInventory: withPantry || lessWaste,
       ...askedOf(wasteLevel),
       ...buildAdvancedRequest(advanced, dates, favoriteSets.data ?? [], planMeals),
+      meatlessBreakfasts: meatlessChosen && !meatlessThin,
       cookApart,
       // A joint plan is made without settings of its days.
       ...(together ? { withProfileId: together.id, dayOverrides: undefined } : {}),
@@ -1027,6 +1049,12 @@ function MealPlansContent() {
               onChange={setAdvanced}
               withoutDays={withProfileId !== '' && withProfileId !== activeId}
               leastTarget={leastTarget}
+              meatless={{
+                diet: planDiet,
+                checked: meatlessChosen,
+                joint: partner !== null,
+                onChange: (value) => setMeatlessChoice({ key: meatlessKey, value }),
+              }}
             />
             {active && <SupplyNote diet={planDiet} mealCount={planMeals} />}
             <Button type="submit" disabled={generate.isPending || saveTargets.isPending}>

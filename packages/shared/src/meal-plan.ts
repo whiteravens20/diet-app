@@ -77,6 +77,8 @@ export const UnfilledMeal = z.object({
   slot: MealType,
   dietType: DietType,
   ruledOut: z.number().int().min(0),
+  /** The meal is a breakfast of a plan whose breakfasts are without meat or fish: none without them was left. */
+  meatless: z.boolean().optional(),
 });
 export type UnfilledMeal = z.infer<typeof UnfilledMeal>;
 
@@ -183,6 +185,14 @@ export const GeneratePlanRequest = z
      * `PublicConfig.plans`. Off by default.
      */
     noWaste: z.boolean().default(false),
+    /**
+     * Breakfasts without meat or fish: every breakfast the planner chooses carries the recipe's `vegetarian` tag (no
+     * meat, no fish or seafood; eggs and dairy yes), the second breakfast and every other meal as they are. A breakfast
+     * set by hand (a pin, a favourite set) stays. Nothing on the vegetarian and vegan diets (`meatlessHolds`). Left
+     * out: the profile's preference (`ProfilePreferences.meatlessBreakfasts`); of a plan made together, on where
+     * either profile's is, for both plans. The plan keeps it (`PlanOptions.meatlessBreakfasts`).
+     */
+    meatlessBreakfasts: z.boolean().optional(),
     /**
      * Variety floor: max total times any one recipe may appear across the
      * whole plan window. Omitted = no floor.
@@ -295,6 +305,11 @@ export const PlanOptions = z.object({
   lessWaste: z.boolean().default(false),
   /** The plan wastes nothing (see `GeneratePlanRequest.noWaste`), and wastes less with it. */
   noWaste: z.boolean().default(false),
+  /**
+   * Its breakfasts are without meat or fish (see `GeneratePlanRequest.meatlessBreakfasts`): what made it again, a day
+   * of it, a swap and every other change of its breakfasts follow. A plan made before it was offered has it off.
+   */
+  meatlessBreakfasts: z.boolean().default(false),
   maxRepeatsPerRecipe: z.number().int().nullable(),
   /** The limits that may give way when the plan is made again. */
   allowRelaxations: z.array(PlanRelaxation),
@@ -447,11 +462,15 @@ export const PlannedMeal = z.object({
    * What the profile has ruled out since this meal was planned: an allergen it
    * now avoids, an ingredient it now skips, or the recipe itself marked to
    * avoid; or, on a day from today not eaten yet, a dish outside the diet the
-   * profile has now where the plan was made for another (`MealPlan.dietMoved`).
-   * A plan is never rewritten behind the user's back, so the meal stays and
-   * says so. Empty for a meal that is still fine, and for a custom meal.
+   * profile has now where the plan was made for another (`MealPlan.dietMoved`);
+   * or a breakfast with meat or fish in a plan whose breakfasts are without
+   * them, set there by hand (`meat_at_breakfast`). A plan is never rewritten
+   * behind the user's back, so the meal stays and says so. Empty for a meal
+   * that is still fine, and for a custom meal.
    */
-  restrictionConflicts: z.array(z.enum(['allergen', 'excluded_ingredient', 'avoided', 'diet'])),
+  restrictionConflicts: z.array(
+    z.enum(['allergen', 'excluded_ingredient', 'avoided', 'diet', 'meat_at_breakfast']),
+  ),
   /**
    * The ingredients of this meal that the profile would rather not eat, as
    * the profile has them now: the planner found no recipe without one, or the
@@ -1853,8 +1872,16 @@ export const SubstituteSuggestion = z.object({
 });
 export type SubstituteSuggestion = z.infer<typeof SubstituteSuggestion>;
 
-/** Why a substitution may not be made: what the recipe it would leave may not be, for this plan's profile. */
-export const SubstitutionViolation = z.enum(['off_diet', 'allergen', 'excluded_ingredient']);
+/**
+ * Why a substitution may not be made: what the recipe it would leave may not be, for this plan's profile, or a
+ * breakfast it would give meat or fish where the plan's breakfasts are without them (`meat_at_breakfast`).
+ */
+export const SubstitutionViolation = z.enum([
+  'off_diet',
+  'allergen',
+  'excluded_ingredient',
+  'meat_at_breakfast',
+]);
 export type SubstitutionViolation = z.infer<typeof SubstitutionViolation>;
 
 /** What of a serving a substitution moves by more than a tenth. */

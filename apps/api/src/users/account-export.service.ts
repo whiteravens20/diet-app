@@ -119,6 +119,7 @@ export class AccountExportService {
                 kindLimits: preferences.kindLimits,
                 inventoryBiasResetEvery: preferences.inventoryBiasResetEvery,
                 labelLimits: labelLimitsOf(preferences),
+                meatlessBreakfasts: preferences.meatlessBreakfasts,
               }
             : null,
         }),

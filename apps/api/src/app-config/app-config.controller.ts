@@ -15,7 +15,7 @@ import { confirmationUnlocksAi, operatorAiTerms } from '../ai/ai-quota.service.j
 import { Answers } from '../common/answers.decorator.js';
 import { CatalogueCoverageService } from '../catalogue/catalogue-coverage.service.js';
 import type { Env } from '../config/env.js';
-import { supplyByMealCount } from '../engine/coverage.js';
+import { COVERAGE_FLOOR, supplyByMealCount } from '../engine/coverage.js';
 import { carbFloor, macroSplitOf, wholePercent } from '../engine/nutrition.js';
 import { LESS_WASTE_EFFECT, NO_WASTE_EFFECT } from '../engine/optimizer.js';
 import { LESS_WASTE, NO_WASTE, NO_WASTE_DAYS } from '../engine/waste-levels.js';
@@ -103,6 +103,7 @@ export class AppConfigController {
         ) as PublicConfig['plans']['splits'],
         // The diets whose carbohydrate is a ceiling, which the engine counts less its fibre (`countedMacros`).
         carbsLessFibre: NamedDiet.options.filter((diet) => carbFloor(diet) !== null),
+        meatlessBreakfasts: { least: COVERAGE_FLOOR, byDiet: catalogue.meatlessBreakfasts },
       },
     };
   }

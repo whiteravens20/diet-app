@@ -316,11 +316,34 @@ describe('the profile the steps make', () => {
       // A new profile is reminded of cooking ahead, not of water.
       cookingReminders: true,
       waterReminders: false,
-      preferences: { allergens: ['peanuts'] },
+      // Breakfasts without meat or fish, shown ticked on the vegetarian diet, are kept as they were set: off.
+      preferences: { allergens: ['peanuts'], meatlessBreakfasts: false },
     });
     await vi.waitFor(() =>
       expect(onMade).toHaveBeenCalledWith(expect.objectContaining({ id: 'made', name: 'Anna' })),
     );
+  });
+
+  it('keeps breakfasts without meat or fish where they are ticked, and shows them fixed on a vegan diet', async () => {
+    const { sent } = open();
+    await aBody();
+    await next();
+    await next();
+    const box = screen.getByRole('checkbox', { name: messages.meatlessBreakfasts.label });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'vegan');
+    expect(box).toBeChecked();
+    expect(box).toBeDisabled();
+    expect(box).toHaveAccessibleDescription(messages.meatlessBreakfasts.already);
+    await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'balanced');
+
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
+
+    expect(sent()).toMatchObject({
+      dietType: 'balanced',
+      preferences: { meatlessBreakfasts: true },
+    });
   });
 
   it('is not made by the second half of a double click that brought the reader to the last step', async () => {

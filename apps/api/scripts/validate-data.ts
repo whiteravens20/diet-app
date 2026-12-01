@@ -20,6 +20,7 @@ import {
   COVERAGE_FLOOR,
   MACRO_OUT_OF_REACH,
   macroReachByDiet,
+  meatlessBreakfastsPerDiet,
   recipesPerDietAndMeal,
 } from '../src/engine/coverage.js';
 import { macroSplitOf } from '../src/engine/nutrition.js';
@@ -143,6 +144,21 @@ if (thin.length > 0) {
   process.exit(1);
 }
 console.log(`\n  every pair has the ${COVERAGE_FLOOR} recipes a week needs, or more`);
+
+// Breakfasts without meat or fish: every diet is offered them, so every diet has a week's worth of them.
+const meatless = meatlessBreakfastsPerDiet(
+  catalogue.recipes.map((r) => ({ dietTags: r.dietTags, mealTypes: r.seed.mealTypes })),
+);
+console.log(
+  `\n  breakfasts without meat or fish: ${diets.map((diet) => `${diet} ${meatless[diet]}`).join(', ')}`,
+);
+const fewMeatless = diets.filter((diet) => meatless[diet] < COVERAGE_FLOOR);
+if (fewMeatless.length > 0) {
+  console.error(
+    `\n✗ ${fewMeatless.length} diet(s) have fewer than the ${COVERAGE_FLOOR} breakfasts without meat or fish a week needs: ${fewMeatless.map((diet) => `${diet} ${meatless[diet]}`).join(', ')}`,
+  );
+  process.exit(1);
+}
 
 // What a week's plan for each diet holds of protein, fat and carbohydrate,
 // against what the diet aims at. Where the two are far apart no setting will

@@ -12,7 +12,13 @@
  */
 import { BadRequestException } from '@nestjs/common';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { fitsDiet, PlanOptions, type DietType } from '@diet-app/shared';
+import {
+  fitsDiet,
+  fitsMeatless,
+  meatlessHolds,
+  PlanOptions,
+  type DietType,
+} from '@diet-app/shared';
 import { recipesForDiet } from '../recipes/diet-where.js';
 
 /** What a profile's plan must never contain, and whose recipes it may use. */
@@ -29,20 +35,34 @@ export interface Restrictions {
    * one: see `welcome`.
    */
   dislikedIngredientIds: readonly string[];
+  /**
+   * The plan's breakfasts are without meat or fish (`PlanOptions.meatlessBreakfasts`, where the diet has them at all:
+   * `meatlessHolds`): a breakfast carries the recipe's `vegetarian` tag.
+   */
+  meatlessBreakfasts: boolean;
 }
 
 /** Why a recipe may not go into a plan. */
 export type Violation =
-  'not_available' | 'wrong_meal' | 'off_diet' | 'allergen' | 'excluded_ingredient' | 'avoided';
+  | 'not_available'
+  | 'wrong_meal'
+  | 'off_diet'
+  | 'allergen'
+  | 'excluded_ingredient'
+  | 'avoided'
+  | 'meat_at_breakfast';
 
 /**
  * What the user may waive by asking for it explicitly: the diet of the plan
  * ("show me all my favourites") and, for one favourite they picked by hand,
- * the meal it is meant for. Nothing else can be waived.
+ * the meal it is meant for; and a breakfast with meat or fish in a plan whose
+ * breakfasts are without them, which a choice by hand keeps (a favourite
+ * picked, a favourite set). Nothing else can be waived.
  */
 export interface Waived {
   diet?: boolean;
   meal?: boolean;
+  meatless?: boolean;
 }
 
 /** The part of a recipe the gate reads. */
@@ -92,6 +112,8 @@ export function violations(
     found.push('excluded_ingredient');
   }
   if (restrictions.avoidedRecipeIds.includes(recipe.id)) found.push('avoided');
+  if (!waived.meatless && !fitsMeatless(recipe.dietTags, meal, restrictions.meatlessBreakfasts))
+    found.push('meat_at_breakfast');
   return found;
 }
 
@@ -114,6 +136,10 @@ export function poolWhere(
     NOT: { allergens: { hasSome: [...restrictions.allergens] } },
     ingredients: { none: { ingredientId: { in: [...restrictions.excludedIngredientIds] } } },
     id: { notIn: [...restrictions.avoidedRecipeIds, ...except] },
+    // A breakfast of a plan without meat or fish at breakfast: the side of `fitsMeatless` the database asks.
+    ...(!waived.meatless && !fitsMeatless([], meal, restrictions.meatlessBreakfasts)
+      ? { AND: [{ dietTags: { has: 'vegetarian' } }] }
+      : {}),
   };
 }
 
@@ -142,7 +168,7 @@ export async function restrictionsFor(
     where: { profileId: plan.profileId, sentiment: 'avoid' },
     select: { recipeId: true },
   });
-  const { respectExclusions } = PlanOptions.parse(plan.options);
+  const { respectExclusions, meatlessBreakfasts } = PlanOptions.parse(plan.options);
   return {
     userId: plan.profile.userId,
     diet: plan.dietType as DietType,
@@ -152,6 +178,7 @@ export async function restrictionsFor(
       : [],
     avoidedRecipeIds: avoided.map((row) => row.recipeId),
     dislikedIngredientIds: plan.profile.preferences?.dislikedIngredientIds ?? [],
+    meatlessBreakfasts: meatlessHolds(plan.dietType as DietType, meatlessBreakfasts),
   };
 }
 
@@ -189,6 +216,7 @@ const REASON: Record<Violation, string> = {
   allergen: 'it contains an allergen the profile avoids',
   excluded_ingredient: 'it contains an ingredient the profile skips',
   avoided: 'it is marked to be avoided',
+  meat_at_breakfast: "it holds meat or fish, and the plan's breakfasts are without them",
 };
 
 /**

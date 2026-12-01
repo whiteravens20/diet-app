@@ -76,6 +76,7 @@ const profile: Profile = {
       saturatedFatAtMost: null,
       sugarsAtMost: null,
     },
+    meatlessBreakfasts: false,
   },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -205,6 +206,7 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
     respectInventory: true,
     lessWaste: false,
     noWaste: false,
+    meatlessBreakfasts: false,
     maxRepeatsPerRecipe: null,
     allowRelaxations: [],
   },
@@ -543,6 +545,16 @@ describe('the plan page, where the catalogue is short of recipes', () => {
     expect(
       await screen.findByText(
         'There is no recipe for "Breakfast" on the "Vegan" diet, so the plan could not be made. Choose another diet, in the form above for this plan or in the profile for every plan.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('names a breakfast without meat or fish as what is missing, and what turning it off would do', async () => {
+    await refusedWith({ slot: 'breakfast', dietType: 'keto', ruledOut: 4, meatless: true });
+
+    expect(
+      await screen.findByText(
+        'The profile\'s allergens, skipped ingredients and avoided recipes rule out every breakfast without meat or fish on the "Keto" diet, so the plan could not be made. Turn off "Breakfasts without meat or fish" in the advanced options, or choose another diet.',
       ),
     ).toBeInTheDocument();
   });
@@ -3400,6 +3412,68 @@ describe('the plan page, on what a plan is made for', () => {
     expect(field).not.toHaveAttribute('placeholder');
     expect(screen.getByText(/Leave blank for no extra limit\.$/)).toBeInTheDocument();
     expect(screen.getByText(/Blank = no extra limit\.$/)).toBeInTheDocument();
+  });
+
+  describe('with breakfasts without meat or fish', () => {
+    const box = () => screen.getByRole('checkbox', { name: messages.meatlessBreakfasts.label });
+    /** The plan's diet chosen in the form, and its options unfolded. */
+    const balanced = async () => {
+      await userEvent.selectOptions(screen.getByLabelText(messages.mealPlans.diet), 'balanced');
+      await userEvent.click(screen.getByText(messages.mealPlans.advanced.toggle));
+    };
+
+    it("starts from the profile's preference, and sends it", async () => {
+      profile.preferences = { ...preferences, meatlessBreakfasts: true };
+      await renderPage();
+      await balanced();
+
+      expect(box()).toBeChecked();
+      expect(box()).toHaveAccessibleDescription(messages.meatlessBreakfasts.planHint);
+      expect(screen.getByText(messages.mealPlans.advanced.legendMeatless)).toBeInTheDocument();
+      expect((await sent()).meatlessBreakfasts).toBe(true);
+    });
+
+    it('sends what the form says for this plan', async () => {
+      profile.preferences = { ...preferences, meatlessBreakfasts: true };
+      await renderPage();
+      await balanced();
+      await userEvent.click(box());
+
+      expect(box()).not.toBeChecked();
+      expect((await sent()).meatlessBreakfasts).toBe(false);
+    });
+
+    it("shows it ticked and fixed on the profile's vegan diet, and sends the profile's own", async () => {
+      await renderPage();
+      await userEvent.click(screen.getByText(messages.mealPlans.advanced.toggle));
+
+      expect(box()).toBeChecked();
+      expect(box()).toBeDisabled();
+      expect(box()).toHaveAccessibleDescription(messages.meatlessBreakfasts.already);
+      expect((await sent()).meatlessBreakfasts).toBe(false);
+    });
+
+    it('keeps it off on a diet with too few such breakfasts, and says how many', async () => {
+      profile.preferences = { ...preferences, meatlessBreakfasts: true };
+      const plans = aPublicConfig().plans;
+      await renderPage(aSupply(), [], 'none', {
+        plans: {
+          ...plans,
+          meatlessBreakfasts: {
+            ...plans.meatlessBreakfasts,
+            byDiet: { ...plans.meatlessBreakfasts.byDiet, balanced: 3 },
+          },
+        },
+      });
+      await balanced();
+
+      expect(box()).not.toBeChecked();
+      expect(box()).toBeDisabled();
+      expect(box()).toHaveAccessibleDescription(
+        'This diet has too few breakfasts without meat or fish: 3, and it needs at least 6.',
+      );
+      expect((await sent()).meatlessBreakfasts).toBe(false);
+    });
   });
 
   it('says the number the operator set for the repeats of a recipe, and sends none of its own: the server applies it', async () => {

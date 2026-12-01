@@ -202,6 +202,15 @@ export const PublicConfig = z.object({
      * which has no figure of its own to tell it.
      */
     carbsLessFibre: z.array(NamedDiet),
+    /**
+     * Breakfasts without meat or fish (`PlanOptions.meatlessBreakfasts`): how many breakfasts of the shared catalogue
+     * each diet may choose from without them, and the fewest a diet needs to be offered the setting (`least`). The
+     * vegetarian and vegan diets hold neither at any meal (`meatlessHolds`).
+     */
+    meatlessBreakfasts: z.object({
+      least: z.number().int().min(1),
+      byDiet: z.record(DietType, z.number().int().min(0)),
+    }),
   }),
 });
 export type PublicConfig = z.infer<typeof PublicConfig>;

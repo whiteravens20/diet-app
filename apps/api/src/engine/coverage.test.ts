@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MACRO_OUT_OF_REACH,
   macroReachByDiet,
+  meatlessBreakfastsPerDiet,
   recipesPerDietAndMeal,
   supplyByMealCount,
   thinnestCell,
@@ -230,5 +231,29 @@ describe('how well the catalogue serves a diet at a number of meals a day', () =
   it('names none when fewer meals would not help: the meal without a recipe is part of every day', () => {
     expect(supply.keto['5'].fewerMeals).toBeNull();
     expect(supply.mediterranean['2'].fewerMeals).toBeNull();
+  });
+});
+
+describe('the breakfasts without meat or fish of each diet', () => {
+  it('counts the breakfasts with the vegetarian tag a plan of each diet may choose from', () => {
+    const counts = meatlessBreakfastsPerDiet([
+      { dietTags: ['vegetarian', 'vegan'], mealTypes: ['breakfast'] },
+      {
+        dietTags: ['vegetarian', 'keto', 'low_carb'],
+        mealTypes: ['breakfast', 'second_breakfast'],
+      },
+      { dietTags: ['keto', 'low_carb'], mealTypes: ['breakfast'] },
+      { dietTags: ['vegetarian'], mealTypes: ['second_breakfast', 'snack'] },
+    ]);
+    expect(counts).toMatchObject({
+      balanced: 2,
+      high_protein: 2,
+      custom: 2,
+      vegetarian: 2,
+      vegan: 1,
+      keto: 1,
+      low_carb: 1,
+      mediterranean: 0,
+    });
   });
 });

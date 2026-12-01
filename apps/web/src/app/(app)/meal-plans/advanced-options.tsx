@@ -8,6 +8,7 @@ import {
   MIN_CALORIE_TARGET,
   PLAN_RELAXATIONS,
   type DayOverride,
+  type DietType,
   type FavoriteSet,
   type MealType,
   type PlanRelaxation,
@@ -15,6 +16,7 @@ import {
 import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { useFormat } from '@/lib/use-format';
 import { OptionalFrame } from '@/components/ui/input';
+import { MeatlessBreakfasts } from '@/components/meatless-breakfasts';
 
 /** A favourite recipe usable as a lock target. */
 export interface LockableRecipe {
@@ -115,6 +117,7 @@ export function AdvancedOptions({
   onChange,
   withoutDays = false,
   leastTarget = MIN_CALORIE_TARGET,
+  meatless,
 }: {
   dates: string[];
   defaultMealCount: number;
@@ -129,8 +132,19 @@ export function AdvancedOptions({
   withoutDays?: boolean;
   /** The least a day's own target may be typed at, as the plan's own: what this body may type (`leastTypedTarget`). */
   leastTarget?: number;
+  /**
+   * Breakfasts without meat or fish for the whole plan: the plan's diet, what the form holds (the profile's preference,
+   * or either profile's of a plan made together, until it is changed here), and the change.
+   */
+  meatless?: {
+    diet: DietType;
+    checked: boolean;
+    joint: boolean;
+    onChange: (meatless: boolean) => void;
+  };
 }) {
   const t = useTranslations('mealPlans.advanced');
+  const tMeatless = useTranslations('meatlessBreakfasts');
   const tLimit = useTranslations('mealPlans.limit');
   const tMeal = useTranslations('enums.mealType');
   const fmt = useFormat();
@@ -164,9 +178,20 @@ export function AdvancedOptions({
                 <li>{t('legendLock')}</li>
               </>
             )}
+            {meatless && <li>{t('legendMeatless')}</li>}
             <li>{t('legendVariety', { most })}</li>
           </ul>
         </div>
+
+        {meatless && (
+          <MeatlessBreakfasts
+            id="adv-meatless"
+            diet={meatless.diet}
+            checked={meatless.checked}
+            onChange={meatless.onChange}
+            hint={tMeatless(meatless.joint ? 'planHintJoint' : 'planHint')}
+          />
+        )}
 
         <div>
           <label className="block text-sm font-medium" htmlFor="adv-maxRepeats">

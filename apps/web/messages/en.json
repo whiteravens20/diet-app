@@ -1690,6 +1690,8 @@
     "errGenerate": "Could not make the plan.",
     "errSaveTargets": "Could not save the custom diet's targets in the profile, so the plan was not made.",
     "noRecipeInCatalogue": "There is no recipe for \"{meal}\" on the \"{diet}\" diet, so the plan could not be made. {advice, select, fewer {Choose another diet or fewer meals a day, in the form above for this plan or in the profile for every plan.} other {Choose another diet, in the form above for this plan or in the profile for every plan.}}",
+    "noMeatlessLeft": "The profile's allergens, skipped ingredients and avoided recipes rule out every breakfast without meat or fish on the \"{diet}\" diet, so the plan could not be made. Turn off \"Breakfasts without meat or fish\" in the advanced options, or choose another diet.",
+    "noMeatlessInCatalogue": "There is no breakfast without meat or fish on the \"{diet}\" diet, so the plan could not be made. Turn off \"Breakfasts without meat or fish\" in the advanced options, or choose another diet.",
     "noRecipeLeft": "The profile's allergens, skipped ingredients and avoided recipes rule out {count, plural, one {the only recipe} other {all {count, number, ::group-off}\u00a0recipes}} for \"{meal}\" on the \"{diet}\" diet, so the plan could not be made.",
     "errRecalculate": "Could not make the plan again.",
     "errChangeDay": "Could not change the day.",
@@ -1781,12 +1783,14 @@
     "dislikedChip": "Rather not",
     "dislikedHint": "Holds {foods}, which this profile would rather not eat: nothing else fit the meal when it was planned, or the profile came to dislike it since. Swap the meal to change it.",
     "conflictChip": {
+      "meat_at_breakfast": "Breakfast with meat",
       "allergen": "Allergen",
       "excluded_ingredient": "Skipped ingredient",
       "avoided": "Marked to avoid",
       "diet": "Outside the diet"
     },
     "conflictHint": {
+      "meat_at_breakfast": "This breakfast has meat or fish: it stays because it was chosen by hand. The plan's other breakfasts are without meat or fish.",
       "allergen": "This recipe holds an allergen the profile now avoids. Swap the meal.",
       "excluded_ingredient": "This recipe uses an ingredient the profile now skips. Swap the meal or the ingredient.",
       "avoided": "This recipe is marked to avoid for the profile. Swap the meal.",
@@ -1829,6 +1833,7 @@
     "rebalanceUndo": "Undo last rebalance",
     "rebalanceDismiss": "Dismiss",
     "advanced": {
+      "legendMeatless": "Breakfasts without meat or fish: the plan gives only such dishes at breakfast (eggs and dairy are fine); a meal pinned by hand or from a favourite set stays.",
       "perDayJoint": "Change the settings of days after the plan is made, in each person's plan.",
       "toggle": "Show advanced options",
       "hint": "Shape each day individually. Untouched days follow the plan defaults.",
@@ -3164,6 +3169,7 @@
     },
     "merged": "The recipe has {name} already: its amount grows, and no second line is written.",
     "violation": {
+      "meat_at_breakfast": "This plan's breakfasts are without meat or fish.",
       "off_diet": "With it the recipe no longer fits the diet of the plan.",
       "allergen": "It holds an allergen the profile avoids.",
       "excluded_ingredient": "The profile skips this ingredient."
@@ -3558,5 +3564,13 @@
     "restInPot": "Left in the pot",
     "wholePlated": "The plates of this meal hold their parts in different proportions: split it one part at a time.",
     "emptyPotHint": "Weigh the empty pot before you start cooking: the split needs it."
+  },
+  "meatlessBreakfasts": {
+    "label": "Breakfasts without meat or fish",
+    "profileHint": "A plan gives only dishes without meat or fish at breakfast; eggs and dairy are fine. The second breakfast and the other meals stay as they are.",
+    "planHint": "Set as in the profile; a change here applies to this plan alone.",
+    "planHintJoint": "Set where either profile prefers it; it holds for both plans.",
+    "already": "This diet has no meat or fish anyway.",
+    "thin": "This diet has too few breakfasts without meat or fish: {count, number, ::group-off}, and it needs at least {least, number, ::group-off}."
   }
 }

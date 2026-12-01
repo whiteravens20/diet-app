@@ -94,6 +94,20 @@ export function aPublicConfig(overrides: Partial<PublicConfig> = {}): PublicConf
       },
       // The diets whose carbohydrate it counts less its fibre.
       carbsLessFibre: ['low_carb', 'keto'],
+      // The breakfasts without meat or fish of each diet, and the fewest a diet is offered them with.
+      meatlessBreakfasts: {
+        least: 6,
+        byDiet: {
+          balanced: 63,
+          high_protein: 63,
+          low_carb: 28,
+          vegetarian: 63,
+          vegan: 20,
+          keto: 22,
+          mediterranean: 28,
+          custom: 63,
+        },
+      },
     },
     ...overrides,
   };

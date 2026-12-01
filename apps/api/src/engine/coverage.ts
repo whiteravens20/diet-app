@@ -15,6 +15,7 @@ import {
   MealType,
   VARIETY_DEPTH,
   fitsDiet,
+  fitsMeatless,
   type CatalogueSupply,
   type Macros,
   type Supply,
@@ -52,6 +53,26 @@ export function recipesPerDietAndMeal(
     matrix[diet] = row;
   }
   return matrix;
+}
+
+/**
+ * For each diet, how many breakfasts without meat or fish a plan of it may choose from: those with the `vegetarian`
+ * tag (`fitsMeatless`). A diet with fewer than `COVERAGE_FLOOR` is not offered breakfasts without meat or fish.
+ */
+export function meatlessBreakfastsPerDiet(
+  recipes: readonly { dietTags: readonly string[]; mealTypes: readonly string[] }[],
+): Record<DietType, number> {
+  return Object.fromEntries(
+    DietType.options.map((diet) => [
+      diet,
+      recipes.filter(
+        (recipe) =>
+          recipe.mealTypes.includes('breakfast') &&
+          fitsDiet(recipe.dietTags, diet) &&
+          fitsMeatless(recipe.dietTags, 'breakfast', true),
+      ).length,
+    ]),
+  ) as Record<DietType, number>;
 }
 
 /**

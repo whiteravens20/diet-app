@@ -13,8 +13,10 @@ import { isDeepStrictEqual } from 'node:util';
 import { Prisma } from '@prisma/client';
 import {
   fitsDiet,
+  fitsMeatless,
   MAX_PLANS_PER_PROFILE,
   MEAL_SLOTS_BY_COUNT,
+  meatlessHolds,
   PlanOptions,
   RegenerateDayRequest,
   RegenerateRequest,
@@ -192,6 +194,9 @@ export class PlanGenerationService {
       respectInventory: req.respectInventory,
       lessWaste: req.lessWaste,
       noWaste: req.noWaste,
+      // Left out of the request, the profile's preference: the form starts from it.
+      meatlessBreakfasts:
+        req.meatlessBreakfasts ?? profile.preferences?.meatlessBreakfasts ?? false,
       maxRepeatsPerRecipe: req.maxRepeatsPerRecipe ?? null,
       allowRelaxations: req.allowRelaxations,
     };
@@ -234,6 +239,7 @@ export class PlanGenerationService {
       respectInventory: req.respectInventory,
       lessWaste: req.lessWaste,
       noWaste: req.noWaste,
+      meatlessBreakfasts: options.meatlessBreakfasts,
       maxRepeatsPerRecipe: req.maxRepeatsPerRecipe,
       allowRelaxations: req.allowRelaxations,
       seed,
@@ -293,6 +299,10 @@ export class PlanGenerationService {
       await this.plans.loadProfile(userId, withProfileId),
     ] as const;
     for (const profile of profiles) await refuseFullProfile(this.prisma, profile.id);
+    // Breakfasts without meat or fish hold for both plans: where either profile prefers them, unless the form said.
+    const meatlessBreakfasts =
+      req.meatlessBreakfasts ??
+      profiles.some((profile) => profile.preferences?.meatlessBreakfasts === true);
     const start = new Date(req.startDate);
     // The second follows its own profile; the rest of what was asked holds for both.
     const asked = [
@@ -322,6 +332,7 @@ export class PlanGenerationService {
           respectInventory: req.respectInventory,
           lessWaste: req.lessWaste,
           noWaste: req.noWaste,
+          meatlessBreakfasts,
           maxRepeatsPerRecipe: req.maxRepeatsPerRecipe ?? null,
           allowRelaxations: req.allowRelaxations,
         };
@@ -349,6 +360,7 @@ export class PlanGenerationService {
       respectInventory: req.respectInventory,
       lessWaste: req.lessWaste,
       noWaste: req.noWaste,
+      meatlessBreakfasts,
       maxRepeatsPerRecipe: req.maxRepeatsPerRecipe,
       allowRelaxations: req.allowRelaxations,
       seed: side.seed,
@@ -1341,6 +1353,7 @@ export class PlanGenerationService {
       respectInventory: prepared.made.respectInventory,
       lessWaste: prepared.lessWaste,
       noWaste: prepared.noWaste,
+      meatlessBreakfasts: prepared.made.meatlessBreakfasts,
       maxRepeatsPerRecipe: prepared.made.maxRepeatsPerRecipe ?? undefined,
       allowRelaxations: prepared.allowRelaxations,
       dropIneligibleLocks: prepared.dropIneligibleLocks,
@@ -1708,6 +1721,8 @@ export class PlanGenerationService {
       lessWaste?: boolean;
       /** Of a plan that wastes less, the stricter level: it wastes nothing (`NO_WASTE`). */
       noWaste?: boolean;
+      /** Its breakfasts are without meat or fish (`PlanOptions.meatlessBreakfasts`), where its diet has them at all. */
+      meatlessBreakfasts?: boolean;
       /**
        * What stays in the plan takes of the packs, and of a joint plan made again
        * alone what the other plan takes: what closing the packs counts with.
@@ -1738,6 +1753,7 @@ export class PlanGenerationService {
   ): Promise<Drawn> {
     // The level of a plan that wastes less, where it is one.
     const level = !opts.lessWaste ? null : opts.noWaste ? NO_WASTE : LESS_WASTE;
+    const meatless = meatlessHolds(opts.dietType, opts.meatlessBreakfasts ?? false);
     const once = <T>(of: string, read: () => Promise<T>): Promise<T> =>
       opts.shared ? opts.shared.once(of, read) : read();
     const loaded = await once('recipes', () =>
@@ -1943,6 +1959,7 @@ export class PlanGenerationService {
             macroSplit: split,
             dietType: opts.dietType,
             mealPrepFriendly: opts.mealPrepFriendly,
+            meatlessBreakfasts: meatless,
             labelLimits: labelLimitsOf(profile.preferences),
             favoriteIngredientIds,
             dislikedIngredientIds: disliked,
@@ -2002,6 +2019,7 @@ export class PlanGenerationService {
           assignments: sized,
           split,
           dietType: opts.dietType,
+          meatlessBreakfasts: meatless,
           mealPrepFriendly: opts.mealPrepFriendly,
           limits: {
             consecutive: caps.consecutive,
@@ -2087,9 +2105,14 @@ export class PlanGenerationService {
         const { gap } = err;
         const ruledOut = gap
           ? beforeProfileRules.filter(
-              (r) => r.mealTypes.includes(gap.slot) && fitsDiet(r.dietTags, gap.dietType),
+              (r) =>
+                r.mealTypes.includes(gap.slot) &&
+                fitsDiet(r.dietTags, gap.dietType) &&
+                fitsMeatless(r.dietTags, gap.slot, gap.meatless === true),
             ).length
           : 0;
+        // A breakfast held to recipes without meat or fish is named as one: making the plan without that would help.
+        const what = gap?.meatless ? 'breakfast without meat or fish' : gap?.slot;
         // Fewer meals a day help only with a meal that the shortest day does not have.
         const fewerMeals =
           gap && !MEAL_SLOTS_BY_COUNT[2]!.includes(gap.slot) ? ' or fewer meals a day' : '';
@@ -2098,8 +2121,8 @@ export class PlanGenerationService {
           message: !gap
             ? `${err.message}.`
             : ruledOut === 0
-              ? `There is no recipe for ${gap.slot} on the ${gap.dietType} diet. Choose another diet${fewerMeals}.`
-              : `Every recipe for ${gap.slot} on the ${gap.dietType} diet (${ruledOut}) is ruled out by this profile's allergens, skipped ingredients or avoided recipes.`,
+              ? `There is no recipe for ${what} on the ${gap.dietType} diet. Choose another diet${fewerMeals}.`
+              : `Every recipe for ${what} on the ${gap.dietType} diet (${ruledOut}) is ruled out by this profile's allergens, skipped ingredients or avoided recipes.`,
           ...(gap ? { details: { ...gap, ruledOut } satisfies UnfilledMeal } : {}),
         });
       }

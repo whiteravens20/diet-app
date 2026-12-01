@@ -57,6 +57,7 @@ const aProfile = (name: string, over: Partial<Profile> = {}): Profile => ({
       saturatedFatAtMost: null,
       sugarsAtMost: null,
     },
+    meatlessBreakfasts: false,
   },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -773,6 +774,37 @@ describe('the profile page, on the cuisines a profile likes', () => {
     await vi.waitFor(() => expect(cuisine('Polish')).not.toBeChecked());
     // Said on the page itself: the form, which is where a refusal used to be shown, is closed.
     expect(screen.getByRole('alert')).toHaveTextContent(messages.errors.WRITE_CONFLICT);
+  });
+});
+
+describe('the profile page, on breakfasts without meat or fish', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const box = () => screen.getByRole('checkbox', { name: messages.meatlessBreakfasts.label });
+
+  it('shows the preference and keeps a change of it with the profile', async () => {
+    await renderPage([aProfile('Me', { dietType: 'balanced' })], 2);
+    const patch = vi
+      .spyOn(api, 'patch')
+      .mockImplementation(() => Promise.resolve(aProfile('Me') as never));
+
+    expect(box()).not.toBeChecked();
+    expect(box()).toHaveAccessibleDescription(messages.meatlessBreakfasts.profileHint);
+    await userEvent.click(box());
+
+    expect(patch).toHaveBeenCalledWith(expect.stringMatching(/\/preferences$/), {
+      meatlessBreakfasts: true,
+    });
+  });
+
+  it('shows it ticked and fixed on a vegan profile, whatever it keeps', async () => {
+    await renderPage([aProfile('Me', { dietType: 'vegan' })], 2);
+
+    expect(box()).toBeChecked();
+    expect(box()).toBeDisabled();
+    expect(box()).toHaveAccessibleDescription(messages.meatlessBreakfasts.already);
   });
 });
 
