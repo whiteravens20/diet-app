@@ -292,6 +292,7 @@ figures of a food's carbohydrate (raw lentils give 2 g of sugars by this scaling
 | `coconut-milk`     | fibre 1.1, sugars 1.6 | 170172           | Nuts, coconut milk, raw (liquid expressed from grated meat and water)                            | carbohydrate, 2.7 / 5.54    |
 | `edamame`          | saturated fat 0.6     | 168411           | Edamame, frozen, prepared                                                                        | fat, 4.73 / 5.2             |
 | `curd-cheese`      | saturated fat 2.9     | 2705748, 2705749 | Cheese, cottage, creamed, large or small curd; Cottage cheese, farmer's (FNDDS: 62 % of the fat) | fat, 4.7 g at 62 %          |
+| `red-onion`        | saturated fat 0       | 170000           | Onions, raw                                                                                      | fat, 0.1 / 0.1              |
 
 The source's SR Legacy set gives all but two of them; those come from FNDDS, the same source's
 foods of its dietary survey (the release of 2024-10-31). Meat and fish have no fibre, and a food
@@ -300,7 +301,7 @@ figures are from the Polish tables, has no fibre, as no dairy food has, and all 
 carbohydrate is lactose, so its sugars are its carbohydrate. What no food of the source gives is
 left out, and a sum with such a part is shown as at least what the rest add up to:
 `npm run data:lint` lists those ingredients (the sugars of dill, mint and four dried herbs and
-spices, the salt of curd cheese, the saturated fat of red onion).
+spices, the salt of curd cheese).
 
 The foods of a USDA import have them from the import, which reads them from version 2 of the
 importer on. Foods an older importer wrote are loaded without them, and the administrator's panel

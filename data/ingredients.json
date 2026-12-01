@@ -2412,6 +2412,7 @@
     "fiberPer100": 2.2,
     "sugarsPer100": 5.8,
     "saltPer100": 0,
+    "saturatedFatPer100": 0,
     "gramsPerPiece": 197,
     "displayUnit": "piece",
     "allergens": [],
