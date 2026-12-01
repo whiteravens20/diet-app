@@ -170,6 +170,18 @@ describe('a prompt for a diet', () => {
     expect(asked(['low_carb'])).not.toContain('aims at about');
   });
 
+  it('gives a low-carb dish the band of its day, not the ceiling alone, so that the dishes do not pull the day under its floor', () => {
+    const percent = (share: number) => Math.round(share * 100);
+    const floor = percent(carbFloor('low_carb')!);
+    const top = percent(macroSplitOf('low_carb').carbs);
+    expect(asked(['low_carb'])).toContain(
+      `Write dishes whose own carbohydrate less fibre takes ${floor} to ${top} % of their energy, with that protein: a dish under ${floor} % pulls its day under the floor`,
+    );
+    expect(asked(['low_carb'])).not.toContain('at or under');
+    // Keto has no floor: its dishes keep the ceiling alone.
+    expect(asked(['keto'])).not.toContain('pulls its day under the floor');
+  });
+
   it("states the rule a recipe of keto and low-carb is judged by from the engine's own limits, and the fibre it is counted with", () => {
     const percent = (share: number) => Math.round(share * 100);
     expect(asked(['keto'])).toContain(

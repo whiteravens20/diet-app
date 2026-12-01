@@ -259,9 +259,14 @@ export function buildRecipeGeneratorPrompt(input: RecipeGeneratorPromptInput): s
         : floor > 0
           ? `takes ${percent(floor)} to ${percent(aim.carbs)} % of its energy from carbohydrate less its fibre`
           : `takes at most ${percent(aim.carbs)} % of its energy from carbohydrate less its fibre`;
+    // A dish under a diet's floor pulls its day under it: models write such dishes unless the dish is given the band.
+    const dish =
+      floor !== null && floor > 0
+        ? `Write dishes whose own carbohydrate less fibre takes ${percent(floor)} to ${percent(aim.carbs)} % of their energy, with that protein: a dish under ${percent(floor)} % pulls its day under the floor`
+        : `Write dishes that keep their own carbohydrate less fibre at or under ${percent(aim.carbs)} %, with that protein`;
     constraints.push(
       carbohydrate
-        ? `- A day on the ${diet} diet ${carbohydrate} and about ${percent(aim.protein)} % from protein, fat carrying the rest; anywhere in that range is as good as its top. Write dishes that keep their own carbohydrate less fibre at or under ${percent(aim.carbs)} %, with that protein; the engine works a dish's split out from your ingredient list.`
+        ? `- A day on the ${diet} diet ${carbohydrate} and about ${percent(aim.protein)} % from protein, fat carrying the rest; anywhere in that range is as good as its top. ${dish}; the engine works a dish's split out from your ingredient list.`
         : `- A day on the ${diet} diet aims at about ${percent(aim.protein)} % of its energy from protein, ${percent(aim.fat)} % from fat and ${percent(aim.carbs)} % from carbohydrate. Write dishes whose own energy is split near that; the engine works a dish's split out from your ingredient list.`,
     );
   }
