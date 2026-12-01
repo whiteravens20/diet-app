@@ -13,6 +13,8 @@ import {
   type AiMealSwapPreview,
   type AiSwapMealRequest,
   type ApplyMealSwapRequest,
+  type DietType,
+  type LabelNutrient,
   type Locale,
   type Macros,
   type MealSwapPreview,
@@ -33,7 +35,6 @@ import {
   countedMacros,
   countedShares,
   distanceOnDiet,
-  energyAway,
   energyShares,
   fitServings,
   MACROS_OFF,
@@ -44,6 +45,9 @@ import {
   shownTarget,
 } from '../engine/index.js';
 import { knownFiber, labelFiber } from '../engine/label-totals.js';
+import { holdNutrients, keptNutrients, noDayNutrients } from '../engine/nutrient-rows.js';
+import { rankForDay, type SwapCandidate, type SwapDay } from '../engine/swap-rank.js';
+import { labelLimitsOf } from '../common/label-limits.js';
 import { countsAtHome, stockByIngredient } from '../inventory/pantry-store.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { pickIngredient, toRecipeDto } from '../recipes/recipes.service.js';
@@ -219,7 +223,7 @@ export class MealSwapService {
     const liked = welcome(insideLimits(slot, candidates), restrictions);
     const fresh = liked.filter((candidate) => !shown.has(candidate.id));
     // Nearest what the day aims at first, so that the cut below keeps those.
-    let pool = byDayMacros(slot, fresh.length > 0 ? fresh : liked);
+    let pool = rankForDay(dayOf(slot), fresh.length > 0 ? fresh : liked);
     // What the pantry covers comes first, for the model and for the engine's own pick alike.
     const coverage = await this.recipeCoverageMap(
       meal.day.plan.profileId,
@@ -479,7 +483,7 @@ export class MealSwapService {
     budget: number,
     rest: Macros & { fiber: number },
     aim: Macros,
-    pool: readonly Macroed[],
+    pool: readonly SwapCandidate[],
   ): Promise<Map<string, string[]>> {
     const aimed = energyShares(aim);
     if (aimed === null || pool.length === 0) return new Map();
@@ -602,12 +606,25 @@ export class MealSwapService {
         others.reduce((sum, other) => sum + labelFiber(mealLabel(other)), 0) +
         (diary.get(isoDate(meal.day.date))?.fiber ?? 0),
     };
+    // Of fibre, sugars, salt and saturated fat, what the rest of the day holds as the planner counts a day: each other
+    // meal by its label, and each entry of the diary and meal eaten from another plan by itself (`DiaryOnDay.apart`).
+    const nutrients = noDayNutrients();
+    for (const other of others)
+      holdNutrients(nutrients, keptNutrients(mealLabel(other)), mealNutrition(other).calories, 1);
+    const apart = diary.get(isoDate(meal.day.date))?.apart;
+    if (apart)
+      for (const nutrient of Object.keys(apart.grams) as LabelNutrient[]) {
+        nutrients[nutrient].grams += apart.grams[nutrient];
+        nutrients[nutrient].unknownKcal += apart.unknownKcal[nutrient];
+      }
     return {
       meal,
       recipeId,
       restrictions,
       current,
       held,
+      nutrients,
+      labelLimits: labelLimitsOf(meal.day.plan.profile?.preferences ?? null),
       onTheDay,
       history: meal.swapHistory ?? [],
       limits,
@@ -700,7 +717,7 @@ export class MealSwapService {
       const offered = fresh.length > 0 ? fresh : liked;
       // Of those, the third that brings the day nearest what it aims at: the
       // others come up as these have been shown, so asking again goes round them all.
-      let candidates = byDayMacros(slot, offered).slice(0, Math.ceil(offered.length / 3));
+      let candidates = rankForDay(dayOf(slot), offered).slice(0, Math.ceil(offered.length / 3));
       if (req.strategy === 'random') {
         // What the pantry covers comes first when the user asked for that; the pick below still rotates.
         const coverage = await this.recipeCoverageMap(
@@ -911,39 +928,19 @@ function insideLimits<T extends LimitedRecipe>(slot: Slot, recipes: T[]): T[] {
   return inside.length > 0 ? inside : recipes;
 }
 
-/** The recipes in the order they would bring the day nearest what it aims at, at the serving each would be. */
-function byDayMacros<T extends Macroed>(slot: Slot, recipes: T[]): T[] {
-  const away = (recipe: T): number => {
-    const servings = fitServings(recipe.caloriesPerServing, slot.held);
-    return energyAway(
-      countedMacros(
-        slot.meal.day.plan.dietType,
-        {
-          protein: slot.rest.protein + recipe.proteinPerServing * servings,
-          fat: slot.rest.fat + recipe.fatPerServing * servings,
-          carbs: slot.rest.carbs + recipe.carbsPerServing * servings,
-        },
-        slot.rest.fiber + knownFiber(recipe.labelPerServing) * servings,
-      ),
-      slot.aim,
-    );
-  };
-  return recipes
-    .map((recipe) => ({ recipe, away: away(recipe) }))
-    .sort((a, b) => a.away - b.away || a.recipe.id.localeCompare(b.recipe.id))
-    .map(({ recipe }) => recipe);
-}
-
-/** A recipe as far as what it holds goes. */
-interface Macroed {
-  id: string;
-  caloriesPerServing: number;
-  proteinPerServing: number;
-  fatPerServing: number;
-  carbsPerServing: number;
-  /** Its stored label: the fibre a diet whose carbohydrate is a ceiling takes off its carbohydrate (`knownFiber`). */
-  labelPerServing: unknown;
-}
+/**
+ * The day a recipe would take the meal's place on, as the order of what a swap offers weighs it (`rankForDay`): near
+ * what it aims at and the limits of its label, as the planner weighs a meal.
+ */
+const dayOf = (slot: Slot): SwapDay => ({
+  dietType: slot.meal.day.plan.dietType as DietType,
+  rest: slot.rest,
+  nutrients: slot.nutrients,
+  aim: slot.aim,
+  target: slot.meal.day.calorieTarget,
+  limits: slot.labelLimits,
+  held: slot.held,
+});
 
 /**
  * The recipes already shown in a slot, after a swap replaced `leaving`. While
