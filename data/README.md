@@ -110,10 +110,12 @@ inside the application and shipped through its curation queue.
 The catalogue has two layers, and each takes its figures from one source:
 
 - **The curated ingredients of this file take theirs from USDA SR Legacy,** one
-  food for each ingredient: its energy, macronutrients and the four figures of a
-  label all come from that food, and its household measures give the weight of a
-  piece or a teaspoon. SR Legacy holds nearly every food a recipe needs, spices,
-  bread, pasta and tortillas among them, with whole figures and household
+  food for each ingredient: its energy and macronutrients come from that food, so
+  do the four figures of a label wherever that food gives them
+  ([Fibre, sugars, salt and saturated fat](#fibre-sugars-salt-and-saturated-fat)),
+  and its household measures give the weight of a piece or a teaspoon. SR Legacy
+  holds nearly every food a recipe needs, spices, bread, pasta and tortillas
+  among them, with whole figures and household
   measures; that it no longer changes keeps the figures under the recipes still.
   A food SR Legacy lacks in the form the ingredient describes is taken from the
   Foundation set (canned black beans, which it has drained; red onion), and one
@@ -269,10 +271,36 @@ Beside its energy and macronutrients an ingredient gives what a label gives besi
 100 ml of it: `fiberPer100`, `sugarsPer100`, `saltPer100` and `saturatedFatPer100`. They are those
 of its food in the table above, and salt is the food's sodium times 2.5, as a label works it out.
 
-What the database does not give is left out, and a sum with such a part is shown as at least what
-the rest add up to: `npm run data:lint` lists those ingredients (the sugars of several grains and
-pulses, for one). Meat and fish have no fibre, and a blank there is written as zero. Curd cheese,
-whose figures are from the Polish tables, has none of the four.
+Where its food does not give one of them, the figure is taken from another food of the same source
+that is the same thing in another form, the nearest there is: raw or dry before cooked, and flour of
+the same grain before the grain cooked. Fibre and sugars are scaled by the two foods' carbohydrate,
+saturated fat by their fat, whose share of saturated fat cooking changes little. The table below
+names each figure taken so; a cooked food is the weakest source of them, as cooking moves the
+figures of a food's carbohydrate (raw lentils give 2 g of sugars by this scaling, cooked ones 5.6 g).
+
+| Ingredient         | Figure                | FDC id           | The food it is taken from                                                                        | Scaled by                   |
+| ------------------ | --------------------- | ---------------- | ------------------------------------------------------------------------------------------------ | --------------------------- |
+| `quinoa`           | sugars 2.6            | 168917           | Quinoa, cooked                                                                                   | carbohydrate, 64.16 / 21.3  |
+| `tofu`             | sugars 0.9            | 172476           | Tofu, raw, regular, prepared with calcium sulfate                                                | carbohydrate, 2.78 / 1.87   |
+| `red-lentils`      | sugars 2              | 172420           | Lentils, raw                                                                                     | carbohydrate, 63.1 / 63.35  |
+| `black-beans`      | fibre 8.3, sugars 0.3 | 175238           | Beans, black, mature seeds, canned, low sodium                                                   | carbohydrate, 19.81 / 16.55 |
+| `black-beans`      | saturated fat 0.3     | 175238           | Beans, black, mature seeds, canned, low sodium                                                   | fat, 1.27 / 0.29            |
+| `chia-seeds`       | sugars 1.6            | 2707590          | Chia seeds (FNDDS: the figures of 170554, with sugars)                                           | not scaled                  |
+| `buckwheat-groats` | sugars 2.8            | 170687           | Buckwheat flour, whole-groat                                                                     | carbohydrate, 74.95 / 70.59 |
+| `millet`           | sugars 1.6            | 172023           | Millet flour                                                                                     | carbohydrate, 72.85 / 75.12 |
+| `couscous`         | sugars 0.3            | 169700           | Couscous, cooked                                                                                 | carbohydrate, 77.43 / 23.22 |
+| `coconut-milk`     | fibre 1.1, sugars 1.6 | 170172           | Nuts, coconut milk, raw (liquid expressed from grated meat and water)                            | carbohydrate, 2.7 / 5.54    |
+| `edamame`          | saturated fat 0.6     | 168411           | Edamame, frozen, prepared                                                                        | fat, 4.73 / 5.2             |
+| `curd-cheese`      | saturated fat 2.9     | 2705748, 2705749 | Cheese, cottage, creamed, large or small curd; Cottage cheese, farmer's (FNDDS: 62 % of the fat) | fat, 4.7 g at 62 %          |
+
+The source's SR Legacy set gives all but two of them; those come from FNDDS, the same source's
+foods of its dietary survey (the release of 2024-10-31). Meat and fish have no fibre, and a food
+with no carbohydrate has no sugars: a blank there is written as zero. Curd cheese, whose other
+figures are from the Polish tables, has no fibre, as no dairy food has, and all of its
+carbohydrate is lactose, so its sugars are its carbohydrate. What no food of the source gives is
+left out, and a sum with such a part is shown as at least what the rest add up to:
+`npm run data:lint` lists those ingredients (the sugars of dill, mint and four dried herbs and
+spices, the salt of curd cheese, the saturated fat of red onion).
 
 The foods of a USDA import have them from the import, which reads them from version 2 of the
 importer on. Foods an older importer wrote are loaded without them, and the administrator's panel
