@@ -762,20 +762,33 @@ describe('a topping on one plate of a joint plan', () => {
   });
 
   it('goes from a plate whose eater may no longer be given it once the profile leaves its food out, and the days say so', async () => {
-    const ewas = await together(ewa, adam);
+    // A draw that tops two days, each with a food of its own: the food left out tops one of them.
+    const generation = t.app.get(PlanGenerationService);
+    generation.nextSeed = () => 4;
+    const ewas = await together(await veganEwa(), adam).finally(() => {
+      generation.nextSeed = () => 7;
+    });
     const adams = await read(ewas.joint!.planId);
     const topped = toppingsOf(adams);
-    expect(topped.length).toBeGreaterThan(0);
-    const food = topped[0]!.meal.topping!.ingredient.ingredientId;
+    const foodOf = ({ meal }: (typeof topped)[number]) => meal.topping!.ingredient.ingredientId;
+    const foodsOn = (dayId: string) =>
+      new Set(topped.filter(({ day }) => day.id === dayId).map(foodOf));
+    const food = foodOf(topped[0]!);
+    // The toppings of the days the food does not top: leaving it out is no reason to change them.
+    const untouched = topped.filter(({ day }) => !foodsOn(day.id).has(food));
+    expect(untouched.length).toBeGreaterThan(0);
 
     await t.app
       .get(ProfilesService)
       .patchPreferences(user.id, adam.id, { excludedIngredientIds: [food] }, '2026-01-05');
 
-    const after = await read(adams.id);
-    expect(
-      toppingsOf(after).filter(({ meal }) => meal.topping!.ingredient.ingredientId === food),
-    ).toEqual([]);
+    const after = toppingsOf(await read(adams.id));
+    expect(after.filter((topping) => foodOf(topping) === food)).toEqual([]);
+    for (const { meal } of untouched) {
+      expect(
+        after.find((topping) => topping.meal.id === meal.id)?.meal.topping?.ingredient.ingredientId,
+      ).toBe(meal.topping!.ingredient.ingredientId);
+    }
     const history = await t.app
       .get(MealPlansService)
       .dayHistory(user.id, 'en', adams.id, topped[0]!.day.id);
