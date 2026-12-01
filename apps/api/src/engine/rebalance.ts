@@ -41,6 +41,11 @@ export interface RebalanceMeal {
    * holds for a meal eaten from it. Left out where nothing does.
    */
   mostScale?: number;
+  /**
+   * The least its scale may come to, where something else than the serving's bounds holds it: a dish the change of its
+   * day to a training day keeps at least the portion it had. Left out where nothing does.
+   */
+  leastScale?: number;
   /** Grams of protein, fat and carbohydrate in a baseline serving. Left out: the meal is not sized for them. */
   macros?: Macros;
   /**
@@ -76,6 +81,10 @@ const GROWTH_MAX = 2;
 /** The largest scale a meal may take: the serving's bound, twice the plan's portion, and what its pot holds for it. */
 const highestScale = (m: RebalanceMeal) =>
   Math.min(SERVING_MAX / m.servings, GROWTH_MAX, m.mostScale ?? Infinity);
+
+/** The smallest scale a meal may take: the serving's bound, and what holds it besides (`leastScale`), under its largest. */
+const lowestScale = (m: RebalanceMeal) =>
+  Math.min(highestScale(m), Math.max(SERVING_MIN / m.servings, m.leastScale ?? 0));
 
 const effectiveKcal = (m: RebalanceMeal, scale: number) => m.calories * m.servings * scale;
 
@@ -131,7 +140,7 @@ function dinnerToLunch(
   const moved = Math.min(
     lead / 2,
     (highestScale(lunch) - scales.get(lunch.id)!) * perLunch,
-    (scales.get(dinner.id)! - SERVING_MIN / dinner.servings) * perDinner,
+    (scales.get(dinner.id)! - lowestScale(dinner)) * perDinner,
   );
   if (moved <= 0) return scales;
   const next = new Map(scales);
@@ -162,7 +171,7 @@ function solve(meals: RebalanceMeal[], target: number): Map<string, number> {
     const f = remaining / base;
 
     const clamped = active.filter((m) => {
-      const lo = SERVING_MIN / m.servings;
+      const lo = lowestScale(m);
       const hi = highestScale(m);
       return f < lo || f > hi;
     });
@@ -174,7 +183,7 @@ function solve(meals: RebalanceMeal[], target: number): Map<string, number> {
 
     const clampedIds = new Set(clamped.map((m) => m.id));
     for (const m of clamped) {
-      const lo = SERVING_MIN / m.servings;
+      const lo = lowestScale(m);
       const hi = highestScale(m);
       const cs = Math.min(hi, Math.max(lo, f));
       scales.set(m.id, cs);
@@ -242,7 +251,7 @@ function evenOutMacros(
       return [
         m.id,
         {
-          lowest: Math.max(SERVING_MIN / m.servings, start * (1 - MACRO_BAND)),
+          lowest: Math.max(lowestScale(m), start * (1 - MACRO_BAND)),
           highest: Math.min(highestScale(m), start * (1 + MACRO_BAND)),
         },
       ];

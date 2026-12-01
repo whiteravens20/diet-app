@@ -1742,8 +1742,10 @@ export class MealPlansService {
     today: string,
     /** Of a day of a joint plan, the topping a model named for a meal, the one that meal may then be given. */
     named: ReadonlyMap<string, string> = new Map(),
+    /** The least scale of a dish the change of its day may not shrink, by the id of its meal (a training day). */
+    least: ReadonlyMap<string, number> = new Map(),
   ): Promise<RebalanceSummary | null> {
-    const summary = await this.sizeDayOf(dayId, tx, today, named);
+    const summary = await this.sizeDayOf(dayId, tx, today, named, least);
     if (!summary) return null;
     const day = await tx.mealPlanDay.findUniqueOrThrow({
       where: { id: dayId },
@@ -1755,7 +1757,13 @@ export class MealPlansService {
         where: { id: dayId },
         data: { keptChoice: null, keptAt: null },
       });
-    noteSizing(tx, summary, [dayId], () => this.sizeDayOf(dayId, tx, today, named), day.planId);
+    noteSizing(
+      tx,
+      summary,
+      [dayId],
+      () => this.sizeDayOf(dayId, tx, today, named, least),
+      day.planId,
+    );
     return summary;
   }
 
@@ -1786,6 +1794,7 @@ export class MealPlansService {
     tx: Prisma.TransactionClient,
     today: string,
     named: ReadonlyMap<string, string>,
+    least: ReadonlyMap<string, number> = new Map(),
   ): Promise<RebalanceSummary | null> {
     const day = await tx.mealPlanDay.findUnique({
       where: { id: dayId },
@@ -1806,7 +1815,7 @@ export class MealPlansService {
     // A meal eaten from a pot cooked already is held to what the pot holds for it, which it keeps before it moves.
     const pots = await potsOfPlan(tx, day.planId, today);
     await keepPots(tx, day.meals, pots);
-    const rows = cappedBy(day.meals.map(toRebalanceRow), pots);
+    const rows = flooredAt(cappedBy(day.meals.map(toRebalanceRow), pots), least);
     const diary = await diaryDays(tx, day.plan.profileId, day.date, day.date, day.planId);
     const counted = [
       ...rows,
@@ -1894,13 +1903,16 @@ export class MealPlansService {
     });
     /** The day's rows, those of the open meals with the plates given (none for any other). */
     const rowsWith = (plates: ReadonlyMap<string, StoredPlate>): RebalanceRow[] => [
-      ...cappedBy(
-        day.meals.map((m) =>
-          open.includes(m)
-            ? toRebalanceRow({ ...m, plate: plates.get(m.id) ?? null })
-            : toRebalanceRow(m),
+      ...flooredAt(
+        cappedBy(
+          day.meals.map((m) =>
+            open.includes(m)
+              ? toRebalanceRow({ ...m, plate: plates.get(m.id) ?? null })
+              : toRebalanceRow(m),
+          ),
+          pots,
         ),
-        pots,
+        least,
       ),
       ...restRebalanceRows(day.meals),
       ...diaryRows(diary.get(isoDate(day.date))),
@@ -2231,9 +2243,11 @@ export class MealPlansService {
     diary: Pick<DiaryOnDay, 'nutrition' | 'fiber'> | null,
     plan: { dietType: string; macroSplit: unknown; calorieTarget: number },
     pots: ReadonlyMap<string, Pot>,
+    /** The least scale of a dish the change of its day may not shrink, by the id of its meal (a training day). */
+    least: ReadonlyMap<string, number> = new Map(),
   ): { kcal: number; scales: Map<string, number> } {
     const rows = [
-      ...cappedBy(meals.map(toRebalanceRow), pots),
+      ...flooredAt(cappedBy(meals.map(toRebalanceRow), pots), least),
       ...restRebalanceRows(meals),
       ...diaryRows(diary),
     ];
@@ -3713,7 +3727,15 @@ interface RebalanceRow {
   slot?: MealType;
   /** Of a meal eaten from a pot cooked already, the most its scale may come to (`potScale`). */
   mostScale?: number;
+  /** Of a dish the change of its day may not shrink, the least its scale may come to (`RebalanceMeal.leastScale`). */
+  leastScale?: number;
 }
+
+/** The rows of `rows` held at the least scales of `least`, by the id of their meal (`RebalanceRow.leastScale`). */
+const flooredAt = (rows: RebalanceRow[], least: ReadonlyMap<string, number>): RebalanceRow[] =>
+  least.size === 0
+    ? rows
+    : rows.map((row) => (least.has(row.id) ? { ...row, leastScale: least.get(row.id)! } : row));
 
 /** The rows of `rows` capped by the pots their meals are eaten from (`RebalanceRow.mostScale`). */
 const cappedBy = (rows: RebalanceRow[], pots: ReadonlyMap<string, Pot>): RebalanceRow[] =>
@@ -4019,6 +4041,7 @@ const toEngineMeal = (r: RebalanceRow): RebalanceMeal => ({
   fiber: r.fiber,
   ...(r.slot ? { slot: r.slot } : {}),
   ...(r.mostScale !== undefined ? { mostScale: r.mostScale } : {}),
+  ...(r.leastScale !== undefined ? { leastScale: r.leastScale } : {}),
 });
 
 /** Sum the effective macros of meals given a per-meal scale lookup. */

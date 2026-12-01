@@ -24,6 +24,7 @@ function meal(
     ...(opts.macros ? { macros: opts.macros } : {}),
     ...(opts.slot ? { slot: opts.slot } : {}),
     ...(opts.mostScale !== undefined ? { mostScale: opts.mostScale } : {}),
+    ...(opts.leastScale !== undefined ? { leastScale: opts.leastScale } : {}),
     fiber: opts.fiber ?? 0,
   };
 }
@@ -135,6 +136,36 @@ describe('sizing the meals of a day', () => {
       NO_AIM,
     );
     expect(free.scales.get('pot')).toBeGreaterThan(1.5);
+  });
+
+  it("takes no meal under the least it is held at, and gives the day's more to the others", () => {
+    // A day made a training day: 1700 → 2000 kcal, its protein kept at 90 g, fat and carbohydrate taking the rest.
+    const aim = { protein: 90, fat: 75, carbs: 241 };
+    const dishes = (least?: number) => [
+      meal('porridge', 400, {
+        macros: { protein: 10, fat: 10, carbs: 65 },
+        slot: 'breakfast',
+        leastScale: least,
+      }),
+      meal('salad', 700, {
+        macros: { protein: 20, fat: 30, carbs: 80 },
+        slot: 'lunch',
+        leastScale: least,
+      }),
+      meal('chicken', 600, {
+        macros: { protein: 60, fat: 25, carbs: 30 },
+        slot: 'dinner',
+        leastScale: least,
+      }),
+    ];
+    // Free, the dish rich in protein gives some of its portion to the others.
+    const free = sizeDay(dishes(), 2000, aim);
+    expect(free.scales.get('chicken')).toBeLessThan(1);
+    // Held at the portions they had, none of them takes less, and the day still comes to its target.
+    const held = sizeDay(dishes(1), 2000, aim);
+    for (const id of ['porridge', 'salad', 'chicken'])
+      expect(held.scales.get(id)).toBeGreaterThanOrEqual(1 - 1e-9);
+    expect(dayKcal(dishes(1), held.scales)).toBeCloseTo(2000, 0);
   });
 
   it('grows no meal past twice the portion the plan gave it, and says the day is short', () => {

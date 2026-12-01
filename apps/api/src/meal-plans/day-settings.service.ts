@@ -97,6 +97,11 @@ interface Change {
   drawn: MealType[];
   /** The dishes that stay take other portions: the day's target or its number of meals changes. */
   resizes: boolean;
+  /**
+   * The least scale of each dish that stays, by the id of its meal, where the change makes the day a training day: none
+   * of them takes less than it had, and the day's more goes to the others. Empty for any other change.
+   */
+  least: ReadonlyMap<string, number>;
   unchanged: boolean;
 }
 
@@ -143,6 +148,7 @@ export class DaySettingsService {
             entered,
             plan,
             await potsOfPlan(this.prisma, planId, context.today),
+            change.least,
           )
         : null;
     // What the pots take whole once the dishes are sized as the change sizes them, a meal it takes away gone.
@@ -527,7 +533,13 @@ export class DaySettingsService {
           if (gone.length > 0) await tx.plannedMeal.deleteMany({ where: { id: { in: gone } } });
           // The dishes that stay, brought to the day's target.
           if (change.resizes)
-            await this.plans.rebalanceDayInternal(dayId, tx, clientToday ?? this.plans.today());
+            await this.plans.rebalanceDayInternal(
+              dayId,
+              tx,
+              clientToday ?? this.plans.today(),
+              new Map(),
+              change.least,
+            );
           await this.evenOthers(tx, context, evened);
           // What the day falls short of goes to the days after it, inside their windows.
           if (request.spreadShort)
@@ -845,7 +857,20 @@ export class DaySettingsService {
       added.length === 0 &&
       fates.every((fate) => fate.fate === 'stays') &&
       canonical(before) === canonical(overrides);
-    return { overrides, target, fates, added, drawn, resizes, unchanged };
+    const toTraining =
+      (overrides?.dayType ?? 'normal') === 'training' &&
+      (before?.dayType ?? 'normal') !== 'training';
+    const least = new Map(
+      toTraining
+        ? fates
+            .filter((fate) => fate.fate === 'resized')
+            .map((fate) => [
+              fate.mealId,
+              meals.find((meal) => meal.id === fate.mealId)!.quantityScale,
+            ])
+        : [],
+    );
+    return { overrides, target, fates, added, drawn, resizes, least, unchanged };
   }
 }
 
