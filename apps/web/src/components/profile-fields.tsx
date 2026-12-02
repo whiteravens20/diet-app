@@ -3,7 +3,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useEffect, useId, useState } from 'react';
 import {
   ActivityLevel,
   MAX_CALORIE_TARGET,
@@ -22,7 +23,7 @@ import { useConfig } from '@/lib/use-config';
 import { useFormat } from '@/lib/use-format';
 import { boundsIn, shownToOne, shownWeight } from '@/lib/weight-unit';
 import { Field, Input } from '@/components/ui/input';
-import { OwnTargetsFields } from '@/components/own-targets-fields';
+import { Skeleton } from '@/components/ui/skeleton';
 import { SupplyNote } from '@/components/supply-note';
 import { DOT } from '@/lib/figure-line';
 
@@ -34,6 +35,16 @@ import { DOT } from '@/lib/figure-line';
  */
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
+
+/**
+ * The fields of one's own targets, fetched once they are shown: a first visit of a page with a profile's form does
+ * not wait for them, and the form asks for them in the background once it is drawn.
+ */
+const loadOwnTargets = () => import('@/components/own-targets-fields');
+const OwnTargetsFields = dynamic(() => loadOwnTargets().then((fields) => fields.OwnTargetsFields), {
+  ssr: false,
+  loading: () => <Skeleton className="h-40 sm:col-span-2" />,
+});
 
 type Body = Pick<Profile, 'age' | 'sex' | 'heightCm' | 'weightKg' | 'activityLevel'>;
 
@@ -350,6 +361,7 @@ export function DietFields({
   meals = true,
   errorOf,
   onDietChange,
+  onFieldsShown,
 }: {
   diet: DietType;
   /** The form writes a profile: keto and low-carb say that they switch on its limits of fibre and saturated fat. */
@@ -365,6 +377,8 @@ export function DietFields({
   errorOf?: ErrorOf;
   /** Told of every diet chosen, for what beside the fields follows it. */
   onDietChange?: (diet: DietType) => void;
+  /** Told once the fields of one's own targets are in the form, so that it reads them. */
+  onFieldsShown?: () => void;
 }) {
   const t = useTranslations('profile');
   const tCatalogue = useTranslations('catalogue');
@@ -380,6 +394,9 @@ export function DietFields({
   const caution = DIET_CAUTIONS[diet];
   const switchesOn = limitsOn && CARB_CEILING_DIETS.has(diet);
   const aboutId = useId();
+  useEffect(() => {
+    void loadOwnTargets();
+  }, []);
   return (
     <>
       <Field label={t('dietType')} error={errorOf?.('dietType')}>
@@ -442,6 +459,7 @@ export function DietFields({
           target={target}
           weightKg={weightKg}
           errorOf={errorOf}
+          onShown={onFieldsShown}
         />
       )}
     </>

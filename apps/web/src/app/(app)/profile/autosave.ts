@@ -27,7 +27,7 @@ import {
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
-} from '@/components/own-targets-fields';
+} from '@/lib/own-targets-form';
 import { kindLimitsIn } from './kind-limit-fields';
 import { labelLimitsIn } from './label-limit-fields';
 

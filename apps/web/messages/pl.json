@@ -3011,6 +3011,7 @@
     "splitSum": "Suma: {sum}%.",
     "splitSumOff": "Trzy wartości dają razem {sum}%. Muszą dać 100.",
     "splitSumRefused": "Podział na białko, tłuszcz i węglowodany musi sumować się do 100%.",
+    "ownTargetsLoading": "Pola własnych celów jeszcze się wczytują: spróbuj ponownie za chwilę.",
     "weightReminderCadence": "Przypomnienie o wadze",
     "weightReminderCadenceHint": "Jak często aplikacja przypomina o zapisaniu wagi.",
     "cookingReminders": "Przypomnienie o gotowaniu na zapas",

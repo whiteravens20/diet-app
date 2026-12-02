@@ -34,7 +34,7 @@ import {
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
-} from '@/components/own-targets-fields';
+} from '@/lib/own-targets-form';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
@@ -264,6 +264,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <DietFields
+                  onFieldsShown={onChange}
                   diet="balanced"
                   onDietChange={setDiet}
                   limitsOn

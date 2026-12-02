@@ -46,7 +46,7 @@ import {
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
-} from '@/components/own-targets-fields';
+} from '@/lib/own-targets-form';
 import { LoadFailed } from '@/components/load-failed';
 import { useFormat } from '@/lib/use-format';
 import { boundsIn, shownToOne, shownWeight, useWeightUnit, weightIn } from '@/lib/weight-unit';
@@ -579,6 +579,7 @@ export default function ProfilePage() {
                   className="sm:col-span-2"
                 />
                 <DietFields
+                  onFieldsShown={onChange}
                   diet={editing?.dietType ?? 'balanced'}
                   limitsOn
                   mealCount={editing?.mealCount ?? 3}

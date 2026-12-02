@@ -114,6 +114,7 @@ export default function CalculatorPage() {
                 >
                   <BodyFields initial={from ?? undefined} unit={unit} />
                   <DietFields
+                    onFieldsShown={onChange}
                     diet={from?.dietType ?? 'balanced'}
                     split={from?.customMacroSplit ?? null}
                     perKg={from?.customProteinPerKg ?? null}

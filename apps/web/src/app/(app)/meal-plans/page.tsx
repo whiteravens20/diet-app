@@ -51,12 +51,11 @@ import { ProfileChips } from '@/components/profile-chips';
 import { SupplyNote } from '@/components/supply-note';
 import {
   OWN_TARGETS_REFUSED,
-  OwnTargetsFields,
-  PlanTargetHeld,
   ownTargetsFault,
   ownTargetsOf,
   type OwnTargets,
-} from '@/components/own-targets-fields';
+} from '@/lib/own-targets-form';
+import { PlanTargetHeld } from '@/components/plan-target-held';
 import { NAMED_DIETS, supplyOf } from '@/lib/catalogue';
 import { perKgSplit } from '@/lib/own-split';
 import { useConfig } from '@/lib/use-config';
@@ -80,6 +79,13 @@ const PlanCalendar = dynamic(
     loading: () => <Skeleton className="h-96" />,
   },
 );
+
+/** The fields of one's own targets, fetched when a plan of the custom diet asks for them: few plans do. */
+const loadOwnTargets = () => import('@/components/own-targets-fields');
+const OwnTargetsFields = dynamic(() => loadOwnTargets().then((fields) => fields.OwnTargetsFields), {
+  ssr: false,
+  loading: () => <Skeleton className="h-40" />,
+});
 
 /** Fetched when somebody corrects the words of a recipe a swap made, with the form that writes them. */
 /** Fetched when the history of a day is opened: no first visit of the page waits for the window. */

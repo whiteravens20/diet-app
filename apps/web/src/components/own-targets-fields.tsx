@@ -3,17 +3,12 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PROTEIN_PER_KG, SPLIT_SHARE_LIMITS, type MacroSplit } from '@diet-app/shared';
-import {
-  gramsAt,
-  insideLimits,
-  kcalOfGrams,
-  perKgSplit,
-  splitOfGrams,
-  type PerKgSplit,
-} from '@/lib/own-split';
+import { gramsAt, insideLimits, kcalOfGrams, perKgSplit, splitOfGrams } from '@/lib/own-split';
 import { Field, Input } from '@/components/ui/input';
+import { A_FIRST_SPLIT } from '@/lib/own-targets-form';
+import { PlanTargetHeld } from '@/components/plan-target-held';
 
 /*
  * The custom diet's targets, as the forms of a profile and the form of a plan
@@ -54,63 +49,6 @@ const typedOf = (parts: Record<keyof MacroSplit, number>): Record<keyof MacroSpl
   carbs: String(parts.carbs),
 });
 
-/** The split a profile that goes to the custom diet begins with: the balanced diet's. */
-export const A_FIRST_SPLIT: MacroSplit = { protein: 25, fat: 30, carbs: 45 };
-
-/** The custom diet's targets as a profile keeps them: the split in whole per cent, and protein per kilogram where protein is set so. */
-export interface OwnTargets {
-  customMacroSplit: MacroSplit;
-  customProteinPerKg: number | null;
-}
-
-/**
- * What is wrong with the targets `OwnTargetsFields` hold in a form, or null
- * where nothing is: three shares that do not add up to a hundred, grams whose
- * shares go past a limit of a split, or protein per kilogram that does not
- * fit the target and the weight.
- */
-export function ownTargetsFault(fields: FormData): 'sum' | 'limits' | 'perKg' | null {
-  if (fields.get('customSplitHeld') === 'yes') return 'perKg';
-  if (fields.get('customSplitOff') === 'yes') return 'limits';
-  const { protein, fat, carbs } = ownTargetsOf(fields).customMacroSplit;
-  return protein + fat + carbs === 100 ? null : 'sum';
-}
-
-/** The same for a form whose diet is a field of its own: nothing is wrong on every diet but the custom one. */
-export function ownTargetsProblem(fields: FormData): 'sum' | 'limits' | 'perKg' | null {
-  return fields.get('dietType') === 'custom' ? ownTargetsFault(fields) : null;
-}
-
-/** The targets `OwnTargetsFields` hold in a form, whichever way they were typed in. */
-export function ownTargetsOf(fields: FormData): OwnTargets {
-  return {
-    customMacroSplit: {
-      protein: Number(fields.get('splitProtein')),
-      fat: Number(fields.get('splitFat')),
-      carbs: Number(fields.get('splitCarbs')),
-    },
-    customProteinPerKg:
-      fields.get('customWay') === 'perKg' ? Number(fields.get('customProteinPerKg')) : null,
-  };
-}
-
-/** The split a form holds for the custom diet; `kept` (the one a profile has for when it goes back) on every other. */
-export function splitIn(fields: FormData, kept: MacroSplit | null): MacroSplit | null {
-  return fields.get('dietType') === 'custom' ? ownTargetsOf(fields).customMacroSplit : kept;
-}
-
-/** What a form says when it does not send the custom diet's targets, by what is wrong with them (`ownTargetsFault`). */
-export const OWN_TARGETS_REFUSED = {
-  sum: 'splitSumRefused',
-  limits: 'splitLimitsRefused',
-  perKg: 'perKgRefused',
-} as const;
-
-/** The custom diet's protein per kilogram a form holds, null for the way of the split; `kept` on every other diet. */
-export function proteinPerKgIn(fields: FormData, kept: number | null): number | null {
-  return fields.get('dietType') === 'custom' ? ownTargetsOf(fields).customProteinPerKg : kept;
-}
-
 /**
  * The custom diet's targets, as every form that asks for them shows them: the
  * way they are set (the split of calories, typed in per cent or in grams, or
@@ -128,6 +66,7 @@ export function OwnTargetsFields({
   note,
   planTarget = null,
   className = 'sm:col-span-2',
+  onShown,
 }: {
   split: MacroSplit | null;
   /** The protein per kilogram the profile keeps; null for the way of the split. */
@@ -142,8 +81,16 @@ export function OwnTargetsFields({
   /** A target of a plan's own, which the plan is made to instead of `target`: protein held at a limit there is said. */
   planTarget?: number | null;
   className?: string;
+  /** Told once the fields are in the form: they are fetched when first shown, after the form read itself without them. */
+  onShown?: () => void;
 }) {
   const t = useTranslations('profile');
+  const told = useRef(false);
+  useEffect(() => {
+    if (told.current) return;
+    told.current = true;
+    onShown?.();
+  }, [onShown]);
   // The three shares as they are typed, so that the form can say what they add up to before it is sent.
   const [split, setSplit] = useState<Record<keyof MacroSplit, string>>(() =>
     typedOf(firstSplit ?? A_FIRST_SPLIT),
@@ -411,27 +358,5 @@ export function OwnTargetsFields({
         </p>
       )}
     </fieldset>
-  );
-}
-
-/**
- * What a plan made to a target of its own says where protein per kilogram goes
- * past a limit of a split at that target: the plan holds protein at the limit,
- * as many grams a day as that leaves.
- */
-export function PlanTargetHeld({
-  kcal,
-  perKg,
-  at,
-}: {
-  kcal: number;
-  perKg: number;
-  at: PerKgSplit;
-}) {
-  const t = useTranslations('profile');
-  return (
-    <p className="text-xs text-warning">
-      {t('perKgHeldAtPlan', { kcal, perKg, grams: Math.round(at.keptGrams) })}
-    </p>
   );
 }
