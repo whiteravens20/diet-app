@@ -26,7 +26,7 @@
  * recipes never carry hand-authored values.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { LabelTotals } from '@diet-app/shared';
+import { RECIPE_DIET_TAGS, type LabelTotals, type Unit } from '@diet-app/shared';
 import { sameTotals, storedTotals } from '../../engine/label-totals.js';
 import { allergensOf, recipeFacts, servingColumns } from '../../engine/recipe-facts.js';
 import { UnitConversionError } from '../../engine/units.js';
@@ -153,6 +153,7 @@ export async function replaceIngredient(
       (await tx.inventoryItem.count({ where: { ingredientId: retired.id } })) > 0;
     if (!stillUsed) await tx.ingredient.delete({ where: { id: retired.id } });
     const recomputedRecipes = await recomputeDerivedRecipes(tx);
+    await recountDraftDiets(tx);
     await repairDanglingReferences(tx);
     return { ...moved, deleted: !stillUsed, recomputedRecipes };
   }, TRANSACTION);
@@ -195,6 +196,9 @@ export async function updateDatabase(
       log(
         `Recomputed what is derived from the ingredients of ${recomputed} recipe(s) outside the seed.`,
       );
+    const recountedDrafts = await recountDraftDiets(tx);
+    if (recountedDrafts > 0)
+      log(`Worked out again the diets of ${recountedDrafts} recipe draft(s) not shipped yet.`);
 
     const filledEntries = await fillEntryLabels(tx);
     if (filledEntries > 0)
@@ -794,6 +798,65 @@ async function recomputeDerivedRecipes(db: Db): Promise<number> {
       fingerprint === recipe.fingerprint;
     if (same) continue;
     await db.recipe.update({ where: { id: recipe.id }, data: { ...next, fingerprint } });
+    changed += 1;
+  }
+  return changed;
+}
+
+/** The diets the engine works out from a recipe's ingredients (`recipeFacts`); any other a draft holds stays. */
+const WORKED_OUT_DIETS: readonly string[] = RECIPE_DIET_TAGS;
+
+/**
+ * A recipe draft keeps the diets its ingredients gave it when it was written (`RecipeDraft.dietTags`), and a ship
+ * holds back a draft whose diets moved since. After the ingredient table changed, the diets of every draft not shipped
+ * yet are worked out again with it, as those of the recipes are: nothing else of a draft, never its status or its
+ * reviews. A draft whose figures cannot be worked out any more keeps the diets it has, the last complete answer.
+ * Returns how many drafts changed.
+ */
+async function recountDraftDiets(db: Db): Promise<number> {
+  const drafts = await db.recipeDraft.findMany({
+    where: { status: { not: 'SHIPPED' } },
+    select: { id: true, servings: true, dietTags: true, ingredientsJson: true },
+  });
+  const linesOf = (stored: Prisma.JsonValue) =>
+    (Array.isArray(stored) ? stored : []) as unknown as {
+      slug: string;
+      quantity: number;
+      unit: Unit;
+    }[];
+  const slugs = [
+    ...new Set(drafts.flatMap((draft) => linesOf(draft.ingredientsJson).map((line) => line.slug))),
+  ];
+  const bySlug = new Map(
+    (await db.ingredient.findMany({ where: { slug: { in: slugs } } })).map((row) => [
+      row.slug!,
+      row,
+    ]),
+  );
+
+  let changed = 0;
+  for (const draft of drafts) {
+    const lines = linesOf(draft.ingredientsJson);
+    if (lines.length === 0 || lines.some((line) => !bySlug.has(line.slug))) continue;
+    let worked: readonly string[];
+    try {
+      worked = recipeFacts(
+        lines.map((line) => ({
+          quantity: line.quantity,
+          unit: line.unit,
+          ingredient: bySlug.get(line.slug)!,
+        })),
+        Math.max(1, draft.servings),
+      ).dietTags;
+    } catch (err) {
+      if (err instanceof UnitConversionError) continue;
+      throw err;
+    }
+    const next = [...draft.dietTags.filter((tag) => !WORKED_OUT_DIETS.includes(tag)), ...worked];
+    const same =
+      next.length === draft.dietTags.length && next.every((tag) => draft.dietTags.includes(tag));
+    if (same) continue;
+    await db.recipeDraft.update({ where: { id: draft.id }, data: { dietTags: next } });
     changed += 1;
   }
   return changed;

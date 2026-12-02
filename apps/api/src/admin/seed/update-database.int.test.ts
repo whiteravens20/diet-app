@@ -365,6 +365,56 @@ describe('updating the curated database', () => {
       );
     });
 
+    it('follow a correction of its ingredients on a draft not shipped yet, which then ships as it was reviewed', async () => {
+      const draft = await aRecipeDraft(t, { status: 'APPROVED' });
+      await t.prisma.recipeDraftLocaleReview.createMany({
+        data: ['en', 'pl'].map((locale) => ({
+          draftId: draft.id,
+          locale,
+          action: 'APPROVE',
+          reviewedByLabel: 'admin',
+        })),
+      });
+      const reviews = () =>
+        t.prisma.recipeDraftLocaleReview.findMany({
+          where: { draftId: draft.id },
+          orderBy: { locale: 'asc' },
+        });
+      const reviewed = await reviews();
+      expect(draft.dietTags).not.toContain('mediterranean');
+      const data = editableData();
+      // Oats, an oat drink and a banana, each now marked as fitting the Mediterranean diet.
+      data.edit<Row>('ingredients.json', (rows) =>
+        rows.map((row) =>
+          ['rolled-oats', 'oat-drink', 'banana'].includes(row.slug)
+            ? {
+                ...row,
+                dietCompatibility: [...(row.dietCompatibility as string[]), 'mediterranean'],
+              }
+            : row,
+        ),
+      );
+
+      await updateDatabase(t.prisma, data.dir, quiet);
+
+      const after = await t.prisma.recipeDraft.findUniqueOrThrow({ where: { id: draft.id } });
+      expect([...after.dietTags].sort()).toEqual([...draft.dietTags, 'mediterranean'].sort());
+      expect(after.status).toBe('APPROVED');
+      expect(await reviews()).toEqual(reviewed);
+      // The ship works the diets out again and finds them as they are now stored: nothing holds the draft back.
+      const res = await t
+        .http()
+        .post('/api/admin/drafts/ship')
+        .set(asAdmin)
+        .send({ kind: 'recipe', mode: 'local' })
+        .expect(201);
+      expect(res.body.skipped).toEqual([]);
+      expect(res.body.shippedDraftIds).toEqual([draft.id]);
+      expect(
+        (await t.prisma.recipe.findUniqueOrThrow({ where: { slug: draft.slug } })).dietTags,
+      ).toContain('mediterranean');
+    });
+
     it('keep a vegan plan free of anything that is not vegan', async () => {
       const user = await aUser(t);
       const profile = await aProfile(t, user, { dietType: 'vegan' });
