@@ -1,12 +1,31 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { describe, expect, it } from 'vitest';
-import type { CalorieCalculation } from '@diet-app/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CalorieCalculation, Profile } from '@diet-app/shared';
+import { api } from '@/lib/api';
+import { aPreview } from '@/testing/calories';
 import messages from '../../messages/en.json';
 import pl from '../../messages/pl.json';
-import { TargetLine } from './profile-summary';
+import { ProfileSummary, TargetLine } from './profile-summary';
+
+// Each card is tested by itself; here what matters is which of them the summary holds.
+vi.mock('@/components/plan-overview-card', () => ({
+  PlanOverviewCard: () => <p>plan overview</p>,
+}));
+vi.mock('@/components/favorite-sets-card', () => ({
+  FavoriteSetsCard: () => <p>favourite sets</p>,
+}));
+vi.mock('@/components/today-card', () => ({ TodayCard: () => <p>today</p> }));
+vi.mock('@/components/week-summary', () => ({ WeekSummaryCard: () => <p>week</p> }));
+vi.mock('@/components/weight-card', () => ({ WeightCard: () => <p>weight</p> }));
+vi.mock('@/components/water-card', () => ({ WaterCard: () => <p>water</p> }));
+vi.mock('@/components/expenditure-card', () => ({ ExpenditureCard: () => null }));
+vi.mock('@/components/keep-weight-card', () => ({ KeepWeightCard: () => null }));
+vi.mock('@/components/macro-chart', () => ({ MacroChart: () => null }));
 
 const NBSP = ' ';
 
@@ -63,5 +82,55 @@ describe("the line under the day's figure", () => {
     expect(line(calories({ source: 'manual_override' }), 3, 'pl')).toBe(
       `Cel${NBSP}ustawiony${NBSP}ręcznie${NBSP}· zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· deficyt${NBSP}545${NBSP}kcal${NBSP}· 3${NBSP}posiłki${NBSP}dziennie`,
     );
+  });
+});
+
+describe("a profile's dashboard", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function summaryOf(over: Partial<Profile> = {}) {
+    vi.spyOn(api, 'get').mockResolvedValue(aPreview().calculation as never);
+    const profile = {
+      id: '6f1c2b1e-7a52-4a3a-9d0e-000000000001',
+      name: 'Anna',
+      mealCount: 3,
+      waterTracking: true,
+      diaryOnly: false,
+      ...over,
+    } as Profile;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider client={new QueryClient()}>
+          <ProfileSummary profile={profile} />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+  }
+  const more = (label: string) => userEvent.click(screen.getByText(label));
+
+  it("holds the planner's cards for a profile that plans", async () => {
+    summaryOf();
+    await more(messages.profileSummary.more);
+
+    expect(
+      screen.getByRole('link', { name: messages.profileSummary.generatePlan }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('plan overview')).toBeInTheDocument();
+    expect(screen.getByText('favourite sets')).toBeInTheDocument();
+  });
+
+  it("holds none of the planner's cards for a profile that keeps the diary alone, and the rest as for any", async () => {
+    summaryOf({ diaryOnly: true });
+    // The folded part is named by what it holds: no favourite sets.
+    expect(screen.queryByText(messages.profileSummary.more)).toBeNull();
+    await more(messages.profileSummary.moreDiary);
+
+    expect(screen.queryByRole('link', { name: messages.profileSummary.generatePlan })).toBeNull();
+    expect(screen.queryByText('plan overview')).toBeNull();
+    expect(screen.queryByText('favourite sets')).toBeNull();
+    for (const card of ['today', 'water', 'weight', 'week'])
+      expect(screen.getByText(card)).toBeInTheDocument();
   });
 });

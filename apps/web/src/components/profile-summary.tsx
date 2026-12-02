@@ -52,12 +52,15 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="text-lg font-semibold tracking-tight">{profile.name}</h2>
-        <Link
-          href={`/meal-plans?profile=${profile.id}&new=1`}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-        >
-          {t('generatePlan')}
-        </Link>
+        {/* A profile that keeps the diary alone is shown none of the planner's cards: the planner stays in the menu. */}
+        {!profile.diaryOnly && (
+          <Link
+            href={`/meal-plans?profile=${profile.id}&new=1`}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            {t('generatePlan')}
+          </Link>
+        )}
       </div>
 
       {/* What the day holds so far, first: the dashboard is where a day is opened, as on the phone. */}
@@ -71,13 +74,14 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
 
       <ExpenditureCard profile={profile} />
 
-      <PlanOverviewCard profile={profile} />
+      {!profile.diaryOnly && <PlanOverviewCard profile={profile} />}
 
       {profile.waterTracking && <WaterCard profile={profile} />}
 
       <WeightCard profile={profile} />
 
-      <More>
+      {/* Its name says what it holds: a profile that keeps the diary alone has no favourite sets under it. */}
+      <More label={t(profile.diaryOnly ? 'moreDiary' : 'more')}>
         <WeekSummaryCard profile={profile} />
         <Card>
           <CardHeader>
@@ -100,7 +104,7 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
             )}
           </CardContent>
         </Card>
-        <FavoriteSetsCard profileId={profile.id} />
+        {!profile.diaryOnly && <FavoriteSetsCard profileId={profile.id} />}
       </More>
     </section>
   );
@@ -130,12 +134,11 @@ export function TargetLine({ calories, meals }: { calories: CalorieCalculation; 
 }
 
 /** What is looked at now and then, folded: drawn only once it is opened, so that it loads nothing before. */
-function More({ children }: { children: ReactNode }) {
-  const t = useTranslations('profileSummary');
+function More({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer py-2 text-sm font-medium">{t('more')}</summary>
+      <summary className="cursor-pointer py-2 text-sm font-medium">{label}</summary>
       {open && <div className="mt-2 space-y-4">{children}</div>}
     </details>
   );
