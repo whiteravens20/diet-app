@@ -348,6 +348,43 @@ describe('the profile the steps make', () => {
     });
   });
 
+  it('ask first in the last step whether the profile plans or keeps the diary alone, which puts the planner out of sight', async () => {
+    const { sent } = open();
+    await aBody();
+    await next();
+    await next();
+    const planner = screen.getByRole('radio', { name: texts.usePlanner });
+    const diary = screen.getByRole('radio', { name: texts.useDiary });
+    expect(planner).toBeChecked();
+    expect(screen.getByRole('group', { name: texts.use })).toBeInTheDocument();
+    expect(screen.getByText(plain(texts.wizard.foodLead))).toBeInTheDocument();
+    // The planner's choices are there for a profile that plans.
+    await userEvent.click(
+      screen.getByRole('button', { name: messages.pickers.allergensPlaceholder }),
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: messages.enums.allergen.peanuts }));
+
+    await userEvent.click(diary);
+
+    expect(diary).toBeChecked();
+    expect(screen.getByText(plain(texts.wizard.foodLeadDiary))).toBeInTheDocument();
+    expect(screen.queryByText(plain(texts.wizard.foodLead))).not.toBeInTheDocument();
+    expect(screen.getByText(texts.allergensLabel).closest('.hidden')).not.toBeNull();
+    expect(
+      screen.getByRole('checkbox', { name: messages.meatlessBreakfasts.label }).closest('.hidden'),
+    ).not.toBeNull();
+    // The diet stays: it shares the day's energy, for a diary too.
+    expect(screen.getByLabelText(texts.dietType).closest('.hidden')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
+
+    // What was chosen before stays as it was chosen.
+    expect(sent()).toMatchObject({
+      diaryOnly: true,
+      preferences: { allergens: ['peanuts'], meatlessBreakfasts: false },
+    });
+  });
+
   it('is not made by the second half of a double click that brought the reader to the last step', async () => {
     const { sent } = open();
     await aBody();

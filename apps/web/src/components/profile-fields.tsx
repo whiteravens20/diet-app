@@ -219,6 +219,54 @@ export function PaceChoice({
 }
 
 /**
+ * How the profile is used: the planner with the diary, or the diary alone. A form puts the planner's fields out of
+ * sight for the diary alone and leaves them in it, so that they keep what they hold.
+ */
+export function UseChoice({
+  diaryOnly,
+  onChange,
+  className,
+}: {
+  diaryOnly: boolean;
+  onChange: (diaryOnly: boolean) => void;
+  className?: string;
+}) {
+  const t = useTranslations('profile');
+  const id = useId();
+  return (
+    <fieldset className={className}>
+      <legend className="text-sm font-medium">{t('use')}</legend>
+      <div className="mt-1.5 grid gap-1.5">
+        {(['planner', 'diary'] as const).map((use) => (
+          // The whole row chooses; its name is its title, and the line under it is what it says of it.
+          <label
+            key={use}
+            className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 rounded-md border border-input px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+          >
+            <input
+              type="radio"
+              name="use"
+              value={use}
+              checked={diaryOnly === (use === 'diary')}
+              onChange={() => onChange(use === 'diary')}
+              aria-labelledby={`${id}-${use}`}
+              aria-describedby={`${id}-${use}-hint`}
+              className="h-4 w-4"
+            />
+            <span id={`${id}-${use}`} className="font-medium">
+              {t(use === 'diary' ? 'useDiary' : 'usePlanner')}
+            </span>
+            <span id={`${id}-${use}-hint`} className="col-start-2 text-xs text-muted-foreground">
+              {t(use === 'diary' ? 'useDiaryHint' : 'usePlannerHint')}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
  * A calorie target of one's own, in place of the one the pace comes to: at
  * least `least`, what the calculation of the body says it may be typed at.
  */

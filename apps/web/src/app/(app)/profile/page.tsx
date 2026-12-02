@@ -39,6 +39,7 @@ import {
   OwnTargetField,
   PaceChoice,
   RiskNote,
+  UseChoice,
 } from '@/components/profile-fields';
 import {
   OWN_TARGETS_REFUSED,
@@ -63,12 +64,24 @@ const FirstProfile = dynamic(() => import('./first-profile').then((steps) => ste
 });
 
 /** A part of the profile form, under a heading of its own. */
-function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+function FormSection({
+  title,
+  hidden = false,
+  children,
+}: {
+  title: string;
+  /** Out of sight, its fields still in the form with what they hold. */
+  hidden?: boolean;
+  children: React.ReactNode;
+}) {
   const id = useId();
   return (
     <section
       aria-labelledby={id}
-      className="space-y-3 border-t border-border/60 pt-5 first:border-t-0 first:pt-0"
+      className={cn(
+        'space-y-3 border-t border-border/60 pt-5 first:border-t-0 first:pt-0',
+        hidden && 'hidden',
+      )}
     >
       <h3 id={id} className="text-base font-semibold">
         {title}
@@ -105,6 +118,9 @@ export default function ProfilePage() {
   // Whether the form's profile tracks water, as ticked in the form open, else as the profile has it.
   const [trackingOf, setTrackingOf] = useState<{ form: string; on: boolean } | null>(null);
   const tracking = trackingOf?.form === formKey ? trackingOf.on : (editing?.waterTracking ?? true);
+  // The diary alone puts the planner's fields out of sight, in the form, where they keep what they hold.
+  const [diaryOf, setDiaryOf] = useState<{ form: string; on: boolean } | null>(null);
+  const diaryOnly = diaryOf?.form === formKey ? diaryOf.on : (editing?.diaryOnly ?? false);
   const { form, typed, onChange } = useProfileForm(formKey, unit, editing?.weightKg ?? null);
   const risk = typed ? typed.reasons : editing ? riskOf(editing) : [];
   // A profile being changed keeps the correction it accepted from its real expenditure: the figures say the target with it.
@@ -238,7 +254,7 @@ export default function ProfilePage() {
       mealCount: Number(f.get('mealCount')),
       weightReminderCadence: (f.get('weightReminderCadence') as WeightReminderCadence) ?? 'weekly',
       cookingReminders: f.get('cookingReminders') === 'on',
-      diaryOnly: false,
+      diaryOnly: f.get('use') === 'diary',
       waterReminders: tracking
         ? f.get('waterReminders') === 'on'
         : (editing?.waterReminders ?? false),
@@ -367,12 +383,14 @@ export default function ProfilePage() {
             <CardTitle>{tWizard('made', { name: made.name })}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">{tWizard('madeNext')}</p>
+            <p className="text-sm text-muted-foreground">
+              {tWizard(made.diaryOnly ? 'madeNextDiary' : 'madeNext')}
+            </p>
             <Link
-              href={`/meal-plans?profile=${made.id}`}
+              href={made.diaryOnly ? `/diary?profile=${made.id}` : `/meal-plans?profile=${made.id}`}
               className={buttonVariants({ size: 'md' })}
             >
-              {tWizard('madeCta')}
+              {tWizard(made.diaryOnly ? 'madeCtaDiary' : 'madeCta')}
             </Link>
           </CardContent>
         </Card>
@@ -523,7 +541,7 @@ export default function ProfilePage() {
                   </select>
                 </Field>
                 <div className="space-y-3 text-sm sm:col-span-2">
-                  <label className="flex items-start gap-2">
+                  <label className={cn('flex items-start gap-2', diaryOnly && 'hidden')}>
                     <input
                       type="checkbox"
                       name="cookingReminders"
@@ -555,6 +573,11 @@ export default function ProfilePage() {
                 </div>
               </FormSection>
               <FormSection title={t('section.food')}>
+                <UseChoice
+                  diaryOnly={diaryOnly}
+                  onChange={(on) => setDiaryOf({ form: formKey, on })}
+                  className="sm:col-span-2"
+                />
                 <DietFields
                   diet={editing?.dietType ?? 'balanced'}
                   limitsOn
@@ -566,7 +589,7 @@ export default function ProfilePage() {
                   errorOf={errorOf}
                 />
               </FormSection>
-              <FormSection title={t('section.variety')}>
+              <FormSection title={t('section.variety')} hidden={diaryOnly}>
                 <Field
                   label={t('maxConsecutiveDaysSameMeal')}
                   hint={t('maxConsecutiveDaysSameMealHint')}
@@ -689,7 +712,12 @@ export default function ProfilePage() {
               <CardHeader>
                 <CardTitle className="text-base">{p.name}</CardTitle>
               </CardHeader>
-              <CardContent className="grid gap-6 sm:grid-cols-2">
+              {p.diaryOnly && (
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">{t('preferencesDiaryOnly')}</p>
+                </CardContent>
+              )}
+              <CardContent className={cn('grid gap-6 sm:grid-cols-2', p.diaryOnly && 'hidden')}>
                 <div className="sm:col-span-2">
                   <AllergenPicker
                     label={t('allergensLabel')}

@@ -27,6 +27,7 @@ import {
   OwnTargetField,
   PaceChoice,
   RiskNote,
+  UseChoice,
 } from '@/components/profile-fields';
 import {
   OWN_TARGETS_REFUSED,
@@ -73,6 +74,8 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
   // Breakfasts without meat or fish, shown by the diet chosen above.
   const [diet, setDiet] = useState<DietType>('balanced');
   const [meatless, setMeatless] = useState(false);
+  // The diary alone puts the planner's fields of the last step out of sight; what they hold is still sent.
+  const [diaryOnly, setDiaryOnly] = useState(false);
   const tMeatless = useTranslations('meatlessBreakfasts');
   const [error, setError] = useState<string | null>(null);
   const shown = useCaloriePreview(typed?.figures ?? null);
@@ -153,7 +156,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       // A new profile is reminded of cooking ahead and not of water; the profile's page changes either.
       cookingReminders: true,
       waterReminders: false,
-      diaryOnly: false,
+      diaryOnly,
       preferences: { allergens, meatlessBreakfasts: meatless },
     });
   }
@@ -255,7 +258,10 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
 
             <fieldset data-step={2} hidden={step !== 2} className="space-y-4">
               <legend className="sr-only">{tWizard('steps.food')}</legend>
-              <p className="text-sm text-muted-foreground">{tWizard('foodLead')}</p>
+              <UseChoice diaryOnly={diaryOnly} onChange={setDiaryOnly} />
+              <p className="text-sm text-muted-foreground">
+                {tWizard(diaryOnly ? 'foodLeadDiary' : 'foodLead')}
+              </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <DietFields
                   diet="balanced"
@@ -266,7 +272,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
                   target={shown.preview?.calculation.dailyTarget ?? null}
                   weightKg={typed?.figures?.weightKg ?? null}
                 />
-                <div className="sm:col-span-2">
+                <div className={cn('sm:col-span-2', diaryOnly && 'hidden')}>
                   <AllergenPicker
                     label={t('allergensLabel')}
                     hint={t('allergensHint')}
@@ -275,7 +281,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
                     onChange={setAllergens}
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div className={cn('sm:col-span-2', diaryOnly && 'hidden')}>
                   <MeatlessBreakfasts
                     id="first-meatless"
                     diet={diet}

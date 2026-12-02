@@ -990,6 +990,29 @@ describe('the profile page of an account that has no profile yet', () => {
     expect(screen.queryByRole('heading', { name: /^Step / })).toBeNull();
     expect(screen.getByText(texts.preferencesTitle)).toBeInTheDocument();
   });
+
+  it('leads a profile that keeps the diary alone to its diary once it is made', async () => {
+    const post = renderEmpty();
+    await screen.findByRole('heading', { name: `Step 1 of 3: ${texts.wizard.steps.body}` });
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), 'Anna');
+    await userEvent.type(screen.getByLabelText(texts.age), '30');
+    await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
+    await userEvent.type(screen.getByLabelText('Weight (kg)'), '80');
+    await userEvent.click(screen.getByRole('button', { name: messages.common.next }));
+    await userEvent.click(screen.getByRole('button', { name: messages.common.next }));
+    await userEvent.click(screen.getByRole('radio', { name: texts.useDiary }));
+
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
+
+    expect(await screen.findByText('The profile “Anna” is ready')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/profiles', expect.objectContaining({ diaryOnly: true }));
+    expect(screen.getByText(plain(texts.wizard.madeNextDiary))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: texts.wizard.madeCtaDiary })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/diary\?profile=6f1c2b1e/),
+    );
+    expect(screen.queryByRole('link', { name: texts.wizard.madeCta })).toBeNull();
+  });
 });
 
 describe('the profile form, on what its figures come to', () => {
@@ -1144,6 +1167,71 @@ describe("the profile form, on a day's water", () => {
 
     expect(waterField().closest('.hidden')).toBeNull();
     await waitFor(() => expect(changes()).toEqual([[own, { waterTracking: true }]]));
+  });
+
+  const variety = () =>
+    screen.getByRole('spinbutton', {
+      name: (name) => name.startsWith(texts.maxConsecutiveDaysSameMeal),
+    });
+  const cooking = () =>
+    screen.getByRole('checkbox', { name: (name) => name.startsWith(texts.cookingReminders) });
+
+  it("keeps a profile to the diary alone at a choice, the planner's fields out of sight with what they hold", async () => {
+    const { changes, own } = await openForm(aProfile('Me'));
+
+    expect(screen.getByRole('radio', { name: texts.usePlanner })).toBeChecked();
+    expect(variety().closest('.hidden')).toBeNull();
+    expect(cooking().closest('.hidden')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: texts.useDiary }));
+
+    expect(screen.getByRole('radio', { name: texts.useDiary })).toBeChecked();
+    expect(variety().closest('.hidden')).not.toBeNull();
+    expect(cooking().closest('.hidden')).not.toBeNull();
+    expect(cooking()).toBeChecked();
+    expect(screen.getByLabelText(texts.dietType).closest('.hidden')).toBeNull();
+    await waitFor(() => expect(changes()).toEqual([[own, { diaryOnly: true }]]));
+  });
+
+  it('shows a profile that keeps the diary alone so, with a line in place of its preferences for the planner', async () => {
+    const { changes, own } = await openForm(aProfile('Me', { diaryOnly: true }));
+
+    expect(screen.getByRole('radio', { name: texts.useDiary })).toBeChecked();
+    expect(variety().closest('.hidden')).not.toBeNull();
+    expect(screen.getByText(plain(texts.preferencesDiaryOnly))).toBeInTheDocument();
+    expect(screen.getByText(texts.allergensLabel).closest('.hidden')).not.toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: texts.usePlanner }));
+
+    expect(variety().closest('.hidden')).toBeNull();
+    await waitFor(() => expect(changes()).toEqual([[own, { diaryOnly: false }]]));
+  });
+
+  it("makes a new profile that keeps the diary alone, its planner's fields as they stand", async () => {
+    await renderPage([aProfile('First')], 2);
+    const post = vi
+      .spyOn(api, 'post')
+      .mockImplementation((path: string) =>
+        Promise.resolve((path === '/profiles' ? aProfile('New') : aPreview()) as never),
+      );
+    await userEvent.click(screen.getByRole('button', { name: texts.addProfile }));
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), 'New');
+    await userEvent.type(screen.getByLabelText(texts.age), '30');
+    await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
+    await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '180');
+
+    await userEvent.click(screen.getByRole('radio', { name: texts.useDiary }));
+    const button = screen.getByRole('button', { name: texts.createProfile });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/profiles', expect.anything()));
+    expect(post.mock.calls.find(([path]) => path === '/profiles')![1]).toMatchObject({
+      diaryOnly: true,
+      cookingReminders: true,
+      preferences: {
+        maxConsecutiveDaysSameMeal: 2,
+        maxTimesPerWeekSameMeal: 3,
+        inventoryBiasResetEvery: 5,
+      },
+    });
   });
 });
 
