@@ -48,6 +48,7 @@ const profile: Profile = {
   expenditureCorrectionKcal: null,
   cookingReminders: true,
   waterReminders: false,
+  diaryOnly: false,
   targetWeightReached: false,
   targetReachedLaterUntil: null,
   activityLevel: 'moderate',

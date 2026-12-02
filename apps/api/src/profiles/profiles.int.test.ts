@@ -553,6 +553,83 @@ describe('changing a profile', () => {
     expect((await stored()).preferences.meatlessBreakfasts).toBe(true);
   });
 
+  describe('to the diary alone', () => {
+    const make = (body: Record<string, unknown>) =>
+      t
+        .http()
+        .post('/api/profiles')
+        .set(as(user))
+        .send({ name: 'Ewa', age: 40, heightCm: 165, weightKg: 70, ...body });
+
+    it('is a choice a new profile makes, and one that says nothing keeps the planner', async () => {
+      await t.prisma.profile.deleteMany({ where: { userId: user.id } });
+
+      const diary = (await make({ diaryOnly: true }).expect(201)).body as Profile;
+      const planner = (await make({ name: 'Jan' }).expect(201)).body as Profile;
+
+      expect(diary.diaryOnly).toBe(true);
+      expect(planner.diaryOnly).toBe(false);
+      expect(
+        (await t.prisma.profile.findUniqueOrThrow({ where: { id: diary.id } })).diaryOnly,
+      ).toBe(true);
+    });
+
+    it('changes nothing else the profile holds, its preferences and its target included, and goes back', async () => {
+      const before = await stored();
+      const calories = async () =>
+        (await t.http().get(`/api/profiles/${profile.id}/calories`).set(as(user)).expect(200)).body;
+      const aimed = await calories();
+
+      await t
+        .http()
+        .patch(`/api/profiles/${profile.id}`)
+        .set(as(user))
+        .send({ diaryOnly: true })
+        .expect(200);
+
+      const after = await stored();
+      expect(after.diaryOnly).toBe(true);
+      expect(without(after, 'diaryOnly', 'updatedAt')).toEqual(
+        without(before, 'diaryOnly', 'updatedAt'),
+      );
+      expect(await calories()).toEqual(aimed);
+
+      await t
+        .http()
+        .patch(`/api/profiles/${profile.id}`)
+        .set(as(user))
+        .send({ diaryOnly: false })
+        .expect(200);
+      expect((await stored()).diaryOnly).toBe(false);
+    });
+
+    it('stays where a whole profile from a client of before leaves it out, and changes where one names it', async () => {
+      await t
+        .http()
+        .patch(`/api/profiles/${profile.id}`)
+        .set(as(user))
+        .send({ diaryOnly: true })
+        .expect(200);
+
+      // What a client from before the choice sends: every other part.
+      await put(without(whole(), 'diaryOnly')).expect(200);
+      expect((await stored()).diaryOnly).toBe(true);
+
+      await put({ ...whole(), diaryOnly: false }).expect(200);
+      expect((await stored()).diaryOnly).toBe(false);
+    });
+
+    it('is a yes or a no', async () => {
+      await t
+        .http()
+        .patch(`/api/profiles/${profile.id}`)
+        .set(as(user))
+        .send({ diaryOnly: 'diary' })
+        .expect(400);
+      await make({ diaryOnly: 1 }).expect(400);
+    });
+  });
+
   describe('a move into keto or low-carb', () => {
     const profilePatch = (body: object) =>
       t.http().patch(`/api/profiles/${profile.id}`).set(as(user)).send(body).expect(200);

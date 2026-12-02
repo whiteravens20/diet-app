@@ -155,6 +155,7 @@ export class ProfilesService {
           weightReminderCadence: input.weightReminderCadence,
           cookingReminders: input.cookingReminders,
           waterReminders: input.waterReminders,
+          diaryOnly: input.diaryOnly,
           preferences: { create: preferenceColumns({ ...input.preferences, labelLimits }) },
         },
         include: { preferences: true },
@@ -253,6 +254,8 @@ export class ProfilesService {
             ? {}
             : { cookingReminders: input.cookingReminders }),
           ...(input.waterReminders === undefined ? {} : { waterReminders: input.waterReminders }),
+          // Left out by a client from before keeping the diary alone, it stays as it is.
+          ...(input.diaryOnly === undefined ? {} : { diaryOnly: input.diaryOnly }),
           preferences: {
             upsert: {
               create: preferenceColumns(preferences),
@@ -492,6 +495,7 @@ export class ProfilesService {
     weightReminderCadence: string;
     cookingReminders: boolean;
     waterReminders: boolean;
+    diaryOnly: boolean;
     createdAt: Date;
     updatedAt: Date;
     preferences: {
@@ -542,6 +546,7 @@ export class ProfilesService {
       weightReminderCadence: WeightReminderCadence.parse(row.weightReminderCadence),
       cookingReminders: row.cookingReminders,
       waterReminders: row.waterReminders,
+      diaryOnly: row.diaryOnly,
       customMacroSplit: splitAsItComesOut(row),
       customProteinPerKg: row.customProteinPerKg,
       preferences: {

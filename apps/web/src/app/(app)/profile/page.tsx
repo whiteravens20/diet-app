@@ -238,6 +238,7 @@ export default function ProfilePage() {
       mealCount: Number(f.get('mealCount')),
       weightReminderCadence: (f.get('weightReminderCadence') as WeightReminderCadence) ?? 'weekly',
       cookingReminders: f.get('cookingReminders') === 'on',
+      diaryOnly: false,
       waterReminders: tracking
         ? f.get('waterReminders') === 'on'
         : (editing?.waterReminders ?? false),

@@ -24570,6 +24570,10 @@
             "default": false,
             "type": "boolean"
           },
+          "diaryOnly": {
+            "default": false,
+            "type": "boolean"
+          },
           "customMacroSplit": {
             "default": null,
             "anyOf": [
@@ -24674,6 +24678,7 @@
           "weightReminderCadence",
           "cookingReminders",
           "waterReminders",
+          "diaryOnly",
           "customMacroSplit",
           "customProteinPerKg",
           "preferences",
@@ -24798,6 +24803,10 @@
             "type": "boolean"
           },
           "waterReminders": {
+            "default": false,
+            "type": "boolean"
+          },
+          "diaryOnly": {
             "default": false,
             "type": "boolean"
           },
@@ -24956,6 +24965,9 @@
             "type": "boolean"
           },
           "waterReminders": {
+            "type": "boolean"
+          },
+          "diaryOnly": {
             "type": "boolean"
           },
           "customMacroSplit": {
@@ -25474,6 +25486,9 @@
             "type": "boolean"
           },
           "waterReminders": {
+            "type": "boolean"
+          },
+          "diaryOnly": {
             "type": "boolean"
           },
           "customMacroSplit": {

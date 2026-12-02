@@ -153,6 +153,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       // A new profile is reminded of cooking ahead and not of water; the profile's page changes either.
       cookingReminders: true,
       waterReminders: false,
+      diaryOnly: false,
       preferences: { allergens, meatlessBreakfasts: meatless },
     });
   }

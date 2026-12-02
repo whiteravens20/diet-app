@@ -316,6 +316,8 @@ describe('the profile the steps make', () => {
       // A new profile is reminded of cooking ahead, not of water.
       cookingReminders: true,
       waterReminders: false,
+      // The planner with the diary, where nothing else is chosen.
+      diaryOnly: false,
       // Breakfasts without meat or fish, shown ticked on the vegetarian diet, are kept as they were set: off.
       preferences: { allergens: ['peanuts'], meatlessBreakfasts: false },
     });

@@ -220,6 +220,11 @@ const profileFields = {
   /** Reminders to drink through the day while the day is behind its water target. */
   waterReminders: z.boolean(),
   /**
+   * The profile only keeps the diary: a client leaves the planner's settings and cards out of sight and ends the
+   * first steps at the diary. The planner stays open to it, and what the profile holds stays as it is.
+   */
+  diaryOnly: z.boolean(),
+  /**
    * The split of a day's energy the profile aims at on the `custom` diet.
    * A profile on that diet has one; a profile on another may keep one for
    * when it goes back, or for a plan that is made for the custom diet.
@@ -272,6 +277,7 @@ const newProfile = z.object({
   weightReminderCadence: profileFields.weightReminderCadence.default('weekly'),
   cookingReminders: profileFields.cookingReminders.default(true),
   waterReminders: profileFields.waterReminders.default(false),
+  diaryOnly: profileFields.diaryOnly.default(false),
   customMacroSplit: profileFields.customMacroSplit.default(null),
   customProteinPerKg: profileFields.customProteinPerKg.default(null),
   preferences: ProfilePreferences.default(PREFERENCE_DEFAULTS),
@@ -298,6 +304,8 @@ export const ProfileUpdate = z
     // The reminders of cooking and of water came after them too: left out, they stay as they are.
     cookingReminders: profileFields.cookingReminders.optional(),
     waterReminders: profileFields.waterReminders.optional(),
+    // So did keeping the diary alone: left out, it stays as it is.
+    diaryOnly: profileFields.diaryOnly.optional(),
     // Protein per kilogram came later still: left out, the split that is sent is the custom diet's way.
     customProteinPerKg: profileFields.customProteinPerKg.default(null),
     // The limits of a label came after the clients that send every other part: left out, they

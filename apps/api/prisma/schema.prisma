@@ -332,6 +332,9 @@ model Profile {
   // off unless the profile switches them on; and when the last one came.
   waterReminders        Boolean   @default(false)
   lastWaterReminderAt   DateTime?
+  // The profile only keeps the diary: the clients leave the planner's settings and cards out of sight. The planner
+  // stays where it is, and nothing the profile holds changes with it.
+  diaryOnly             Boolean   @default(false)
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
