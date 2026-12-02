@@ -35,7 +35,10 @@ Whichever way it ships, an approved draft is checked once more:
 - Its figures have not moved since it was reviewed: the energy of a serving, the
   allergens and the diets are worked out again from today's ingredient table,
   and a draft whose figures changed goes back to you. Save it again in the
-  editor and have it approved with the new figures.
+  editor and have it approved with the new figures. The diets alone follow the
+  data by themselves: every **Update database** works out again the diets of
+  the drafts not shipped yet, so a diet that a changed ingredient gives or
+  takes holds no draft back, while a changed energy or allergen still does.
 - It does not take the place of another recipe: no other recipe has its slug,
   no other shared recipe has its English title, and none is made of the same
   ingredients in the same amounts for the same meals and servings.
