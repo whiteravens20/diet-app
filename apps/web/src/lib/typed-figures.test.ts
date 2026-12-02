@@ -103,6 +103,33 @@ describe('the figures a profile form holds, as a calorie target is worked out fr
     expect(figuresIn(aForm(fields), 'kg')).toBeNull();
   });
 
+  it("hold grams that stand where the form sets the targets so, and then not the custom diet's split", () => {
+    const grams = { macroGramsProtein: '150', macroGramsFat: '70', macroGramsCarbs: '220' };
+    const custom = {
+      ...TYPED,
+      dietType: 'custom',
+      splitProtein: '30',
+      splitFat: '30',
+      splitCarbs: '40',
+    };
+
+    expect(figuresIn(aForm({ ...custom, targetsWay: 'grams', ...grams }), 'kg')).toMatchObject({
+      customMacroSplit: null,
+      macroGrams: { protein: 150, fat: 70, carbs: 220 },
+    });
+    expect(figuresIn(aForm({ ...custom, targetsWay: 'diet' }), 'kg')).toMatchObject({
+      customMacroSplit: { protein: 30, fat: 30, carbs: 40 },
+      macroGrams: null,
+    });
+    // Grams that stand ask for a loss as a typed target may: a body planned none is warned.
+    expect(
+      riskIn(
+        aForm({ ...TYPED, age: '16', weeklyLossTarget: '', targetsWay: 'grams', ...grams }),
+        'kg',
+      ),
+    ).toEqual(['minor']);
+  });
+
   it('hold the split of the custom diet, and none on another diet', () => {
     const split = { splitProtein: '30', splitFat: '40', splitCarbs: '30' };
 

@@ -193,6 +193,7 @@ describe('the figures beside the steps of a first profile', () => {
       dietType: 'balanced',
       customMacroSplit: null,
       customProteinPerKg: null,
+      // The targets the diet's way: no grams that stand.
       macroGrams: null,
       weeklyLossTarget: '0.5',
       manualCalorieTarget: null,
@@ -384,6 +385,30 @@ describe('the profile the steps make', () => {
     expect(sent()).toMatchObject({
       diaryOnly: true,
       preferences: { allergens: ['peanuts'], meatlessBreakfasts: false },
+    });
+  });
+
+  it('make a profile with grams that stand on the custom diet, with no split of its own', async () => {
+    const { sent } = open();
+    await aBody();
+    await next();
+    await next();
+    // The targets come to 138 g, 74 g and 249 g: the grams begin with them, though the custom diet is chosen first.
+    await screen.findByText('2209 kcal');
+    await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'custom');
+    await userEvent.click(screen.getByRole('radio', { name: texts.targetsWayGrams }));
+    const protein = screen.getByRole('spinbutton', { name: texts.gramsProtein });
+    await userEvent.clear(protein);
+    await userEvent.type(protein, '150');
+
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
+
+    // The other two begin with what the targets came to: 74 g and 249 g.
+    expect(sent()).toMatchObject({
+      dietType: 'custom',
+      customMacroSplit: null,
+      customProteinPerKg: null,
+      macroGrams: { protein: 150, fat: 74, carbs: 249 },
     });
   });
 

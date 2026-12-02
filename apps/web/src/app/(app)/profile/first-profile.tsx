@@ -31,6 +31,8 @@ import {
 } from '@/components/profile-fields';
 import {
   OWN_TARGETS_REFUSED,
+  gramsIn,
+  gramsRefusalOf,
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
@@ -87,7 +89,15 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       void qc.invalidateQueries({ queryKey: ['calories'] });
       onMade(made);
     },
-    onError: (e) => setError(errorText(e, t('saveFailed'))),
+    onError: (e) => {
+      // Grams that stand the API refused are said by their bound.
+      const bounds = gramsRefusalOf(e);
+      setError(
+        bounds.length > 0
+          ? bounds.map((bound) => t(bound.key, bound.values)).join(' ')
+          : errorText(e, t('saveFailed')),
+      );
+    },
   });
 
   /** The first field of a step that the browser would refuse, if there is one. */
@@ -147,8 +157,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       customMacroSplit: splitIn(f, null),
       // Protein per kilogram goes only where the form sets protein so: a split alone is the split's way.
       customProteinPerKg: proteinPerKgIn(f, null),
-      // A first profile has no grams that stand.
-      macroGrams: null,
+      macroGrams: gramsIn(f, null),
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))
@@ -267,6 +276,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <DietFields
                   onFieldsShown={onChange}
+                  gramsNow={shown.preview?.calculation.targetMacros ?? null}
                   diet="balanced"
                   onDietChange={setDiet}
                   limitsOn

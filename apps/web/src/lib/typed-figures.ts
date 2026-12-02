@@ -17,8 +17,11 @@ export function riskOf(body: {
   weightKg: number;
   weeklyLossTarget: string | null;
   manualCalorieTarget: number | null;
+  /** Grams that stand set a typed energy of their own, which may be a loss as a typed target may. */
+  gramsStand?: boolean;
 }): Risk[] {
-  const asksForLoss = body.weeklyLossTarget !== null || body.manualCalorieTarget !== null;
+  const asksForLoss =
+    body.weeklyLossTarget !== null || body.manualCalorieTarget !== null || body.gramsStand === true;
   if (!asksForLoss || !(body.age > 0 && body.heightCm > 0 && body.weightKg > 0)) return [];
   return riskOfLosingWeight(body);
 }
@@ -64,6 +67,7 @@ export function riskIn(
     weightKg: weightIn(fields.get('weight'), keptWeightKg, unit) ?? 0,
     weeklyLossTarget: String(fields.get('weeklyLossTarget') ?? '') || null,
     manualCalorieTarget: typed(fields, 'manualCalorieTarget') ?? null,
+    gramsStand: fields.get('targetsWay') === 'grams',
   });
 }
 
@@ -80,6 +84,9 @@ export function figuresIn(
   keptWeightKg: number | null = null,
 ): CaloriePreviewRequest | null {
   const fields = new FormData(form);
+  // Grams that stand, where the form sets the targets so: the custom diet's split and protein per kilogram then stay
+  // as they are kept, and are not what the target is worked out from.
+  const grams = fields.get('targetsWay') === 'grams';
   const asked = CaloriePreviewRequest.safeParse({
     age: typed(fields, 'age'),
     sex: fields.get('sex') || null,
@@ -88,7 +95,7 @@ export function figuresIn(
     activityLevel: fields.get('activityLevel') ?? undefined,
     dietType: fields.get('dietType') ?? undefined,
     customMacroSplit:
-      fields.get('dietType') === 'custom'
+      !grams && fields.get('dietType') === 'custom'
         ? {
             protein: typed(fields, 'splitProtein'),
             fat: typed(fields, 'splitFat'),
@@ -97,9 +104,16 @@ export function figuresIn(
         : null,
     // The custom diet's protein per kilogram, where the form sets protein so.
     customProteinPerKg:
-      fields.get('dietType') === 'custom' && fields.get('customWay') === 'perKg'
+      !grams && fields.get('dietType') === 'custom' && fields.get('customWay') === 'perKg'
         ? (typed(fields, 'customProteinPerKg') ?? null)
         : null,
+    macroGrams: grams
+      ? {
+          protein: typed(fields, 'macroGramsProtein'),
+          fat: typed(fields, 'macroGramsFat'),
+          carbs: typed(fields, 'macroGramsCarbs'),
+        }
+      : null,
     weeklyLossTarget: fields.get('weeklyLossTarget') || null,
     manualCalorieTarget: typed(fields, 'manualCalorieTarget') ?? null,
   });

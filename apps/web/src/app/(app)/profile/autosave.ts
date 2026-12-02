@@ -24,6 +24,8 @@ import { weightIn } from '@/lib/weight-unit';
 import {
   A_FIRST_SPLIT,
   OWN_TARGETS_REFUSED,
+  gramsIn,
+  gramsRefusalOf,
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
@@ -57,6 +59,8 @@ type Part =
   | 'cookingReminders'
   | 'waterReminders'
   | 'use'
+  | 'targetsWay'
+  | 'grams'
   | 'dietType'
   | 'mealCount'
   | 'split'
@@ -79,6 +83,9 @@ const PARTS_BY_NAME: Record<string, Part> = {
   gramsCarbs: 'split',
   customProteinPerKg: 'split',
   perKgFat: 'split',
+  macroGramsProtein: 'grams',
+  macroGramsFat: 'grams',
+  macroGramsCarbs: 'grams',
   maxMealsPerDaySameKind: 'kindLimits',
   maxMealsPerWeekSameKind: 'kindLimits',
   kindLimitKind: 'kindLimits',
@@ -120,6 +127,7 @@ const OWN_PARTS: ReadonlySet<string> = new Set<Part>([
   'cookingReminders',
   'waterReminders',
   'use',
+  'targetsWay',
   'dietType',
   'mealCount',
   'maxConsecutiveDaysSameMeal',
@@ -181,6 +189,22 @@ function changeOf(part: Part, fields: FormData, kept: Profile, unit: WeightUnit)
       return own({ waterReminders: fields.get('waterReminders') === 'on' });
     case 'use':
       return own({ diaryOnly: fields.get('use') === 'diary' });
+    case 'targetsWay':
+      // Grams that stand, as the fields show them once chosen; back to the diet's way, the custom diet's own split
+      // as the profile keeps it, which leaves the grams.
+      if (fields.get('targetsWay') === 'grams') return own({ macroGrams: gramsIn(fields, null) });
+      return own(
+        fields.get('dietType') === 'custom'
+          ? {
+              customMacroSplit: kept.customMacroSplit ?? A_FIRST_SPLIT,
+              ...(kept.customProteinPerKg != null
+                ? { customProteinPerKg: kept.customProteinPerKg }
+                : {}),
+            }
+          : { macroGrams: null },
+      );
+    case 'grams':
+      return own({ macroGrams: gramsIn(fields, null) });
     case 'waterTarget':
       return own({ waterTargetMl: numberOrNull(fields.get('waterTarget')) });
     case 'manualCalorieTarget':
@@ -389,7 +413,13 @@ export function useAutosave(
             return;
           }
           reached(part);
-          setErrors((now) => new Map(now).set(part, errorText(error, t('autosave.notKept'))));
+          // Grams the API refused are said by their bound, not by the names of their fields.
+          const bounds = gramsRefusalOf(error);
+          const said =
+            bounds.length > 0
+              ? bounds.map((bound) => t(bound.key, bound.values)).join(' ')
+              : errorText(error, t('autosave.notKept'));
+          setErrors((now) => new Map(now).set(part === 'targetsWay' ? 'grams' : part, said));
         } finally {
           setSending((n) => n - 1);
         }

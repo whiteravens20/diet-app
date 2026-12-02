@@ -48,7 +48,11 @@ export default function CalculatorPage() {
   // The form is made anew for whoever it begins with, and what was typed into another one is not this one's.
   const formKey = from?.id ?? 'empty';
   const { form, typed, onChange } = useProfileForm(formKey, unit, from?.weightKg ?? null);
-  const risk = typed ? typed.reasons : from ? riskOf(from) : [];
+  const risk = typed
+    ? typed.reasons
+    : from
+      ? riskOf({ ...from, gramsStand: from.macroGrams !== null })
+      : [];
   // What a profile's real expenditure showed stays in its figures whatever is typed over them, as on the profile's page.
   const kept = from?.expenditureCorrectionKcal ?? 0;
   const shown = useCaloriePreview(
@@ -118,6 +122,8 @@ export default function CalculatorPage() {
                     diet={from?.dietType ?? 'balanced'}
                     split={from?.customMacroSplit ?? null}
                     perKg={from?.customProteinPerKg ?? null}
+                    grams={from?.macroGrams ?? null}
+                    gramsNow={shown.preview?.calculation.targetMacros ?? null}
                     target={shown.preview?.calculation.dailyTarget ?? null}
                     weightKg={typed?.figures?.weightKg ?? from?.weightKg ?? null}
                     meals={false}

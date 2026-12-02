@@ -13,6 +13,8 @@ import {
   PACES_OF_LOSS,
   type CalorieCalculation,
   type DietType,
+  type MacroGrams,
+  type Macros,
   type MacroSplit,
   type Profile,
   type WeightUnit,
@@ -350,12 +352,113 @@ const DIET_CAUTIONS: Partial<Record<DietType, 'lowCarb' | 'vegan' | 'highProtein
 /** The diets whose carbohydrate is a ceiling rather than an aim. */
 const CARB_CEILING_DIETS: ReadonlySet<DietType> = new Set(['low_carb', 'keto']);
 
+/**
+ * How a profile's macro targets are set: as its diet splits a day (on the custom diet, its own split or protein per
+ * kilogram), or as grams that stand. The form keeps the choice as `targetsWay`, which the form readers go by
+ * (`gramsIn`, `splitIn`).
+ */
+function TargetsWayChoice({
+  diet,
+  way,
+  onChange,
+}: {
+  diet: DietType;
+  way: 'diet' | 'grams';
+  onChange: (way: 'diet' | 'grams') => void;
+}) {
+  const t = useTranslations('profile');
+  const id = useId();
+  return (
+    <fieldset className="sm:col-span-2">
+      <legend className="text-sm font-medium">{t('targetsWay')}</legend>
+      <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+        {(['diet', 'grams'] as const).map((one) => (
+          <label
+            key={one}
+            className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 rounded-md border border-input px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+          >
+            <input
+              type="radio"
+              name="targetsWay"
+              value={one}
+              checked={way === one}
+              onChange={() => onChange(one)}
+              aria-labelledby={`${id}-${one}`}
+              aria-describedby={one === 'grams' ? `${id}-hint` : undefined}
+              className="h-4 w-4"
+            />
+            <span id={`${id}-${one}`} className="font-medium">
+              {t(
+                one === 'grams'
+                  ? 'targetsWayGrams'
+                  : diet === 'custom'
+                    ? 'targetsWayOwn'
+                    : 'targetsWayDiet',
+              )}
+            </span>
+          </label>
+        ))}
+      </div>
+      <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted-foreground">
+        {t('targetsWayGramsHint')}
+      </p>
+    </fieldset>
+  );
+}
+
+/**
+ * Protein, fat and carbohydrate in grams that stand, whole grams inside what any day may hold (`MacroGrams`); the
+ * body's own bounds are the API's to say, which the form words under the fields (`gramsRefusalOf`), as the part
+ * `grams` of the form. They begin with the grams the profile keeps, or else with what its targets come to now.
+ */
+function StandingGramsFields({
+  first,
+  band,
+  errorOf,
+}: {
+  first: Macros | null;
+  /** The diet holds carbohydrate in a band (keto, low-carb): the grams keep to none, which is said. */
+  band: boolean;
+  errorOf?: ErrorOf;
+}) {
+  const t = useTranslations('profile');
+  const parts = [
+    { part: 'protein', name: 'macroGramsProtein', label: 'gramsProtein', min: 10, max: 1200 },
+    { part: 'fat', name: 'macroGramsFat', label: 'gramsFat', min: 5, max: 500 },
+    { part: 'carbs', name: 'macroGramsCarbs', label: 'gramsCarbs', min: 0, max: 1000 },
+  ] as const;
+  return (
+    <div className="space-y-2 sm:col-span-2">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {parts.map(({ part, name, label, min, max }) => (
+          <Field key={part} label={t(label)}>
+            <Input
+              name={name}
+              type="number"
+              inputMode="numeric"
+              required
+              min={min}
+              max={max}
+              step={1}
+              defaultValue={first ? Math.round(first[part]) : ''}
+            />
+          </Field>
+        ))}
+      </div>
+      {errorOf?.('grams') && <p className="text-sm text-destructive">{errorOf('grams')}</p>}
+      {band && <p className="text-xs text-muted-foreground">{t('gramsBand')}</p>}
+    </div>
+  );
+}
+
 export function DietFields({
   diet: firstDiet,
   limitsOn = false,
   mealCount: firstMealCount,
   split: firstSplit,
   perKg: firstPerKg = null,
+  grams: firstGrams = null,
+  gramsNow = null,
   target = null,
   weightKg = null,
   meals = true,
@@ -370,6 +473,10 @@ export function DietFields({
   split: MacroSplit | null;
   /** The protein per kilogram the profile keeps; null for the way of the split. */
   perKg?: number | null;
+  /** The grams that stand the profile keeps (`Profile.macroGrams`); null where it keeps none. */
+  grams?: MacroGrams | null;
+  /** The grams the targets the form shows come to now: what a switch to grams that stand begins with. */
+  gramsNow?: Macros | null;
   /** The day's calorie target the form's figures come to, and the weight they hold: what grams are worked out at. */
   target?: number | null;
   weightKg?: number | null;
@@ -388,9 +495,15 @@ export function DietFields({
   // The fields stay the form's own; these follow them for the marks.
   const [diet, setDiet] = useState(firstDiet);
   const [mealCount, setMealCount] = useState(firstMealCount ?? 3);
+  // The way the targets are set: the diet's (on the custom diet its own split), or grams that stand.
+  const [way, setWay] = useState<'diet' | 'grams'>(firstGrams ? 'grams' : 'diet');
+  // The grams the targets came to as another diet was chosen: a switch to grams begins with them while the figures of
+  // the diet chosen are still being worked out (the custom diet's split is fetched first).
+  const [before, setBefore] = useState<Macros | null>(null);
   const diets: readonly DietType[] = [...NAMED_DIETS, 'custom'];
-  // What a day of the diet chosen aims at, and its caution: said under the fields, and read with the choice.
-  const aims = diet === 'custom' ? undefined : config?.plans.splits[diet];
+  // What a day of the diet chosen aims at, unless grams that stand are the targets, and its caution: said under the
+  // fields, and read with the choice.
+  const aims = diet === 'custom' || way === 'grams' ? undefined : config?.plans.splits[diet];
   const caution = DIET_CAUTIONS[diet];
   const switchesOn = limitsOn && CARB_CEILING_DIETS.has(diet);
   const aboutId = useId();
@@ -406,6 +519,7 @@ export function DietFields({
           defaultValue={firstDiet}
           aria-describedby={aims || caution || switchesOn ? aboutId : undefined}
           onChange={(e) => {
+            if (gramsNow) setBefore(gramsNow);
             setDiet(e.target.value as DietType);
             onDietChange?.(e.target.value as DietType);
           }}
@@ -452,7 +566,15 @@ export function DietFields({
           {caution && <p>{t(`dietCaution.${caution}`)}</p>}
         </div>
       )}
-      {diet === 'custom' && (
+      <TargetsWayChoice diet={diet} way={way} onChange={setWay} />
+      {way === 'grams' && (
+        <StandingGramsFields
+          first={firstGrams ?? gramsNow ?? before}
+          band={CARB_CEILING_DIETS.has(diet)}
+          errorOf={errorOf}
+        />
+      )}
+      {way === 'diet' && diet === 'custom' && (
         <OwnTargetsFields
           split={firstSplit}
           perKg={firstPerKg}

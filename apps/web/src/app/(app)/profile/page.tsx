@@ -43,6 +43,8 @@ import {
 } from '@/components/profile-fields';
 import {
   OWN_TARGETS_REFUSED,
+  gramsIn,
+  gramsRefusalOf,
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
@@ -122,7 +124,11 @@ export default function ProfilePage() {
   const [diaryOf, setDiaryOf] = useState<{ form: string; on: boolean } | null>(null);
   const diaryOnly = diaryOf?.form === formKey ? diaryOf.on : (editing?.diaryOnly ?? false);
   const { form, typed, onChange } = useProfileForm(formKey, unit, editing?.weightKg ?? null);
-  const risk = typed ? typed.reasons : editing ? riskOf(editing) : [];
+  const risk = typed
+    ? typed.reasons
+    : editing
+      ? riskOf({ ...editing, gramsStand: editing.macroGrams !== null })
+      : [];
   // A profile being changed keeps the correction it accepted from its real expenditure: the figures say the target with it.
   const kept = editing?.expenditureCorrectionKcal ?? 0;
   const shown = useCaloriePreview(
@@ -166,7 +172,15 @@ export default function ProfilePage() {
       setEditing(null);
       setCreating(false);
     },
-    onError: (e) => setError(errorText(e, t('saveFailed'))),
+    onError: (e) => {
+      // Grams that stand the API refused are said by their bound.
+      const bounds = gramsRefusalOf(e);
+      setError(
+        bounds.length > 0
+          ? bounds.map((bound) => t(bound.key, bound.values)).join(' ')
+          : errorText(e, t('saveFailed')),
+      );
+    },
   });
 
   const remove = useMutation({
@@ -247,8 +261,8 @@ export default function ProfilePage() {
       customMacroSplit: splitIn(f, editing?.customMacroSplit ?? null),
       // Protein per kilogram goes only where the form sets protein so: a split alone is the split's way.
       customProteinPerKg: proteinPerKgIn(f, editing?.customProteinPerKg ?? null),
-      // Grams that stand, which this form does not set, go back as the profile keeps them.
-      macroGrams: editing?.macroGrams ?? null,
+      // Grams that stand go where the form sets the targets so, on any diet.
+      macroGrams: gramsIn(f, editing?.macroGrams ?? null),
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))
@@ -587,6 +601,8 @@ export default function ProfilePage() {
                   mealCount={editing?.mealCount ?? 3}
                   split={editing?.customMacroSplit ?? null}
                   perKg={editing?.customProteinPerKg ?? null}
+                  grams={editing?.macroGrams ?? null}
+                  gramsNow={shown.preview?.calculation.targetMacros ?? null}
                   target={shown.preview?.calculation.dailyTarget ?? null}
                   weightKg={typed?.figures?.weightKg ?? editing?.weightKg ?? null}
                   errorOf={errorOf}

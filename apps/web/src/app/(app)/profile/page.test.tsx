@@ -1170,6 +1170,73 @@ describe("the profile form, on a day's water", () => {
     await waitFor(() => expect(changes()).toEqual([[own, { waterTracking: true }]]));
   });
 
+  const gramsWay = () => screen.getByRole('radio', { name: texts.targetsWayGrams });
+  const gramsField = (label: string) => screen.getByRole('spinbutton', { name: label });
+
+  it("keeps grams that stand at a choice, beginning with what the targets come to, and goes back to the diet's", async () => {
+    const { changes, own } = await openForm(aProfile('Me'));
+
+    expect(screen.getByRole('radio', { name: texts.targetsWayDiet })).toBeChecked();
+    // What a day of the diet aims at is said only while the diet sets the targets.
+    const aims = /A day of this diet aims at/;
+    expect(screen.getByText(aims)).toBeInTheDocument();
+    await userEvent.click(gramsWay());
+    expect(screen.queryByText(aims)).toBeNull();
+
+    // What the targets come to now, as the preview answered them: 138 g, 74 g and 249 g.
+    await waitFor(() =>
+      expect(changes()).toEqual([[own, { macroGrams: { protein: 138, fat: 74, carbs: 249 } }]]),
+    );
+    await userEvent.clear(gramsField(texts.gramsProtein));
+    await userEvent.type(gramsField(texts.gramsProtein), '160');
+    await leave();
+    await waitFor(() =>
+      expect(changes().at(-1)).toEqual([
+        own,
+        { macroGrams: { protein: 160, fat: 74, carbs: 249 } },
+      ]),
+    );
+
+    await userEvent.click(screen.getByRole('radio', { name: texts.targetsWayDiet }));
+    await waitFor(() => expect(changes().at(-1)).toEqual([own, { macroGrams: null }]));
+    expect(screen.queryByRole('spinbutton', { name: texts.gramsProtein })).toBeNull();
+    expect(screen.getByText(aims)).toBeInTheDocument();
+  });
+
+  it("goes back from grams to the custom diet's own split as the profile keeps it", async () => {
+    const split = { protein: 30, fat: 30, carbs: 40 };
+    const { changes, own } = await openForm(
+      aProfile('Me', {
+        dietType: 'custom',
+        customMacroSplit: split,
+        macroGrams: { protein: 150, fat: 70, carbs: 220 },
+      }),
+    );
+
+    expect(gramsWay()).toBeChecked();
+    expect(gramsField(texts.gramsFat)).toHaveValue(70);
+    await userEvent.click(screen.getByRole('radio', { name: texts.targetsWayOwn }));
+
+    await waitFor(() => expect(changes()).toEqual([[own, { customMacroSplit: split }]]));
+  });
+
+  it('says grams the API refused by their bound, under the grams', async () => {
+    await openForm(aProfile('Me'));
+    vi.mocked(api.request).mockRejectedValueOnce(
+      new ApiClientError(400, 'VALIDATION_FAILED', 'Request payload failed validation.', [
+        { path: 'macroGrams.protein', message: 'At most 240 g.', code: 'too_big', maximum: 240 },
+      ] as never),
+    );
+
+    await userEvent.click(gramsWay());
+
+    expect(
+      await screen.findByText(
+        plain(texts.gramsProteinMost.replace('{grams, number, ::group-off}', '240')),
+      ),
+    ).toBeInTheDocument();
+  });
+
   const variety = () =>
     screen.getByRole('spinbutton', {
       name: (name) => name.startsWith(texts.maxConsecutiveDaysSameMeal),
