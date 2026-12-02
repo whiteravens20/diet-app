@@ -12,10 +12,11 @@ import {
   type MacrosOffCause,
   type MacrosOffWhy,
   type MealType,
+  type TargetMacros,
 } from '@diet-app/shared';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { storedProteinGrams, storedSplit } from '../common/stored-split.js';
+import { storedPlanGrams, storedProteinGrams, storedSplit } from '../common/stored-split.js';
 import type { HeldTarget } from '../profiles/profile-targets.js';
 import {
   aimOnDiet,
@@ -24,6 +25,7 @@ import {
   dayMacros,
   distanceOnDiet,
   energyShares,
+  gramsOnDay,
   type CountedMacros,
   type CountedShares,
   keptProteinSplit,
@@ -32,6 +34,7 @@ import {
   macroSplitOf,
   sharesOf,
   shownTarget,
+  splitDistance,
 } from '../engine/nutrition.js';
 import {
   labelOfAmount,
@@ -514,6 +517,10 @@ export const aimOfDay = (
   plan: PlanAim,
 ): Macros => {
   const aimed = planOfDay(day, plan);
+  // A plan made for grams that stand keeps them on every day: carbohydrate takes the difference of a day of another
+  // energy than the usual day of its target, rounded to ten as a day's target is.
+  const grams = storedPlanGrams(aimed.macroSplit);
+  if (grams) return gramsOnDay(grams, day.calorieTarget, Math.round(aimed.calorieTarget / 10) * 10);
   // A plan that keeps grams of protein (the custom diet's per kilogram, a named diet's held for the body) keeps them
   // on every day, whatever its kind or its own target, and splits the rest of the day's calories as its diet does.
   return storedProteinGrams(aimed.macroSplit) !== null
@@ -538,14 +545,35 @@ export const aimOfDay = (
  * carbohydrate in the diet's own ratio.
  */
 export function sharesOfPlanDay(
-  plan: { dietType: string; macroSplit: unknown },
+  plan: { dietType: string; macroSplit: unknown; calorieTarget?: number },
   calories: number,
 ): Macros {
+  // A plan made for grams that stand: the shares of what its grams come to on a day of these calories.
+  const standing = storedPlanGrams(plan.macroSplit);
+  if (standing)
+    return energyShares(
+      gramsOnDay(standing, calories, Math.round((plan.calorieTarget ?? calories) / 10) * 10),
+    )!;
   const own = sharesOf(storedSplit(plan.macroSplit));
   const grams = storedProteinGrams(plan.macroSplit);
   return grams !== null
     ? keptProteinSplit(plan.dietType as DietType, own, grams * KCAL_PER_GRAM.protein, calories)
     : macroSplitOf(plan.dietType as DietType, own);
+}
+
+/**
+ * What a day of a plan aims at, as a person reads it (`shownTarget`): its grams with the band of the plan's diet, or,
+ * for a plan made for grams that stand, the grams alone with no least of carbohydrate (`held` as `shownTarget` takes it).
+ */
+export function shownTargetOfDay(
+  aim: Macros,
+  calories: number,
+  plan: { dietType: string; macroSplit: unknown },
+  held?: CountedMacros | null,
+): TargetMacros {
+  return storedPlanGrams(plan.macroSplit) !== null
+    ? { ...aim, carbsFloor: null }
+    : shownTarget(aim, calories, plan.dietType, held);
 }
 
 /**
@@ -559,7 +587,9 @@ export function targetOfPlanDay(
   const aimed = planOfDay(day, plan);
   return {
     calories: day.calorieTarget,
-    ...shownTarget(aimOfDay(day, plan), day.calorieTarget, aimed.dietType),
+    ...shownTargetOfDay(aimOfDay(day, plan), day.calorieTarget, aimed),
+    // Grams that stand are no diet's band: whoever shows the day again keeps it without one.
+    ...(storedPlanGrams(aimed.macroSplit) !== null ? { standing: true } : {}),
     split: sharesOfPlanDay(aimed, day.calorieTarget),
     dietType: aimed.dietType,
   };
@@ -673,7 +703,13 @@ export function macrosOff(
   const shares = countedShares(held);
   // Without a target, a plan of protein per kilogram is measured against its split as it was made.
   const split = (aim && energyShares(aim)) ?? sharesOfPlanDay(plan, plan.calorieTarget ?? 0);
-  return shares !== null && distanceOnDiet(shares, split, plan.dietType) > MACROS_OFF;
+  if (shares === null) return false;
+  // A plan made for grams that stand is held to them as they are, not inside its diet's band.
+  const distance =
+    storedPlanGrams(plan.macroSplit) !== null
+      ? splitDistance(shares, split)
+      : distanceOnDiet(shares, split, plan.dietType);
+  return distance > MACROS_OFF;
 }
 
 /**

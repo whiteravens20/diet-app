@@ -37,6 +37,8 @@ import {
 import {
   amountsPerServing,
   fitServings,
+  energyShares,
+  gramsOnDay,
   keptProteinSplit,
   slotBudgets,
   effectiveDayTarget,
@@ -95,6 +97,8 @@ import {
   customSplitOf,
   heldSplitOf,
   ownSharesOf,
+  storedMacroGrams,
+  storedPlanGrams,
   storedPlanSplit,
   type PlanSplit,
 } from '../common/stored-split.js';
@@ -530,11 +534,16 @@ export class PlanGenerationService {
     // its protein per kilogram at the body's weight now. A profile that says no split leaves the plan's. On a named
     // diet it takes the grams of protein held for the body at its target, or none where the diet's share stands.
     const named = plan.dietType !== 'custom';
-    const split = named
-      ? heldSplitOf(plan.dietType, plan.profile, base.target, base.maintenance)
-      : customSplitOf(plan.profile, base.target);
+    // Grams that stand, where the profile keeps them, on any diet.
+    const standing = storedMacroGrams(plan.profile.macroGrams);
+    const split = standing
+      ? { grams: standing }
+      : named
+        ? heldSplitOf(plan.dietType, plan.profile, base.target, base.maintenance)
+        : customSplitOf(plan.profile, base.target);
     const splitMoves =
-      (named || split !== null) && !isDeepStrictEqual(storedPlanSplit(plan.macroSplit), split);
+      (named || split !== null || storedPlanGrams(plan.macroSplit) !== null) &&
+      !isDeepStrictEqual(storedPlanSplit(plan.macroSplit), split);
     if (made.calorieTargetOverride !== null && base.holdUnder === null && !splitMoves) {
       throw new ConflictException({
         error: 'PLAN_TARGET_TYPED',
@@ -1882,9 +1891,11 @@ export class PlanGenerationService {
     // A plan that keeps grams of protein (the custom diet's per kilogram, a named diet's held for the body) keeps
     // them on every day, whatever its kind or own target.
     const proteinKcal =
-      opts.macroSplit?.proteinGrams != null
+      opts.macroSplit && 'proteinGrams' in opts.macroSplit && opts.macroSplit.proteinGrams != null
         ? opts.macroSplit.proteinGrams * KCAL_PER_GRAM.protein
         : null;
+    // A plan made for grams that stand aims at their shares on its target.
+    const standing = opts.macroSplit && 'grams' in opts.macroSplit ? opts.macroSplit.grams : null;
     const aimedPlan = {
       dietType: opts.dietType,
       macroSplit: opts.macroSplit,
@@ -1941,8 +1952,9 @@ export class PlanGenerationService {
                 ] as const,
             ),
     );
-    const split =
-      proteinKcal !== null
+    const split = standing
+      ? energyShares(gramsOnDay(standing, opts.planTarget, Math.round(opts.planTarget / 10) * 10))!
+      : proteinKcal !== null
         ? keptProteinSplit(opts.dietType, own, proteinKcal, opts.planTarget)
         : macroSplitOf(opts.dietType, own);
     // A plan that names no number is held to the operator's, where one is set.
@@ -1958,6 +1970,8 @@ export class PlanGenerationService {
             days,
             macroSplit: split,
             dietType: opts.dietType,
+            // Grams that stand are aimed at as they are, not inside the diet's band.
+            banded: standing === null,
             mealPrepFriendly: opts.mealPrepFriendly,
             meatlessBreakfasts: meatless,
             labelLimits: labelLimitsOf(profile.preferences),
@@ -3034,6 +3048,7 @@ function dropLock(day: ResolvedDay, lock: { slot: MealType; recipeId: string }):
 
 /**
  * The split a plan on `dietType` aims at for this profile at its `base`: the
+ * profile's grams that stand where it keeps them, on any diet (`GramsPlanSplit`); else the
  * profile's own on the custom diet (`customSplitOf`); on a named diet the grams
  * of protein its share comes to, held for the body, where they were held
  * (`heldSplitOf`), and none where the diet's share stands. A plan for the
@@ -3048,9 +3063,12 @@ function splitFor(
     weightKg: number;
     age: number;
     heightCm: number;
+    macroGrams: unknown;
   },
   base: { target: number; maintenance: number },
 ): PlanSplit | null {
+  const grams = storedMacroGrams(profile.macroGrams);
+  if (grams) return { grams };
   if (dietType !== 'custom') return heldSplitOf(dietType, profile, base.target, base.maintenance);
   const split = customSplitOf(profile, base.target);
   if (!split) {

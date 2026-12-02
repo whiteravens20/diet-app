@@ -42,7 +42,6 @@ import {
   requirementsPerServing,
   slotBudgets,
   toppingRefusal,
-  shownTarget,
 } from '../engine/index.js';
 import { knownFiber, labelFiber } from '../engine/label-totals.js';
 import { holdNutrients, keptNutrients, noDayNutrients } from '../engine/nutrient-rows.js';
@@ -70,9 +69,10 @@ import {
 import {
   aimOfDay,
   isoDate,
-  settleNewRecipes,
   mealLabel,
   mealNutrition,
+  settleNewRecipes,
+  shownTargetOfDay,
   sumNutrition,
   wholeAddition,
 } from './plan-days.js';
@@ -826,10 +826,10 @@ export class MealSwapService {
       dayCountedCarbs:
         countedBefore === null ? null : { before: countedBefore, after: countedAfter! },
       calorieTarget: day.calorieTarget,
-      targetMacros: shownTarget(
+      targetMacros: shownTargetOfDay(
         slot.aim,
         day.calorieTarget,
-        plan.dietType,
+        meal.day.plan,
         countedMacros(plan.dietType, dayAfter, dayAfter.carbs - (countedAfter ?? dayAfter.carbs)),
       ),
       cooking: cookingChange(slot.cooking, slot.today, takers),

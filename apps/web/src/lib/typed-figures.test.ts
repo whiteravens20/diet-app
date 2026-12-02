@@ -37,6 +37,7 @@ describe('the figures a profile form holds, as a calorie target is worked out fr
       dietType: 'vegan',
       customMacroSplit: null,
       customProteinPerKg: null,
+      macroGrams: null,
       weeklyLossTarget: '0.25',
       manualCalorieTarget: null,
       expenditureCorrection: 0,

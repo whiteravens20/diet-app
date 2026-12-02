@@ -22,6 +22,7 @@ const figures = (over: Partial<CaloriePreviewRequest> = {}): CaloriePreviewReque
   dietType: 'balanced',
   customMacroSplit: null,
   customProteinPerKg: null,
+  macroGrams: null,
   weeklyLossTarget: '0.5',
   manualCalorieTarget: null,
   expenditureCorrection: 0,

@@ -29,7 +29,6 @@ import {
   weekOfDay,
   weekScale,
   type KeptMeal,
-  shownTarget,
 } from '../engine/index.js';
 import { calorieInputOf } from '../profiles/calorie-input.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -37,18 +36,19 @@ import { StoredReport, withDaysAgain } from './generation-report.js';
 import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.service.js';
 import {
   aimOfDay,
-  planOfDay,
   dayMealCount,
+  type DayOverridesJson,
   isoDate,
   isSkipped,
   mealLabel,
   mealNutrition,
+  mealRank,
   parseDayOverrides,
   planMealCount,
-  type DayOverridesJson,
+  planOfDay,
   plateAsJson,
+  shownTargetOfDay,
   wholeAddition,
-  mealRank,
 } from './plan-days.js';
 import { PlanGenerationService } from './plan-generation.service.js';
 import {
@@ -226,14 +226,14 @@ export class DaySettingsService {
       date,
       calorieTarget: { now: day.calorieTarget, then: change.target },
       targetMacros: {
-        now: shownTarget(aimOfDay(day, plan), day.calorieTarget, planOfDay(day, plan).dietType),
-        then: shownTarget(
+        now: shownTargetOfDay(aimOfDay(day, plan), day.calorieTarget, planOfDay(day, plan)),
+        then: shownTargetOfDay(
           aimOfDay(
             { calorieTarget: change.target, overrides: change.overrides, aim: day.aim },
             plan,
           ),
           change.target,
-          planOfDay(day, plan).dietType,
+          planOfDay(day, plan),
         ),
       },
       belowSafetyFloor: !settings.skip && change.target < safetyFloor(context.profile.sex),

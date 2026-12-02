@@ -1,6 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { KCAL_PER_GRAM, MacroSplit, type DietType, type Macros } from '@diet-app/shared';
+import {
+  KCAL_PER_GRAM,
+  MacroGrams,
+  MacroSplit,
+  type DietType,
+  type Macros,
+} from '@diet-app/shared';
 import { heldProtein, ownSplit, proteinKcalOf, sharesOf, wholePercent } from '../engine/index.js';
 
 /** The split a row keeps as JSON, as the contract has it; null where the row keeps none, or keeps something that is no split. */
@@ -32,11 +38,30 @@ export type OwnPlanSplit = MacroSplit & { proteinGrams?: number };
  */
 export type NamedPlanSplit = { proteinGrams: number };
 
+/**
+ * What a plan made for a profile's grams that stand keeps (`Profile.macroGrams`), on any diet: the grams as they were
+ * then, which every day of the plan aims at, carbohydrate taking the difference of a day of another energy
+ * (`gramsOnDay`).
+ */
+type GramsPlanSplit = { grams: Macros };
+
 /** What a plan keeps of the split it aims at; null where it keeps none, the split of its diet. Clients never read it. */
-export type PlanSplit = OwnPlanSplit | NamedPlanSplit;
+export type PlanSplit = OwnPlanSplit | NamedPlanSplit | GramsPlanSplit;
+
+/** The grams that stand a profile keeps (`Profile.macroGrams`), as its JSON holds them; null where it keeps none. */
+export function storedMacroGrams(kept: unknown): Macros | null {
+  return MacroGrams.safeParse(kept).data ?? null;
+}
+
+/** The grams a plan made for grams that stand keeps (`GramsPlanSplit`); null for any other plan. */
+export function storedPlanGrams(kept: unknown): Macros | null {
+  return storedMacroGrams((kept as { grams?: unknown } | null | undefined)?.grams);
+}
 
 /** The split a plan keeps, with the protein of one that keeps grams of it; null where it keeps none. */
 export function storedPlanSplit(kept: unknown): PlanSplit | null {
+  const grams = storedPlanGrams(kept);
+  if (grams) return { grams };
   const split = storedSplit(kept);
   const proteinGrams = storedProteinGrams(kept);
   if (!split) return proteinGrams === null ? null : { proteinGrams };

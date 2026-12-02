@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import * as z from './zod.js';
-import { OWN_MEAL_LIMITS } from './constants.js';
+import { OWN_MEAL_LIMITS, PROTEIN_PER_KG } from './constants.js';
 import { KCAL_PER_GRAM } from './units.js';
 
 /** Macronutrient triple, grams. Used for targets and totals alike. */
@@ -48,14 +48,6 @@ export const SPLIT_SHARE_LIMITS = {
   fat: { min: 15, max: 75 },
   carbs: { min: 5, max: 70 },
 } as const;
-
-/**
- * The custom diet's protein per kilogram of the body's weight, in grams: the
- * least and the most a profile may set, a tenth at a time, and where a form
- * starts. Fat keeps its share of the day and carbohydrate takes the rest,
- * every share inside `SPLIT_SHARE_LIMITS`.
- */
-export const PROTEIN_PER_KG = { min: 0.8, max: 3, first: 1.6 } as const;
 
 /**
  * The least and the most share of a day's energy, of one, that protein of
@@ -111,6 +103,32 @@ export const MacroSplit = z
     message: 'The three shares have to add up to 100.',
   });
 export type MacroSplit = z.infer<typeof MacroSplit>;
+
+/**
+ * Somebody's protein, fat and carbohydrate in grams a day that stand whatever the weight, the pace or the diet
+ * (`Profile.macroGrams`): whole grams, each inside what a day may hold, and together an energy a calorie target may
+ * be. The body's own bounds, which depend on the profile, are the API's to hold where they are set: protein per
+ * kilogram of the weight inside `PROTEIN_PER_KG`, protein and fat each at least their least share of the energy
+ * the grams come to (`SPLIT_SHARE_LIMITS`), and that energy at least what this body may type
+ * (`CalorieCalculation.leastTypedTarget`).
+ */
+export const MacroGrams = z
+  .object({
+    protein: z.number().int().min(10).max(1200),
+    fat: z.number().int().min(5).max(500),
+    carbs: z.number().int().min(0).max(1000),
+  })
+  .refine(
+    (grams) => {
+      const energy =
+        grams.protein * KCAL_PER_GRAM.protein +
+        grams.fat * KCAL_PER_GRAM.fat +
+        grams.carbs * KCAL_PER_GRAM.carbs;
+      return energy >= LOWEST_CALORIE_TARGET && energy <= MAX_CALORIE_TARGET;
+    },
+    { message: 'The grams have to come to an energy a calorie target may be.' },
+  );
+export type MacroGrams = z.infer<typeof MacroGrams>;
 
 /** A full nutrition snapshot — calories plus macros. */
 export const Nutrition = Macros.extend({
@@ -378,6 +396,21 @@ export const CalorieCalculation = z.object({
       grams: z.number().int(),
       perKg: z.number(),
       onRealWeight: z.boolean(),
+    })
+    .nullable(),
+  /**
+   * The grams a profile keeps standing (`Profile.macroGrams`): the energy they come to (`calories`), how far the day's
+   * target stands from it (`difference`: a target typed beside them, or the maintenance a body planned no loss is
+   * held at; nothing where the grams are the target), and their protein per kilogram of the present weight, with
+   * where that is outside what a profile may set (`PROTEIN_PER_KG`): the grams stand, and the profile says so. The
+   * calculation's `source` is then `manual_override`, as for a typed target. Null for a profile without them.
+   */
+  grams: z
+    .object({
+      calories: z.number().int(),
+      difference: z.number().int(),
+      proteinPerKg: z.number(),
+      proteinOutside: z.enum(['under', 'over']).nullable(),
     })
     .nullable(),
   warnings: z.array(CalorieWarning),

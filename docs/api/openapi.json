@@ -14552,6 +14552,48 @@
               }
             ]
           },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": "integer"
+                  },
+                  "difference": {
+                    "type": "integer"
+                  },
+                  "proteinPerKg": {
+                    "type": "number"
+                  },
+                  "proteinOutside": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "under",
+                          "over"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "difference",
+                  "proteinPerKg",
+                  "proteinOutside"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -14579,6 +14621,7 @@
           "leastTypedTarget",
           "customSplitHeld",
           "proteinHeld",
+          "grams",
           "warnings"
         ],
         "additionalProperties": false
@@ -14657,6 +14700,17 @@
                 "type": "number",
                 "minimum": 0.8,
                 "maximum": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "macroGrams": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroGramsInput"
               },
               {
                 "type": "null"
@@ -20311,6 +20365,57 @@
         ],
         "additionalProperties": false
       },
+      "MacroGrams": {
+        "type": "object",
+        "properties": {
+          "protein": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1200
+          },
+          "fat": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 500
+          },
+          "carbs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "protein",
+          "fat",
+          "carbs"
+        ],
+        "additionalProperties": false
+      },
+      "MacroGramsInput": {
+        "type": "object",
+        "properties": {
+          "protein": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1200
+          },
+          "fat": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 500
+          },
+          "carbs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "protein",
+          "fat",
+          "carbs"
+        ]
+      },
       "MacroName": {
         "type": "string",
         "enum": [
@@ -24598,6 +24703,17 @@
               }
             ]
           },
+          "macroGrams": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroGrams"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preferences": {
             "default": {
               "favoriteIngredientIds": [],
@@ -24681,6 +24797,7 @@
           "diaryOnly",
           "customMacroSplit",
           "customProteinPerKg",
+          "macroGrams",
           "preferences",
           "id",
           "userId",
@@ -24828,6 +24945,17 @@
                 "type": "number",
                 "minimum": 0.8,
                 "maximum": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "macroGrams": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroGramsInput"
               },
               {
                 "type": "null"
@@ -24986,6 +25114,16 @@
                 "type": "number",
                 "minimum": 0.8,
                 "maximum": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "macroGrams": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroGramsInput"
               },
               {
                 "type": "null"
@@ -25508,6 +25646,16 @@
                 "type": "number",
                 "minimum": 0.8,
                 "maximum": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "macroGrams": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroGramsInput"
               },
               {
                 "type": "null"

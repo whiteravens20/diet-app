@@ -292,3 +292,10 @@ export const WEIGHT_REMINDER_TO_HOUR = 21;
 
 /** From 65 years the fastest pace a profile is planned at, in kilograms a week: a faster one counts as this. */
 export const OLDER_FASTEST_PACE_KG = 0.5;
+
+/**
+ * Protein per kilogram of the body's weight, in grams: the least and the most a profile may set (the custom diet's
+ * protein per kilogram, grams that stand), a tenth at a time, and where a form starts. Fat keeps its share of the day
+ * and carbohydrate takes the rest, every share inside `SPLIT_SHARE_LIMITS`.
+ */
+export const PROTEIN_PER_KG = { min: 0.8, max: 3, first: 1.6 } as const;

@@ -1,6 +1,10 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { DEFAULT_PROFILES_PER_ACCOUNT, type Profile } from '@diet-app/shared';
+import {
+  DEFAULT_PROFILES_PER_ACCOUNT,
+  type CalorieCalculation,
+  type Profile,
+} from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -551,6 +555,106 @@ describe('changing a profile', () => {
     await put({ ...whole(), preferences: older }).expect(200);
 
     expect((await stored()).preferences.meatlessBreakfasts).toBe(true);
+  });
+
+  describe('with grams that stand', () => {
+    // 150 g of protein, 70 g of fat, 220 g of carbohydrate: 600 + 630 + 880 = 2110 kcal, 1.875 g of protein a kilogram.
+    const GRAMS = { protein: 150, fat: 70, carbs: 220 };
+    const change = (body: Record<string, unknown>) =>
+      t.http().patch(`/api/profiles/${profile.id}`).set(as(user)).send(body);
+    const calories = async (): Promise<CalorieCalculation> =>
+      (await t.http().get(`/api/profiles/${profile.id}/calories`).set(as(user)).expect(200)).body;
+    const issuesOf = (body: { issues?: { path: string; code: string }[] }) =>
+      (body.issues ?? []).map((issue) => `${issue.path} ${issue.code}`);
+
+    it('keeps them, and the day aims at them beside the typed target, which says the difference', async () => {
+      await change({ macroGrams: GRAMS }).expect(200);
+
+      expect((await stored()).macroGrams).toEqual(GRAMS);
+      // Anna types 2100 kcal: the grams stand beside it, 10 kcal over it.
+      const typedBeside = await calories();
+      expect(typedBeside.dailyTarget).toBe(2100);
+      expect(typedBeside.targetMacros).toEqual({ ...GRAMS, carbsFloor: null });
+      expect(typedBeside.grams).toMatchObject({ calories: 2110, difference: -10 });
+
+      await change({ manualCalorieTarget: null }).expect(200);
+      const alone = await calories();
+      expect(alone.dailyTarget).toBe(2110);
+      expect(alone.source).toBe('manual_override');
+      expect(alone.grams?.difference).toBe(0);
+
+      // At the weight worked towards with a pace left on the profile: the grams set the target, not the pace, so no
+      // offer to keep the weight is made, as for a typed target.
+      await change({ targetWeightKg: 85, weeklyLossTarget: '0.5' }).expect(200);
+      expect((await stored()).targetWeightReached).toBe(false);
+      await change({ macroGrams: null }).expect(200);
+      expect((await stored()).targetWeightReached).toBe(true);
+    });
+
+    it("refuses grams set outside the body's bounds, naming each bound", async () => {
+      // 300 g for 80 kg is 3.75 g a kilogram: 240 at most.
+      const over = await change({ macroGrams: { ...GRAMS, protein: 300 } }).expect(400);
+      expect(issuesOf(over.body)).toEqual(['macroGrams.protein too_big']);
+      expect(over.body.issues[0].maximum).toBe(240);
+      // 10 g of fat is under three twentieths of 1890 kcal: at least 36 g with these grams.
+      const lean = await change({ macroGrams: { protein: 150, fat: 10, carbs: 300 } }).expect(400);
+      expect(issuesOf(lean.body)).toEqual(['macroGrams.fat too_small']);
+      expect(lean.body.issues[0].minimum).toBe(36);
+      // 40 g is 0.5 g a kilogram: at least 64.
+      const short = await change({ macroGrams: { protein: 40, fat: 70, carbs: 400 } }).expect(400);
+      expect(issuesOf(short.body)).toEqual(['macroGrams.protein too_small']);
+      expect(short.body.issues[0].minimum).toBe(64);
+      // 1030 kcal is under the 1200 this body may type.
+      const little = await change({ macroGrams: { protein: 70, fat: 30, carbs: 120 } }).expect(400);
+      expect(issuesOf(little.body)).toEqual(['macroGrams too_small']);
+      expect(little.body.issues[0].minimum).toBe(1200);
+
+      expect((await stored()).macroGrams).toBeNull();
+    });
+
+    it('stand through a later weight that takes their protein past the bounds, which the target says', async () => {
+      await change({ macroGrams: { protein: 200, fat: 70, carbs: 200 } }).expect(200);
+
+      await change({ weightKg: 62 }).expect(200);
+
+      expect((await stored()).macroGrams).toEqual({ protein: 200, fat: 70, carbs: 200 });
+      const now = await calories();
+      expect(now.targetMacros.protein).toBe(200);
+      expect(now.grams).toMatchObject({ proteinPerKg: 3.23, proteinOutside: 'over' });
+    });
+
+    it('stay where a whole profile from a client of before leaves them out, and go where a change names the split alone', async () => {
+      await change({ macroGrams: GRAMS }).expect(200);
+
+      await put(without(whole(), 'macroGrams')).expect(200);
+      expect((await stored()).macroGrams).toEqual(GRAMS);
+
+      await change({ customMacroSplit: { protein: 25, fat: 30, carbs: 45 } }).expect(200);
+      expect((await stored()).macroGrams).toBeNull();
+    });
+
+    it("stand in for the custom diet's split, which a client that reads the split alone is shown", async () => {
+      await change({ dietType: 'custom', macroGrams: GRAMS }).expect(200);
+
+      const kept = await stored();
+      expect(kept.dietType).toBe('custom');
+      expect(kept.macroGrams).toEqual(GRAMS);
+      // 28.4 %, 29.9 % and 41.7 % of 2110 kcal, in whole per cent that add up to a hundred.
+      expect(kept.customMacroSplit).toEqual({ protein: 28, fat: 30, carbs: 42 });
+    });
+
+    it('are kept on a new profile', async () => {
+      await t.prisma.profile.deleteMany({ where: { userId: user.id } });
+
+      const made = await t
+        .http()
+        .post('/api/profiles')
+        .set(as(user))
+        .send({ name: 'Ola', age: 35, heightCm: 170, weightKg: 70, macroGrams: GRAMS })
+        .expect(201);
+
+      expect((made.body as Profile).macroGrams).toEqual(GRAMS);
+    });
   });
 
   describe('to the diary alone', () => {

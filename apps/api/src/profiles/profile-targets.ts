@@ -3,7 +3,7 @@
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { Macros, TargetMacros } from '@diet-app/shared';
-import { calculateCalories, profileSplit } from '../engine/index.js';
+import { calculateCalories, energyShares, profileSplit } from '../engine/index.js';
 import { calorieInputOf, type CalorieProfile } from './calorie-input.js';
 
 /**
@@ -19,6 +19,8 @@ export const HeldTarget = z.object({
   carbsFloor: TargetMacros.shape.carbsFloor,
   split: Macros,
   dietType: z.string(),
+  /** Grams that stand set it (`Profile.macroGrams`): it is shown without the band of its diet. Absent before them. */
+  standing: z.boolean().optional(),
 });
 export type HeldTarget = z.infer<typeof HeldTarget>;
 
@@ -32,6 +34,7 @@ export const TARGET_COLUMNS = {
   dietType: true,
   customMacroSplit: true,
   customProteinPerKg: true,
+  macroGrams: true,
   weeklyLossTarget: true,
   manualCalorieTarget: true,
   expenditureCorrectionKcal: true,
@@ -45,8 +48,11 @@ export function targetOf(profile: CalorieProfile): HeldTarget {
     calories: calculation.dailyTarget,
     ...calculation.targetMacros,
     // The split of the target, as the engine works it out: the custom diet's own, or a named diet's with its protein held.
-    split: profileSplit(input, calculation.dailyTarget, calculation.maintenance).shares,
+    split: input.macroGrams
+      ? energyShares(calculation.targetMacros)!
+      : profileSplit(input, calculation.dailyTarget, calculation.maintenance).shares,
     dietType: input.dietType,
+    ...(input.macroGrams ? { standing: true } : {}),
   };
 }
 

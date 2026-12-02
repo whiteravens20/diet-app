@@ -33,6 +33,7 @@ const aProfile = (name: string, over: Partial<Profile> = {}): Profile => ({
   cookingReminders: true,
   waterReminders: false,
   diaryOnly: false,
+  macroGrams: null,
   targetWeightReached: false,
   targetReachedLaterUntil: null,
   activityLevel: 'moderate',

@@ -163,11 +163,33 @@ describe('the figures a calorie target is worked out from before there is a prof
       dietType: made.dietType,
       customMacroSplit: made.customMacroSplit,
       customProteinPerKg: made.customProteinPerKg,
+      macroGrams: made.macroGrams,
       weeklyLossTarget: made.weeklyLossTarget,
       manualCalorieTarget: made.manualCalorieTarget,
       // A new profile keeps no correction of its target from its real expenditure.
       expenditureCorrection: 0,
     });
+  });
+
+  it('take grams that stand only where they come to an energy a target may be, and on the custom diet as its split', () => {
+    // 10 g of protein and 5 of fat are 85 kcal; 300 g of each with 1000 of carbohydrate, 7900.
+    expect(
+      CaloriePreviewRequest.safeParse({ ...typed, macroGrams: { protein: 10, fat: 5, carbs: 0 } })
+        .success,
+    ).toBe(false);
+    expect(
+      CaloriePreviewRequest.safeParse({
+        ...typed,
+        macroGrams: { protein: 300, fat: 300, carbs: 1000 },
+      }).success,
+    ).toBe(false);
+    expect(
+      CaloriePreviewRequest.safeParse({
+        ...typed,
+        dietType: 'custom',
+        macroGrams: { protein: 150, fat: 70, carbs: 220 },
+      }).success,
+    ).toBe(true);
   });
 
   it('are held to the bounds of a profile', () => {

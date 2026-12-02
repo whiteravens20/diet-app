@@ -15,14 +15,19 @@ import { MAX_INGREDIENT_IDS } from './ingredient.js';
 import {
   CalorieCalculation,
   LabelLimits,
+  MacroGrams,
   MacroSplit,
   MAX_CALORIE_TARGET,
   LOWEST_CALORIE_TARGET,
   NO_LABEL_LIMITS,
-  PROTEIN_PER_KG,
 } from './nutrition.js';
 import { WeightReminderCadence } from './weight.js';
-import { DEFAULT_WATER_TARGET_ML, MAX_WATER_TARGET_ML, MIN_WATER_TARGET_ML } from './constants.js';
+import {
+  DEFAULT_WATER_TARGET_ML,
+  MAX_WATER_TARGET_ML,
+  MIN_WATER_TARGET_ML,
+  PROTEIN_PER_KG,
+} from './constants.js';
 
 /**
  * How many profiles an account may hold is for whoever runs an instance to
@@ -247,13 +252,28 @@ const profileFields = {
       message: 'Protein per kilogram goes by tenths of a gram.',
     })
     .nullable(),
+  /**
+   * Protein, fat and carbohydrate in grams a day that stand whatever the weight, the pace or the diet, on every diet:
+   * the day's calorie target is what they come to, or the target typed beside them with the difference said, and a
+   * day of another energy (training, rest, its own target) moves carbohydrate alone. The diet still chooses the
+   * recipes, and counts carbohydrate as it does, but its band gives way to them. Null for the targets of the diet,
+   * or of the custom diet's split. A change that names the split without them goes back to the split's way.
+   */
+  macroGrams: MacroGrams.nullable(),
 };
 
-/** A profile on the custom diet says which split it aims at: no other diet's stands in for it. */
+/**
+ * A profile on the custom diet says which split it aims at, or keeps grams that stand in for one: no other diet's
+ * stands in for it.
+ */
 const hasItsSplit = (profile: {
   dietType: DietType;
   customMacroSplit: MacroSplit | null;
-}): boolean => profile.dietType !== 'custom' || profile.customMacroSplit !== null;
+  macroGrams?: MacroGrams | null;
+}): boolean =>
+  profile.dietType !== 'custom' ||
+  profile.customMacroSplit !== null ||
+  (profile.macroGrams ?? null) !== null;
 const SPLIT_MISSING = {
   path: ['customMacroSplit'],
   message: 'The custom diet needs its split of protein, fat and carbohydrate.',
@@ -280,6 +300,7 @@ const newProfile = z.object({
   diaryOnly: profileFields.diaryOnly.default(false),
   customMacroSplit: profileFields.customMacroSplit.default(null),
   customProteinPerKg: profileFields.customProteinPerKg.default(null),
+  macroGrams: profileFields.macroGrams.default(null),
   preferences: ProfilePreferences.default(PREFERENCE_DEFAULTS),
 });
 
@@ -306,6 +327,8 @@ export const ProfileUpdate = z
     waterReminders: profileFields.waterReminders.optional(),
     // So did keeping the diary alone: left out, it stays as it is.
     diaryOnly: profileFields.diaryOnly.optional(),
+    // And grams that stand, later still: left out, they stay as they are, unless the split is named (the split's way).
+    macroGrams: profileFields.macroGrams.optional(),
     // Protein per kilogram came later still: left out, the split that is sent is the custom diet's way.
     customProteinPerKg: profileFields.customProteinPerKg.default(null),
     // The limits of a label came after the clients that send every other part: left out, they
@@ -352,6 +375,7 @@ export const CaloriePreviewRequest = z
     dietType: profileFields.dietType.default('balanced'),
     customMacroSplit: profileFields.customMacroSplit.default(null),
     customProteinPerKg: profileFields.customProteinPerKg.default(null),
+    macroGrams: profileFields.macroGrams.default(null),
     weeklyLossTarget: profileFields.weeklyLossTarget.default('0.5'),
     manualCalorieTarget: profileFields.manualCalorieTarget.default(null),
     /** The correction a profile keeps from its real expenditure, for the form of that profile; nothing for a new one. */

@@ -34,6 +34,7 @@ export function figuresOf(kept: Profile): CaloriePreviewRequest {
     dietType: kept.dietType,
     customMacroSplit: kept.customMacroSplit,
     customProteinPerKg: kept.customProteinPerKg,
+    macroGrams: kept.macroGrams,
     weeklyLossTarget: kept.weeklyLossTarget,
     manualCalorieTarget: kept.manualCalorieTarget,
     expenditureCorrection: kept.expenditureCorrectionKcal ?? 0,

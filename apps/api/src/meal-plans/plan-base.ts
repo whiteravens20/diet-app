@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { WeeklyLossTarget } from '@diet-app/shared';
+import { storedMacroGrams } from '../common/stored-split.js';
 import {
   calculateBmr,
   calculateCalories,
@@ -11,10 +12,12 @@ import {
 /** What a plan's base target is worked out from, of a profile. */
 export type BaseProfile = Omit<
   CalorieEngineInput,
-  'weeklyLossTarget' | 'customMacroSplit' | 'expenditureCorrection'
+  'weeklyLossTarget' | 'customMacroSplit' | 'expenditureCorrection' | 'macroGrams'
 > & {
   weeklyLossTarget: string | null;
   expenditureCorrectionKcal: number | null;
+  /** The grams that stand, as the profile keeps them (`Profile.macroGrams`): their energy is a typed target. */
+  macroGrams?: unknown;
 };
 
 /**
@@ -51,6 +54,7 @@ export function planBaseOf(profile: BaseProfile, typedForThePlan?: number): Plan
     dietType: profile.dietType,
     weeklyLossTarget: profile.weeklyLossTarget as WeeklyLossTarget | null,
     manualCalorieTarget: typedForThePlan ?? profile.manualCalorieTarget,
+    macroGrams: storedMacroGrams(profile.macroGrams),
     expenditureCorrection: profile.expenditureCorrectionKcal ?? 0,
   });
   const atRisk = calories.warnings.includes('minor') || calories.warnings.includes('underweight');

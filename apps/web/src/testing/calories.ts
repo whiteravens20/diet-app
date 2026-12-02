@@ -25,6 +25,7 @@ function aCalculation(over: Partial<CalorieCalculation> = {}): CalorieCalculatio
     leastTypedTarget: 1200,
     customSplitHeld: false,
     proteinHeld: null,
+    grams: null,
     warnings: [],
     ...over,
   };

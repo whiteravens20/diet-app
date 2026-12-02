@@ -14,7 +14,9 @@ import {
   dayAfter,
   type MacroSplit,
   PACES_OF_LOSS,
+  PROTEIN_PER_KG,
   proteinPerKgThatFits,
+  SPLIT_SHARE_LIMITS,
   type Profile,
   type ProfileInput,
   type ProfilePatch,
@@ -31,11 +33,12 @@ import { Prisma } from '@prisma/client';
 import { holdAccount } from '../common/hold.js';
 import { storedKindLimits } from '../common/stored-kind-limits.js';
 import { labelLimitsOf } from '../common/label-limits.js';
-import { storedSplit } from '../common/stored-split.js';
+import { storedMacroGrams, storedSplit } from '../common/stored-split.js';
 import { refuseUnderLeast } from '../common/typed-target.js';
 import type { Env } from '../config/env.js';
 import {
   calculateCalories,
+  energyShares,
   ownSplit,
   proteinKcalOf,
   sharesOf,
@@ -66,6 +69,69 @@ function refuseTargetUnderLeast(
     calculateCalories(calorieInputOf(profile)).leastTypedTarget,
     'manualCalorieTarget',
   );
+}
+
+/**
+ * Refuse grams that stand set anew outside the body's bounds: protein per kilogram of the weight inside
+ * `PROTEIN_PER_KG`, protein and fat each at least their least share of the energy the grams come to
+ * (`SPLIT_SHARE_LIMITS`), and that energy at least what this body may type (`leastTypedTarget`). Each bound is named in
+ * grams, or the energy in kcal, for the client to word. Grams resent as the profile keeps them are not refused: a later
+ * weight that takes them outside leaves them standing, and the profile says so (`CalorieCalculation.grams`).
+ */
+function refuseGrams(profile: CalorieProfile, before?: { macroGrams: unknown }): void {
+  const grams = storedMacroGrams(profile.macroGrams);
+  if (!grams) return;
+  const kept = before !== undefined ? storedMacroGrams(before.macroGrams) : null;
+  if (
+    kept &&
+    kept.protein === grams.protein &&
+    kept.fat === grams.fat &&
+    kept.carbs === grams.carbs
+  )
+    return;
+  const issues: Record<string, unknown>[] = [];
+  const bound = (path: string, code: 'too_small' | 'too_big', grams: number) =>
+    issues.push({
+      path,
+      message: `${code === 'too_small' ? 'At least' : 'At most'} ${grams} g at this weight and these grams.`,
+      code,
+      ...(code === 'too_small' ? { minimum: grams } : { maximum: grams }),
+      inclusive: true,
+    });
+  // Protein: per kilogram, and a tenth of the energy of the three; fat: three twentieths of it.
+  const proteinShare = SPLIT_SHARE_LIMITS.protein.min / 100;
+  const fatShare = SPLIT_SHARE_LIMITS.fat.min / 100;
+  const proteinLeast = Math.max(
+    Math.ceil(PROTEIN_PER_KG.min * profile.weightKg - 1e-9),
+    Math.ceil((proteinShare * (grams.fat * 9 + grams.carbs * 4)) / (4 * (1 - proteinShare)) - 1e-9),
+  );
+  const proteinMost = Math.floor(PROTEIN_PER_KG.max * profile.weightKg + 1e-9);
+  const fatLeast = Math.ceil(
+    (fatShare * (grams.protein * 4 + grams.carbs * 4)) / (9 * (1 - fatShare)) - 1e-9,
+  );
+  if (grams.protein < proteinLeast) bound('macroGrams.protein', 'too_small', proteinLeast);
+  else if (grams.protein > proteinMost) bound('macroGrams.protein', 'too_big', proteinMost);
+  if (grams.fat < fatLeast) bound('macroGrams.fat', 'too_small', fatLeast);
+  const least = calculateCalories({
+    ...calorieInputOf(profile),
+    macroGrams: null,
+  }).leastTypedTarget;
+  const energy = Math.round(grams.protein * 4 + grams.fat * 9 + grams.carbs * 4);
+  if (energy < least)
+    issues.push({
+      path: 'macroGrams',
+      message: `The least calorie target this body may be given is ${least} kcal.`,
+      code: 'too_small',
+      minimum: least,
+      inclusive: true,
+    });
+  if (issues.length === 0) return;
+  throw new BadRequestException({
+    statusCode: 400,
+    error: 'VALIDATION_FAILED',
+    message: 'Request payload failed validation.',
+    issues,
+  });
 }
 
 @Injectable()
@@ -113,6 +179,7 @@ export class ProfilesService {
   ): Promise<Profile> {
     refuseHeldProtein({ ...input, expenditureCorrectionKcal: null });
     refuseTargetUnderLeast({ ...input, expenditureCorrectionKcal: null });
+    refuseGrams({ ...input, expenditureCorrectionKcal: null });
     // A profile made on keto or low-carb starts with its limits of fibre and saturated fat on.
     const labelLimits = {
       ...input.preferences.labelLimits,
@@ -151,6 +218,7 @@ export class ProfilesService {
           manualCalorieTarget: input.manualCalorieTarget,
           customMacroSplit: input.customMacroSplit ?? Prisma.JsonNull,
           customProteinPerKg: input.customProteinPerKg,
+          macroGrams: input.macroGrams ?? Prisma.JsonNull,
           mealCount: input.mealCount,
           weightReminderCadence: input.weightReminderCadence,
           cookingReminders: input.cookingReminders,
@@ -213,8 +281,11 @@ export class ProfilesService {
     clientToday: string | null = null,
   ): Promise<Profile> {
     const before = await this.load(userId, id);
-    refuseHeldProtein({ ...before, ...input }, before);
-    refuseTargetUnderLeast({ ...before, ...input }, before);
+    // Grams that stand, left out by a client from before them, stay as they are.
+    const macroGrams = input.macroGrams === undefined ? before.macroGrams : input.macroGrams;
+    refuseHeldProtein({ ...before, ...input, macroGrams }, before);
+    refuseTargetUnderLeast({ ...before, ...input, macroGrams }, before);
+    refuseGrams({ ...before, ...input, macroGrams }, before);
     // A move into keto or low-carb switches on the limits of fibre and saturated fat the profile has not set: those
     // the request sends, or those the profile keeps where a client of before sends none.
     const limits = input.preferences.labelLimits ?? labelLimitsOf(before.preferences);
@@ -222,7 +293,7 @@ export class ProfilesService {
       before.dietType,
       input.dietType,
       limits,
-      () => targetOf({ ...before, ...input }).calories,
+      () => targetOf({ ...before, ...input, macroGrams }).calories,
     );
     const preferences =
       input.preferences.labelLimits !== undefined || Object.keys(switched).length > 0
@@ -256,6 +327,9 @@ export class ProfilesService {
           ...(input.waterReminders === undefined ? {} : { waterReminders: input.waterReminders }),
           // Left out by a client from before keeping the diary alone, it stays as it is.
           ...(input.diaryOnly === undefined ? {} : { diaryOnly: input.diaryOnly }),
+          ...(input.macroGrams === undefined
+            ? {}
+            : { macroGrams: input.macroGrams ?? Prisma.JsonNull }),
           preferences: {
             upsert: {
               create: preferenceColumns(preferences),
@@ -305,7 +379,14 @@ export class ProfilesService {
         : patch.customMacroSplit !== undefined
           ? null
           : before.customProteinPerKg;
-    if (after.dietType === 'custom' && after.customMacroSplit === null)
+    // So is it of grams that stand: a client that names the split without them leaves them.
+    const macroGrams =
+      patch.macroGrams !== undefined
+        ? patch.macroGrams
+        : patch.customMacroSplit !== undefined
+          ? null
+          : storedMacroGrams(before.macroGrams);
+    if (after.dietType === 'custom' && after.customMacroSplit === null && macroGrams === null)
       throw new BadRequestException({
         statusCode: 400,
         error: 'VALIDATION_FAILED',
@@ -319,14 +400,38 @@ export class ProfilesService {
         ],
       });
     refuseHeldProtein(
-      { ...before, ...patch, customMacroSplit: after.customMacroSplit, customProteinPerKg },
+      {
+        ...before,
+        ...patch,
+        customMacroSplit: after.customMacroSplit,
+        customProteinPerKg,
+        macroGrams,
+      },
       before,
     );
     const { customMacroSplit, ...parts } = patch;
     // A client of before may still send its word about the risk of losing weight: it is no part of the profile.
     delete parts.acknowledgeRisk;
+    // Grams that stand are written as worked out above, with what the split named does to them.
+    delete parts.macroGrams;
     refuseTargetUnderLeast(
-      { ...before, ...parts, customMacroSplit: after.customMacroSplit, customProteinPerKg },
+      {
+        ...before,
+        ...parts,
+        customMacroSplit: after.customMacroSplit,
+        customProteinPerKg,
+        macroGrams,
+      },
+      before,
+    );
+    refuseGrams(
+      {
+        ...before,
+        ...parts,
+        customMacroSplit: after.customMacroSplit,
+        customProteinPerKg,
+        macroGrams,
+      },
       before,
     );
     // A move into keto or low-carb switches on the limits of fibre and saturated fat the profile has not set.
@@ -340,6 +445,7 @@ export class ProfilesService {
           ...parts,
           customMacroSplit: after.customMacroSplit,
           customProteinPerKg,
+          macroGrams,
         }).calories,
     );
     const row = await this.prisma.$transaction(async (tx) => {
@@ -351,6 +457,7 @@ export class ProfilesService {
             ? {}
             : { customMacroSplit: customMacroSplit ?? Prisma.JsonNull }),
           customProteinPerKg,
+          macroGrams: macroGrams ?? Prisma.JsonNull,
           ...(Object.keys(switched).length > 0
             ? {
                 preferences: {
@@ -454,9 +561,16 @@ export class ProfilesService {
         ...body,
         weeklyLossTarget: typed.weeklyLossTarget,
         manualCalorieTarget: typed.manualCalorieTarget,
+        macroGrams: typed.macroGrams,
       }),
+      // Each pace as it would be: grams that stand, like a typed target, would be the same at every pace.
       paces: PACES_OF_LOSS.map((pace) =>
-        calculateCalories({ ...body, weeklyLossTarget: pace, manualCalorieTarget: null }),
+        calculateCalories({
+          ...body,
+          weeklyLossTarget: pace,
+          manualCalorieTarget: null,
+          macroGrams: null,
+        }),
       ),
     };
   }
@@ -491,6 +605,7 @@ export class ProfilesService {
     manualCalorieTarget: number | null;
     customMacroSplit: unknown;
     customProteinPerKg: number | null;
+    macroGrams: unknown;
     mealCount: number;
     weightReminderCadence: string;
     cookingReminders: boolean;
@@ -534,7 +649,8 @@ export class ProfilesService {
         row.targetWeightKg !== null &&
         row.weightKg <= row.targetWeightKg &&
         row.weeklyLossTarget !== null &&
-        row.manualCalorieTarget === null,
+        row.manualCalorieTarget === null &&
+        storedMacroGrams(row.macroGrams) === null,
       targetReachedLaterUntil: row.targetReachedLaterUntil
         ? row.targetReachedLaterUntil.toISOString().slice(0, 10)
         : null,
@@ -549,6 +665,7 @@ export class ProfilesService {
       diaryOnly: row.diaryOnly,
       customMacroSplit: splitAsItComesOut(row),
       customProteinPerKg: row.customProteinPerKg,
+      macroGrams: storedMacroGrams(row.macroGrams),
       preferences: {
         favoriteIngredientIds: row.preferences?.favoriteIngredientIds ?? [],
         excludedIngredientIds: row.preferences?.excludedIngredientIds ?? [],
@@ -589,9 +706,13 @@ type OwnSplitOf = CalorieProfile;
 /**
  * The custom diet's split of a profile at its target, as whole per cent: the
  * split as it is, or, where protein is per kilogram, what that and the
- * split's fat come to. A client that reads the split alone is shown it.
+ * split's fat come to, or the shares of grams that stand. A client that reads
+ * the split alone is shown it.
  */
 function splitAsItComesOut(profile: OwnSplitOf): MacroSplit | null {
+  const grams = storedMacroGrams(profile.macroGrams);
+  if (grams && profile.dietType === 'custom')
+    return wholePercent(energyShares(grams)!) as MacroSplit;
   const split = storedSplit(profile.customMacroSplit);
   if (!split || profile.customProteinPerKg == null) return split;
   const target = calculateCalories({ ...calorieInputOf(profile), dietType: 'custom' }).dailyTarget;

@@ -247,6 +247,8 @@ export default function ProfilePage() {
       customMacroSplit: splitIn(f, editing?.customMacroSplit ?? null),
       // Protein per kilogram goes only where the form sets protein so: a split alone is the split's way.
       customProteinPerKg: proteinPerKgIn(f, editing?.customProteinPerKg ?? null),
+      // Grams that stand, which this form does not set, go back as the profile keeps them.
+      macroGrams: editing?.macroGrams ?? null,
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))

@@ -16,6 +16,7 @@ import {
   OLDER_AGE,
   OLDER_FASTEST_PACE_KG,
   OLDER_LOSS_BMI,
+  PROTEIN_PER_KG,
   proteinShareBounds,
   riskOfLosingWeight,
   SPLIT_SHARE_LIMITS,
@@ -89,6 +90,8 @@ export interface CalorieEngineInput {
   customMacroSplit?: Macros | null;
   /** The custom diet's protein in grams per kilogram of the weight, where the profile sets its protein so (`ownSplit`). */
   customProteinPerKg?: number | null;
+  /** Protein, fat and carbohydrate in grams a day that stand, on any diet (`Profile.macroGrams`). */
+  macroGrams?: Macros | null;
   weeklyLossTarget: '0.25' | '0.5' | '0.75' | '1.0' | null;
   manualCalorieTarget: number | null;
   /**
@@ -377,6 +380,39 @@ export function wholePercent(shares: Macros): Macros {
   return Object.fromEntries(parts.map((one) => [one.part, one.floor])) as unknown as Macros;
 }
 
+/** The energy of grams of protein, fat and carbohydrate, in kcal. */
+export function gramsEnergy(grams: Macros): number {
+  return (
+    grams.protein * KCAL_PER_GRAM.protein +
+    grams.fat * KCAL_PER_GRAM.fat +
+    grams.carbs * KCAL_PER_GRAM.carbs
+  );
+}
+
+/**
+ * What grams that stand come to on a day of `energy` kcal whose usual day is `base` kcal: protein and fat stand, and
+ * carbohydrate takes the difference, so that a usual day holds the grams as they were typed, whatever its target.
+ * Going down, carbohydrate stops at the lesser of its own grams and its least share of the day
+ * (`SPLIT_SHARE_LIMITS`); what is left to take, fat gives up to its least share, then protein to its own.
+ */
+export function gramsOnDay(grams: Macros, energy: number, base: number): Macros {
+  const least = (part: keyof Macros) =>
+    Math.min(grams[part], (energy * SPLIT_SHARE_LIMITS[part].min) / 100 / KCAL_PER_GRAM[part]);
+  const carbs = grams.carbs + (energy - base) / KCAL_PER_GRAM.carbs;
+  if (carbs >= least('carbs'))
+    return { protein: grams.protein, fat: grams.fat, carbs: round(carbs) };
+  // The energy carbohydrate could not give up, in kcal, taken from fat and then from protein.
+  let short = (least('carbs') - carbs) * KCAL_PER_GRAM.carbs;
+  const fatGives = Math.min(short, (grams.fat - least('fat')) * KCAL_PER_GRAM.fat);
+  short -= fatGives;
+  const proteinGives = Math.min(short, (grams.protein - least('protein')) * KCAL_PER_GRAM.protein);
+  return {
+    protein: round(grams.protein - proteinGives / KCAL_PER_GRAM.protein),
+    fat: round(grams.fat - fatGives / KCAL_PER_GRAM.fat),
+    carbs: round(least('carbs')),
+  };
+}
+
 /** The share of their energy that protein, fat and carbohydrate each carry; null when they hold none. */
 export function energyShares(grams: Macros): Macros | null {
   const protein = grams.protein * KCAL_PER_GRAM.protein;
@@ -603,7 +639,10 @@ export function calculateCalories(input: CalorieEngineInput): CalorieCalculation
   const maintenance = formula + (input.expenditureCorrection ?? 0);
   const requestedDeficit = deficitForWeeklyTarget(input.weeklyLossTarget);
   const floor = safetyFloor(input.sex);
-  const manual = input.manualCalorieTarget;
+  const grams = input.macroGrams ?? null;
+  // What somebody typed the day's energy as: a target, or else the energy of the grams that stand. Every rule of a
+  // typed target holds for either, and a pace left on the profile drives nothing.
+  const manual = typedEnergy(input);
   const source: CalorieCalculation['source'] = manual === null ? 'calculated' : 'manual_override';
 
   const atRisk = riskOfLosingWeight(input);
@@ -641,8 +680,13 @@ export function calculateCalories(input: CalorieEngineInput): CalorieCalculation
   const correctionHeld = manual === null && dailyTarget < restingBound;
   if (correctionHeld) dailyTarget = restingBound;
   dailyTarget = round(dailyTarget);
-  // The split of this target: the custom diet's own, or a named diet's with its protein held for the body.
-  const { shares, own, named } = profileSplit(input, dailyTarget, maintenance);
+  // The grams that stand on this target, where the profile keeps them: a target typed beside them takes them as they
+  // are, a target held at maintenance moves carbohydrate.
+  const gramsAim = grams ? gramsOnDay(grams, dailyTarget, manual ?? dailyTarget) : null;
+  // The split of this target: the grams', the custom diet's own, or a named diet's with its protein held for the body.
+  const { shares, own, named } = gramsAim
+    ? { shares: energyShares(gramsAim)!, own: null, named: null }
+    : profileSplit(input, dailyTarget, maintenance);
   const bmi = input.weightKg / (input.heightCm / 100) ** 2;
 
   return {
@@ -656,7 +700,10 @@ export function calculateCalories(input: CalorieEngineInput): CalorieCalculation
       Math.round(((maintenance - dailyTarget) * 7 * 100) / KCAL_PER_KG_FAT) / 100,
     ),
     dailyTarget,
-    targetMacros: shownTarget(macrosOfShares(dailyTarget, shares), dailyTarget, input.dietType),
+    // Grams that stand are no diet's band: they are the aim, carbohydrate with no least of the diet.
+    targetMacros: gramsAim
+      ? { ...gramsAim, carbsFloor: null }
+      : shownTarget(macrosOfShares(dailyTarget, shares), dailyTarget, input.dietType),
     customSplitHeld: own?.held ?? false,
     proteinHeld: named?.held
       ? {
@@ -666,6 +713,7 @@ export function calculateCalories(input: CalorieEngineInput): CalorieCalculation
           onRealWeight: named.onRealWeight,
         }
       : null,
+    grams: grams ? gramsSaid(grams, dailyTarget, input.weightKg) : null,
     source,
     safetyFloor: floor,
     deficitCapped,
@@ -682,6 +730,34 @@ export function calculateCalories(input: CalorieEngineInput): CalorieCalculation
       ...(dailyTarget < bmr ? (['below_bmr'] as const) : []),
       ...(dailyTarget < LOW_TARGET_KCAL ? (['low_target'] as const) : []),
     ],
+  };
+}
+
+/**
+ * The day's energy as somebody typed it: the calorie target typed, or else the energy of the grams that stand
+ * (`macroGrams`), rounded as a target is; null where the pace sets it. Every reader of a typed target goes through it.
+ */
+export function typedEnergy(
+  input: Pick<CalorieEngineInput, 'manualCalorieTarget' | 'macroGrams'>,
+): number | null {
+  if (input.manualCalorieTarget !== null) return input.manualCalorieTarget;
+  return input.macroGrams ? round(gramsEnergy(input.macroGrams)) : null;
+}
+
+/** What a profile's grams that stand come to against its target and its weight now (`CalorieCalculation.grams`). */
+function gramsSaid(
+  grams: Macros,
+  target: number,
+  weightKg: number,
+): NonNullable<CalorieCalculation['grams']> {
+  const calories = round(gramsEnergy(grams));
+  const perKg = weightKg > 0 ? grams.protein / weightKg : 0;
+  return {
+    calories,
+    difference: target - calories,
+    proteinPerKg: Math.round(perKg * 100) / 100,
+    proteinOutside:
+      perKg < PROTEIN_PER_KG.min ? 'under' : perKg > PROTEIN_PER_KG.max ? 'over' : null,
   };
 }
 

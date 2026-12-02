@@ -1325,6 +1325,62 @@ describe('a plan that holds a keto day under its carbohydrate', () => {
   });
 });
 
+describe('a plan made for grams that stand on keto', () => {
+  /** The weights with one term alone: the split's fit, or the hold of carbohydrate. */
+  const only = (term: 'macroFit' | 'carbHold'): ScoreWeights => ({
+    ...SCORE_WEIGHTS,
+    macroFit: term === 'macroFit' ? 1 : 0,
+    nutrients: NUTRIENT_ROWS.map((row) => ({ ...row, weight: 0 })),
+    proteinHold: 0,
+    carbHold: term === 'carbHold' ? 1 : 0,
+  });
+  /** Grams of 25 %, 55 % and 20 % of the day: more carbohydrate than keto's band, which the grams win over. */
+  const GRAMS_SPLIT = { protein: 0.25, fat: 0.55, carbs: 0.2 };
+  /** Two keto breakfasts of 31 g protein and 39 g fat alike in all but their carbohydrate: `carbs`, or 5 g. */
+  const dish = (id: string, slots: OptimizerRecipe['mealTypes'], carbs: number) => ({
+    ...recipe(id, slots, 475 + carbs * 4),
+    dietTags: ['keto'],
+    proteinPerServing: 31,
+    fatPerServing: 39,
+    carbsPerServing: carbs,
+    fiberPerServing: 0,
+  });
+  const day =
+    (banded: boolean, carbs = 30) =>
+    (seed: number): OptimizerInput => ({
+      ...baseInput,
+      recipes: [
+        dish('b-carbs', ['breakfast'], carbs),
+        dish('b-lean', ['breakfast'], 5),
+        dish('l1', ['lunch'], 30),
+        dish('d1', ['dinner'], 30),
+      ],
+      days: uniformDays(1, ['breakfast', 'lunch', 'dinner'], 2000),
+      macroSplit: GRAMS_SPLIT,
+      dietType: 'keto',
+      banded,
+      seed,
+    });
+  const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+  const carbsTaken = (input: (seed: number) => OptimizerInput, weights: ScoreWeights): number =>
+    SEEDS.filter(
+      (seed) =>
+        optimisePlan(input(seed), weights).assignments.find((a) => a.slot === 'breakfast')!
+          .recipeId === 'b-carbs',
+    ).length;
+
+  it('aims at their carbohydrate from below too, which the band of keto lets be', () => {
+    expect(carbsTaken(day(false), only('macroFit'))).toBe(SEEDS.length);
+    expect(carbsTaken(day(true), only('macroFit'))).toBeLessThan(SEEDS.length);
+  });
+
+  it("holds the day under no ceiling of keto's", () => {
+    // 60 g at breakfast take the day to 25 % of its energy, over the grams' 20 %, which the hold of keto would refuse.
+    expect(carbsTaken(day(true, 60), only('carbHold'))).toBe(0);
+    expect(carbsTaken(day(false, 60), only('carbHold'))).toBeGreaterThan(0);
+  });
+});
+
 describe('a plan whose breakfasts are without meat or fish', () => {
   const veg = (r: OptimizerRecipe): OptimizerRecipe => ({ ...r, dietTags: ['vegetarian'] });
   /** Two breakfasts with meat, one without, a second breakfast with meat alone, over four weeks. */

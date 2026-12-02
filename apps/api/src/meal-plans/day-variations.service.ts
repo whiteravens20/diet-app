@@ -24,7 +24,7 @@ import { DAY_VARIATIONS } from '../ai/operations.js';
 import { WeighService } from '../ai/weigh.service.js';
 import { packUse, tallyOf } from '../engine/index.js';
 import { labelFiber } from '../engine/label-totals.js';
-import { countedCarbsOf, countedMacros, shownTarget } from '../engine/nutrition.js';
+import { countedCarbsOf, countedMacros } from '../engine/nutrition.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertMayEnter, CANDIDATE, pickIndex, restrictionsFor } from './eligibility.js';
 import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.service.js';
@@ -33,12 +33,13 @@ import {
   isoDate,
   mealLabel,
   mealNutrition,
+  mealRank,
   planOfDay,
   restsAsJson,
   restsOf,
-  sumNutrition,
+  shownTargetOfDay,
   type StoredRest,
-  mealRank,
+  sumNutrition,
 } from './plan-days.js';
 import { toppingFiguresOf, toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
 import { PlanGenerationService, SharedReads } from './plan-generation.service.js';
@@ -406,7 +407,10 @@ export class DayVariationsService {
     );
     // The ways offered: on keto and low-carb those nearest the day's band, among every way the draws found.
     const aims = aimOfDay(day, plan);
-    const target = shownTarget(aims, day.calorieTarget, dietType);
+    const target = shownTargetOfDay(aims, day.calorieTarget, {
+      dietType,
+      macroSplit: planOfDay(day, plan).macroSplit,
+    });
     const band =
       target.carbsFloor === null ? null : { floor: target.carbsFloor, ceiling: target.carbs };
     variations = nearestTheBand(variations, band).slice(0, MOST_WAYS);

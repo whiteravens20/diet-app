@@ -335,6 +335,10 @@ model Profile {
   // The profile only keeps the diary: the clients leave the planner's settings and cards out of sight. The planner
   // stays where it is, and nothing the profile holds changes with it.
   diaryOnly             Boolean   @default(false)
+  // Protein, fat and carbohydrate in grams a day that stand whatever the weight, the pace or the diet (`MacroGrams` of
+  // the shared contract): their energy is the profile's typed target where it types none. Null where the diet's
+  // targets, or the custom diet's split, are the profile's.
+  macroGrams            Json?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 

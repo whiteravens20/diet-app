@@ -115,6 +115,7 @@ const PROFILE = {
   dietType: true,
   customMacroSplit: true,
   customProteinPerKg: true,
+  macroGrams: true,
   weeklyLossTarget: true,
   manualCalorieTarget: true,
   expenditureCorrectionKcal: true,
@@ -354,7 +355,10 @@ export class DiaryService {
       // On a diet whose carbohydrate is a ceiling, fat is what protein and the carbohydrate eaten leave.
       target: {
         ...aim.target,
-        ...shownTarget(aim.target, aim.target.calories, aim.dietType, eatenCounted),
+        // Grams that stand are no diet's band: they stay the aim, with no least of carbohydrate.
+        ...(aim.standing
+          ? { carbsFloor: null }
+          : shownTarget(aim.target, aim.target.calories, aim.dietType, eatenCounted)),
       },
       plan: planDay
         ? {
@@ -482,7 +486,14 @@ export class DiaryService {
         // As the day's own view has it: on a diet whose carbohydrate is a ceiling, fat by the carbohydrate eaten.
         target: {
           calories: aim.target.calories,
-          ...shownTarget(aim.target, aim.target.calories, aim.dietType, counted),
+          ...(aim.standing
+            ? {
+                protein: aim.target.protein,
+                fat: aim.target.fat,
+                carbs: aim.target.carbs,
+                carbsFloor: null,
+              }
+            : shownTarget(aim.target, aim.target.calories, aim.dietType, counted)),
         },
         counted: (entries?.count ?? 0) > 0 || eatenMealsOfDay.length > 0,
       });
@@ -1098,15 +1109,20 @@ export class DiaryService {
       };
     } | null,
     held: Held | null = null,
-  ): { target: DiaryDay['target']; split: Macros; dietType: string } {
+  ): { target: DiaryDay['target']; split: Macros; dietType: string; standing: boolean } {
     if (planDay) {
-      const { split, dietType, ...target } = targetOfPlanDay(planDay, planDay.plan);
-      return { target: { ...target, from: 'plan' }, split, dietType };
+      const { split, dietType, standing, ...target } = targetOfPlanDay(planDay, planDay.plan);
+      return { target: { ...target, from: 'plan' }, split, dietType, standing: standing === true };
     }
     // A day gone aims at what was written down for it: its removed plan's day's own target, or the profile's as it
     // stood on it. Today and the days to come aim at the profile as it stands.
-    const { split, dietType, ...target } = held?.target ?? targetOf(profile);
-    return { target: { ...target, from: held?.ofAPlan ? 'plan' : 'profile' }, split, dietType };
+    const { split, dietType, standing, ...target } = held?.target ?? targetOf(profile);
+    return {
+      target: { ...target, from: held?.ofAPlan ? 'plan' : 'profile' },
+      split,
+      dietType,
+      standing: standing === true,
+    };
   }
 
   /**

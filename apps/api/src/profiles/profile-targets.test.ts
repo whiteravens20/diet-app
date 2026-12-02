@@ -14,6 +14,7 @@ const profile: CalorieProfile = {
   dietType: 'balanced',
   customMacroSplit: null,
   customProteinPerKg: null,
+  macroGrams: null,
   weeklyLossTarget: null,
   manualCalorieTarget: null,
   expenditureCorrectionKcal: null,

@@ -52,7 +52,6 @@ import {
   safetyFloor,
   macroSplitOf,
   macrosOfShares,
-  shownTarget,
   rebalanceDays,
   REBALANCE_TOLERANCE,
   sizeDay,
@@ -65,6 +64,8 @@ import { portionsOf, portionsUpTo } from '@diet-app/shared/portions';
 import { SERVING_MAX, SERVING_MIN } from '../engine/optimizer.js';
 import {
   heldSplitOf,
+  storedMacroGrams,
+  storedPlanGrams,
   storedPlanSplit,
   storedProteinGrams,
   storedSplit,
@@ -128,37 +129,38 @@ import {
 import { countedCarbsOf, countedMacros, energyShares } from '../engine/nutrition.js';
 import { ingredientEaten, productEaten } from '../diary/chosen-food.js';
 import {
-  averageDay,
-  dayAsItStands,
-  customMacros,
   aimOfDay,
-  planOfDay,
+  averageDay,
+  customMacros,
+  dayAsItStands,
   dayMealCount,
-  planMealCount,
-  macrosOff,
-  proteinShortOf,
   isoDate,
   isSkipped,
+  macrosOff,
   MADE_LAST,
   mealLabel,
   mealNutrition,
   mealRank,
+  type MealRow,
   parseDayOverrides,
-  standingOf,
-  sumNutrition,
-  restsOf,
-  restsAsJson,
-  settleNewRecipes,
+  planMealCount,
+  planOfDay,
+  planSettingsOff,
+  plateAsJson,
   plateOfMeal,
   plateShare,
-  plateAsJson,
+  proteinShortOf,
+  restsAsJson,
+  restsOf,
+  settleNewRecipes,
   sharesOfPlanDay,
-  storedPlateOf,
-  planSettingsOff,
-  whyMacrosOff,
+  shownTargetOfDay,
+  standingOf,
   type StoredPlate,
-  type MealRow,
+  storedPlateOf,
+  sumNutrition,
   targetOfPlanDay,
+  whyMacrosOff,
 } from './plan-days.js';
 import { effectsOf } from './day-events.js';
 import {
@@ -3124,12 +3126,7 @@ export class MealPlansService {
       const skipped = isSkipped(day);
       const standing = standingOf(dayNutrition.calories, day.calorieTarget, skipped);
       const off = !skipped && meals.length > 0 && macrosOff(counted, aimed, aimOfDay(day, plan));
-      const targetMacros = shownTarget(
-        aimOfDay(day, plan),
-        day.calorieTarget,
-        aimed.dietType,
-        counted,
-      );
+      const targetMacros = shownTargetOfDay(aimOfDay(day, plan), day.calorieTarget, aimed, counted);
       return {
         id: day.id,
         date: isoDate(day.date),
@@ -3245,10 +3242,10 @@ export class MealPlansService {
       averageDailyLabel: averageLabel(
         days.map((day) => ({ skipped: day.skipped, label: day.dayLabel })),
       ),
-      targetMacros: shownTarget(
+      targetMacros: shownTargetOfDay(
         macrosOfShares(plan.calorieTarget, planSplit),
         plan.calorieTarget,
-        plan.dietType,
+        plan,
         averageCounted,
       ),
       averageOff: {
@@ -4140,7 +4137,8 @@ const SPLIT_MOVED_LEAST_PROTEIN_GRAMS = 5;
  * weight now gives `SPLIT_MOVED_LEAST_PROTEIN_GRAMS` or more apart from the plan's, or another share of fat typed; one
  * made by shares and the other by protein per kilogram part too. On a named diet: the grams of protein held for the
  * body now at the plan's target (`heldSplitOf`), or the diet's share of it where they are not held, that many grams
- * apart from the plan's, which are its kept grams or the diet's share of its target. False where the plan's diet was
+ * apart from the plan's, which are its kept grams or the diet's share of its target. Grams that stand, on any diet: any
+ * of the three that many grams apart, or the plan or the profile without them. False where the plan's diet was
  * the profile's and the profile has another now (its diet moved), for a plan of the custom diet whose profile left it
  * or says no split, and for a plan with no day to come.
  */
@@ -4154,6 +4152,16 @@ function splitMoved(
   if (options.dietType === null && profile.dietType !== plan.dietType) return false;
   if (plan.dietType === 'custom' && profile.dietType !== 'custom') return false;
   if (!plan.days.some((day) => isoDate(day.date) >= today && !isSkipped(day))) return false;
+  // Grams that stand, on any diet: the profile's against the plan's, that many grams apart in any of the three, or
+  // one of the two without them.
+  const standing = storedMacroGrams(profile.macroGrams);
+  const planGrams = storedPlanGrams(plan.macroSplit);
+  if (standing || planGrams) {
+    if (!standing || !planGrams) return true;
+    return (['protein', 'fat', 'carbs'] as const).some(
+      (part) => Math.abs(standing[part] - planGrams[part]) >= SPLIT_MOVED_LEAST_PROTEIN_GRAMS,
+    );
+  }
   if (plan.dietType !== 'custom') {
     const nominal =
       (plan.calorieTarget * macroSplitOf(plan.dietType).protein) / KCAL_PER_GRAM.protein;

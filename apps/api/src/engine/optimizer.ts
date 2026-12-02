@@ -50,6 +50,7 @@ import {
   countedMacros,
   countedShares,
   distanceOnDiet,
+  splitDistance,
   energyShares,
 } from './nutrition.js';
 import {
@@ -174,6 +175,11 @@ export interface OptimizerInput {
    */
   macroSplit?: Macros;
   dietType: DietType;
+  /**
+   * Whether the plan's diet holds a day's carbohydrate in its band (keto, low-carb): a plan made for grams that stand
+   * aims at them as they are, carbohydrate under them as far off as over them. Omitted: it does.
+   */
+  banded?: boolean;
   mealPrepFriendly: boolean;
   /**
    * Breakfasts without meat or fish (`meatlessHolds` of the plan's setting): every breakfast is a recipe with the
@@ -886,6 +892,7 @@ function fill(
             proteinKcal: proteinKcal.kcal,
             macroSplit: (spec.macroAim && energyShares(spec.macroAim)) ?? input.macroSplit,
             dietType: input.dietType,
+            banded: input.banded ?? true,
             weights,
             mealPrepFriendly: input.mealPrepFriendly,
             favoriteIngredientIds: input.favoriteIngredientIds,
@@ -1082,6 +1089,8 @@ interface PickContext {
   macroSplit?: Macros;
   /** The plan's diet, by which a day is near its split or not (`distanceOnDiet`). */
   dietType: DietType;
+  /** Whether the diet's band of carbohydrate holds (`OptimizerInput.banded`). */
+  banded: boolean;
   weights: ScoreWeights;
   mealPrepFriendly: boolean;
   favoriteIngredientIds?: ReadonlySet<string>;
@@ -1243,7 +1252,7 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
 function macroFit(
   recipe: OptimizerRecipe,
   servings: number,
-  ctx: Pick<PickContext, 'dayMacros' | 'dayFiber' | 'macroSplit' | 'dietType'>,
+  ctx: Pick<PickContext, 'dayMacros' | 'dayFiber' | 'macroSplit' | 'dietType' | 'banded'>,
 ): number {
   if (!ctx.macroSplit) return 0;
   const shares = countedShares(
@@ -1257,9 +1266,12 @@ function macroFit(
       ctx.dayFiber + recipe.fiberPerServing * servings,
     ),
   );
-  return shares
-    ? 1 - Math.min(1, distanceOnDiet(shares, ctx.macroSplit, ctx.dietType) / MACRO_REACH)
-    : 0;
+  if (!shares) return 0;
+  // Grams that stand are aimed at as they are; a diet's band lets carbohydrate under its ceiling be.
+  const distance = ctx.banded
+    ? distanceOnDiet(shares, ctx.macroSplit, ctx.dietType)
+    : splitDistance(shares, ctx.macroSplit);
+  return 1 - Math.min(1, distance / MACRO_REACH);
 }
 
 /**
@@ -1291,14 +1303,15 @@ function proteinHold(
  * barely tells a day at 7 % from one at 5 %. On the base of 238 recipes at 2000 kcal, beside the rows, keto days in
  * their band went from 73 % to 98 % with this at two points (64 to 99 % at 1400 kcal, 82 to 98 % at 2800), the
  * fibre of a day from 26.9 to 25.1 g and the different recipes of a week from 24.2 to 23.9
- * (`scripts/tune-nutrient-weights.ts`). Nothing on any other diet, or where the plan aims at no split.
+ * (`scripts/tune-nutrient-weights.ts`). Nothing on any other diet, where the plan aims at no split, or for a plan made for
+ * grams that stand, which aims at them as they are.
  */
 function carbHold(
   recipe: OptimizerRecipe,
   servings: number,
-  ctx: Pick<PickContext, 'dayMacros' | 'dayFiber' | 'macroSplit' | 'dietType'>,
+  ctx: Pick<PickContext, 'dayMacros' | 'dayFiber' | 'macroSplit' | 'dietType' | 'banded'>,
 ): number {
-  if (!ctx.macroSplit || carbFloor(ctx.dietType) !== 0) return 0;
+  if (!ctx.macroSplit || !ctx.banded || carbFloor(ctx.dietType) !== 0) return 0;
   const shares = countedShares(
     countedMacros(
       ctx.dietType,

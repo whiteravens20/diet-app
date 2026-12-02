@@ -49,6 +49,7 @@ const profile: Profile = {
   cookingReminders: true,
   waterReminders: false,
   diaryOnly: false,
+  macroGrams: null,
   targetWeightReached: false,
   targetReachedLaterUntil: null,
   activityLevel: 'moderate',
