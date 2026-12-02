@@ -10,6 +10,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useId, useState } from 'react';
 import type {
+  CalorieCalculation,
   CreateDiaryEntryRequest,
   DiaryDay,
   DiaryEntry,
@@ -57,6 +58,7 @@ import { WaterCard } from '@/components/water-card';
 import { WeekSummaryCard } from '@/components/week-summary';
 import { DOT, held } from '@/lib/figure-line';
 import { carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
+import { gramsProteinOutsideValues } from '@/lib/grams-notice';
 
 /** Fetched when the history of the plan's day is opened: no first visit of the diary waits for the window. */
 const DayHistoryDialog = dynamic(
@@ -115,6 +117,15 @@ function DiaryContent() {
     const asked = params.get('date');
     return isDay(asked) ? asked : today;
   });
+
+  // Grams that stand whose protein the weight now takes past the bounds a profile may set: the diary says so too.
+  const calories = useQuery({
+    queryKey: ['calories', active?.id],
+    queryFn: () => api.get<CalorieCalculation>(`/profiles/${active!.id}/calories`),
+    enabled: active?.macroGrams != null,
+  });
+  const tNotices = useTranslations('profileSummary.notices');
+  const outside = active?.macroGrams != null ? calories.data?.grams : null;
 
   // Read anew whenever the page opens: the plan's page, a profile and a recipe change what a day shows.
   const day = useQuery({
@@ -311,6 +322,12 @@ function DiaryContent() {
           leaveDay();
         }}
       />
+
+      {outside?.proteinOutside && (
+        <p className="max-w-2xl rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 text-sm font-medium">
+          {tNotices('gramsProteinOutside', gramsProteinOutsideValues(outside))}
+        </p>
+      )}
 
       <DayPicker
         date={date}

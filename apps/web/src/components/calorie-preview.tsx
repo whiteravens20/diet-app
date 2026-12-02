@@ -151,6 +151,17 @@ export function CaloriePreviewPanel({
                   })}
                 </p>
               )}
+              {/* Grams that stand: what they come to, and how far a target typed beside them, or held, stands from it. */}
+              {c.grams && (
+                <p className="text-xs text-muted-foreground">
+                  {t('gramsCome', { kcal: c.grams.calories })}
+                  {c.grams.difference !== 0 &&
+                    ` ${t('gramsDifference', {
+                      kcal: Math.abs(c.grams.difference),
+                      side: c.grams.difference > 0 ? 'over' : 'under',
+                    })}`}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {c.goalHeld
                   ? t('held')

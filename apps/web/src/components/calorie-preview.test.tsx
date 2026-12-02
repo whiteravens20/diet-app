@@ -124,6 +124,30 @@ describe('what the figures of a form come to', () => {
     expect(screen.getByText('2209 kcal')).toBeInTheDocument();
   });
 
+  it('says what grams that stand come to, and how far a target typed beside them stands from it', async () => {
+    const grams = { calories: 2110, proteinPerKg: 1.88, proteinOutside: null };
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValue(aPreview({ grams: { ...grams, difference: -10 } }) as never);
+    show(figures({ macroGrams: { protein: 150, fat: 70, carbs: 220 } }));
+    await pass(0);
+
+    expect(
+      screen.getByText(
+        plain(
+          "The grams that stand come to 2110 kcal. The day's target is 10 kcal less than that.",
+        ),
+      ),
+    ).toBeInTheDocument();
+
+    post.mockResolvedValue(aPreview({ grams: { ...grams, difference: 0 } }) as never);
+    show(figures({ macroGrams: { protein: 150, fat: 70, carbs: 221 } }));
+    await pass(1000);
+    expect(
+      screen.getAllByText(plain('The grams that stand come to 2110 kcal.')).length,
+    ).toBeGreaterThan(0);
+  });
+
   it('says beside the figures that they are no medical advice, with the terms a new tab opens', async () => {
     vi.spyOn(api, 'post').mockResolvedValue(aPreview() as never);
     show(figures());

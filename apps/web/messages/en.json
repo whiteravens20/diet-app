@@ -3153,6 +3153,8 @@
     "over": "{kcal, number, ::group-off}\u00a0kcal a day over your maintenance.",
     "macros": "Per day: protein {protein, number, ::group-off} g · fat {fat, number, ::group-off} g · {band, select, range {carbs less fibre {carbsFloor, number, ::group-off}–⁠{carbs, number, ::group-off} g} ceiling {carbs less fibre at most {carbs, number, ::group-off} g} other {carbs {carbs, number, ::group-off} g}}.",
     "said": "Daily target: {kcal, number, ::group-off}\u00a0kcal.",
+    "gramsCome": "The grams that stand come to {kcal, number, ::group-off} kcal.",
+    "gramsDifference": "The day's target is {kcal, number, ::group-off} kcal {side, select, over {more} other {less}} than that.",
     "saidMaintenance": "Maintenance: {kcal, number, ::group-off}\u00a0kcal.",
     "targetNext": "You will see the daily target on the next step, once you choose a pace.",
     "notAdvice": "An approximation for a healthy adult, not medical advice. More in the <link>terms</link>."
@@ -3219,7 +3221,7 @@
     "generatePlan": "Make a meal plan",
     "macroSplit": "Target macro split",
     "customSplitHeld": "Protein per kg held at a limit: at the current weight and target it went past the limits of a split.",
-    "figures": "{source, select, manual {Target set by hand · maintenance} other {Maintenance}} {maintenance} kcal · {kind, select, surplus {surplus {amount} kcal} keep {maintaining weight} other {deficit {amount} kcal}} · {meals, plural, one {{meals, number, ::group-off} meal} other {{meals, number, ::group-off} meals}} a day",
+    "figures": "{source, select, manual {Target set by hand · maintenance} grams {Target from grams · maintenance} other {Maintenance}} {maintenance} kcal · {kind, select, surplus {surplus {amount} kcal} keep {maintaining weight} other {deficit {amount} kcal}} · {meals, plural, one {{meals, number, ::group-off} meal} other {{meals, number, ::group-off} meals}} a day",
     "more": "Week, macros and favourite sets",
     "moreDiary": "Week and macros",
     "kcal": "kcal",
@@ -3228,6 +3230,7 @@
     "carbs": "Carbs",
     "notices": {
       "goalHeld": "Your goal to lose weight is on hold: under 18\u00a0and when underweight the application plans no loss, so plans follow your maintenance.",
+      "gramsProteinOutside": "Protein of the grams that stand is {perKg, number, ::group-off} g a kilogram of the weight now: {side, select, over {more than {most, number, ::group-off}} other {less than {least, number, ::group-off}}} g a kilogram, which is outside what can be set. The grams stay as they were typed.",
       "minor": "You are under 18. These figures come from an equation for adults and are an approximation for you; the activity level counts as “Moderate” at least, and losing weight at your age is something to do with a doctor.",
       "underweight": "Your body-mass index is under 18.5, which is underweight. Losing more weight can harm you.",
       "older": "At a body-mass index under 30\u00a0the nutrition guidelines for older people advise against losing weight. If you want to lose weight, talk to a doctor about it.",

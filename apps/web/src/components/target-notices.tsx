@@ -5,6 +5,7 @@
 import { useTranslations } from 'next-intl';
 import type { CalorieCalculation } from '@diet-app/shared';
 import { OLDER_FASTEST_PACE_KG } from '@diet-app/shared/constants';
+import { gramsProteinOutsideValues } from '@/lib/grams-notice';
 import { useFormat } from '@/lib/use-format';
 import { shownWeight, useWeightUnit } from '@/lib/weight-unit';
 
@@ -66,6 +67,13 @@ export function TargetNotices({
     say('deficitCapped');
   if (c.correctionHeld) say('correctionHeld');
   if (c.proteinHeld) say(c.proteinHeld.held === 'lifted' ? 'proteinLifted' : 'proteinCut');
+  // Grams that stand, whose protein the weight now takes outside what a profile may set: they stay, and it is said.
+  if (c.grams?.proteinOutside)
+    notices.push({
+      key: 'gramsProteinOutside',
+      strong: true,
+      text: t('gramsProteinOutside', gramsProteinOutsideValues(c.grams)),
+    });
   if (c.warnings.includes('below_floor')) say('below_floor', true);
   if (c.warnings.includes('below_bmr') && c.source === 'manual_override') say('below_bmr');
   if (c.warnings.includes('low_target')) say('lowTarget');

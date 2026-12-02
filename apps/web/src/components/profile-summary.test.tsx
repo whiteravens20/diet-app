@@ -63,6 +63,20 @@ describe("the line under the day's figure", () => {
     );
   });
 
+  it('opens with a target the grams that stand come to, and as set by hand where one is typed beside them', () => {
+    const grams = { calories: 1633, difference: 0, proteinPerKg: 1.6, proteinOutside: null };
+
+    expect(line(calories({ source: 'manual_override', grams }))).toBe(
+      `Target${NBSP}from${NBSP}grams${NBSP}· maintenance${NBSP}2178${NBSP}kcal${NBSP}· deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+    );
+    expect(line(calories({ source: 'manual_override', grams }), 4, 'pl')).toMatch(
+      new RegExp(`^Cel${NBSP}z${NBSP}gramów${NBSP}· zapotrzebowanie`),
+    );
+    expect(
+      line(calories({ source: 'manual_override', grams: { ...grams, difference: -10 } })),
+    ).toMatch(new RegExp(`^Target${NBSP}set${NBSP}by${NBSP}hand`));
+  });
+
   it('says a surplus where the target stands over the expenditure, and a meal in the singular', () => {
     expect(line(calories({ dailyDeficit: -300 }), 1)).toBe(
       `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· surplus${NBSP}300${NBSP}kcal${NBSP}· 1${NBSP}meal${NBSP}a${NBSP}day`,

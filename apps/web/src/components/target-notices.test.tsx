@@ -66,6 +66,26 @@ describe('what a user is told about their calorie target', () => {
     expect(told(plain)).toEqual([]);
   });
 
+  it('is that the weight now takes the protein of grams that stand outside what can be set, which stay as typed', () => {
+    const over = {
+      calories: 2110,
+      difference: 0,
+      proteinPerKg: 3.23,
+      proteinOutside: 'over' as const,
+    };
+    const under = { ...over, proteinPerKg: 0.76, proteinOutside: 'under' as const };
+
+    expect(told({ ...plain, grams: over })).toEqual([
+      'Protein of the grams that stand is 3.23 g a kilogram of the weight now: more than 3 g a kilogram, which is outside what can be set. The grams stay as they were typed.',
+    ]);
+    expect(told({ ...plain, grams: under }, 'pl')).toEqual([
+      'Białko z gramów na stałe to 0,76 g na kg obecnej wagi: mniej niż 0,8 g na kg, czyli poza tym, co da się ustawić. Gramy zostają takie, jak je wpisano.',
+    ]);
+    expect(told({ ...plain, grams: { ...over, proteinPerKg: 2, proteinOutside: null } })).toEqual(
+      [],
+    );
+  });
+
   it('is that the pace was slowed, with both figures and what it loses at first, said as the paces are', () => {
     // Half a kilogram a week asked, a quarter of maintenance taken: what it loses is not the half a kilogram asked for.
     const slowed = {

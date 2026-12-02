@@ -122,7 +122,13 @@ export function TargetLine({ calories, meals }: { calories: CalorieCalculation; 
   return (
     <p className="text-sm text-muted-foreground">
       {t('figures', {
-        source: calories.source === 'manual_override' ? 'manual' : 'calculated',
+        // A target the grams that stand come to says so; one typed beside them is typed.
+        source:
+          calories.grams && calories.grams.difference === 0
+            ? 'grams'
+            : calories.source === 'manual_override'
+              ? 'manual'
+              : 'calculated',
         maintenance: fmt.number(calories.maintenance),
         // A target that is the expenditure keeps the weight: said so, not as a deficit of nothing.
         kind: gap < 0 ? 'surplus' : gap === 0 ? 'keep' : 'deficit',

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UNDO_FOR_MS } from '@/components/removed-later';
-import type { DiaryDay, DiaryEntry } from '@diet-app/shared';
+import type { CalorieCalculation, DiaryDay, DiaryEntry, Profile } from '@diet-app/shared';
 import { DIARY_DAYS_BACK } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
 import { plain } from '@/testing/spaces';
@@ -109,12 +109,15 @@ let askedDays: string[] = [];
 
 /**
  * The page of an account of one profile whose diary answers `days` (by date, the day given
- * otherwise); the profile tracks water unless `tracksWater` says it does not.
+ * otherwise); the profile tracks water unless `tracksWater` says it does not, holds what `profile`
+ * says besides, and its calorie target is `calories` where a test gives one.
  */
 async function renderPage(
   day: DiaryDay = aDay(),
   days: Record<string, DiaryDay> = {},
   tracksWater = true,
+  profile: Partial<Profile> = {},
+  calories: Partial<CalorieCalculation> | null = null,
 ) {
   askedDays = [];
   vi.spyOn(api, 'get').mockImplementation((path: string) => {
@@ -125,8 +128,10 @@ async function renderPage(
     }
     if (path === '/profiles')
       return Promise.resolve([
-        { id: PROFILE, name: 'Me', mealCount: 3, waterTracking: tracksWater },
+        { id: PROFILE, name: 'Me', mealCount: 3, waterTracking: tracksWater, ...profile },
       ] as never);
+    if (path === `/profiles/${PROFILE}/calories` && calories)
+      return Promise.resolve(calories as never);
     // The day's water and the week in sum, which the page shows beside the day.
     if (path.startsWith('/water?'))
       return Promise.resolve({
@@ -1080,6 +1085,54 @@ describe('the diary', () => {
     expect(screen.getByText(texts.emptyTitle)).toBeInTheDocument();
     expect(screen.getByText(texts.targetFromProfile)).toBeInTheDocument();
     expect(screen.queryByText(texts.estimatedNote)).not.toBeInTheDocument();
+  });
+});
+
+describe('the diary of a profile with grams that stand', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const grams = { protein: 200, fat: 70, carbs: 200 };
+
+  it('says where the weight now takes their protein outside what can be set, as the profile does', async () => {
+    await renderPage(
+      aDay(),
+      {},
+      true,
+      { macroGrams: grams },
+      {
+        grams: { calories: 2030, difference: 0, proteinPerKg: 3.23, proteinOutside: 'over' },
+      },
+    );
+
+    expect(
+      await screen.findByText(
+        plain(
+          'Protein of the grams that stand is 3.23 g a kilogram of the weight now: more than 3 g a kilogram, which is outside what can be set. The grams stay as they were typed.',
+        ),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says nothing of their protein while it is inside, and asks nothing for a profile without them', async () => {
+    await renderPage(
+      aDay(),
+      {},
+      true,
+      { macroGrams: grams },
+      {
+        grams: { calories: 2030, difference: 0, proteinPerKg: 2.5, proteinOutside: null },
+      },
+    );
+    expect(screen.queryByText(/outside what can be set/)).toBeNull();
+    cleanup();
+    vi.restoreAllMocks();
+
+    await renderPage();
+    expect(vi.mocked(api.get).mock.calls.some(([path]) => String(path).endsWith('/calories'))).toBe(
+      false,
+    );
   });
 });
 
