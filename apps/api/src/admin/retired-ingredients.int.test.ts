@@ -150,6 +150,27 @@ describe('the retired ingredients the instance still uses, in the panel', () => 
     await t.http().get('/api/admin/ingredients/retired').set(asAdmin).expect(200).expect([]);
   });
 
+  it('give a draft whose line moves over the diets its new ingredient lets it have, and nothing else of it', async () => {
+    const food = await aRetiredFood();
+    const oats = await ingredient('rolled-oats');
+    const draft = await aRecipeDraft(t, { status: 'APPROVED' }, [
+      { slug: food.slug!, quantity: 60, unit: 'g', note: null },
+      { slug: 'banana', quantity: 120, unit: 'g', note: null },
+    ]);
+    expect(draft.dietTags).not.toContain('vegan');
+
+    await t
+      .http()
+      .post(`/api/admin/ingredients/${food.id}/replace`)
+      .set(asAdmin)
+      .send({ by: oats.id })
+      .expect(200);
+
+    const after = await t.prisma.recipeDraft.findUniqueOrThrow({ where: { id: draft.id } });
+    expect(after.dietTags).toEqual(expect.arrayContaining(['vegetarian', 'vegan']));
+    expect(after.status).toBe('APPROVED');
+  });
+
   it('join a line of the recipe that holds the new ingredient in the same unit already, rather than stand beside it', async () => {
     const food = await aRetiredFood();
     const salmon = await ingredient('salmon');
