@@ -1029,7 +1029,9 @@ export type EvenWeekRequest = z.infer<typeof EvenWeekRequest>;
  * Take the profile's target from today (`POST /meal-plans/:id/retarget`): the
  * plan's target becomes the profile's, its days from today get their targets
  * from it, kinds of day and their own targets kept, the same dishes in other
- * portions; days before today stay as they were. A plan that changed since
+ * portions; days before today stay as they were. The profile's week comes with
+ * it (`MealPlan.weekMoved`): a day from today still at the kind the plan took
+ * from its week takes the kind of the week now. A plan that changed since
  * answers 409 `PLAN_CHANGED`.
  */
 export const RetargetPlanRequest = z.object({
@@ -1280,6 +1282,13 @@ export const MealPlan = z.object({
   mealCountMoved: z
     .object({ profileCount: z.number().int(), planCount: z.number().int() })
     .nullable(),
+  /**
+   * Of a plan with days to come: whether its profile's week (`Profile.weekKinds`) now gives a day from today another
+   * kind, a day not skipped, without a target of its own and still at the kind the plan took from the week it was made
+   * with. "Przyjmij od dziś" (`retarget`) takes it with the target: a day set to another kind keeps it, and the days
+   * before today keep theirs.
+   */
+  weekMoved: z.boolean(),
   /** Averages of the plan's meals over the days that are not skipped, without the diary's entries, and the optimiser's reuse score (0-1). */
   averageDailyNutrition: Nutrition,
   /** The same day's carbohydrate as the plan's diet counts it (`CountedCarbs`), held against `targetMacros`. */
@@ -1455,6 +1464,7 @@ export const MealPlanSummary = MealPlan.omit({
   splitMoved: true,
   dietMoved: true,
   mealCountMoved: true,
+  weekMoved: true,
   report: true,
   targetMacros: true,
   macroKinds: true,

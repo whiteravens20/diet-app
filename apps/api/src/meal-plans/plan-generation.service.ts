@@ -143,7 +143,7 @@ import {
 import { planBaseOf, type BaseProfile, type PlanBase } from './plan-base.js';
 import { menuNeeds, type PackedMeal } from './plan-menu.js';
 import { packedOfDays, partnerPacked } from './plan-packs-store.js';
-import { asWeekDay } from './plan-weeks.js';
+import { asWeekDay, daysTheWeekMoves } from './plan-weeks.js';
 import { capsOnARecipe, mealsPerKind } from './plan-limits.js';
 import { writePlan, writePlans } from './plan-write.js';
 import { readReroll, rerollDayOf, rerollOutcome } from './reroll-reading.js';
@@ -531,10 +531,13 @@ export class PlanGenerationService {
    * as it was at `revision`: the plan's target becomes the one the profile
    * has now, and each day from today that is not skipped gets the target that
    * comes of it by its kind and its week, or keeps its own, the same dishes
-   * in other portions. Days before today stay as they were. A plan whose
-   * target was typed for it has nothing to take, unless the profile is planned
-   * no loss (under 18 or underweight): then the typed target is held at its
-   * maintenance as a new plan's would be.
+   * in other portions. Days before today stay as they were. The profile's week
+   * comes with it: a day from today still at the kind the plan took from its
+   * week takes the kind of the week now (`daysTheWeekMoves`), and the plan
+   * keeps the week it took. A plan whose target was typed for it has nothing
+   * else to take, unless the profile is planned no loss (under 18 or
+   * underweight): then the typed target is held at its maintenance as a new
+   * plan's would be.
    */
   async retarget(
     userId: string,
@@ -571,24 +574,49 @@ export class PlanGenerationService {
     const splitMoves =
       (named || split !== null || storedPlanGrams(plan.macroSplit) !== null) &&
       !isDeepStrictEqual(storedPlanSplit(plan.macroSplit), split);
-    if (made.calorieTargetOverride !== null && base.holdUnder === null && !splitMoves) {
+    const today = clientToday ?? this.today();
+    // The profile's week: the kind each day from today it moves takes.
+    const week = storedWeekKinds(plan.profile.weekKinds);
+    const weekMoves = !isDeepStrictEqual(storedWeekKinds(plan.weekKinds), week);
+    const retyped = new Map(
+      daysTheWeekMoves(plan.days, storedWeekKinds(plan.weekKinds), week, today).map(
+        (day) => [day.id, day.dayType] as const,
+      ),
+    );
+    if (
+      made.calorieTargetOverride !== null &&
+      base.holdUnder === null &&
+      !splitMoves &&
+      retyped.size === 0
+    ) {
       throw new ConflictException({
         error: 'PLAN_TARGET_TYPED',
         message: 'This plan keeps the target typed for it; the profile has none to give it.',
       });
     }
-    const today = clientToday ?? this.today();
-    const scales = weekScales(plan.days.map(asWeekDay));
+    const days = plan.days.map((day) => {
+      const kind = retyped.get(day.id);
+      return kind === undefined ? day : { ...day, overrides: withKind(day.overrides, kind) };
+    });
+    const scales = weekScales(days.map(asWeekDay));
     // The days from today sized again: those whose target moves, and every one of them where the split does.
-    const sized = plan.days.flatMap((day, index) => {
+    const sized = days.flatMap((day, index) => {
       if (isoDate(day.date) < today || isSkipped(day)) return [];
       const target = dayTarget(base, parseDayOverrides(day.overrides), scales[index]!);
-      return target === day.calorieTarget && !splitMoves
+      const kind = retyped.has(day.id);
+      return target === day.calorieTarget && !splitMoves && !kind
         ? []
-        : [{ id: day.id, target, moves: target !== day.calorieTarget }];
+        : [
+            {
+              id: day.id,
+              target,
+              moves: target !== day.calorieTarget,
+              overrides: kind ? parseDayOverrides(day.overrides) : undefined,
+            },
+          ];
     });
     const planMoves = base.target !== plan.calorieTarget || splitMoves;
-    const changes = planMoves || sized.length > 0;
+    const changes = planMoves || sized.length > 0 || weekMoves;
     if (changes) {
       await writePlan(this.prisma, planId, revision, today, 'retarget', async (tx) => {
         // The days before today go on aiming at the target and the split the plan had.
@@ -600,13 +628,21 @@ export class PlanGenerationService {
             ...(splitMoves
               ? { macroSplit: split === null ? Prisma.JsonNull : (split as Prisma.InputJsonValue) }
               : {}),
+            ...(weekMoves ? { weekKinds: week ?? Prisma.JsonNull } : {}),
           },
         });
         for (const day of sized) {
-          if (day.moves)
+          if (day.moves || day.overrides !== undefined)
             await tx.mealPlanDay.update({
               where: { id: day.id },
-              data: { calorieTarget: day.target },
+              data: {
+                calorieTarget: day.target,
+                ...(day.overrides !== undefined
+                  ? {
+                      overrides: (day.overrides as Prisma.InputJsonValue | null) ?? Prisma.JsonNull,
+                    }
+                  : {}),
+              },
             });
           await this.plans.rebalanceDayInternal(day.id, tx, today);
         }
@@ -2980,6 +3016,14 @@ function dayTarget(
     ownTarget: day?.calorieTarget,
     holdUnder: base.holdUnder,
   }).target;
+}
+
+/** A day's settings with the kind [kind] in place of the one they had: a usual day keeps none. */
+function withKind(overrides: unknown, kind: DayKind): DayOverridesJson | null {
+  const kept: DayOverridesJson = { ...parseDayOverrides(overrides) };
+  if (kind === 'normal') delete kept.dayType;
+  else kept.dayType = kind;
+  return Object.keys(kept).length > 0 ? kept : null;
 }
 
 /**

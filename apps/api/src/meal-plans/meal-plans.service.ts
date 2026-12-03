@@ -72,6 +72,7 @@ import {
   storedPlanSplit,
   storedProteinGrams,
   storedSplit,
+  storedWeekKinds,
 } from '../common/stored-split.js';
 import type { Env } from '../config/env.js';
 import { kitchenFreezes, levelOf } from '../engine/waste-levels.js';
@@ -182,7 +183,7 @@ import {
 import { dayHistoryOf } from './day-history.js';
 import { plateDishesOf } from './plates-store.js';
 import { planBaseOf, type BaseProfile } from './plan-base.js';
-import { planWeeks } from './plan-weeks.js';
+import { daysTheWeekMoves, planWeeks } from './plan-weeks.js';
 import {
   lockStockRows,
   releasePlanLists,
@@ -3250,6 +3251,14 @@ export class MealPlansService {
       splitMoved: splitMoved(plan, options, today),
       dietMoved: dietNow,
       mealCountMoved: mealCountMoved(plan, options, planCount, today),
+      weekMoved:
+        plan.profile !== null &&
+        daysTheWeekMoves(
+          plan.days,
+          storedWeekKinds(plan.weekKinds),
+          storedWeekKinds(plan.profile.weekKinds),
+          today,
+        ).length > 0,
       weeks: planWeeks(
         plan.days.map((day) => ({
           id: day.id,
@@ -3353,6 +3362,8 @@ interface PlanWithRelations {
   dietType: MealPlan['dietType'];
   calorieTarget: number;
   macroSplit: unknown;
+  /** The week of its profile it took (`MealPlan.weekMoved`). */
+  weekKinds: unknown;
   reuseScore: number;
   options: unknown;
   report: unknown;
@@ -3372,6 +3383,8 @@ interface PlanWithRelations {
         customProteinPerKg: number | null;
         /** How its macros are judged now (`Profile.macroKinds`). */
         macroKinds: unknown;
+        /** The kinds of the days of its week now (`Profile.weekKinds`). */
+        weekKinds: unknown;
         preferences:
           | (LabelLimitColumns & {
               maxMealsPerDaySameKind: number | null;

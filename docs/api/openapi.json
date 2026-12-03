@@ -15277,6 +15277,9 @@
               }
             ]
           },
+          "weekMoved": {
+            "type": "boolean"
+          },
           "averageDailyNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
@@ -15418,6 +15421,7 @@
           "splitMoved",
           "dietMoved",
           "mealCountMoved",
+          "weekMoved",
           "averageDailyNutrition",
           "averageCountedCarbs",
           "averageDailyLabel",
@@ -21293,6 +21297,9 @@
               }
             ]
           },
+          "weekMoved": {
+            "type": "boolean"
+          },
           "averageDailyNutrition": {
             "$ref": "#/components/schemas/Nutrition"
           },
@@ -21424,6 +21431,7 @@
           "splitMoved",
           "dietMoved",
           "mealCountMoved",
+          "weekMoved",
           "averageDailyNutrition",
           "averageCountedCarbs",
           "averageDailyLabel",

@@ -178,6 +178,7 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
   splitMoved: false,
   dietMoved: null,
   mealCountMoved: null,
+  weekMoved: false,
   weeks: [
     {
       from: '2026-01-05',

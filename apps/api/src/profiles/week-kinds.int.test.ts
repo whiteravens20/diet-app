@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { DiaryDay, MealPlan, Profile, WeekKinds } from '@diet-app/shared';
+import type { ChangedPlan, DiaryDay, MealPlan, Profile, WeekKinds } from '@diet-app/shared';
 import { dayAfter, weekdayOf } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
@@ -187,35 +187,36 @@ describe('the kind of each day of a profile’s week', () => {
     });
   });
 
+  const setWeek = (weekKinds: WeekKinds | null) =>
+    t
+      .http()
+      .patch(`/api/profiles/${profile.id}`)
+      .set(as(user))
+      .set('X-Client-Date', day(0))
+      .send({ weekKinds })
+      .expect(200);
+  const made = async (request: Record<string, unknown>): Promise<MealPlan> =>
+    (
+      await t
+        .http()
+        .post('/api/meal-plans/generate')
+        .set(as(user))
+        .set('X-Client-Date', day(0))
+        .send({ profileId: profile.id, ...request })
+        .expect(201)
+    ).body;
+  const kindsOf = (plan: MealPlan) =>
+    plan.days.map((planned) => planned.overrides?.dayType ?? null);
+  const kept = (plan: MealPlan) =>
+    t.prisma.mealPlan.findUniqueOrThrow({
+      where: { id: plan.id },
+      select: { calorieTarget: true, weekKinds: true },
+    });
+
   describe('a new plan', () => {
     /** The Monday of next week, and the days of that week by their distance from it. */
     const monday = day(7 - weekdayOf(day(0)));
     const ofTheWeek = (offset: number): string => dayAfter(monday, offset);
-    const setWeek = (weekKinds: WeekKinds | null) =>
-      t
-        .http()
-        .patch(`/api/profiles/${profile.id}`)
-        .set(as(user))
-        .set('X-Client-Date', day(0))
-        .send({ weekKinds })
-        .expect(200);
-    const made = async (request: Record<string, unknown>): Promise<MealPlan> =>
-      (
-        await t
-          .http()
-          .post('/api/meal-plans/generate')
-          .set(as(user))
-          .set('X-Client-Date', day(0))
-          .send({ profileId: profile.id, ...request })
-          .expect(201)
-      ).body;
-    const kindsOf = (plan: MealPlan) =>
-      plan.days.map((planned) => planned.overrides?.dayType ?? null);
-    const kept = (plan: MealPlan) =>
-      t.prisma.mealPlan.findUniqueOrThrow({
-        where: { id: plan.id },
-        select: { calorieTarget: true, weekKinds: true },
-      });
 
     it('takes the kind of its weekday for a day it is asked no kind and no target for, and keeps what it is asked', async () => {
       await setWeek(WEEK);
@@ -315,6 +316,90 @@ describe('the kind of each day of a profile’s week', () => {
       expect(kindsOf(theirs)).toEqual(['rest', null, null, 'training', null, null, null]);
       expect((await kept(first)).weekKinds).toEqual(WEEK);
       expect((await kept(theirs)).weekKinds).toEqual(hers);
+    });
+  });
+
+  describe('a running plan, once its profile’s week moved', () => {
+    const read = async (plan: MealPlan): Promise<MealPlan> =>
+      (
+        await t
+          .http()
+          .get(`/api/meal-plans/${plan.id}`)
+          .set(as(user))
+          .set('X-Client-Date', day(0))
+          .expect(200)
+      ).body;
+    const retarget = (plan: MealPlan, expected = 200) =>
+      t
+        .http()
+        .post(`/api/meal-plans/${plan.id}/retarget`)
+        .set(as(user))
+        .set('X-Client-Date', day(0))
+        .send({ revision: plan.revision })
+        .expect(expected);
+    const dishes = (plan: MealPlan) =>
+      plan.days.map((planned) => planned.meals.map((meal) => meal.recipe?.id ?? meal.customName));
+    /** The kind the profile's week gives a date, as a day of a plan keeps it: none for a usual day. */
+    const ofWeek = (date: string) => {
+      const kind = WEEK[weekdayOf(date)]!;
+      return kind === 'normal' ? null : kind;
+    };
+
+    it('says so, and takes the week from today on the days still at the kind it took, with the same dishes', async () => {
+      // A kind set by hand the day after tomorrow, other than the one the week will give it, and a target of its own
+      // the day after.
+      const byHand = WEEK[weekdayOf(day(2))] === 'training' ? 'rest' : 'training';
+      const before = await made({
+        startDate: day(-2),
+        durationDays: 7,
+        dayOverrides: [
+          { date: day(2), dayType: byHand },
+          { date: day(3), calorieTarget: 2600 },
+        ],
+      });
+      // A plan and a profile that keep no week: nothing moved.
+      expect(before.weekMoved).toBe(false);
+
+      await setWeek(WEEK);
+      const moved = await read(before);
+      expect(moved.weekMoved).toBe(true);
+      expect(moved.targetMoved).toBeNull();
+
+      const after = (await retarget(moved)).body as ChangedPlan;
+
+      expect(kindsOf(after)).toEqual(
+        before.days.map((planned) =>
+          planned.date < day(0)
+            ? null
+            : planned.date === day(2)
+              ? byHand
+              : planned.date === day(3)
+                ? null
+                : ofWeek(planned.date),
+        ),
+      );
+      // The days before today and the day with its own target aim as they did.
+      const targets = (plan: MealPlan) => plan.days.map((planned) => planned.calorieTarget);
+      expect(targets(after).slice(0, 2)).toEqual(targets(before).slice(0, 2));
+      expect(targets(after)[5]).toBe(2600);
+      expect(dishes(after)).toEqual(dishes(before));
+      expect(after.weekMoved).toBe(false);
+      expect((await kept(after)).weekKinds).toEqual(WEEK);
+    });
+
+    it('takes the week on a plan whose target was typed for it, which has nothing else to take', async () => {
+      const before = await made({
+        startDate: day(0),
+        durationDays: 7,
+        calorieTargetOverride: 2100,
+      });
+      expect((await retarget(before, 409)).body.error).toBe('PLAN_TARGET_TYPED');
+
+      await setWeek(WEEK);
+      const after = (await retarget(await read(before))).body as ChangedPlan;
+
+      expect(kindsOf(after)).toEqual(before.days.map((planned) => ofWeek(planned.date)));
+      expect(after.weekMoved).toBe(false);
     });
   });
 });

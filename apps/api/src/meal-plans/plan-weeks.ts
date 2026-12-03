@@ -6,9 +6,9 @@
  * plan's target (`weekScale` in the engine); here is what a week of a plan as
  * it stands comes to, and what evening it out would give its days.
  */
-import type { PlanWeek } from '@diet-app/shared';
+import { weekdayOf, type DayKind, type PlanWeek } from '@diet-app/shared';
 import { DAY_KIND_FACTOR, sharesTheWeek, weekOfDay, type WeekDay } from '../engine/nutrition.js';
-import { parseDayOverrides } from './plan-days.js';
+import { isoDate, parseDayOverrides } from './plan-days.js';
 
 /** A day of a plan as its week reads it. */
 export interface WeekPlanDay {
@@ -34,6 +34,29 @@ export function asWeekDay(day: { overrides: unknown }): WeekDay {
     ownTarget: overrides?.calorieTarget ?? null,
     skip: overrides?.skip === true,
   };
+}
+
+/**
+ * The days of a plan from [today] that the profile's week now ([now], Monday first; null for a week of usual days)
+ * gives another kind, with the kind each takes: days not skipped, without a target of their own, still at the kind of
+ * their weekday in the week the plan took ([took], `MealPlan.weekKinds`). A day somebody set to another kind keeps it.
+ */
+export function daysTheWeekMoves(
+  days: readonly { id: string; date: Date; overrides: unknown }[],
+  took: readonly DayKind[] | null,
+  now: readonly DayKind[] | null,
+  today: string,
+): { id: string; dayType: DayKind }[] {
+  return days.flatMap((day) => {
+    const date = isoDate(day.date);
+    const kept = asWeekDay(day);
+    if (date < today || kept.skip === true || kept.ownTarget !== null) return [];
+    const was = took?.[weekdayOf(date)] ?? 'normal';
+    const next = now?.[weekdayOf(date)] ?? 'normal';
+    return (kept.dayType ?? 'normal') === was && next !== was
+      ? [{ id: day.id, dayType: next }]
+      : [];
+  });
 }
 
 /** The days of a plan, its weeks: the days of each in order. */

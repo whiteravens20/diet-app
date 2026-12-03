@@ -28,6 +28,7 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan =>
     splitMoved: false,
     dietMoved: null,
     mealCountMoved: null,
+    weekMoved: false,
     days: [aDay(dayAfter(today, -1), true), aDay(today), aDay(dayAfter(today, 1))],
     ...over,
   }) as MealPlan;
