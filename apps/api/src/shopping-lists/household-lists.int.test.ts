@@ -81,6 +81,20 @@ describe('a shopping list for a household', () => {
     });
   }
 
+  /** Put `quantity` grams of an ingredient into the freezer of a profile, as a package of its own. */
+  async function stockFrozen(profile: Profile, slug: string, quantity: number) {
+    await t.prisma.inventoryItem.create({
+      data: {
+        profileId: profile.id,
+        ingredientId: (await ingredient(slug)).id,
+        quantity,
+        unit: 'g',
+        frozen: true,
+        parcel: 1,
+      },
+    });
+  }
+
   /** What a profile's pantry holds of an ingredient, in grams. */
   async function pantry(profile: Profile, slug: string): Promise<number> {
     const rows = await t.prisma.inventoryItem.findMany({
@@ -596,6 +610,48 @@ describe('a shopping list for a household', () => {
       await t.http().delete(`/api/inventory/${row!.id}`).set(as(user)).expect(204);
 
       // What both parts took went with the row: neither has it at home any more, nor is ticked.
+      expect(await tofuOf(ofAdam)).toMatchObject({ alreadyHaveQuantity: 0, checked: false });
+      expect(await tofuOf(ofEwa)).toMatchObject({
+        alreadyHaveQuantity: 0,
+        checked: false,
+        pantries: [],
+      });
+      await households.remove(user.id, list.id, BEFORE);
+      expect(await pantry(adam, 'firm-tofu')).toBe(0);
+      expect(await pantry(ewa, 'firm-tofu')).toBe(0);
+    });
+
+    it('forgets what the parts took from a pantry cleared of what is fresh, as from its row removed', async () => {
+      await stock(adam, 'firm-tofu', 1100);
+      const list = (await make().expect(201)).body as HouseholdList;
+      await t.http().delete(`/api/inventory?profileId=${adam.id}`).set(as(user)).expect(204);
+
+      expect(await tofuOf(ofAdam)).toMatchObject({ alreadyHaveQuantity: 0, checked: false });
+      expect(await tofuOf(ofEwa)).toMatchObject({
+        alreadyHaveQuantity: 0,
+        checked: false,
+        pantries: [],
+      });
+      await households.remove(user.id, list.id, BEFORE);
+      expect(await pantry(adam, 'firm-tofu')).toBe(0);
+      expect(await pantry(ewa, 'firm-tofu')).toBe(0);
+    });
+
+    it('leaves nothing in a pantry cleared with its freezer, though a part gives back what it took from a row gone before', async () => {
+      // The parts take the 600 g that are fresh, which leaves no fresh row, and 480 g of the package.
+      await stock(adam, 'firm-tofu', 600);
+      await stockFrozen(adam, 'firm-tofu', 500);
+      const list = (await make().expect(201)).body as HouseholdList;
+      expect(await pantry(adam, 'firm-tofu')).toBe(20);
+
+      await t
+        .http()
+        .delete(`/api/inventory?profileId=${adam.id}&frozen=true`)
+        .set(as(user))
+        .expect(204);
+
+      // Ewa's part, short of the package, gave back the 60 g it took of what was fresh; that went too.
+      expect(await t.prisma.inventoryItem.count({ where: { profileId: adam.id } })).toBe(0);
       expect(await tofuOf(ofAdam)).toMatchObject({ alreadyHaveQuantity: 0, checked: false });
       expect(await tofuOf(ofEwa)).toMatchObject({
         alreadyHaveQuantity: 0,

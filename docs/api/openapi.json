@@ -5041,6 +5041,61 @@
             "$ref": "#/components/responses/Refused"
           }
         }
+      },
+      "delete": {
+        "operationId": "Inventory_clear",
+        "tags": [
+          "inventory"
+        ],
+        "summary": "\"Wyczyść spiżarnię\": the profile's pantry loses what is fresh, and with `frozen=true` its packages in the freezer as well.",
+        "description": "\"Wyczyść spiżarnię\": the profile's pantry loses what is fresh, and with `frozen=true` its packages in the freezer as well. Each row goes as one taken out (`DELETE /inventory/{id}`): the profile's shopping lists follow, and the plans that named a package that went choose again. A pantry with nothing to clear is answered alike.\n\nAsked by an account.",
+        "security": [
+          {
+            "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "frozen",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "false",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "X-Client-Date",
+            "in": "header",
+            "required": false,
+            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done; the answer has no body."
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
       }
     },
     "/api/inventory/{id}": {

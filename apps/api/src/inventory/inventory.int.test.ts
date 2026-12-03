@@ -574,6 +574,60 @@ describe('the pantry', () => {
     });
   });
 
+  describe('a pantry cleared', () => {
+    /** Clear the pantry of `of` as `user`, with what `query` adds to the profile. */
+    const clear = (query = '', of: { id: string } = profile) =>
+      t.http().delete(`/api/inventory?profileId=${of.id}${query}`).set(as(user));
+
+    it('loses what is fresh and keeps the freezer, which goes as well where it is asked for', async () => {
+      await add('chicken-breast', 500, 'g', { bestBefore: '2026-01-07' });
+      await add('rolled-oats', 300, 'g');
+      await add('banana', 3, 'piece');
+      await add('chicken-breast', 286, 'g', { frozen: true, bestBefore: '2026-02-04' });
+      await add('chicken-breast', 100, 'g', { frozen: true, bestBefore: '2026-02-10' });
+
+      await clear().expect(204);
+      expect(await shown()).toEqual(['100 frozen 2026-02-10', '286 frozen 2026-02-04']);
+
+      await clear('&frozen=false').expect(204);
+      expect(await shown()).toHaveLength(2);
+
+      await clear('&frozen=true').expect(204);
+      expect(await shown()).toEqual([]);
+      // A pantry with nothing in it is cleared alike.
+      await clear('&frozen=true').expect(204);
+    });
+
+    it("leaves the pantries of the account's other profiles as they are", async () => {
+      const other = await aProfile(t, user);
+      await add('rolled-oats', 300, 'g');
+      await t
+        .http()
+        .post('/api/inventory')
+        .set(as(user))
+        .send({
+          profileId: other.id,
+          ingredientId: await ingredientId('banana'),
+          quantity: 2,
+          unit: 'piece',
+        })
+        .expect(201);
+
+      await clear('&frozen=true').expect(204);
+
+      expect(await shown()).toEqual([]);
+      expect(await t.prisma.inventoryItem.count({ where: { profileId: other.id } })).toBe(1);
+    });
+
+    it('is refused without a profile or with a freezer that is neither asked for nor not', async () => {
+      await add('rolled-oats', 300, 'g');
+
+      await t.http().delete('/api/inventory').set(as(user)).expect(400);
+      await clear('&frozen=yes').expect(400);
+      expect(await shown()).toHaveLength(1);
+    });
+  });
+
   describe("another user's pantry", () => {
     it('cannot be read, added to, changed or emptied', async () => {
       const row = (await add('rolled-oats', 300, 'g')).body as { id: string };
@@ -598,6 +652,11 @@ describe('the pantry', () => {
         .send({ quantity: 1 })
         .expect(404);
       await t.http().delete(`/api/inventory/${row.id}`).set(as(other)).expect(404);
+      await t
+        .http()
+        .delete(`/api/inventory?profileId=${profile.id}&frozen=true`)
+        .set(as(other))
+        .expect(404);
       await t.http().post(`/api/inventory/${row.id}/freeze`).set(as(other)).send({}).expect(404);
 
       expect(

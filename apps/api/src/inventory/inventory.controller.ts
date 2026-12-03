@@ -13,6 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ClearInventoryQuery,
   FreezeInventoryItem,
   InventoryItem,
   InventoryPortion,
@@ -125,6 +126,21 @@ export class InventoryController {
     @ClientDate() today: string | null,
   ) {
     return this.inventory.stillGood(user.id, locale, id, dto, today);
+  }
+
+  /**
+   * "Wyczyść spiżarnię": the profile's pantry loses what is fresh, and with `frozen=true` its packages in the freezer
+   * as well. Each row goes as one taken out (`DELETE /inventory/{id}`): the profile's shopping lists follow, and the
+   * plans that named a package that went choose again. A pantry with nothing to clear is answered alike.
+   */
+  @Delete()
+  @HttpCode(204)
+  async clear(
+    @CurrentUser() user: RequestUser,
+    @Query(new ZodValidationPipe(ClearInventoryQuery)) query: ClearInventoryQuery,
+    @ClientDate() today: string | null,
+  ) {
+    await this.inventory.clear(user.id, query.profileId, query.frozen, today);
   }
 
   /**

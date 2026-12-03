@@ -220,6 +220,27 @@ describe('the freezer under the plans of a profile', () => {
     expect(freezerOf(report)).toBeNull();
   });
 
+  it('keeps a package while the pantry is cleared of what is fresh, and lets it go once the freezer is cleared too', async () => {
+    const { plan } = await chickenOnTheThirdDay();
+    const clear = (query: string) =>
+      t
+        .http()
+        .delete(`/api/inventory?profileId=${profile.id}${query}`)
+        .set(as(user))
+        .set('X-Client-Date', today)
+        .expect(204);
+
+    await clear('');
+    expect((await read(plan.id)).packs.fromFreezer).toEqual([
+      expect.objectContaining({ amount: 150, date: plan.days[2]!.date }),
+    ]);
+
+    await clear('&frozen=true');
+    expect((await read(plan.id)).packs.fromFreezer).toEqual([]);
+    const report = (await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } })).report;
+    expect(freezerOf(report)).toBeNull();
+  });
+
   it('keeps a package changed by hand while the freezer still holds it', async () => {
     const { plan, row } = await chickenOnTheThirdDay();
 

@@ -421,6 +421,11 @@ const ASKS: Ask[] = [
     () => ({}),
   ],
   ['take a row out of a pantry', 'delete', (ids) => `/api/inventory/${ids.pantry}`],
+  [
+    'clear a pantry with its freezer',
+    'delete',
+    (ids) => `/api/inventory?profileId=${ids.profile}&frozen=true`,
+  ],
 
   ['read the weights of a profile', 'get', (ids) => `/api/weights?profileId=${ids.profile}`],
   [

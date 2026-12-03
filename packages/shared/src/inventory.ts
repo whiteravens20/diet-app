@@ -119,6 +119,19 @@ export const PatchInventoryItem = z.object({
 export type PatchInventoryItem = z.infer<typeof PatchInventoryItem>;
 
 /**
+ * "Wyczyść spiżarnię": the profile whose pantry is cleared of what is fresh, and with `frozen` of its packages in the
+ * freezer as well; left out, the freezer stays as it is.
+ */
+export const ClearInventoryQuery = z.object({
+  profileId: z.string().uuid(),
+  frozen: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+});
+export type ClearInventoryQuery = z.infer<typeof ClearInventoryQuery>;
+
+/**
  * "Nadal dobre": fresh stock past its best-before day is still good, with a new day (the client's or later) or
  * without one (`InventoryItem.keptPastDate`).
  */

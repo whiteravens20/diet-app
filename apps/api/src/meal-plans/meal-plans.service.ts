@@ -621,7 +621,7 @@ export class MealPlansService {
       if (kitchen.some(given)) return;
       const { profileId } = kitchen.find((one) => one.id === planId)!;
       // Rows of lists first, then the pantry: the order every writer takes its locks in.
-      await lockStockRows(tx, profileId, pack.ingredientId);
+      await lockStockRows(tx, profileId, [pack.ingredientId]);
       await lockPantry(tx, profileId, pack.ingredientId);
       const until = new Date(pack.until);
       const fresh = await tx.inventoryItem.findFirst({

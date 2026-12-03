@@ -2,7 +2,7 @@
 
 Written by `npm run contract` from the controllers; a test fails when this file is not what the command writes. The same routes with every schema in full are in [`openapi.json`](openapi.json).
 
-242 routes. Every request that is refused is answered with an `ApiError`: a status, a code and a sentence. A route that names no limit of its own is under the general one of the instance (`RATE_LIMIT_MAX` requests in `RATE_LIMIT_WINDOW` seconds for each sender).
+243 routes. Every request that is refused is answered with an `ApiError`: a status, a code and a sentence. A route that names no limit of its own is under the general one of the instance (`RATE_LIMIT_MAX` requests in `RATE_LIMIT_WINDOW` seconds for each sender).
 
 ## admin
 
@@ -183,6 +183,7 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 |---|---|---|---|---|---|
 | `GET /api/inventory` | an account | What a profile's pantry holds, by aisle and by name as the request's language sorts names. | `?profileId=` | 200 a list of `InventoryItem` |  |
 | `POST /api/inventory` | an account | Put something into the pantry: added to the row of that ingredient and unit, or a new row; what is counted, to its row in pieces. An ingredient the catalogue retired is refused as one that does not exist (404 `INGREDIENT_NOT_FOUND`) unless the pantry still holds it. Sent again with the same `Idempotency-Key` within a week, it is answered with that row as it is now and adds nothing. | `UpsertInventoryItemRequest` | 201 `InventoryItem` |  |
+| `DELETE /api/inventory` | an account | "Wyczyść spiżarnię": the profile's pantry loses what is fresh, and with `frozen=true` its packages in the freezer as well. Each row goes as one taken out (`DELETE /inventory/{id}`): the profile's shopping lists follow, and the plans that named a package that went choose again. A pantry with nothing to clear is answered alike. | query `ClearInventoryQuery` | 204 |  |
 | `DELETE /api/inventory/:id` | an account | Take a row out of the pantry: the food is not at home. The profile's shopping lists follow: a row that took of it counts it at home no more (it unticks where it no longer meets the need), a row not ticked counts on no more than the pantry holds, and nothing of it comes back to the pantry when a list is removed. |  | 204 |  |
 | `PATCH /api/inventory/:id` | an account | Change a row of the pantry. Lowered, the rows of the profile's lists not ticked count on no more than the pantry holds. | `PatchInventoryItem` | 200 `InventoryItem` |  |
 | `POST /api/inventory/:id/freeze` | an account | "Zamroź": a fresh row goes into the freezer, split into `portions` packages of their own as evenly as its unit allows, each dated 30 days from the client's day; none adds to a package there is. Answered with the profile's pantry as it is then. Sent again with the same `Idempotency-Key` within a week, it is answered with the pantry as it is now. | `FreezeInventoryItem` | 200 a list of `InventoryItem` |  |

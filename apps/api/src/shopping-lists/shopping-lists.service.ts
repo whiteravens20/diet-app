@@ -1716,27 +1716,32 @@ export interface GoneStock {
 }
 
 /**
- * Hold the rows of lists that count on the pantry of `profileId` for a food, the profile's own and those of other
- * profiles of a household list that counted on it, and then the pantries of the food that those rows count on, in the
- * order of their profiles: rows first, the order every writer takes its locks in. For a change of the pantry that the
- * lists follow (`forgetStock`), which may settle each of those pantries; the caller's own `lockPantry` then holds
- * what it holds already.
+ * Hold the rows of lists that count on the pantry of `profileId` for the foods named, the profile's own and those of
+ * other profiles of a household list that counted on it, and then the pantries of those foods: the profile's own, and
+ * each other one a row counts on, by profile and each profile's foods in order (`lockPantries`). Rows first, all in one
+ * statement: the order every writer takes its locks in, however many foods it changes. For a change of the pantry
+ * that the lists follow (`forgetStock`), which may settle each of those pantries; the caller's own `lockPantry` then
+ * holds what it holds already. Answers the foods that rows of lists count on: the others have nothing to follow.
  */
 export async function lockStockRows(
   tx: Tx,
   profileId: string,
-  ingredientId: string,
-): Promise<void> {
+  ingredientIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const foods = [...new Set(ingredientIds)];
+  if (foods.length === 0) return new Set();
   const lentBy = JSON.stringify([{ profileId }]);
-  const rows = await tx.$queryRaw<{ owner: string; borrowed: unknown }[]>(
-    Prisma.sql`SELECT p."profileId" AS "owner", i."borrowed" FROM "ShoppingListItem" i JOIN "ShoppingList" l ON l."id" = i."listId" JOIN "MealPlan" p ON p."id" = l."planId" WHERE (p."profileId" = ${profileId} OR i."borrowed" @> ${lentBy}::jsonb) AND i."ingredientId" = ${ingredientId} ORDER BY i."id" FOR UPDATE OF i`,
+  const rows = await tx.$queryRaw<{ owner: string; ingredientId: string; borrowed: unknown }[]>(
+    Prisma.sql`SELECT p."profileId" AS "owner", i."ingredientId", i."borrowed" FROM "ShoppingListItem" i JOIN "ShoppingList" l ON l."id" = i."listId" JOIN "MealPlan" p ON p."id" = l."planId" WHERE (p."profileId" = ${profileId} OR i."borrowed" @> ${lentBy}::jsonb) AND i."ingredientId" IN (${Prisma.join(foods)}) ORDER BY i."id" FOR UPDATE OF i`,
   );
-  const holders = new Set([profileId]);
+  const pantries = new Map<string, Set<string>>([[profileId, new Set(foods)]]);
   for (const row of rows) {
-    holders.add(row.owner);
-    for (const one of readBorrowed(row.borrowed)) holders.add(one.profileId);
+    for (const holder of [row.owner, ...readBorrowed(row.borrowed).map((one) => one.profileId)])
+      pantries.set(holder, (pantries.get(holder) ?? new Set()).add(row.ingredientId));
   }
-  for (const holder of [...holders].sort()) await lockPantry(tx, holder, ingredientId);
+  for (const holder of [...pantries.keys()].sort())
+    await lockPantries(tx, holder, [...pantries.get(holder)!]);
+  return new Set(rows.map((row) => row.ingredientId));
 }
 
 /**

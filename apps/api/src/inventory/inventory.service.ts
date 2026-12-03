@@ -217,7 +217,7 @@ export class InventoryService {
     const row = await this.loadOwned(userId, id);
     if (body.quantity !== undefined) assertWithinCeiling(body.quantity, row.unit);
     const updated = await this.prisma.$transaction(async (tx) => {
-      await lockStockRows(tx, row.profileId, row.ingredientId);
+      await lockStockRows(tx, row.profileId, [row.ingredientId]);
       await lockPantry(tx, row.profileId, row.ingredientId);
       // A shopping row may have used the last of it since it was read.
       const changed = await tx.inventoryItem.updateMany({
@@ -340,7 +340,7 @@ export class InventoryService {
   async remove(userId: string, id: string, today: string | null = null): Promise<void> {
     const row = await this.loadOwned(userId, id);
     await this.prisma.$transaction(async (tx) => {
-      await lockStockRows(tx, row.profileId, row.ingredientId);
+      await lockStockRows(tx, row.profileId, [row.ingredientId]);
       await lockPantry(tx, row.profileId, row.ingredientId);
       const gone = await tx.inventoryItem.findUnique({ where: { id: row.id } });
       if (!gone) return;
@@ -348,6 +348,57 @@ export class InventoryService {
       await forgetStock(tx, gone.profileId, gone.ingredientId, gone);
       // A package gone from the freezer by hand: the plans that named it choose again.
       if (gone.frozen) await repickProfile(tx, gone.profileId, today ?? isoDate(new Date()));
+    }, TRANSACTION);
+  }
+
+  /**
+   * "Wyczyść spiżarnię": a profile's pantry loses what is fresh, and with `frozen` its packages in the freezer as well,
+   * each row as `remove` takes one out: the lists follow every row that goes, and the plans that named a package that
+   * went choose again. The lists' rows of every food are held first, then the pantries, as every writer holds them; a
+   * row put in meanwhile, of a food not held, stays.
+   */
+  async clear(
+    userId: string,
+    profileId: string,
+    frozen: boolean,
+    today: string | null = null,
+  ): Promise<void> {
+    await this.assertProfile(userId, profileId);
+    const which = frozen ? {} : { frozen: false };
+    await this.prisma.$transaction(async (tx) => {
+      const foods = (
+        await tx.inventoryItem.findMany({
+          where: { profileId, ...which },
+          select: { ingredientId: true },
+          distinct: ['ingredientId'],
+        })
+      ).map((row) => row.ingredientId);
+      const listed = await lockStockRows(tx, profileId, foods);
+      // A food no list counts on goes at once. The others go a row at a time, the lists following each before the next
+      // goes. A row of a list that no longer meets its need gives back what it took, and where it took it from a row
+      // the pantry no longer had, that row is made again: it goes in the next pass, and with it the last of what the
+      // lists took from its place, until none of what is cleared is left.
+      let packages = false;
+      for (;;) {
+        const rows = await tx.inventoryItem.findMany({
+          where: { profileId, ingredientId: { in: foods }, ...which },
+          select: { id: true, ingredientId: true, unit: true, frozen: true, parcel: true },
+          orderBy: { id: 'asc' },
+        });
+        if (rows.length === 0) break;
+        packages ||= rows.some((row) => row.frozen);
+        await tx.inventoryItem.deleteMany({
+          where: {
+            id: { in: rows.filter((row) => !listed.has(row.ingredientId)).map((row) => row.id) },
+          },
+        });
+        for (const row of rows.filter((one) => listed.has(one.ingredientId))) {
+          const { count } = await tx.inventoryItem.deleteMany({ where: { id: row.id } });
+          if (count > 0) await forgetStock(tx, profileId, row.ingredientId, row);
+        }
+      }
+      // Packages gone from the freezer: the plans that named them choose again.
+      if (packages) await repickProfile(tx, profileId, today ?? isoDate(new Date()));
     }, TRANSACTION);
   }
 
