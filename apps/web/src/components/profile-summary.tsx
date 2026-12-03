@@ -65,7 +65,11 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
 
       {/* What the day holds so far, first: the dashboard is where a day is opened, as on the phone. */}
       <TodayCard profile={profile}>
-        {c ? <TargetLine calories={c} meals={profile.mealCount} /> : <Skeleton className="h-5" />}
+        {c ? (
+          <TargetLine calories={c} meals={profile.mealCount} average={profile.weekKinds !== null} />
+        ) : (
+          <Skeleton className="h-5" />
+        )}
       </TodayCard>
 
       {c && <TargetNotices calories={c} />}
@@ -113,9 +117,18 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
 /**
  * What the profile's target comes from, in one line under the day's figure: the expenditure, the deficit or surplus
  * taken from it, or the weight kept where there is neither, and the meals a day. The target itself stands once, as the day's figure (a plan's day rounds it to
- * tens, so the two would differ beside each other); a target set by hand says so first.
+ * tens, so the two would differ beside each other); a target set by hand says so first. Of a profile whose week has
+ * training or rest days (`average`), the deficit or surplus is the week's average: the day's figure follows its kind.
  */
-export function TargetLine({ calories, meals }: { calories: CalorieCalculation; meals: number }) {
+export function TargetLine({
+  calories,
+  meals,
+  average = false,
+}: {
+  calories: CalorieCalculation;
+  meals: number;
+  average?: boolean;
+}) {
   const t = useTranslations('profileSummary');
   const fmt = useFormat();
   const gap = Math.round(calories.dailyDeficit);
@@ -132,6 +145,7 @@ export function TargetLine({ calories, meals }: { calories: CalorieCalculation; 
         maintenance: fmt.number(calories.maintenance),
         // A target that is the expenditure keeps the weight: said so, not as a deficit of nothing.
         kind: gap < 0 ? 'surplus' : gap === 0 ? 'keep' : 'deficit',
+        average: average ? 'yes' : 'no',
         amount: fmt.number(Math.abs(gap)),
         meals,
       })}

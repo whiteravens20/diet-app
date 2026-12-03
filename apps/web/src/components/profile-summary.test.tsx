@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CalorieCalculation, Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
@@ -19,7 +20,15 @@ vi.mock('@/components/plan-overview-card', () => ({
 vi.mock('@/components/favorite-sets-card', () => ({
   FavoriteSetsCard: () => <p>favourite sets</p>,
 }));
-vi.mock('@/components/today-card', () => ({ TodayCard: () => <p>today</p> }));
+// The day's card holds the line of what its target comes from: shown with it.
+vi.mock('@/components/today-card', () => ({
+  TodayCard: ({ children }: { children?: ReactNode }) => (
+    <div>
+      <p>today</p>
+      {children}
+    </div>
+  ),
+}));
 vi.mock('@/components/week-summary', () => ({ WeekSummaryCard: () => <p>week</p> }));
 vi.mock('@/components/weight-card', () => ({ WeightCard: () => <p>weight</p> }));
 vi.mock('@/components/water-card', () => ({ WaterCard: () => <p>water</p> }));
@@ -40,10 +49,15 @@ const calories = (over: Partial<CalorieCalculation> = {}): CalorieCalculation =>
   }) as CalorieCalculation;
 
 /** The line under the day's figure, as a reader of `locale` gets it. */
-function line(c: CalorieCalculation, meals = 4, locale: 'en' | 'pl' = 'en'): string {
+function line(
+  c: CalorieCalculation,
+  meals = 4,
+  locale: 'en' | 'pl' = 'en',
+  average = false,
+): string {
   const { container } = render(
     <NextIntlClientProvider locale={locale} messages={locale === 'en' ? messages : pl}>
-      <TargetLine calories={c} meals={meals} />
+      <TargetLine calories={c} meals={meals} average={average} />
     </NextIntlClientProvider>,
   );
   return container.textContent ?? '';
@@ -92,6 +106,16 @@ describe("the line under the day's figure", () => {
     );
   });
 
+  it('says the deficit or the surplus is the average of the week where the week has training or rest days', () => {
+    expect(line(calories(), 4, 'en', true)).toBe(
+      `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· average${NBSP}deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+    );
+    expect(line(calories({ dailyDeficit: -300 }), 4, 'pl', true)).toBe(
+      `Zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· średnia${NBSP}nadwyżka${NBSP}300${NBSP}kcal${NBSP}· 4${NBSP}posiłki${NBSP}dziennie`,
+    );
+    expect(line(calories(), 4, 'pl', true)).toContain(`średni${NBSP}deficyt${NBSP}545`);
+  });
+
   it('reads the same in Polish', () => {
     expect(line(calories({ source: 'manual_override' }), 3, 'pl')).toBe(
       `Cel${NBSP}ustawiony${NBSP}ręcznie${NBSP}· zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· deficyt${NBSP}545${NBSP}kcal${NBSP}· 3${NBSP}posiłki${NBSP}dziennie`,
@@ -133,6 +157,21 @@ describe("a profile's dashboard", () => {
     ).toBeInTheDocument();
     expect(screen.getByText('plan overview')).toBeInTheDocument();
     expect(screen.getByText('favourite sets')).toBeInTheDocument();
+  });
+
+  it('says the deficit under the day is the average of the week where the profile’s week has training or rest days', async () => {
+    summaryOf({
+      weekKinds: ['training', 'normal', 'normal', 'normal', 'normal', 'normal', 'rest'],
+    });
+
+    expect(await screen.findByText(/average\sdeficit/)).toBeInTheDocument();
+  });
+
+  it('says the deficit as it is where the profile keeps no week', async () => {
+    summaryOf({ weekKinds: null });
+
+    expect(await screen.findByText(/·\sdeficit/)).toBeInTheDocument();
+    expect(screen.queryByText(/average/)).toBeNull();
   });
 
   it("holds none of the planner's cards for a profile that keeps the diary alone, and the rest as for any", async () => {

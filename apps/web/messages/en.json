@@ -3264,7 +3264,7 @@
     "generatePlan": "Make a meal plan",
     "macroSplit": "Target macro split",
     "customSplitHeld": "Protein per kg held at a limit: at the current weight and target it went past the limits of a split.",
-    "figures": "{source, select, manual {Target set by hand · maintenance} grams {Target from grams · maintenance} other {Maintenance}} {maintenance} kcal · {kind, select, surplus {surplus {amount} kcal} keep {maintaining weight} other {deficit {amount} kcal}} · {meals, plural, one {{meals, number, ::group-off} meal} other {{meals, number, ::group-off} meals}} a day",
+    "figures": "{source, select, manual {Target set by hand · maintenance} grams {Target from grams · maintenance} other {Maintenance}} {maintenance} kcal · {kind, select, surplus {{average, select, yes {average surplus} other {surplus}} {amount} kcal} keep {maintaining weight} other {{average, select, yes {average deficit} other {deficit}} {amount} kcal}} · {meals, plural, one {{meals, number, ::group-off} meal} other {{meals, number, ::group-off} meals}} a day",
     "more": "Week, macros and favourite sets",
     "moreDiary": "Week and macros",
     "kcal": "kcal",
