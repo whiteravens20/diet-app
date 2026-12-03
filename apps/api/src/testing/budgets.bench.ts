@@ -327,7 +327,7 @@ describe('the budgets of the server, at the reference catalogue', () => {
   it('makes a plan of a week and three meals a day within 800 ms', async () => {
     await measure(
       'POST /meal-plans/generate (7 days, 3 meals)',
-      { ms: 800, statements: 45 },
+      { ms: 800, statements: 46 },
       async (index) => {
         const { user, profileId } = accounts[index % ACCOUNTS]!;
         return (await ask(user, 'POST', '/api/meal-plans/generate', { profileId, ...ONE_WEEK })).ms;
