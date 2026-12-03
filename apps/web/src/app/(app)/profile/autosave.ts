@@ -60,6 +60,8 @@ type Part =
   | 'weightReminderCadence'
   | 'cookingReminders'
   | 'waterReminders'
+  | 'diaryReminders'
+  | 'diaryReminderHour'
   | 'use'
   | 'targetsWay'
   | 'grams'
@@ -140,6 +142,8 @@ const OWN_PARTS: ReadonlySet<string> = new Set<Part>([
   'weightReminderCadence',
   'cookingReminders',
   'waterReminders',
+  'diaryReminders',
+  'diaryReminderHour',
   'use',
   'targetsWay',
   'dietType',
@@ -201,6 +205,10 @@ function changeOf(part: Part, fields: FormData, kept: Profile, unit: WeightUnit)
       return own({ cookingReminders: fields.get('cookingReminders') === 'on' });
     case 'waterReminders':
       return own({ waterReminders: fields.get('waterReminders') === 'on' });
+    case 'diaryReminders':
+      return own({ diaryReminders: fields.get('diaryReminders') === 'on' });
+    case 'diaryReminderHour':
+      return own({ diaryReminderHour: Number(fields.get('diaryReminderHour')) });
     case 'use':
       return own({ diaryOnly: fields.get('use') === 'diary' });
     case 'targetsWay':

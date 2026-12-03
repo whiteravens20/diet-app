@@ -306,6 +306,31 @@ describe('the week in the profile form', () => {
   });
 });
 
+describe('the reminder to write the day down in the profile form', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is off at 20:00 to begin with, and sends the switch and the hour each as it changes', async () => {
+    const { changes, own } = await openForm(aProfile('Me'));
+    const box = screen.getByRole('checkbox', { name: new RegExp(messages.profile.diaryReminders) });
+    const hour = screen.getByRole('combobox', { name: messages.profile.diaryReminderHour });
+    expect(box).not.toBeChecked();
+    expect(hour).toHaveValue('20');
+    // As the reader's clock says them: the narrow space before the half of the day is a space to the eye.
+    expect(
+      within(hour)
+        .getAllByRole('option')
+        .map((option) => option.textContent?.replace(/\s/g, ' ')),
+    ).toEqual(['6:00 PM', '7:00 PM', '8:00 PM', '9:00 PM', '10:00 PM', '11:00 PM']);
+
+    await userEvent.click(box);
+    await waitFor(() => expect(changes()).toEqual([[own, { diaryReminders: true }]]));
+    await userEvent.selectOptions(hour, '21');
+    await waitFor(() => expect(changes().at(-1)).toEqual([own, { diaryReminderHour: 21 }]));
+  });
+});
+
 describe('the limits from labels in the profile form', () => {
   afterEach(() => {
     vi.restoreAllMocks();

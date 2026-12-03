@@ -27,6 +27,8 @@ export interface Format {
   dayOf(iso: string): string;
   /** The time of a moment, by the reader's clock: "2:03 PM", "14:03". */
   time(iso: string): string;
+  /** A whole hour of any day, as a clock says it: "8:00 PM", "20:00". */
+  hour(hour: number): string;
   /** A number with at most `digits` decimals, its thousands not set apart: "2150", "79.5"; "79,5". */
   number(value: number, digits?: number): string;
   /** A number with exactly `digits` decimals: "1.20", "1,20". */
@@ -98,6 +100,8 @@ export function useFormat(): Format {
         format.dateTime(new Date(iso), { dateStyle: 'medium', timeZone: readersZone() }),
       time: (iso) =>
         format.dateTime(new Date(iso), { timeStyle: 'short', timeZone: readersZone() }),
+      hour: (hour) =>
+        format.dateTime(Date.UTC(2026, 0, 1, hour), { timeStyle: 'short', timeZone: 'UTC' }),
       number: (value, digits = 0) =>
         minus(format.number(value, { useGrouping: false, maximumFractionDigits: digits })),
       fixed: (value, digits) =>

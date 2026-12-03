@@ -11,6 +11,8 @@ import {
   DEFAULT_PROFILES_PER_ACCOUNT,
   DEFAULT_WATER_TARGET_ML,
   DIARY_REMINDER_DEFAULT_HOUR,
+  DIARY_REMINDER_FROM_HOUR,
+  DIARY_REMINDER_TO_HOUR,
   MAX_WATER_TARGET_ML,
   MIN_WATER_TARGET_ML,
   NO_LABEL_LIMITS,
@@ -98,6 +100,12 @@ function FormSection({
 }
 
 /** Profile manager — create, edit and delete the account's profiles. */
+/** The hours of the evening the diary's reminder may come at, the first first. */
+const DIARY_REMINDER_HOURS = Array.from(
+  { length: DIARY_REMINDER_TO_HOUR - DIARY_REMINDER_FROM_HOUR + 1 },
+  (_, index) => DIARY_REMINDER_FROM_HOUR + index,
+);
+
 export default function ProfilePage() {
   const t = useTranslations('profile');
   const tCommon = useTranslations('common');
@@ -269,9 +277,10 @@ export default function ProfilePage() {
       macroGrams: gramsIn(f, editing?.macroGrams ?? null),
       macroKinds: kindsIn(f, editing?.macroKinds ?? null),
       weekKinds: weekKindsIn(f, editing?.weekKinds ?? null),
-      // The diary's reminder stays as the profile keeps it; a new profile's is off, at its usual hour.
-      diaryReminders: editing?.diaryReminders ?? false,
-      diaryReminderHour: editing?.diaryReminderHour ?? DIARY_REMINDER_DEFAULT_HOUR,
+      diaryReminders: f.get('diaryReminders') === 'on',
+      diaryReminderHour:
+        Number(f.get('diaryReminderHour')) ||
+        (editing?.diaryReminderHour ?? DIARY_REMINDER_DEFAULT_HOUR),
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))
@@ -602,6 +611,35 @@ export default function ProfilePage() {
                       </span>
                     </span>
                   </label>
+                  {/* The diary's reminder and its hour of the evening, on one line. */}
+                  <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                    <label className="flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        name="diaryReminders"
+                        className="mt-1"
+                        defaultChecked={editing?.diaryReminders ?? false}
+                      />
+                      <span>
+                        <span className="font-medium">{t('diaryReminders')}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t('diaryRemindersHint')}
+                        </span>
+                      </span>
+                    </label>
+                    <select
+                      name="diaryReminderHour"
+                      aria-label={t('diaryReminderHour')}
+                      defaultValue={editing?.diaryReminderHour ?? DIARY_REMINDER_DEFAULT_HOUR}
+                      className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                    >
+                      {DIARY_REMINDER_HOURS.map((hour) => (
+                        <option key={hour} value={hour}>
+                          {fmt.hour(hour)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </FormSection>
               <FormSection title={t('section.food')}>

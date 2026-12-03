@@ -75,6 +75,12 @@ describe('dates, numbers and units, as the language of the application writes th
     expect(shown((f) => f.time(moment))).toBe('6:30 PM');
   });
 
+  it('says a whole hour of any day as a clock of the language does, whatever the time zone', () => {
+    expect(shown((f) => f.hour(20), 'pl')).toBe('20:00');
+    expect(shown((f) => f.hour(20))).toBe('8:00 PM');
+    expect(shown((f) => f.hour(18))).toBe('6:00 PM');
+  });
+
   it('writes a number with the decimal sign of the language, and nothing between its thousands', () => {
     expect(shown((f) => f.number(2150))).toBe('2150');
     expect(shown((f) => f.number(2150), 'pl')).toBe('2150');
