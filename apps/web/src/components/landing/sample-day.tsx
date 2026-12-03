@@ -6,20 +6,21 @@ import { DOT } from '@/lib/figure-line';
 
 /**
  * A day as the planner made it from the base catalogue: a balanced diet of 2000 kcal in four meals, each meal sized
- * as the application sizes it, the figures as the engine worked them out (2026-11-22). The page says it is an
- * example; the recipes' names are in the messages, in every language.
+ * as the application sizes it, the figures as the engine worked them out (2026-12-03). Its four dishes share no
+ * ingredient but salt, pepper and oil: the one day of 112 planned that day that did. The page says it is an example;
+ * the recipes' names are in the messages, in every language.
  */
 const DAY = {
   target: 2000,
   meals: [
-    { slot: 'breakfast', key: 'milletBowl', kcal: 537 },
-    { slot: 'lunch', key: 'salmonQuinoa', kcal: 753 },
-    { slot: 'dinner', key: 'lentilSoup', kcal: 555 },
-    { slot: 'snack', key: 'edamameCakes', kcal: 152 },
+    { slot: 'breakfast', key: 'chickpeaToast', kcal: 468 },
+    { slot: 'lunch', key: 'porkSweetPotato', kcal: 672 },
+    { slot: 'snack', key: 'yogurtDip', kcal: 225 },
+    { slot: 'dinner', key: 'lentilSoup', kcal: 641 },
   ],
-  protein: 114,
-  fat: 70,
-  carbs: 235,
+  protein: 132,
+  fat: 68,
+  carbs: 226,
 } as const;
 
 /** The product itself on the landing page: an example day of a plan with its figures, drawn on the server. */

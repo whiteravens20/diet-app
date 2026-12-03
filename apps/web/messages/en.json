@@ -175,10 +175,10 @@
       "carbs": "carbs {grams, number, ::group-off}\u00a0g",
       "note": "A day the planner made from the recipes of the base catalogue.",
       "meals": {
-        "milletBowl": "Millet breakfast bowl with edamame and spinach",
-        "salmonQuinoa": "Salmon with quinoa and spinach",
-        "lentilSoup": "Red lentil and carrot soup",
-        "edamameCakes": "Edamame oat cakes with peanut-lime dip"
+        "chickpeaToast": "Chickpea, avocado, and tomato toast",
+        "porkSweetPotato": "Roasted pork with sweet potato and broccoli",
+        "yogurtDip": "Greek yogurt dip with cucumber and pumpkin seeds",
+        "lentilSoup": "Red lentil and carrot soup"
       }
     },
     "points": {

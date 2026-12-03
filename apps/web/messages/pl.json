@@ -175,10 +175,10 @@
       "carbs": "węglowodany {grams, number, ::group-off}\u00a0g",
       "note": "Dzień ułożony przez planer z\u00a0przepisów bazowego katalogu.",
       "meals": {
-        "milletBowl": "Śniadaniowa miska z\u00a0kaszą jaglaną, edamame i\u00a0szpinakiem",
-        "salmonQuinoa": "Łosoś z\u00a0komosą ryżową i\u00a0szpinakiem",
-        "lentilSoup": "Zupa z\u00a0czerwonej soczewicy i\u00a0marchewki",
-        "edamameCakes": "Placuszki z\u00a0edamame i\u00a0płatków owsianych z\u00a0dipem orzechowo-limonkowym"
+        "chickpeaToast": "Tosty z ciecierzycą, awokado i pomidorem",
+        "porkSweetPotato": "Pieczona polędwiczka wieprzowa z batatem i brokułem",
+        "yogurtDip": "Dip z jogurtu greckiego z ogórkiem i pestkami dyni",
+        "lentilSoup": "Zupa z\u00a0czerwonej soczewicy i\u00a0marchewki"
       }
     },
     "points": {
