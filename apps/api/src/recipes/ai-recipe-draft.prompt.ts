@@ -1,5 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { CUISINES } from '@diet-app/shared/constants';
 import type {
   Complexity,
   CookingMethod,
@@ -116,6 +117,7 @@ export function buildDraftPrompt(input: DraftPromptInput): { system: string; use
       : '{"title":string,"description":string,') +
     '"servings":1,"mealTypes":string[],"prepMinutes":int,"cookMinutes":int,' +
     '"difficulty":"easy"|"medium"|"hard",' +
+    `"cuisine":${CUISINES.map((one) => `"${one}"`).join('|')}|null,` +
     '"ingredients":[{"slug":string,"quantity":number,"unit":"g"|"ml"|"piece"}],' +
     (several ? `"steps":${keyed('string[]')}}` : '"steps":string[]}');
 
@@ -129,6 +131,8 @@ export function buildDraftPrompt(input: DraftPromptInput): { system: string; use
         'Each reads as a native speaker would write a recipe card, not word for word, with the ' +
         'same ingredients and the same steps. '
       : `You write the title, the description and the steps in ${languages(locales)}. `) +
+    'In "cuisine" you name the kitchen the dish is of: one only where the dish is of that kitchen or ' +
+    'clearly tastes of it, and null for a dish of no kitchen in particular. ' +
     'Respond with one JSON object of exactly this shape, with no prose, no markdown fences and ' +
     `no other keys:\n${shape}`;
 

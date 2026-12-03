@@ -19,7 +19,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import {
-  Cuisine,
   DietType,
   MealType,
   NON_CANONICAL_LOCALES,
@@ -30,6 +29,7 @@ import {
   type RecipeGenerateSpec,
 } from '@diet-app/shared';
 import { CatalogueCoverageService } from '../../catalogue/catalogue-coverage.service.js';
+import { cuisineNamed } from '../../common/cuisine-named.js';
 import type { Env } from '../../config/env.js';
 import { COVERAGE_TARGET } from '../../engine/coverage.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -651,8 +651,9 @@ export class RecipeGeneratorRunner {
             prepMinutes: c.prepMinutes,
             cookMinutes: c.cookMinutes,
             difficulty: c.difficulty,
-            // A run that was pointed at a cuisine the application knows tags what it writes with it.
-            cuisine: cuisineNamed(spec.cuisine),
+            // A run that was pointed at a cuisine the application knows tags what it writes with it; else the
+            // cuisine the model named for the dish, where it named one.
+            cuisine: cuisineNamed(spec.cuisine) ?? c.cuisine,
             taste: c.traits.taste,
             form: c.traits.form,
             starchBase: c.traits.starchBase,
@@ -781,23 +782,6 @@ export class RecipeGeneratorRunner {
       lastRejectHead: null,
     };
   }
-}
-
-/**
- * The cuisine a run's direction names, when it names one the application
- * knows: "Middle Eastern" and "middle-eastern" are `middle_eastern`. A
- * direction in other words ("something light for summer") names none.
- */
-function cuisineNamed(direction: string | undefined): Cuisine | null {
-  if (!direction) return null;
-  return (
-    Cuisine.safeParse(
-      direction
-        .trim()
-        .toLowerCase()
-        .replace(/[\s-]+/g, '_'),
-    ).data ?? null
-  );
 }
 
 /**

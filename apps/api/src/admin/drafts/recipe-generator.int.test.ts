@@ -45,7 +45,7 @@ const preparing = (slugs: readonly string[]): string =>
   `Prepare the ${slugs.map((slug) => slug.replace(/-/g, ' ')).join(', ')}.`;
 
 /** A scripted author: every recipe it writes is valid and unlike any before it. */
-function author() {
+function author(cuisine?: unknown) {
   let written = 0;
   const recipe = () => {
     const triple = unusedTriples[written]!;
@@ -61,6 +61,7 @@ function author() {
       prepMinutes: 5,
       cookMinutes: 10,
       difficulty: 'easy',
+      ...(cuisine === undefined ? {} : { cuisine }),
       ingredients: triple.map((slug) => ({
         slug,
         quantity: 100,
@@ -181,10 +182,12 @@ describe('generating recipe drafts', () => {
     expect(t.model.requests[1]!.prompt).toContain('generated-recipe-2');
   });
 
-  it('tags what it writes with the cuisine it was pointed at, when that is one the application knows', async () => {
-    const generate = async (cuisine?: string): Promise<(string | null)[]> => {
+  it('tags what it writes with the cuisine it was pointed at, else with the one the model named for the dish', async () => {
+    // Three runs: the route starts five a minute.
+    const generate = async (named: unknown, cuisine?: string): Promise<(string | null)[]> => {
       await t.prisma.recipeDraft.deleteMany();
-      t.model.reply({ text: author().answer(), times: 10 });
+      t.model.reset();
+      t.model.reply({ text: author(named).answer(), times: 10 });
       await t
         .http()
         .post('/api/admin/drafts/recipes/generate')
@@ -202,10 +205,12 @@ describe('generating recipe drafts', () => {
       );
     };
 
-    expect(await generate('Middle Eastern')).toEqual(['middle_eastern']);
-    // A direction in other words is still a direction for the model, and names no cuisine.
-    expect(await generate('something light for summer')).toEqual([null]);
-    expect(await generate()).toEqual([null]);
+    // A cuisine the application knows, however written, before the one the model named.
+    expect(await generate('Greek', 'Middle Eastern')).toEqual(['middle_eastern']);
+    // A direction in other words is still a direction for the model, and names no cuisine: the model's stands.
+    expect(await generate('Polish', 'something light for summer')).toEqual(['polish']);
+    // A model that names none, or one the application does not know, leaves the dish without one.
+    expect(await generate('none')).toEqual([null]);
   });
 
   it('tells the model the way of cooking the run was asked for, and the diet and meal it is for', async () => {

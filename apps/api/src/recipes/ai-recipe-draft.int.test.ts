@@ -191,6 +191,20 @@ describe('drafting a recipe with a model', () => {
     expect(plain.recipe.cuisine).toBeNull();
   });
 
+  it('tags the recipe with the cuisine the model named where none was asked for, the asked one first', async () => {
+    t.model.reply({
+      text: (request) => JSON.stringify(draft(request, { cuisine: 'Greek' })),
+      times: 2,
+    });
+
+    const named = await ask();
+    await t.prisma.recipe.deleteMany({ where: { createdByUserId: user.id } });
+    const asked = await ask({ cuisine: 'italian' });
+
+    expect(named.recipe.cuisine).toBe('greek');
+    expect(asked.recipe.cuisine).toBe('italian');
+  });
+
   it("stores the text as a model's, in every language it was written in", async () => {
     t.model.reply({
       text: (request) => {

@@ -1,5 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { CUISINES } from '@diet-app/shared/constants';
 import { describe, expect, it } from 'vitest';
 import { KETO_BELOW_CARB_ENERGY, LOW_CARB_BELOW_CARB_ENERGY } from '../engine/recipe-facts.js';
 import {
@@ -89,6 +90,12 @@ describe('the prompt of a recipe a user asks a model for', () => {
       '- Cuisine: middle eastern. Write a dish a home cook of the middle eastern kitchen would recognise as theirs',
     );
     expect(prompt().user).not.toContain('Cuisine:');
+  });
+
+  it('asks the model to name the kitchen of the dish it writes, one the application knows or none', () => {
+    const { system } = prompt();
+    expect(system).toContain(`"cuisine":${CUISINES.map((one) => `"${one}"`).join('|')}|null`);
+    expect(system).toContain('null for a dish of no kitchen in particular');
   });
 
   it('names the meal and whether it is a main dish or a small one', () => {

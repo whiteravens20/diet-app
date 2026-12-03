@@ -20,6 +20,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locale, MealType, DietType, Complexity, CookingMethod } from '@diet-app/shared';
+import { CUISINES } from '@diet-app/shared/constants';
 import { carbFloor, macroSplitOf } from '../../engine/nutrition.js';
 import { KETO_BELOW_CARB_ENERGY, LOW_CARB_BELOW_CARB_ENERGY } from '../../engine/recipe-facts.js';
 
@@ -28,7 +29,7 @@ const percent = (share: number): number => Math.round(share * 100);
 import { slugify } from '../seed/catalogue.js';
 import { COMPLEXITY_BANDS } from './recipe-generator.complexity.js';
 
-export const RECIPE_GENERATOR_PROMPT_VERSION = 'recipe-generator.v13';
+export const RECIPE_GENERATOR_PROMPT_VERSION = 'recipe-generator.v14';
 
 const FEW_SHOT_DIR = join(__dirname, 'few-shot');
 
@@ -408,6 +409,12 @@ single violation, so be precise:
     dish is built on, \`"rice"\`, \`"pasta"\`, \`"potatoes"\`, \`"groats"\`
     (groats, oats, quinoa, couscous), \`"bread"\` (bread, tortilla,
     pancakes), or \`"none"\`.
+17. Name the kitchen the dish is of: \`cuisine\` is ${CUISINES.map((one) => `\`"${one}"\``).join(', ')},
+    or \`null\`. Name one only for a dish of that kitchen, or one that clearly
+    tastes of it (bacon and cheddar: american; soy sauce and ginger: asian;
+    feta, olives and tomato: greek; buckwheat, or curd cheese with dill:
+    polish); a dish of no kitchen in particular (an omelette, a porridge, a
+    bowl of grains) is \`null\`.
 
 Return ONLY a JSON object of this exact shape — no prose, no fences:
 
@@ -432,6 +439,7 @@ ${localeStepsHints}
       "taste": "savoury",
       "form": "plate",
       "starchBase": "rice",
+      "cuisine": "<one of the kitchens of rule 17, or null>",
       "ingredients": [
         { "slug": "<catalogue slug>", "quantity": 250, "unit": "g" }
       ]

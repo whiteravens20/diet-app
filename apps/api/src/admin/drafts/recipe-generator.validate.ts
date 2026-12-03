@@ -31,6 +31,7 @@
  */
 import { MAX_BATCH_REPLY_CHARS, readModelObject } from '../../ai/model-json.js';
 import { NO_LABEL_PER_100 } from '../../engine/label-totals.js';
+import { cuisineNamed } from '../../common/cuisine-named.js';
 import { proposeTraits } from '../../engine/dish-traits.js';
 import { recipeFacts } from '../../engine/recipe-facts.js';
 import {
@@ -44,6 +45,7 @@ import {
   RecipeTaste,
   StarchBase,
   type Complexity,
+  type Cuisine,
   type DietType,
   type DishTraits,
 } from '@diet-app/shared';
@@ -128,6 +130,8 @@ export interface RecipeDraftCandidate {
   allergens: string[];
   /** The dish's taste, form and starch base: the model's where it gave them, each it left out or misnamed as proposed. */
   traits: DishTraits;
+  /** The cuisine the model named for the dish, where it named one the application knows (`cuisineNamed`). */
+  cuisine: Cuisine | null;
 }
 
 /** Why one recipe of an answer is not written. */
@@ -472,6 +476,7 @@ export function validateRecipeBatch(opts: ValidateRecipeBatchOptions): RecipeVal
     seenTitles.add(titleKey);
     return {
       traits,
+      cuisine: cuisineNamed(raw.cuisine),
       slug,
       titles,
       descriptions,

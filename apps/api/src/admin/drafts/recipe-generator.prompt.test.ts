@@ -7,6 +7,7 @@
  * band it is shown under. An example that breaks a rule teaches a model to
  * break it.
  */
+import { CUISINES } from '@diet-app/shared/constants';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Complexity } from '@diet-app/shared';
@@ -221,5 +222,20 @@ describe('a prompt for a way of cooking', () => {
 
   it('says nothing of it when the run names none', () => {
     expect(asked()).not.toContain('Cooking method');
+  });
+});
+
+describe('the cuisine a generated recipe is asked to name', () => {
+  const text = buildRecipeGeneratorPrompt({
+    targetLocales: ['en'],
+    targets: { simple: 1, medium: 0, complex: 0 },
+    catalogue: [],
+  });
+
+  it('is one of every kitchen the application knows, or none, and stands in the answer it asks for', () => {
+    const rule = text.slice(text.indexOf('17. Name the kitchen'), text.indexOf('Return ONLY'));
+    for (const cuisine of CUISINES) expect(rule).toContain(`\`"${cuisine}"\``);
+    expect(rule).toContain('a dish of no kitchen in particular');
+    expect(text).toContain('"cuisine": "<one of the kitchens of rule 17, or null>"');
   });
 });

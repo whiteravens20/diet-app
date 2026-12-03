@@ -16,6 +16,7 @@ import {
   MealType,
   RecipeDietTag,
   type AiDraftRecipeRequest,
+  type Cuisine,
   type AiDraftRecipeResponse,
   type AiFallbackReason,
   type Locale,
@@ -27,6 +28,7 @@ import {
   type RecipeFacts,
 } from '../engine/index.js';
 import { AiRouterService } from '../ai/ai-router.service.js';
+import { cuisineNamed } from '../common/cuisine-named.js';
 import { readModelObject } from '../ai/model-json.js';
 import { recipeDraft } from '../ai/operations.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -357,8 +359,8 @@ export class AiRecipeDraftService {
         prepMinutes: payload.prepMinutes,
         cookMinutes: payload.cookMinutes,
         difficulty: payload.difficulty,
-        // The cuisine it was asked for: the prompt asks for a dish of that kitchen.
-        cuisine: req.cuisine ?? null,
+        // The cuisine it was asked for, which the prompt asks a dish of; else the one the model named for the dish.
+        cuisine: req.cuisine ?? draft.cuisine,
         ingredients: resolved,
         facts,
       },
@@ -618,7 +620,10 @@ function readDraft(
   text: string,
   locales: Locale[],
   slugOf: (written: string) => string | null,
-): { recipe: CheckedRecipe } | { unknownIngredient: string } | { problem: string } {
+):
+  | { recipe: CheckedRecipe; cuisine: Cuisine | null }
+  | { unknownIngredient: string }
+  | { problem: string } {
   const reply = readModelObject(text);
   if (!reply.ok) return { problem: 'no JSON object' };
   const o = reply.value;
@@ -658,7 +663,8 @@ function readDraft(
     };
   if (Object.values(checked.recipe.steps).some((steps) => steps.length < 2))
     return { problem: 'a single step' };
-  return { recipe: checked.recipe };
+  // The kitchen the model named for the dish, where it named one the application knows.
+  return { recipe: checked.recipe, cuisine: cuisineNamed(o.cuisine) };
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
