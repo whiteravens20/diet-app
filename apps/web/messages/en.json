@@ -3115,7 +3115,7 @@
         "food": "How you eat"
       },
       "bodyLead": "Your age, height, weight and how much you move decide how much energy your body uses in a day.",
-      "goalLead": "Choose a pace. Each one says what it comes to in a day for the body you described.",
+      "goalLead": "Choose a pace. Each one says what it comes to in a day for the body you described. You can change your goal at any time in your profile.",
       "foodLead": "The diet decides which recipes a plan may use and how a day’s energy is split. A recipe with one of your allergens is never planned.",
       "made": "The profile “{name}” is ready",
       "madeNext": "Next comes your first meal plan. Favourite foods, cuisines and foods to avoid are further down this page and can wait.",
