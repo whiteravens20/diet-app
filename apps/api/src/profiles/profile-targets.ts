@@ -131,7 +131,7 @@ function weekOf(profile: TargetProfile): HeldWeek {
 }
 
 /** A day's own setting where no plan holds it (`DiaryDaySetting`): its kind, or a target of its own. */
-interface DaySetting {
+export interface DaySetting {
   dayType: DayKind | null;
   calorieTarget: number | null;
 }

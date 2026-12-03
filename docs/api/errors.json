@@ -341,6 +341,15 @@
       "pl": "Dziennik nie zmieści więcej wpisów na ten dzień: usuń któreś, aby dodać inne."
     }
   },
+  "DIARY_DAY_IN_PLAN": {
+    "statuses": [
+      409
+    ],
+    "messages": {
+      "en": "A plan holds this day: it is set in the plan.",
+      "pl": "Ten dzień należy do planu: ustawia się go w planie."
+    }
+  },
   "DIARY_DAY_TOO_OLD": {
     "statuses": [
       409

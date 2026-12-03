@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import {
   CreateDiaryEntryRequest,
   DiaryDay,
   DiaryDayQuery,
+  DiaryDaySettingRequest,
   EatenPantry,
   UpdateDiaryEntryRequest,
   type Locale,
@@ -54,6 +56,37 @@ export class DiaryController {
     @ClientDate() today: string | null,
   ) {
     return this.diary.day(user.id, locale, query.profileId, query.date, today);
+  }
+
+  /**
+   * "Ustawienia dnia": a day no plan holds takes a kind for that day alone, or a target of its own, which moves that day
+   * alone; the other days of its week keep theirs. From a year back to a year ahead; a day a plan holds is refused
+   * (`DIARY_DAY_IN_PLAN`), and a target under what this body may type is refused at `calorieTarget`. Answers the day
+   * as it is now.
+   */
+  @Put('day-setting')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Answers(DiaryDay)
+  setDay(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @ClientDate() today: string | null,
+    @Body(new ZodValidationPipe(DiaryDaySettingRequest)) dto: DiaryDaySettingRequest,
+  ) {
+    return this.diary.setDay(user.id, locale, dto, today);
+  }
+
+  /** Takes a day's own setting away: the day aims at its weekday's kind in the profile's week again. Answers the day. */
+  @Delete('day-setting')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Answers(DiaryDay)
+  clearDay(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @ClientDate() today: string | null,
+    @Query(new ZodValidationPipe(DiaryDayQuery)) query: DiaryDayQuery,
+  ) {
+    return this.diary.clearDay(user.id, locale, query.profileId, query.date, today);
   }
 
   /**

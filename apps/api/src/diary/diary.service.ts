@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
+  DayKind,
   DIARY_DAYS_BACK,
   DIARY_QUANTITY_LIMITS,
   MAX_DIARY_ENTRIES_A_DAY,
@@ -18,6 +19,8 @@ import {
   type CopyDiaryDayRequest,
   type CreateDiaryEntryRequest,
   type DiaryDay,
+  type DiaryDaySetting,
+  type DiaryDaySettingRequest,
   type DiaryEntry,
   type DiaryPlanMeal,
   type EatenPantry,
@@ -89,8 +92,10 @@ import {
   heldOn,
   kindsOn,
   targetOf,
+  type DaySetting,
   type Held,
 } from '../profiles/profile-targets.js';
+import { planBaseOf } from '../meal-plans/plan-base.js';
 import { pickIngredient, pickTitle } from '../recipes/recipes.service.js';
 import { eatenFiber, entryFiber, wholeFigures } from './diary-days.js';
 import { entryDto, entryWith, languages } from './diary-entries.js';
@@ -345,12 +350,15 @@ export class DiaryService {
     const going = skipped ? null : planDay;
     // A day gone with no plan to go by aims at what the profile aimed at on it.
     const held = going === null && date < asOf ? await heldOn(this.prisma, profileId, date) : null;
+    // The date's own setting goes where no plan, nor a plan's day removed since, says what the day aims at.
+    const setting = going === null && !held?.ofAPlan ? await this.settingOf(profileId, date) : null;
     const aim = this.aimOf(
       profile,
       date,
       going,
       held,
       await kindsOn(this.prisma, profile, date, asOf),
+      setting,
     );
     const eatenCounted = countedMacros(aim.dietType, eaten, eatenDayFiber);
     const standing = standingOf(planned.calories, planDay?.calorieTarget ?? 0, skipped);
@@ -379,6 +387,7 @@ export class DiaryService {
           : shownTarget(aim.target, aim.target.calories, aim.dietType, eatenCounted)),
       },
       weekKind: aim.weekKind,
+      setting,
       plan: planDay
         ? {
             id: planDay.planId,
@@ -417,7 +426,7 @@ export class DiaryService {
   ): Promise<DayFigures[]> {
     const profile = await this.profile(userId, profileId);
     const range = { gte: new Date(from), lte: new Date(to) };
-    const [planDays, sums, eatenInPlans, held] = await Promise.all([
+    const [planDays, sums, eatenInPlans, held, settings] = await Promise.all([
       this.prisma.mealPlanDay.findMany({
         where: { date: range, plan: { profileId } },
         orderBy: [{ date: 'asc' }, ...MADE_LAST],
@@ -439,7 +448,12 @@ export class DiaryService {
       }),
       eatenMeals(this.prisma, profileId, range.gte, range.lte),
       from < today ? heldOfDays(this.prisma, profileId, from, to) : null,
+      this.prisma.diaryDaySetting.findMany({
+        where: { profileId, date: range },
+        select: { date: true, dayType: true, calorieTarget: true },
+      }),
     ]);
+    const settingOn = new Map(settings.map((row) => [isoDate(row.date), settingOfRow(row)]));
     // Of the plans that hold a day, the one made last, as the day's own view picks it.
     const planOf = new Map<string, (typeof planDays)[number]>();
     for (const day of planDays)
@@ -484,11 +498,14 @@ export class DiaryService {
       const eatenMealsOfDay = eatenOn.get(date) ?? [];
       const meals = sumNutrition(eatenMealsOfDay.map((meal) => meal.nutrition));
       const going = planDay && !isSkipped(planDay) ? planDay : null;
+      const heldOfIt = going === null && date < today && held ? heldOfDay(held, date) : null;
       const aim = this.aimOf(
         profile,
         date,
         going,
-        going === null && date < today && held ? heldOfDay(held, date) : null,
+        heldOfIt,
+        null,
+        going === null && !heldOfIt?.ofAPlan ? (settingOn.get(date) ?? null) : null,
       );
       const eaten = wholeFigures({
         calories: meals.calories + (entries?.calories ?? 0),
@@ -1133,6 +1150,8 @@ export class DiaryService {
     held: Held | null = null,
     /** How the day's macros are judged (`kindsOn`): the profile's, a plan's day's as well. */
     kinds: MacroKinds | null = null,
+    /** The date's own setting, where no plan holds the day ("Ustawienia dnia"). */
+    setting: DaySetting | null = null,
   ): {
     target: DiaryDay['target'];
     split: Macros;
@@ -1154,7 +1173,9 @@ export class DiaryService {
     // stood on it, shaped by the kind of its weekday in the week it had then. Today and the days to come aim at the
     // profile as it stands, shaped by its week now.
     const record = held?.ofAPlan ? null : (held?.target ?? targetOf(profile));
-    const { split, dietType, standing, ...target } = record ? dayAim(record, date) : held!.target;
+    const { split, dietType, standing, ...target } = record
+      ? dayAim(record, date, setting)
+      : held!.target;
     // The week the day was shaped by is the record's own, no part of what the day says.
     delete target.week;
     return {
@@ -1192,7 +1213,91 @@ export class DiaryService {
       going === null && date < (today ?? this.plans.today())
         ? await heldOn(this.prisma, profile.id, date)
         : null;
-    return this.aimOf(profile, date, going, held);
+    const setting =
+      going === null && !held?.ofAPlan ? await this.settingOf(profile.id, date) : null;
+    return this.aimOf(profile, date, going, held, null, setting);
+  }
+
+  /** The own setting of [date] of [profileId] ("Ustawienia dnia"); null where it has none. */
+  private async settingOf(profileId: string, date: string): Promise<DiaryDaySetting | null> {
+    const row = await this.prisma.diaryDaySetting.findUnique({
+      where: { profileId_date: { profileId, date: new Date(date) } },
+      select: { dayType: true, calorieTarget: true },
+    });
+    return row ? settingOfRow(row) : null;
+  }
+
+  /**
+   * "Ustawienia dnia" of a day no plan holds: its kind, or a target of its own, for that day alone. A day a plan holds is
+   * set in its plan; the day reaches a year back and a year ahead; a target of its own is at least what this body may
+   * type. Answers the day as it is now.
+   */
+  async setDay(
+    userId: string,
+    locale: Locale,
+    request: DiaryDaySettingRequest,
+    today: string | null,
+  ): Promise<DiaryDay> {
+    const profile = await this.profile(userId, request.profileId);
+    const now = today ?? isoDate(new Date());
+    if (
+      request.date < dayAfter(now, -DIARY_DAYS_BACK) ||
+      request.date > dayAfter(now, DIARY_DAYS_BACK)
+    )
+      throw refused('date', 'A day is set from a year back to a year ahead.');
+    const planDay = await this.prisma.mealPlanDay.findFirst({
+      where: { date: new Date(request.date), plan: { profileId: profile.id } },
+      orderBy: [...MADE_LAST],
+      select: { overrides: true },
+    });
+    if (planDay && !isSkipped(planDay)) {
+      throw new ConflictException({
+        error: 'DIARY_DAY_IN_PLAN',
+        message: 'A day a plan holds is set in its plan.',
+      });
+    }
+    if (request.calorieTarget !== null) {
+      const least = planBaseOf(profile).least;
+      if (request.calorieTarget < least) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'VALIDATION_FAILED',
+          message: 'Request payload failed validation.',
+          issues: [
+            {
+              path: 'calorieTarget',
+              message: `This body takes a target of at least ${least} kcal.`,
+              code: 'too_small',
+              minimum: least,
+              inclusive: true,
+            },
+          ],
+        });
+      }
+    }
+    const date = new Date(request.date);
+    const setting = { dayType: request.dayType, calorieTarget: request.calorieTarget };
+    await this.prisma.diaryDaySetting.upsert({
+      where: { profileId_date: { profileId: profile.id, date } },
+      create: { profileId: profile.id, date, ...setting },
+      update: setting,
+    });
+    return this.day(userId, locale, profile.id, request.date, today);
+  }
+
+  /** Takes the own setting of a day away: the day aims at its weekday's kind again. Answers the day as it is now. */
+  async clearDay(
+    userId: string,
+    locale: Locale,
+    profileId: string,
+    date: string,
+    today: string | null,
+  ): Promise<DiaryDay> {
+    const profile = await this.profile(userId, profileId);
+    await this.prisma.diaryDaySetting.deleteMany({
+      where: { profileId: profile.id, date: new Date(date) },
+    });
+    return this.day(userId, locale, profile.id, date, today);
   }
 
   /** What an entry asked for holds, worked out now from what it is of. */
@@ -1365,6 +1470,17 @@ function entryNotFound(): NotFoundException {
     error: 'DIARY_ENTRY_NOT_FOUND',
     message: 'Diary entry not found.',
   });
+}
+
+/** A day's own setting as its row keeps it: a kind the API does not know reads as none. */
+function settingOfRow(row: {
+  dayType: string | null;
+  calorieTarget: number | null;
+}): DiaryDaySetting {
+  return {
+    dayType: DayKind.safeParse(row.dayType).data ?? null,
+    calorieTarget: row.calorieTarget,
+  };
 }
 
 /** A change the entry it is for does not take, refused as a field of the request is. */

@@ -355,6 +355,7 @@ model Profile {
   weightEntries WeightEntry[]
   targets       ProfileTarget[]
   dayTargets    DayTarget[]
+  daySettings   DiaryDaySetting[]
   waterEntries  WaterEntry[]
   notifications Notification[]
   diaryEntries  DiaryEntry[]
@@ -392,6 +393,23 @@ model DayTarget {
   // As a profile's (`ProfileTarget`).
   target    Json
   createdAt DateTime @default(now())
+
+  @@unique([profileId, date])
+}
+
+// A day's own setting where no plan holds it, as the diary's "Ustawienia dnia" set it: a kind for that day alone, or a
+// target of its own (`DiaryDaySetting` of the shared contract). It moves that day alone. Kept as asked, not as a target:
+// a removed plan's day writes `DayTarget`, which goes before it.
+model DiaryDaySetting {
+  id            String   @id @default(uuid())
+  profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profileId     String
+  date          DateTime @db.Date
+  // `normal` | `training` | `rest`, or null where the day has a target of its own.
+  dayType       String?
+  calorieTarget Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@unique([profileId, date])
 }

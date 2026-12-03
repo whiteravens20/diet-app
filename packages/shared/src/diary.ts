@@ -15,6 +15,8 @@ import {
   LabelLimitNote,
   LabelNutrient,
   LabelTotals,
+  LOWEST_CALORIE_TARGET,
+  MAX_CALORIE_TARGET,
   Nutrition,
   MacroKinds,
   TargetMacros,
@@ -258,6 +260,33 @@ export const EatenInOtherPlan = DiaryPlanMeal.extend({ planId: z.string().uuid()
 export type EatenInOtherPlan = z.infer<typeof EatenInOtherPlan>;
 
 /** A day of a profile's diary. */
+/**
+ * A day's own setting where no plan holds it ("Ustawienia dnia"): a kind for that day alone (`dayType`), or a target of
+ * its own (`calorieTarget`), one of the two. It moves that day alone: the other days of its week keep theirs.
+ */
+export const DiaryDaySetting = z.object({
+  dayType: DayKind.nullable(),
+  calorieTarget: z.number().int().min(LOWEST_CALORIE_TARGET).max(MAX_CALORIE_TARGET).nullable(),
+});
+export type DiaryDaySetting = z.infer<typeof DiaryDaySetting>;
+
+/**
+ * "Ustawienia dnia" of a day of a profile's diary no plan holds, from a year back to a year ahead: its kind, or a target
+ * of its own, which is at least what this body may type (`CalorieCalculation.leastTypedTarget`).
+ */
+export const DiaryDaySettingRequest = z
+  .object({
+    profileId: z.string().uuid(),
+    date: CalendarDay,
+    dayType: DayKind.nullable().default(null),
+    calorieTarget: DiaryDaySetting.shape.calorieTarget.default(null),
+  })
+  .refine((request) => (request.dayType === null) !== (request.calorieTarget === null), {
+    path: ['dayType'],
+    message: 'A day takes a kind, or a target of its own: one of the two.',
+  });
+export type DiaryDaySettingRequest = z.infer<typeof DiaryDaySettingRequest>;
+
 export const DiaryDay = z.object({
   profileId: z.string().uuid(),
   date: z.string().date(),
@@ -282,6 +311,8 @@ export const DiaryDay = z.object({
    * where a plan holds the day.
    */
   weekKind: DayKind.nullable(),
+  /** The day's own setting ("Ustawienia dnia"); null where it has none, and where a plan holds the day. */
+  setting: DiaryDaySetting.nullable(),
   /**
    * The plan that holds the day, the one made last where several do, with
    * the day's meals as they are now. `offTarget` is where the plan's day

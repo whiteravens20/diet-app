@@ -5,7 +5,7 @@ import { weekdayOf } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
-import { aProfile, aUser, as, type TestUser } from '../testing/factories.js';
+import { aPlan, aProfile, aUser, as, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 
 /** The day `offset` days from today, as a client names it. */
@@ -115,5 +115,75 @@ describe('the kind of each day of a profile’s week', () => {
       Math.abs(targets.reduce((sum, calories) => sum + calories, 0) / 7 - own.dailyTarget),
     ).toBeLessThanOrEqual(10);
     expect(week.every((shown) => shown.target.from === 'profile')).toBe(true);
+  });
+
+  describe('"Ustawienia dnia" of a day no plan holds', () => {
+    const setDay = (body: Record<string, unknown>) =>
+      t
+        .http()
+        .put('/api/diary/day-setting')
+        .set(as(user))
+        .set('X-Client-Date', day(0))
+        .send({ profileId: profile.id, ...body });
+
+    it('moves that date alone, by a kind or a target of its own, and goes back once taken away', async () => {
+      const usual = (await dayOf(day(3))).target.calories;
+
+      const training = (await setDay({ date: day(3), dayType: 'training' }).expect(200))
+        .body as DiaryDay;
+      expect(training.setting).toEqual({ dayType: 'training', calorieTarget: null });
+      expect(training.target.calories).toBeGreaterThan(usual);
+      // The days around it keep their targets.
+      expect((await dayOf(day(2))).target.calories).toBe(usual);
+      expect((await dayOf(day(4))).target.calories).toBe(usual);
+
+      const own = (await setDay({ date: day(3), calorieTarget: 2700 }).expect(200))
+        .body as DiaryDay;
+      expect(own.setting).toEqual({ dayType: null, calorieTarget: 2700 });
+      expect(own.target.calories).toBe(2700);
+
+      const back = (
+        await t
+          .http()
+          .delete(`/api/diary/day-setting?profileId=${profile.id}&date=${day(3)}`)
+          .set(as(user))
+          .set('X-Client-Date', day(0))
+          .expect(200)
+      ).body as DiaryDay;
+      expect(back.setting).toBeNull();
+      expect(back.target.calories).toBe(usual);
+    });
+
+    it('refuses a day a plan holds, a target under what this body may type, a day past a year, and a kind beside a target', async () => {
+      await aPlan(t, user, profile, { startDate: day(5), durationDays: 2 });
+      const least = (
+        await t.http().get(`/api/profiles/${profile.id}/calories`).set(as(user)).expect(200)
+      ).body.leastTypedTarget as number;
+
+      expect((await setDay({ date: day(5), dayType: 'rest' }).expect(409)).body.error).toBe(
+        'DIARY_DAY_IN_PLAN',
+      );
+      const under = (await setDay({ date: day(3), calorieTarget: least - 10 }).expect(400)).body;
+      expect(under.issues).toEqual([
+        expect.objectContaining({ path: 'calorieTarget', code: 'too_small', minimum: least }),
+      ]);
+      expect(
+        (await setDay({ date: day(370), dayType: 'rest' }).expect(400)).body.issues[0].path,
+      ).toBe('date');
+      await setDay({ date: day(3), dayType: 'rest', calorieTarget: 2500 }).expect(400);
+      await setDay({ date: day(3) }).expect(400);
+      expect(await t.prisma.diaryDaySetting.count()).toBe(0);
+    });
+
+    it('is the profile’s own: another account sets none of it', async () => {
+      const other = await aUser(t);
+      await t
+        .http()
+        .put('/api/diary/day-setting')
+        .set(as(other))
+        .set('X-Client-Date', day(0))
+        .send({ profileId: profile.id, date: day(3), dayType: 'rest' })
+        .expect(404);
+    });
   });
 });

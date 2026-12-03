@@ -3479,6 +3479,141 @@
         }
       }
     },
+    "/api/diary/day-setting": {
+      "put": {
+        "operationId": "Diary_setDay",
+        "tags": [
+          "diary"
+        ],
+        "summary": "\"Ustawienia dnia\": a day no plan holds takes a kind for that day alone, or a target of its own, which moves that day alone; the other days of its week keep theirs.",
+        "description": "\"Ustawienia dnia\": a day no plan holds takes a kind for that day alone, or a target of its own, which moves that day alone; the other days of its week keep theirs. From a year back to a year ahead; a day a plan holds is refused (`DIARY_DAY_IN_PLAN`), and a target under what this body may type is refused at `calorieTarget`. Answers the day as it is now.\n\nAsked by an account.\n\nLimited to 30 in a minute, for each sender.",
+        "security": [
+          {
+            "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Client-Date",
+            "in": "header",
+            "required": false,
+            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language names and texts are answered in. English without it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiaryDaySettingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaryDay"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        },
+        "x-rate-limit": {
+          "times": 30,
+          "seconds": 60
+        }
+      },
+      "delete": {
+        "operationId": "Diary_clearDay",
+        "tags": [
+          "diary"
+        ],
+        "summary": "Takes a day's own setting away: the day aims at its weekday's kind in the profile's week again.",
+        "description": "Takes a day's own setting away: the day aims at its weekday's kind in the profile's week again. Answers the day.\n\nAsked by an account.\n\nLimited to 30 in a minute, for each sender.",
+        "security": [
+          {
+            "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CalendarDay"
+            }
+          },
+          {
+            "name": "X-Client-Date",
+            "in": "header",
+            "required": false,
+            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language names and texts are answered in. English without it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaryDay"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        },
+        "x-rate-limit": {
+          "times": 30,
+          "seconds": 60
+        }
+      }
+    },
     "/api/diary/entries": {
       "post": {
         "operationId": "Diary_create",
@@ -16876,6 +17011,16 @@
               }
             ]
           },
+          "setting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiaryDaySetting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan": {
             "anyOf": [
               {
@@ -16974,6 +17119,7 @@
           "date",
           "target",
           "weekKind",
+          "setting",
           "plan",
           "entries",
           "otherPlans",
@@ -16984,6 +17130,78 @@
           "estimated"
         ],
         "additionalProperties": false
+      },
+      "DiaryDaySetting": {
+        "type": "object",
+        "properties": {
+          "dayType": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calorieTarget": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 800,
+                "maximum": 6000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dayType",
+          "calorieTarget"
+        ],
+        "additionalProperties": false
+      },
+      "DiaryDaySettingRequest": {
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "$ref": "#/components/schemas/CalendarDay"
+          },
+          "dayType": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calorieTarget": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 800,
+                "maximum": 6000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "profileId",
+          "date"
+        ]
       },
       "DiaryEntry": {
         "type": "object",

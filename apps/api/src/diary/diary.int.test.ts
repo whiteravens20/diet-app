@@ -100,8 +100,9 @@ describe('the diary of a profile', () => {
         profileId: profile.id,
         date: day(-3),
         target: { calories: own.dailyTarget, ...own.targetMacros, from: 'profile', kinds: null },
-        // A week of usual days.
+        // A week of usual days, and no setting of the day's own.
         weekKind: 'normal',
+        setting: null,
         plan: null,
         entries: [],
         otherPlans: [],

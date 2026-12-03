@@ -158,6 +158,18 @@ export class AccountExportService {
       }),
     );
 
+    // A day's own setting where no plan held it ("Ustawienia dnia"): its kind, or a target of its own.
+    yield* list(
+      'daySettings',
+      (page) => this.prisma.diaryDaySetting.findMany({ where: ofTheAccount, ...page }),
+      (row) => ({
+        profileId: row.profileId,
+        date: isoDate(row.date),
+        dayType: row.dayType,
+        calorieTarget: row.calorieTarget,
+      }),
+    );
+
     // What a profile drank, entry by entry, on the calendar day it was written for.
     yield* list(
       'water',

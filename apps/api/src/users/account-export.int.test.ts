@@ -20,6 +20,12 @@ interface Exported {
   weights: { profileId: string; kg: number }[];
   targets: { profileId: string; from: string }[];
   dayTargets: { profileId: string; date: string }[];
+  daySettings: {
+    profileId: string;
+    date: string;
+    dayType: string | null;
+    calorieTarget: number | null;
+  }[];
   water: { profileId: string; day: string; ml: number }[];
   diary: Record<string, unknown>[];
   pantry: Record<string, unknown>[];
@@ -209,6 +215,7 @@ describe('everything an account holds, as one file', () => {
       'weights',
       'targets',
       'dayTargets',
+      'daySettings',
       'water',
       'diary',
       'pantry',

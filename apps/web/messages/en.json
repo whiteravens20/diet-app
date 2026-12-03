@@ -504,6 +504,7 @@
     "DIARY_DAY_AHEAD": "The diary takes today and the year before it, not a day still to come.",
     "DIARY_DAY_TOO_OLD": "The diary takes new entries at most a year back.",
     "DIARY_DAY_FULL": "The diary holds no more entries for this day: remove some to add others.",
+    "DIARY_DAY_IN_PLAN": "A plan holds this day: it is set in the plan.",
     "DIARY_MACROS_OVER_ENERGY": "The protein, fat and carbohydrate you gave hold more energy than the calories you gave. Check the figures.",
     "DIARY_UNIT_NOT_CONVERTIBLE": "This ingredient can't be given in that unit. Choose one of the units offered for it.",
     "NOTIFICATION_NOT_FOUND": "Notification not found.",

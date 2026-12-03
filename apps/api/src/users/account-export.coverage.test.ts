@@ -17,6 +17,7 @@ const IN_THE_FILE: Record<string, string> = {
   WeightEntry: 'weights',
   ProfileTarget: 'targets',
   DayTarget: 'dayTargets',
+  DiaryDaySetting: 'daySettings',
   WaterEntry: 'water',
   DiaryEntry: 'diary',
   InventoryItem: 'pantry',
