@@ -67,6 +67,7 @@ import type { PlanChange } from './rebalance-toast';
 import { WeekLine } from './week-line';
 import { DOT, held } from '@/lib/figure-line';
 import { bandValues, carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
+import { kindValues } from '@/lib/macro-kinds';
 
 /** Fetched when a plan is printed: the sheet is drawn for the printer alone. */
 /**
@@ -862,6 +863,11 @@ export function PlanCard({
                     day.countedCarbs ?? day.dayNutrition.carbs,
                     day.targetMacros,
                   ),
+                  ...kindValues(
+                    { ...day.dayNutrition, carbs: day.countedCarbs ?? day.dayNutrition.carbs },
+                    day.targetMacros,
+                    day.macroKinds,
+                  ),
                 })}
               </p>
             )}
@@ -1465,6 +1471,16 @@ export function PlanCard({
                                   offer.preview.dayAfter.carbs,
                                 offer.preview.targetMacros,
                               ),
+                              ...kindValues(
+                                {
+                                  ...offer.preview.dayAfter,
+                                  carbs:
+                                    offer.preview.dayCountedCarbs?.after ??
+                                    offer.preview.dayAfter.carbs,
+                                },
+                                offer.preview.targetMacros,
+                                day.macroKinds,
+                              ),
                             })}
                           </p>
                           <CookingNote
@@ -1910,6 +1926,14 @@ export function PlanCard({
                 standing: carbsStandingOf(
                   plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
                   plan.targetMacros,
+                ),
+                ...kindValues(
+                  {
+                    ...plan.averageDailyNutrition,
+                    carbs: plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
+                  },
+                  plan.targetMacros,
+                  plan.macroKinds,
                 ),
               })}
             </p>

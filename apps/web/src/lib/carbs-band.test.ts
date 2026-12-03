@@ -45,7 +45,19 @@ describe("every text that says a day's carbohydrate against its band", () => {
         readFileSync(path.resolve(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
       ),
     }) as unknown as Say;
-  const figures = { protein: 150, proteinTarget: 176, fat: 120, fatTarget: 130 };
+  /** Protein and fat as aims, as a day without kinds says them (`kindValues`). */
+  const figures = {
+    protein: 150,
+    proteinTarget: 176,
+    fat: 120,
+    fatTarget: 130,
+    proteinKind: 'aim',
+    proteinStanding: 'in',
+    fatKind: 'aim',
+    fatStanding: 'in',
+    carbsKind: 'aim',
+    carbsStanding: 'in',
+  };
   /** Each text, with a day's carbohydrate and its band, as the place that shows it gives them. */
   const said = (locale: 'pl' | 'en', band: 'range' | 'ceiling', standing: string) => {
     const of = {

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -294,6 +294,43 @@ describe('the diary', () => {
 
     expect(figure('Carbs less fibre')).toEqual(['99 g', 'below the range 130–250 g']);
     expect(lines('Carbs less fibre')[1]).not.toHaveClass('text-warning');
+  });
+
+  it('reads protein by its least and fat by its most: a most over it warns at once, a least under it once the day is past', async () => {
+    const kinds = { protein: 'least', fat: 'most', carbs: 'aim' } as const;
+    // 60 g of protein of a least of 125 g, 80 g of fat over a most of 67 g, carbohydrate by its aim.
+    const day = aDay({
+      target: { ...aDay().target, kinds },
+      eaten: { calories: 1500, protein: 60, fat: 80, carbs: 109 },
+    });
+    const yesterday = dayAfter(TODAY, -1);
+    await renderPage(day, { [yesterday]: { ...day, date: yesterday } });
+
+    expect(figure('Protein')).toEqual(['60 g', 'below the minimum of 125 g']);
+    // Today what is still to be eaten may make it up.
+    expect(lines('Protein')[1]).not.toHaveClass('text-warning');
+    expect(figure('Fat')).toEqual(['80 g', 'above the limit of 67 g']);
+    expect(lines('Fat')[1]).toHaveClass('text-warning');
+    expect(figure('Carbs')).toEqual(['109 g', 'of 225 g']);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: texts.previousDay }));
+    await screen.findByDisplayValue(yesterday);
+    await waitFor(() => expect(lines('Protein')[1]).toHaveClass('text-warning'));
+  });
+
+  it('says a least met and a most kept as the limits they are, as a note', async () => {
+    const kinds = { protein: 'least', fat: 'most', carbs: 'most' } as const;
+    await renderPage(
+      aDay({
+        target: { ...aDay().target, kinds },
+        eaten: { calories: 1900, protein: 130, fat: 60, carbs: 225 },
+      }),
+    );
+    expect(figure('Protein')).toEqual(['130 g', 'at least 125 g']);
+    expect(figure('Fat')).toEqual(['60 g', 'at most 67 g']);
+    expect(figure('Carbs')).toEqual(['225 g', 'at most 225 g']);
+    for (const macro of ['Protein', 'Fat', 'Carbs'])
+      expect(lines(macro)[1]).not.toHaveClass('text-warning');
   });
 
   it('says of a meal from a shared pot that its energy is a portion of a split, near the plan', async () => {

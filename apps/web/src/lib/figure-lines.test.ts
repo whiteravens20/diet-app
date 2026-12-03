@@ -131,8 +131,19 @@ describe('a line of figures joined by dots', () => {
 
   /** The texts of a language, said by key as the application says them. */
   type Say = (key: string, values: Record<string, string | number>) => string;
-  const say = (locale: 'pl' | 'en'): Say =>
-    createTranslator({ locale, messages: read(`${locale}.json`) }) as unknown as Say;
+  /** Every macro an aim, as a day without kinds says it (`kindValues`), where a call gives no kinds of its own. */
+  const AIMS = {
+    proteinKind: 'aim',
+    proteinStanding: 'in',
+    fatKind: 'aim',
+    fatStanding: 'in',
+    carbsKind: 'aim',
+    carbsStanding: 'in',
+  };
+  const say = (locale: 'pl' | 'en'): Say => {
+    const t = createTranslator({ locale, messages: read(`${locale}.json`) }) as unknown as Say;
+    return (key, values) => t(key, { ...AIMS, ...values });
+  };
 
   it('keeps a count with its days, and a word of one letter with what follows it, in the lines of the week and of the water', () => {
     const week = { average: '1,67 l', target: '2 l', reached: 3, counted: 6 };
@@ -283,20 +294,33 @@ describe('a line of figures joined by dots', () => {
   it.each(['pl', 'en'] as const)(
     'keeps every piece of a line of %s that says carbohydrate as its diet counts it short enough for a narrow box, each name with its figure, and names it as counted on keto and low-carb',
     (locale) => {
+      // Each line with every macro an aim, and with protein a least and fat and carbohydrate a most, as far off as
+      // the band is.
+      const limits = (standing: 'in' | 'over' | 'under') => ({
+        proteinKind: 'least',
+        proteinStanding: standing === 'under' ? 'under' : 'in',
+        fatKind: 'most',
+        fatStanding: standing === 'over' ? 'over' : 'in',
+        carbsKind: 'most',
+        carbsStanding: standing === 'over' ? 'over' : 'in',
+      });
       const said = BANDED.flatMap((key) =>
         (['none', 'range', 'ceiling'] as const).flatMap((band) =>
-          (['in', 'over', 'under'] as const).map((standing) => ({
-            line: `${key} (${band}, ${standing})`,
-            band,
-            pieces: pieces(
-              say(locale)(key, {
-                ...WIDEST,
-                band,
-                standing,
-                counted: band === 'none' ? 'no' : 'yes',
-              }),
-            ),
-          })),
+          (['in', 'over', 'under'] as const).flatMap((standing) =>
+            (['aims', 'limits'] as const).map((held) => ({
+              line: `${key} (${band}, ${standing}, ${held})`,
+              band,
+              pieces: pieces(
+                say(locale)(key, {
+                  ...WIDEST,
+                  band,
+                  standing,
+                  counted: band === 'none' ? 'no' : 'yes',
+                  ...(held === 'limits' ? limits(standing) : {}),
+                }),
+              ),
+            })),
+          ),
         ),
       );
       expect(

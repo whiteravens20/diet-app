@@ -2411,6 +2411,24 @@ describe('the plan page, on how a day stands against its target', () => {
         'A day of this plan holds on average: protein 8 of 100 g · fat 4 of 62 g · carbs 40 of 260 g.',
       ),
     ).toBeInTheDocument();
+    const kinds = { protein: 'least', fat: 'most', carbs: 'most' } as const;
+    cleanup();
+    const plan = aPlan();
+    await opened({
+      ...plan,
+      macroKinds: kinds,
+      days: plan.days.map((day) => ({ ...day, macroKinds: kinds })),
+    });
+    expect(
+      screen.getByText(
+        'Protein 8 g, below the minimum of 100 g · fat 4 g, at most 62 g · carbs 40 g, at most 260 g',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'A day of this plan holds on average: protein 8 g, below the minimum of 100 g · fat 4 g, at most 62 g · carbs 40 g, at most 260 g.',
+      ),
+    ).toBeInTheDocument();
     // A meal's own line keeps each name with its figure and unit, and breaks only after a dot.
     const meal = screen.getByText('Protein 8 g · Fat 4 g · Carbs 40 g · 230 kcal');
     expect(meal.textContent!.split(' ').map(plain)).toEqual([

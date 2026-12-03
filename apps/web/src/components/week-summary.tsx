@@ -18,6 +18,7 @@ import { dayAfter } from '@/lib/plan-dates';
 import { useFormat } from '@/lib/use-format';
 import { shownWeight, useWeightUnit } from '@/lib/weight-unit';
 import { bandValues, carbsStandingOf } from '@/lib/carbs-band';
+import { kindValues } from '@/lib/macro-kinds';
 import { DOT } from '@/lib/figure-line';
 import { cn } from '@/lib/utils';
 
@@ -115,6 +116,11 @@ export function WeekSummaryCard({
                       standing: carbsStandingOf(
                         shown.eatenCountedCarbs ?? shown.eaten.carbs,
                         shown.target,
+                      ),
+                      ...kindValues(
+                        { ...shown.eaten, carbs: shown.eatenCountedCarbs ?? shown.eaten.carbs },
+                        shown.target,
+                        shown.target.kinds,
                       ),
                     })}
                   </p>

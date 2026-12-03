@@ -130,6 +130,24 @@ describe('what the plan of the moment comes to, on the dashboard', () => {
     expect(screen.getByText('190 of 214 g')).toBeInTheDocument();
   });
 
+  it('says a macro of a kind by it: protein at least its target, fat over its most', async () => {
+    const overview = anOverview();
+    shown(
+      anOverview({
+        macros: {
+          ...overview.macros,
+          planned: { protein: 125, fat: 70, carbs: 190 },
+          kinds: { protein: 'least', fat: 'most', carbs: 'aim' },
+        },
+      }),
+    );
+    await screen.findByRole('heading', { name: texts.title.active });
+
+    expect(screen.getByText('125 g, at least 119 g')).toBeInTheDocument();
+    expect(screen.getByText('70 g, above the limit of 63 g')).toBeInTheDocument();
+    expect(screen.getByText('190 of 214 g')).toBeInTheDocument();
+  });
+
   it("on low-carb says carbohydrate within the diet's band and draws the band under its bar, fat against what is left", async () => {
     // His day of 2170 kcal: 30 % from protein, carbohydrate from 54 g up to 108 g, fat what protein and 59 g leave.
     shown(

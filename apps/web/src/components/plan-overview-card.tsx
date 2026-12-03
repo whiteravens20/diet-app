@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { unread } from '@/components/load-failed';
 import { carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
+import { kindStandingOf, kindsOfDay } from '@/lib/macro-kinds';
 
 /** Fetched when the chart is first shown: the charting library is the heaviest thing the dashboard has. */
 const PlanDaysChart = dynamic(
@@ -147,13 +148,22 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
                   : (overview.macros.countedCarbs ?? overview.macros.planned[macro]);
               const target = overview.macros.target[macro];
               const floor = overview.macros.target.carbsFloor ?? 0;
+              // A macro of a kind other than an aim reads by it: carbohydrate's band rules it first (`kindsOfDay`).
+              const kind = kindsOfDay(overview.macros.kinds, overview.macros.target)[macro];
               return (
                 <li key={macro} className="text-sm">
                   <div className="flex flex-wrap justify-between gap-x-3">
                     <span>{tMacro(band === 'none' ? macro : 'carbsLessFibre')}</span>
                     <span className="text-muted-foreground">
                       {band === 'none'
-                        ? t('macroValue', { planned, target })
+                        ? kind === 'aim'
+                          ? t('macroValue', { planned, target })
+                          : t('macroKind', {
+                              kind,
+                              planned,
+                              target,
+                              standing: kindStandingOf(planned, target, kind),
+                            })
                         : t('macroCarbsBand', {
                             band,
                             planned,

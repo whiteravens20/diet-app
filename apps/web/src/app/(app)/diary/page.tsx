@@ -58,6 +58,7 @@ import { WaterCard } from '@/components/water-card';
 import { WeekSummaryCard } from '@/components/week-summary';
 import { DOT, held } from '@/lib/figure-line';
 import { carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
+import { kindStandingOf, kindsOfDay } from '@/lib/macro-kinds';
 import { gramsProteinOutsideValues } from '@/lib/grams-notice';
 
 /** Fetched when the history of the plan's day is opened: no first visit of the diary waits for the window. */
@@ -645,6 +646,15 @@ function DaySummary({
   // Over its band the day stays over: said in the colour of a warning, as its kcal over the target are. Under it, the day
   // goes on.
   const standing = carbsStandingOf(carbs, day.target);
+  // Each macro by its kind (carbohydrate under a band by the band): a most over it warns at once, as a band's ceiling
+  // does; a least under it only once the day is past, as what is still to be eaten may make it up.
+  const kinds = kindsOfDay(day.target.kinds, day.target);
+  const kindStanding = (macro: (typeof MACROS)[number]) =>
+    kindStandingOf(macro === 'carbs' ? carbs : day.eaten[macro], day.target[macro], kinds[macro]);
+  const warns = (macro: (typeof MACROS)[number]) =>
+    macro === 'carbs' && band !== 'none'
+      ? standing === 'over'
+      : kindStanding(macro) === 'over' || (past && kindStanding(macro) === 'under');
   const share = day.target.calories > 0 ? Math.min(1, day.eaten.calories / day.target.calories) : 0;
   const plan = day.plan;
   // Where nothing is written, the plan's day stands as its own meals put it.
@@ -682,9 +692,7 @@ function DaySummary({
               </dd>
               <dd
                 className={`order-3 text-xs ${
-                  macro === 'carbs' && band !== 'none' && standing === 'over'
-                    ? 'text-warning'
-                    : 'text-muted-foreground'
+                  warns(macro) ? 'text-warning' : 'text-muted-foreground'
                 }`}
               >
                 {macro === 'carbs' && band !== 'none'
@@ -694,7 +702,13 @@ function DaySummary({
                       floor: day.target.carbsFloor ?? 0,
                       ceiling: day.target.carbs,
                     })
-                  : t('ofTarget', { target: day.target[macro] })}
+                  : kinds[macro] === 'aim'
+                    ? t('ofTarget', { target: day.target[macro] })
+                    : t('ofKind', {
+                        kind: kinds[macro],
+                        standing: kindStanding(macro),
+                        target: day.target[macro],
+                      })}
               </dd>
             </div>
           ))}
