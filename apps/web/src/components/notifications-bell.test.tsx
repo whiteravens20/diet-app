@@ -168,6 +168,12 @@ describe('NotificationsBell', () => {
       );
     });
 
+    it('says that the diary holds nothing today', () => {
+      expect(said('diary_reminder', { day: '2026-11-09' })).toBe(
+        'Nothing is in the diary today yet: write down what was eaten.',
+      );
+    });
+
     it('says what the day drank against its target', () => {
       expect(said('water_reminder', { day: '2026-11-09', ml: 600, target: 2000 })).toBe(
         'Water today: 0.6 L of 2 L.',
@@ -224,6 +230,32 @@ describe('NotificationsBell', () => {
 
     const go = await screen.findByRole('link', { name: messages.notifications.waterGo });
     expect(go).toHaveAttribute('href', `/dashboard?profile=${PROFILE}#water-${PROFILE}`);
+    await userEvent.click(go);
+    expect(post).toHaveBeenCalledWith(`/notifications/${reminder.id}/read`);
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();
+  });
+
+  it('leads from a reminder to write the day down to that day in the diary, and reads it', async () => {
+    document.cookie = 'diet_session=1; Path=/';
+    const reminder = {
+      id: '0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9',
+      profileId: PROFILE,
+      type: 'diary_reminder',
+      payload: { day: '2026-11-09' },
+      readAt: null,
+      createdAt: '2026-11-09T19:00:00.000Z',
+    };
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      Promise.resolve((path === '/profiles' ? [{ id: PROFILE, name: 'Me' }] : [reminder]) as never),
+    );
+    const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+    await act(async () => {
+      render(tree());
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+
+    const go = await screen.findByRole('link', { name: messages.notifications.openDiary });
+    expect(go).toHaveAttribute('href', `/diary?profile=${PROFILE}&date=2026-11-09`);
     await userEvent.click(go);
     expect(post).toHaveBeenCalledWith(`/notifications/${reminder.id}/read`);
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();

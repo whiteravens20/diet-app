@@ -542,6 +542,8 @@
   },
   "notifications": {
     "water_reminder": "Woda dziś: {drunk} z {target}.",
+    "diary_reminder": "W dzienniku nic jeszcze dziś nie ma: zapisz, co zjedzone.",
+    "openDiary": "Otwórz dziennik",
     "cooking_reminder": "Jutro gotujesz na zapas: {groups}.",
     "cookingGroup": "{dishes}, też na {cover}",
     "thaw_reminder": "Wyjmij dziś z zamrażarki na jutro: {items}.",

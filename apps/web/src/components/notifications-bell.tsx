@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   CookedAhead,
   CookingReminderPayload,
+  DiaryReminderPayload,
   Notification,
   Profile,
   ProductNoticePayload,
@@ -64,6 +65,7 @@ export function useNotificationText(): (notification: Notification) => string {
   const amount = useAmount();
   const liters = (ml: number) => fmt.unit(ml / 1000, 'liter', 2);
   return (n) => {
+    if (n.type === 'diary_reminder') return t('diary_reminder');
     if (n.type === 'water_reminder') {
       const { ml, target } = n.payload as WaterReminderPayload;
       return t('water_reminder', { drunk: liters(ml), target: liters(target) });
@@ -340,6 +342,19 @@ export function NotificationsBell({ align = 'start' }: { align?: 'start' | 'end'
                     <span className="block">{water.added[n.id] ?? renderBody(n)}</span>
                     {n.type === 'water_reminder' && (
                       <WaterAmounts reminder={n} water={water} onGone={() => setOpen(false)} />
+                    )}
+                    {/* The day it reminds of opens in the diary, and the reminder is read. */}
+                    {n.type === 'diary_reminder' && (
+                      <Link
+                        href={`/diary?profile=${n.profileId}&date=${(n.payload as DiaryReminderPayload).day}`}
+                        onClick={() => {
+                          markRead.mutate(n.id);
+                          setOpen(false);
+                        }}
+                        className="block w-fit text-xs font-medium text-primary underline-offset-2 hover:underline"
+                      >
+                        {t('openDiary')}
+                      </Link>
                     )}
                   </span>
                   <button

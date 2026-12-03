@@ -542,6 +542,8 @@
   },
   "notifications": {
     "water_reminder": "Water today: {drunk} of {target}.",
+    "diary_reminder": "Nothing is in the diary today yet: write down what was eaten.",
+    "openDiary": "Open the diary",
     "cooking_reminder": "Tomorrow you cook ahead: {groups}.",
     "cookingGroup": "{dishes}, also for {cover}",
     "thaw_reminder": "Take out of the freezer tonight for tomorrow: {items}.",
