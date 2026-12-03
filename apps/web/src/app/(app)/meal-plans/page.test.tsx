@@ -18,9 +18,10 @@ import type {
   RerollPreview,
   UnfilledMeal,
 } from '@diet-app/shared';
+import { weekdayOf } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError, localDate } from '@/lib/http';
-import { dayAfter } from '@/lib/plan-dates';
+import { dayAfter, planDates } from '@/lib/plan-dates';
 import * as files from '@/lib/save-file';
 import { aPublicConfig, aSupply } from '@/testing/public-config';
 import { failReadsAgain } from '@/testing/read-again';
@@ -3420,6 +3421,30 @@ describe('the plan page, on what a plan is made for', () => {
       { mealType: 'breakfast', recipeId: 'r-breakfast' },
       { mealType: 'dinner', recipeId: 'r-dinner' },
     ]);
+  });
+
+  it('starts each day from the kind of its weekday in the profile’s week, sends nothing of a day left as it is, and names a kind chosen', async () => {
+    profile.weekKinds = ['training', 'normal', 'normal', 'normal', 'normal', 'normal', 'rest'];
+    try {
+      await renderPage();
+      await userEvent.click(screen.getByText(messages.mealPlans.advanced.toggle));
+      const kinds = (await screen.findAllByLabelText(
+        messages.mealPlans.advanced.dayKind,
+      )) as HTMLSelectElement[];
+      const start = (screen.getByLabelText(messages.mealPlans.startDate) as HTMLInputElement).value;
+      const dates = planDates(start, kinds.length);
+
+      expect(kinds.map((kind) => kind.value)).toEqual(
+        dates.map((date) => profile.weekKinds![weekdayOf(date)]),
+      );
+      // A day the week makes a training or a rest day, set to a usual one.
+      const moved = dates.findIndex((date) => profile.weekKinds![weekdayOf(date)] !== 'normal');
+      await userEvent.selectOptions(kinds[moved]!, 'normal');
+
+      expect((await sent()).dayOverrides).toEqual([{ date: dates[moved], dayType: 'normal' }]);
+    } finally {
+      profile.weekKinds = null;
+    }
   });
 
   it('does not offer a set to a profile that has none', async () => {

@@ -34,6 +34,18 @@ describe('what the plan form says of single days', () => {
     ).toBeUndefined();
   });
 
+  it('names a kind chosen for a day, a usual one too: neither the profile’s week nor the diary gives that day another', () => {
+    const value: AdvancedValue = {
+      days: { '2026-03-02': { dayKind: 'normal' }, '2026-03-03': { dayKind: 'rest' } },
+    };
+
+    expect(buildAdvancedRequest(value, dates).dayOverrides).toEqual([
+      { date: '2026-03-02', dayType: 'normal' },
+      { date: '2026-03-03', dayType: 'rest' },
+    ]);
+    expect(asSent(value).success).toBe(true);
+  });
+
   it('carries a locked meal for a day that is planned', () => {
     const request = buildAdvancedRequest(
       { days: { '2026-03-03': { lockSlot: 'lunch', lockRecipeId: RECIPE, dayKind: 'training' } } },

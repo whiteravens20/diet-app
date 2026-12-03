@@ -12,6 +12,8 @@ import {
   type FavoriteSet,
   type MealType,
   type PlanRelaxation,
+  type WeekKinds,
+  weekdayOf,
 } from '@diet-app/shared';
 import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { useFormat } from '@/lib/use-format';
@@ -90,7 +92,8 @@ export function buildAdvancedRequest(
     if (d.cookTimeBudgetMinutes) o.cookTimeBudgetMinutes = d.cookTimeBudgetMinutes;
     if (d.useUpBy) o.useUpBy = true;
     if (d.dayKind === 'skip') o.skip = true;
-    else if (d.dayKind === 'rest' || d.dayKind === 'training') o.dayType = d.dayKind;
+    // A kind chosen, a usual one too: the profile's week and the diary's setting of the day give way to it.
+    else if (d.dayKind) o.dayType = d.dayKind;
     // A day that is skipped has no meal to lock: what was picked before the day was switched to skip is left out.
     const locks = d.dayKind === 'skip' ? [] : locksOf(d, sets, defaultMealCount);
     if (locks.length > 0) o.lockedSlots = locks;
@@ -118,6 +121,7 @@ export function AdvancedOptions({
   withoutDays = false,
   leastTarget = MIN_CALORIE_TARGET,
   meatless,
+  week = null,
 }: {
   dates: string[];
   defaultMealCount: number;
@@ -142,6 +146,8 @@ export function AdvancedOptions({
     joint: boolean;
     onChange: (meatless: boolean) => void;
   };
+  /** The kinds of the days of the profile's week (`Profile.weekKinds`): a day no kind was chosen for shows its own. */
+  week?: WeekKinds | null;
 }) {
   const t = useTranslations('mealPlans.advanced');
   const tMeatless = useTranslations('meatlessBreakfasts');
@@ -274,7 +280,7 @@ export function AdvancedOptions({
                     <select
                       aria-label={t('dayKind')}
                       className={inputCls}
-                      value={d.dayKind ?? 'normal'}
+                      value={d.dayKind ?? week?.[weekdayOf(date)] ?? 'normal'}
                       onChange={(e) =>
                         patchDay(date, { dayKind: e.target.value as DayDraft['dayKind'] })
                       }

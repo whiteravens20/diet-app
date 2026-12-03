@@ -1843,7 +1843,7 @@
       "legendTitle": "Co robią te opcje",
       "legendSet": "Zestaw ulubionych: wypełnij posiłki dnia jednym z Twoich zestawów; reszta dnia układa się wokół nich, a posiłek przypięty ręcznie ma pierwszeństwo przed zestawem.",
       "legendVariety": "Maks. powtórzeń: ile razy jeden przepis może pojawić się w całym planie — dodatkowo do limitów różnorodności z profilu, nie zamiast nich. {most, select, none {Puste = bez dodatkowego limitu.} other {Puste = {most}, liczba ustawiona dla tej instancji.}}",
-      "legendDayKind": "Dzień: Treningowy ma około 15% kalorii więcej niż zwykły dzień tego tygodnia, Odpoczynek około 15% mniej, a średni cel dnia w tygodniu pozostaje równy celowi planu. Pomiń zostawia dzień pusty (i poza listą zakupów).",
+      "legendDayKind": "Dzień: Treningowy ma około 15% kalorii więcej niż zwykły dzień tego tygodnia, Odpoczynek około 15% mniej, a średni cel dnia w tygodniu pozostaje równy celowi planu. Pomiń zostawia dzień pusty (i poza listą zakupów). Dni zaczynają od rodzajów z tygodnia w profilu, a dzień, któremu w dzienniku ustawiono rodzaj albo własny cel, weźmie je, jeśli nie zmienisz go tutaj.",
       "legendMeals": "Posiłki: ile posiłków w danym dniu, zastępując ustawienie planu.",
       "legendCalories": "Kalorie: dokładny cel na ten dzień. Zastępuje rodzaj dnia i nie przesuwa kalorii innych dni.",
       "legendCookTime": "Maks. czas gotowania: wybieraj tylko przepisy, których czas przygotowania i gotowania mieści się w limicie.",

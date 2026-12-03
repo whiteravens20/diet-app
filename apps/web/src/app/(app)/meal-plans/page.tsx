@@ -1055,6 +1055,7 @@ function MealPlansContent() {
               onChange={setAdvanced}
               withoutDays={withProfileId !== '' && withProfileId !== activeId}
               leastTarget={leastTarget}
+              week={active?.weekKinds ?? null}
               meatless={{
                 diet: planDiet,
                 checked: meatlessChosen,
