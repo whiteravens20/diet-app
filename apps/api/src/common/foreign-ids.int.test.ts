@@ -548,6 +548,17 @@ const ASKS: Ask[] = [
     () => '/api/diary/copy',
     (ids) => ({ profileId: ids.profile, from: '2026-01-01', to: '2026-01-02' }),
   ],
+  [
+    'give a day of the diary of a profile a kind or a target of its own',
+    'put',
+    () => '/api/diary/day-setting',
+    (ids) => ({ profileId: ids.profile, date: ids.date, dayType: 'rest' }),
+  ],
+  [
+    'give a day of the diary of a profile back to its week',
+    'delete',
+    (ids) => `/api/diary/day-setting?profileId=${ids.profile}&date=${ids.date}`,
+  ],
 
   ['read the favourites of a profile', 'get', (ids) => `/api/favorites?profileId=${ids.profile}`],
   [
@@ -779,6 +790,10 @@ describe('what belongs to another account', () => {
       },
     });
     await t.prisma.favorite.create({ data: { profileId: profile.id, recipeId: own.id } });
+    // A day's own setting, which a request about it from another account leaves as it is.
+    await t.prisma.diaryDaySetting.create({
+      data: { profileId: profile.id, date: new Date(plan.days[0]!.date), dayType: 'training' },
+    });
     const set = await t.prisma.favoriteSet.create({
       data: { profileId: profile.id, label: 'Workday', slots: { lunch: curated.id } },
     });
@@ -908,6 +923,9 @@ describe('what belongs to another account', () => {
         where: { profileId: theirs.profile },
         orderBy: { id: 'asc' },
       }),
+    ),
+    daySettings: JSON.stringify(
+      await t.prisma.diaryDaySetting.findMany({ where: { profileId: theirs.profile } }),
     ),
     favourites: await t.prisma.favorite.count({ where: { profileId: theirs.profile } }),
     sets: JSON.stringify(
