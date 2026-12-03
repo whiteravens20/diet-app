@@ -318,6 +318,8 @@ describe('everything an account holds, as one file', () => {
       startDate: plan.startDate,
       durationDays: 2,
       dietType: 'balanced',
+      // The week of its profile it took: every day usual.
+      weekKinds: null,
       // What the plan gave the pantry of its frozen rests and of what its packs leave: nothing yet.
       frozenKept: [],
       packsKept: [],

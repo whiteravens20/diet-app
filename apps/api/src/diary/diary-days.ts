@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { Prisma, type DiaryEntryKind } from '@prisma/client';
-import type { LabelTotals } from '@diet-app/shared';
+import { DayKind, type DiaryDaySetting, type LabelTotals } from '@diet-app/shared';
 import { fromStoredLabel, roundLabel, sumLabels } from '../engine/label-totals.js';
 import { heldApart, type HeldApart } from '../engine/nutrient-rows.js';
 import { isoDate } from '../meal-plans/plan-days.js';
@@ -234,6 +234,31 @@ export function diaryOfDays(
 ): Promise<Map<string, DiaryOnDay>> {
   if (days.length === 0) return Promise.resolve(new Map());
   return diaryDays(db, profileId, days[0]!.date, days.at(-1)!.date, planId);
+}
+
+/** A date's own setting ("Ustawienia dnia") as its row keeps it: a kind the API does not know reads as none. */
+export function settingOfRow(row: {
+  dayType: string | null;
+  calorieTarget: number | null;
+}): DiaryDaySetting {
+  return {
+    dayType: DayKind.safeParse(row.dayType).data ?? null,
+    calorieTarget: row.calorieTarget,
+  };
+}
+
+/** The own settings the profile keeps for the dates from [from] to [to], by date. */
+export async function settingsOfDays(
+  db: Pick<Prisma.TransactionClient, 'diaryDaySetting'>,
+  profileId: string,
+  from: Date,
+  to: Date,
+): Promise<Map<string, DiaryDaySetting>> {
+  const rows = await db.diaryDaySetting.findMany({
+    where: { profileId, date: { gte: from, lte: to } },
+    select: { date: true, dayType: true, calorieTarget: true },
+  });
+  return new Map(rows.map((row) => [isoDate(row.date), settingOfRow(row)]));
 }
 
 /**

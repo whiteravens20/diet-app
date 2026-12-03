@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
-  DayKind,
   DIARY_DAYS_BACK,
   DIARY_QUANTITY_LIMITS,
   MAX_DIARY_ENTRIES_A_DAY,
@@ -97,7 +96,7 @@ import {
 } from '../profiles/profile-targets.js';
 import { planBaseOf } from '../meal-plans/plan-base.js';
 import { pickIngredient, pickTitle } from '../recipes/recipes.service.js';
-import { eatenFiber, entryFiber, wholeFigures } from './diary-days.js';
+import { eatenFiber, entryFiber, settingOfRow, wholeFigures } from './diary-days.js';
 import { entryDto, entryWith, languages } from './diary-entries.js';
 import { ingredientEaten, productEaten } from './chosen-food.js';
 import { entryEaten } from './entry-eaten.js';
@@ -1470,17 +1469,6 @@ function entryNotFound(): NotFoundException {
     error: 'DIARY_ENTRY_NOT_FOUND',
     message: 'Diary entry not found.',
   });
-}
-
-/** A day's own setting as its row keeps it: a kind the API does not know reads as none. */
-function settingOfRow(row: {
-  dayType: string | null;
-  calorieTarget: number | null;
-}): DiaryDaySetting {
-  return {
-    dayType: DayKind.safeParse(row.dayType).data ?? null,
-    calorieTarget: row.calorieTarget,
-  };
 }
 
 /** A change the entry it is for does not take, refused as a field of the request is. */

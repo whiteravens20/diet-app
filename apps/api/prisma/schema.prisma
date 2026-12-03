@@ -1022,6 +1022,11 @@ model MealPlan {
   // kilogram); on a named diet `{ proteinGrams }` where the profile's protein
   // was held for the body, else null.
   macroSplit     Json?
+  // The kinds of the days of its profile's week the plan took for the days it
+  // was asked no kind and no target of its own for (`WeekKinds`, Monday
+  // first): what "Przyjmij od dziś" compares the profile's week with. Null for
+  // a week of usual days, and on a plan made before the week was kept.
+  weekKinds      Json?
   reuseScore     Float          @default(0)
   // What the plan was asked for (`PlanOptions` of the shared contract): what
   // making it again, and changing a meal of it, goes by.

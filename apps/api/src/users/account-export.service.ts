@@ -385,6 +385,8 @@ export class AccountExportService {
         dietType: plan.dietType,
         calorieTarget: plan.calorieTarget,
         macroSplit: plan.macroSplit,
+        // The kinds of the days of its profile's week it took, Monday first; null for a week of usual days.
+        weekKinds: plan.weekKinds,
         // A plan that holds a model's pick says that a model had a part in it.
         generationMode: plan.days.some((day) => day.meals.some((meal) => meal.modelPicked))
           ? 'ai_assisted'

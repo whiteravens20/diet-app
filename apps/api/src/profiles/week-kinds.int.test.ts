@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { DiaryDay, Profile, WeekKinds } from '@diet-app/shared';
-import { weekdayOf } from '@diet-app/shared';
+import type { DiaryDay, MealPlan, Profile, WeekKinds } from '@diet-app/shared';
+import { dayAfter, weekdayOf } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -184,6 +184,137 @@ describe('the kind of each day of a profile’s week', () => {
         .set('X-Client-Date', day(0))
         .send({ profileId: profile.id, date: day(3), dayType: 'rest' })
         .expect(404);
+    });
+  });
+
+  describe('a new plan', () => {
+    /** The Monday of next week, and the days of that week by their distance from it. */
+    const monday = day(7 - weekdayOf(day(0)));
+    const ofTheWeek = (offset: number): string => dayAfter(monday, offset);
+    const setWeek = (weekKinds: WeekKinds | null) =>
+      t
+        .http()
+        .patch(`/api/profiles/${profile.id}`)
+        .set(as(user))
+        .set('X-Client-Date', day(0))
+        .send({ weekKinds })
+        .expect(200);
+    const made = async (request: Record<string, unknown>): Promise<MealPlan> =>
+      (
+        await t
+          .http()
+          .post('/api/meal-plans/generate')
+          .set(as(user))
+          .set('X-Client-Date', day(0))
+          .send({ profileId: profile.id, ...request })
+          .expect(201)
+      ).body;
+    const kindsOf = (plan: MealPlan) =>
+      plan.days.map((planned) => planned.overrides?.dayType ?? null);
+    const kept = (plan: MealPlan) =>
+      t.prisma.mealPlan.findUniqueOrThrow({
+        where: { id: plan.id },
+        select: { calorieTarget: true, weekKinds: true },
+      });
+
+    it('takes the kind of its weekday for a day it is asked no kind and no target for, and keeps what it is asked', async () => {
+      await setWeek(WEEK);
+
+      const plan = await made({
+        startDate: monday,
+        durationDays: 7,
+        dayOverrides: [
+          // A usual Tuesday asked to be a training day, a training Friday asked to be usual, a Saturday's own target.
+          { date: ofTheWeek(1), dayType: 'training' },
+          { date: ofTheWeek(4), dayType: 'normal' },
+          { date: ofTheWeek(5), calorieTarget: 2600 },
+        ],
+      });
+
+      expect(kindsOf(plan)).toEqual([
+        'training',
+        'training',
+        'training',
+        null,
+        'normal',
+        null,
+        'rest',
+      ]);
+      const targets = plan.days.map((planned) => planned.calorieTarget);
+      expect(targets[5]).toBe(2600);
+      expect(targets[0]).toBeGreaterThan(targets[3]!);
+      expect(targets[6]).toBeLessThan(targets[3]!);
+      // The days that share the week hold the plan's target on average.
+      const { calorieTarget, weekKinds } = await kept(plan);
+      const sharing = targets.filter((_, index) => index !== 5);
+      expect(
+        Math.abs(sharing.reduce((sum, kcal) => sum + kcal, 0) / sharing.length - calorieTarget),
+      ).toBeLessThanOrEqual(10);
+      expect(weekKinds).toEqual(WEEK);
+    });
+
+    it('takes a date’s own setting in the diary before the kind of its weekday', async () => {
+      await setWeek(WEEK);
+      const setDay = (body: Record<string, unknown>) =>
+        t
+          .http()
+          .put('/api/diary/day-setting')
+          .set(as(user))
+          .set('X-Client-Date', day(0))
+          .send({ profileId: profile.id, ...body })
+          .expect(200);
+      await setDay({ date: ofTheWeek(0), dayType: 'rest' });
+      await setDay({ date: ofTheWeek(3), calorieTarget: 2700 });
+
+      const plan = await made({ startDate: monday, durationDays: 7 });
+
+      expect(kindsOf(plan)).toEqual(['rest', null, 'training', null, 'training', null, 'rest']);
+      expect(plan.days[3]!.calorieTarget).toBe(2700);
+    });
+
+    it('of two people takes each one’s own week', async () => {
+      const second = await aProfile(t, user, { name: 'Ewa' });
+      await setWeek(WEEK);
+      // Hers: a rest day on Monday, a training day on Thursday.
+      const hers: WeekKinds = [
+        'rest',
+        'normal',
+        'normal',
+        'training',
+        'normal',
+        'normal',
+        'normal',
+      ];
+      await t
+        .http()
+        .patch(`/api/profiles/${second.id}`)
+        .set(as(user))
+        .send({ weekKinds: hers })
+        .expect(200);
+
+      const first = await made({ startDate: monday, durationDays: 7, withProfileId: second.id });
+      const theirs = (
+        await t
+          .http()
+          .get(`/api/meal-plans/${first.joint!.planId}`)
+          .set(as(user))
+          .set('X-Client-Date', day(0))
+          .expect(200)
+      ).body as MealPlan;
+
+      expect(kindsOf(first)).toEqual([
+        'training',
+        null,
+        'training',
+        null,
+        'training',
+        null,
+        'rest',
+      ]);
+      expect(theirs.profileId).toBe(second.id);
+      expect(kindsOf(theirs)).toEqual(['rest', null, null, 'training', null, null, null]);
+      expect((await kept(first)).weekKinds).toEqual(WEEK);
+      expect((await kept(theirs)).weekKinds).toEqual(hers);
     });
   });
 });

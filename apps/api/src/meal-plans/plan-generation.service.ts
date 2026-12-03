@@ -20,7 +20,10 @@ import {
   PlanOptions,
   RegenerateDayRequest,
   RegenerateRequest,
+  weekdayOf,
+  type DayKind,
   type DayOverride,
+  type DiaryDaySetting,
   type RerollPreview,
   type GeneratePlanRequest,
   type Locale,
@@ -84,7 +87,7 @@ import { labelLimitsOf, type LabelLimitColumns } from '../common/label-limits.js
 import { holdProfile } from '../common/hold.js';
 import { refuseUnderLeast } from '../common/typed-target.js';
 import type { Env } from '../config/env.js';
-import { diaryOfDays, type DiaryOnDay } from '../diary/diary-days.js';
+import { diaryOfDays, settingsOfDays, type DiaryOnDay } from '../diary/diary-days.js';
 import {
   countsAtHome,
   frozenPackages,
@@ -103,6 +106,7 @@ import {
   storedMacroKinds,
   storedPlanGrams,
   storedPlanSplit,
+  storedWeekKinds,
   type PlanSplit,
 } from '../common/stored-split.js';
 import { settleProfileFreezer } from './freezer-repick.js';
@@ -219,6 +223,7 @@ export class PlanGenerationService {
     const baseMealCount = req.mealCount ?? profile.mealCount;
 
     const start = new Date(req.startDate);
+    const week = storedWeekKinds(profile.weekKinds);
     // Resolve a per-day descriptor (slot set, calorie target, locks, skip,
     // cook-time budget, use-up-by) by layering req.dayOverrides over the plan
     // defaults. Validates override dates + locked-slot membership.
@@ -228,6 +233,13 @@ export class PlanGenerationService {
       defaultMealCount: baseMealCount,
       base,
       dayOverrides: req.dayOverrides,
+      week,
+      settings: await settingsOfDays(
+        this.prisma,
+        profile.id,
+        start,
+        addDays(start, req.durationDays - 1),
+      ),
     });
 
     // What the diary holds already for a day of the plan is eaten: the plan fills what is left of its target.
@@ -269,6 +281,7 @@ export class PlanGenerationService {
           dietType,
           calorieTarget: baseCalorieTarget,
           macroSplit: macroSplit ?? Prisma.JsonNull,
+          weekKinds: week ?? Prisma.JsonNull,
           reuseScore: result.ingredientReuseScore,
           options,
           seed,
@@ -322,11 +335,20 @@ export class PlanGenerationService {
         const base = this.planBase(profile, own.target);
         refuseUnderLeast(own.target, base.least, 'calorieTargetOverride');
         const dietType = own.dietType ?? profile.dietType;
+        // Each takes its own profile's week, and the settings of its own diary's days.
+        const week = storedWeekKinds(profile.weekKinds);
         const days = resolvePlanDays({
           startDate: start,
           durationDays: req.durationDays,
           defaultMealCount: own.mealCount ?? profile.mealCount,
           base,
+          week,
+          settings: await settingsOfDays(
+            this.prisma,
+            profile.id,
+            start,
+            addDays(start, req.durationDays - 1),
+          ),
         });
         const diary = await diaryOfDays(this.prisma, profile.id, days, null);
         const options: PlanOptions = {
@@ -348,6 +370,7 @@ export class PlanGenerationService {
           base,
           dietType,
           macroSplit: splitFor(dietType, profile, base),
+          week,
           days: days.map((day) => ({ ...day, kept: keptOfDiary(diary.get(day.isoDate)) })),
           options,
           mealCount: own.mealCount ?? profile.mealCount,
@@ -463,6 +486,7 @@ export class PlanGenerationService {
             dietType: side.dietType,
             calorieTarget: side.base.target,
             macroSplit: side.macroSplit ?? Prisma.JsonNull,
+            weekKinds: side.week ?? Prisma.JsonNull,
             reuseScore: result.ingredientReuseScore,
             options: side.options,
             seed: side.seed,
@@ -2959,9 +2983,30 @@ function dayTarget(
 }
 
 /**
+ * What a day of a new plan is asked for: the request's settings of the day; where they name no kind and no target of
+ * its own, the date's own setting in the diary ("Ustawienia dnia"), else the kind of its weekday in the profile's week
+ * ([week]). A target of the diary's under what this body may type now ([least]) is raised to it.
+ */
+function askedOrOfTheWeek(
+  asked: DayOverride | undefined,
+  iso: string,
+  week: readonly DayKind[] | null,
+  setting: DiaryDaySetting | undefined,
+  least: number,
+): DayOverride | undefined {
+  if (asked?.dayType !== undefined || asked?.calorieTarget !== undefined) return asked;
+  if (setting?.calorieTarget != null)
+    return { ...asked, date: iso, calorieTarget: Math.max(setting.calorieTarget, least) };
+  const kind = setting?.dayType ?? week?.[weekdayOf(iso)] ?? 'normal';
+  return kind === 'normal' ? asked : { ...asked, date: iso, dayType: kind };
+}
+
+/**
  * Resolve every day in `[startDate, +durationDays)` by layering the request's
- * sparse `dayOverrides` over the plan defaults. Validates that override dates fall
- * inside the plan range and that each locked slot belongs to its day's slot set.
+ * sparse `dayOverrides` over the plan defaults, a day they name no kind and no
+ * target of its own for by the date's setting or the profile's week
+ * (`askedOrOfTheWeek`). Validates that override dates fall inside the plan
+ * range and that each locked slot belongs to its day's slot set.
  */
 function resolvePlanDays(input: {
   startDate: Date;
@@ -2969,6 +3014,10 @@ function resolvePlanDays(input: {
   defaultMealCount: number;
   base: PlanBase;
   dayOverrides?: DayOverride[];
+  /** The kinds of the days of the profile's week, Monday first; null for a week of usual days. */
+  week: readonly DayKind[] | null;
+  /** The own settings the profile's diary keeps for the plan's dates, by date. */
+  settings: ReadonlyMap<string, DiaryDaySetting>;
 }): ResolvedDay[] {
   const dates = Array.from({ length: input.durationDays }, (_, i) => addDays(input.startDate, i));
   const validIso = new Set(dates.map(isoDate));
@@ -2982,17 +3031,24 @@ function resolvePlanDays(input: {
     }
     byDate.set(o.date, o);
   }
+  const asked = dates.map((date) => {
+    const iso = isoDate(date);
+    return askedOrOfTheWeek(
+      byDate.get(iso),
+      iso,
+      input.week,
+      input.settings.get(iso),
+      input.base.least,
+    );
+  });
   // The kinds of day share each week's base among its days.
   const scales = weekScales(
-    dates.map((date) => {
-      const o = byDate.get(isoDate(date));
-      return { dayType: o?.dayType, ownTarget: o?.calorieTarget ?? null, skip: o?.skip };
-    }),
+    asked.map((o) => ({ dayType: o?.dayType, ownTarget: o?.calorieTarget ?? null, skip: o?.skip })),
   );
 
   return dates.map((date, dayIndex) => {
     const iso = isoDate(date);
-    const o = byDate.get(iso);
+    const o = asked[dayIndex];
     const mealCount = o?.mealCount ?? input.defaultMealCount;
     const mealSlots = MEAL_SLOTS_BY_COUNT[mealCount] ?? MEAL_SLOTS_BY_COUNT[3]!;
     const lockedSlots = o?.lockedSlots?.map((l) => ({ slot: l.mealType, recipeId: l.recipeId }));
