@@ -147,6 +147,13 @@ export class AdminController {
     const recipes = await this.prisma.recipe.count({
       where: { createdByUserId: null, retiredAt: null },
     });
+    // Of them, the base catalogue's and those the instance's own curation shipped.
+    const recipesBase = await this.prisma.recipe.count({
+      where: { createdByUserId: null, retiredAt: null, origin: 'seed' },
+    });
+    const recipesOwn = await this.prisma.recipe.count({
+      where: { createdByUserId: null, retiredAt: null, origin: 'curated' },
+    });
     const substitutions = await this.prisma.substitutionRule.count();
     const meta = await this.prisma.seedMeta.findUnique({ where: { key: 'data' } });
     const coverage = await this.coverage.count();
@@ -154,7 +161,7 @@ export class AdminController {
     const reach = await this.coverage.macroReach();
     const state = computeDataState(resolveDataDir());
     return {
-      counts: { ingredients, recipes, substitutions },
+      counts: { ingredients, recipes, recipesBase, recipesOwn, substitutions },
       coverage,
       coverageTarget: COVERAGE_TARGET,
       coverageWaiting: waiting,

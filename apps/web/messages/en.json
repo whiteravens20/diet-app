@@ -789,6 +789,7 @@
     "retry": "Retry",
     "ingredients": "Ingredients",
     "recipes": "Recipes",
+    "recipesSplit": "base {base, number, ::group-off} · own {own, number, ::group-off}",
     "substitutions": "Substitutions",
     "curatedDb": "Curated database",
     "lastSeeded": "Last seeded",

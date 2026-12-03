@@ -13325,6 +13325,12 @@
               "recipes": {
                 "type": "integer"
               },
+              "recipesBase": {
+                "type": "integer"
+              },
+              "recipesOwn": {
+                "type": "integer"
+              },
               "substitutions": {
                 "type": "integer"
               }
@@ -13332,6 +13338,8 @@
             "required": [
               "ingredients",
               "recipes",
+              "recipesBase",
+              "recipesOwn",
               "substitutions"
             ],
             "additionalProperties": false

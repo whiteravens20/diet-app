@@ -9,8 +9,12 @@ import { createTestApp, type TestApp } from '../testing/test-app.js';
 describe('the numbers on the admin page', () => {
   let t: TestApp;
   const basic = asAdmin;
-  const counts = async (): Promise<{ ingredients: number; recipes: number }> =>
-    (await t.http().get('/api/admin/stats').set(basic).expect(200)).body.counts;
+  const counts = async (): Promise<{
+    ingredients: number;
+    recipes: number;
+    recipesBase: number;
+    recipesOwn: number;
+  }> => (await t.http().get('/api/admin/stats').set(basic).expect(200)).body.counts;
 
   beforeAll(async () => {
     t = await createTestApp();
@@ -44,6 +48,22 @@ describe('the numbers on the admin page', () => {
     expect(await counts()).toMatchObject({
       recipes: before.recipes - 1,
       ingredients: before.ingredients - 1,
+    });
+  });
+
+  it("count the base catalogue's recipes and the instance's own apart, the two making the whole", async () => {
+    const before = await counts();
+    expect(before.recipesBase + before.recipesOwn).toBe(before.recipes);
+    const recipe = await t.prisma.recipe.findFirstOrThrow({
+      where: { createdByUserId: null, retiredAt: null, origin: 'seed' },
+    });
+    // As a recipe the instance's curation shipped.
+    await t.prisma.recipe.update({ where: { id: recipe.id }, data: { origin: 'curated' } });
+
+    expect(await counts()).toMatchObject({
+      recipes: before.recipes,
+      recipesBase: before.recipesBase - 1,
+      recipesOwn: before.recipesOwn + 1,
     });
   });
 });

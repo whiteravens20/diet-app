@@ -79,7 +79,14 @@ export function OverviewTab({
     <>
       <section className="grid grid-cols-3 gap-2 sm:gap-4">
         <StatCard label={t('ingredients')} value={stats.counts.ingredients} />
-        <StatCard label={t('recipes')} value={stats.counts.recipes} />
+        <StatCard
+          label={t('recipes')}
+          value={stats.counts.recipes}
+          detail={t('recipesSplit', {
+            base: stats.counts.recipesBase,
+            own: stats.counts.recipesOwn,
+          })}
+        />
         <StatCard label={t('substitutions')} value={stats.counts.substitutions} />
       </section>
       <Card>
@@ -123,13 +130,14 @@ export function OverviewTab({
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCard({ label, value, detail }: { label: string; value: number; detail?: string }) {
   const fmt = useFormat();
   return (
     <Card>
       <CardContent className="p-3 sm:p-5">
         <p className="text-2xs text-muted-foreground sm:text-xs">{label}</p>
         <p className="mt-1 text-xl font-semibold tabular-nums sm:text-3xl">{fmt.number(value)}</p>
+        {detail && <p className="mt-1 text-2xs text-muted-foreground sm:text-xs">{detail}</p>}
       </CardContent>
     </Card>
   );

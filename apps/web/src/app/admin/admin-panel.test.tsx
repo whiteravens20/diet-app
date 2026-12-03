@@ -56,7 +56,7 @@ const byDietAndMeal = Object.fromEntries(
 );
 
 const STATS = {
-  counts: { ingredients: 419, recipes: 183, substitutions: 8 },
+  counts: { ingredients: 419, recipes: 183, recipesBase: 171, recipesOwn: 12, substitutions: 8 },
   coverage: byDietAndMeal,
   coverageWaiting: byDietAndMeal,
   coverageTarget: 20,
@@ -171,6 +171,9 @@ describe('the panel of a signed-in administrator, in parts', () => {
 
     expect(await tab(text.tabs.overview)).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('419')).toBeInTheDocument();
+    // The recipes, and of them the base catalogue's and the instance's own.
+    expect(screen.getByText('183')).toBeInTheDocument();
+    expect(screen.getByText(/^base\s171\s· own\s12$/)).toBeInTheDocument();
     const shown = await screen.findByRole('button', { name: /231\snames to judge/ });
     expect(shown).toBeInTheDocument();
     for (const line of [

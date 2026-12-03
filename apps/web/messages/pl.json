@@ -789,6 +789,7 @@
     "retry": "Ponów próbę",
     "ingredients": "Składniki",
     "recipes": "Przepisy",
+    "recipesSplit": "bazowe {base, number, ::group-off} · własne {own, number, ::group-off}",
     "substitutions": "Zamiany",
     "curatedDb": "Baza katalogu",
     "lastSeeded": "Ostatnie wczytanie",

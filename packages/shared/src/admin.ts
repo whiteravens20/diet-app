@@ -70,6 +70,9 @@ export const AdminStats = z.object({
   counts: z.object({
     ingredients: z.number().int(),
     recipes: z.number().int(),
+    /** Of `recipes`, those of the base catalogue's data files, and those this instance's curation shipped. */
+    recipesBase: z.number().int(),
+    recipesOwn: z.number().int(),
     substitutions: z.number().int(),
   }),
   /** How many recipes each diet has for each meal. */
