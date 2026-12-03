@@ -133,6 +133,10 @@ describe('everything an account holds, as one file', () => {
     await t.prisma.waterEntry.create({
       data: { profileId: profile.id, day: new Date('2026-03-01'), ml: 330 },
     });
+    // A day of the diary no plan held, given a target of its own.
+    await t.prisma.diaryDaySetting.create({
+      data: { profileId: profile.id, date: new Date('2026-03-02'), calorieTarget: 2400 },
+    });
     await t
       .http()
       .post('/api/diary/entries')
@@ -259,6 +263,9 @@ describe('everything an account holds, as one file', () => {
     expect(file.targets).toEqual([expect.objectContaining({ profileId: profile.id })]);
     expect(file.water).toEqual([
       { profileId: profile.id, day: '2026-03-01', ml: 330, createdAt: expect.any(String) },
+    ]);
+    expect(file.daySettings).toEqual([
+      { profileId: profile.id, date: '2026-03-02', dayType: null, calorieTarget: 2400 },
     ]);
     expect(file.diary).toEqual([
       {
