@@ -159,6 +159,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       // Protein per kilogram goes only where the form sets protein so: a split alone is the split's way.
       customProteinPerKg: proteinPerKgIn(f, null),
       macroGrams: gramsIn(f, null),
+      macroKinds: null,
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))

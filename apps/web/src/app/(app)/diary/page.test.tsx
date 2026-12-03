@@ -61,7 +61,15 @@ const anEntry = (over: Partial<DiaryEntry> = {}): DiaryEntry => ({
 const aDay = (over: Partial<DiaryDay> = {}): DiaryDay => ({
   profileId: PROFILE,
   date: TODAY,
-  target: { calories: 2000, protein: 125, fat: 67, carbs: 225, carbsFloor: null, from: 'plan' },
+  target: {
+    calories: 2000,
+    protein: 125,
+    fat: 67,
+    carbs: 225,
+    carbsFloor: null,
+    kinds: null,
+    from: 'plan',
+  },
   plan: {
     id: PLAN,
     dayId: PLAN_DAY,
@@ -234,7 +242,15 @@ describe('the diary', () => {
   // 109 g of carbohydrate eaten, of which the diet counts 99 g: the rest is fibre.
   const lowCarb = (carbs: number, floor = 54) =>
     aDay({
-      target: { calories: 2000, protein: 163, fat: 142, carbs, carbsFloor: floor, from: 'plan' },
+      target: {
+        calories: 2000,
+        protein: 163,
+        fat: 142,
+        carbs,
+        carbsFloor: floor,
+        kinds: null,
+        from: 'plan',
+      },
       eatenCountedCarbs: 99,
     });
   /** What the grid says of a macronutrient: its figure, then what it is held against. */
@@ -718,6 +734,7 @@ describe('the diary', () => {
           fat: 67,
           carbs: 225,
           carbsFloor: null,
+          kinds: null,
           from: 'profile',
         },
         plan: { ...plan, skipped: true, calorieDelta: 0, offTarget: null },

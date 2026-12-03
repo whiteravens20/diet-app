@@ -30,6 +30,7 @@ const anOverview = (over: Partial<PlanOverview> = {}): PlanOverview => ({
   macros: {
     planned: { protein: 104, fat: 70, carbs: 190 },
     target: { protein: 119, fat: 63, carbs: 214, carbsFloor: null },
+    kinds: null,
     countedCarbs: null,
   },
   eaten: { meals: 3, of: 6 },
@@ -137,6 +138,7 @@ describe('what the plan of the moment comes to, on the dashboard', () => {
         macros: {
           planned: { protein: 156, fat: 152, carbs: 59 },
           target: { protein: 163, fat: 142, carbs: 108, carbsFloor: 54 },
+          kinds: null,
           countedCarbs: 59,
         },
       }),
@@ -160,6 +162,7 @@ describe('what the plan of the moment comes to, on the dashboard', () => {
         macros: {
           planned: { protein: 140, fat: 160, carbs: 34 },
           target: { protein: 140, fat: 164, carbs: 27, carbsFloor: 0 },
+          kinds: null,
           countedCarbs: 20,
         },
       }),

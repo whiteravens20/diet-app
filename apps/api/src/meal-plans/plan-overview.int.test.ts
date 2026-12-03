@@ -108,6 +108,7 @@ describe("what a profile's plan of the moment comes to", () => {
         carbs: plan.averageDailyNutrition.carbs,
       },
       target: plan.targetMacros,
+      kinds: null,
       countedCarbs: plan.averageCountedCarbs,
     });
     expect(overview.days).toEqual(

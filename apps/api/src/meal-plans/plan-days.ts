@@ -8,6 +8,7 @@ import {
   PROTEIN_SHORT,
   Unit,
   type DietType,
+  type MacroKinds,
   type Macros,
   type MacrosOffCause,
   type MacrosOffWhy,
@@ -24,6 +25,7 @@ import {
   countedShares,
   dayMacros,
   distanceOnDiet,
+  kindsDistanceOnDiet,
   energyShares,
   gramsOnDay,
   type CountedMacros,
@@ -699,14 +701,18 @@ export function macrosOff(
   held: CountedMacros,
   plan: { dietType: string; macroSplit: unknown; calorieTarget?: number },
   aim?: Macros,
+  /** How the day's macros are judged (`kindsOn`): a direction a kind allows is no miss. Null for aims alone. */
+  kinds: MacroKinds | null = null,
 ): boolean {
   const shares = countedShares(held);
   // Without a target, a plan of protein per kilogram is measured against its split as it was made.
   const split = (aim && energyShares(aim)) ?? sharesOfPlanDay(plan, plan.calorieTarget ?? 0);
   if (shares === null) return false;
   // A plan made for grams that stand is held to them as they are, not inside its diet's band.
-  const distance =
-    storedPlanGrams(plan.macroSplit) !== null
+  const grams = storedPlanGrams(plan.macroSplit) !== null;
+  const distance = kinds
+    ? kindsDistanceOnDiet(shares, split, plan.dietType, kinds, !grams)
+    : grams
       ? splitDistance(shares, split)
       : distanceOnDiet(shares, split, plan.dietType);
   return distance > MACROS_OFF;

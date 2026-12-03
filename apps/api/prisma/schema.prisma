@@ -339,6 +339,9 @@ model Profile {
   // the shared contract): their energy is the profile's typed target where it types none. Null where the diet's
   // targets, or the custom diet's split, are the profile's.
   macroGrams            Json?
+  // How the day's protein, fat and carbohydrate are judged and planned for (`MacroKinds` of the shared contract):
+  // protein an aim or a least, fat and carbohydrate an aim or a most. Null for aims alone.
+  macroKinds            Json?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 

@@ -99,7 +99,7 @@ describe('the diary of a profile', () => {
       expect(shown).toEqual({
         profileId: profile.id,
         date: day(-3),
-        target: { calories: own.dailyTarget, ...own.targetMacros, from: 'profile' },
+        target: { calories: own.dailyTarget, ...own.targetMacros, from: 'profile', kinds: null },
         plan: null,
         entries: [],
         otherPlans: [],
@@ -755,6 +755,7 @@ describe('the diary of a profile', () => {
         calories: today.calorieTarget,
         ...today.targetMacros,
         from: 'plan',
+        kinds: null,
       });
       expect(shown.plan!.id).toBe(plan.id);
       // The plan's day, whose history the diary opens.
@@ -819,6 +820,7 @@ describe('the diary of a profile', () => {
         calories: own.dailyTarget,
         ...own.targetMacros,
         from: 'profile',
+        kinds: null,
       });
       expect(onSkipped.nutrition).toEqual(onNoPlan.nutrition);
       expect(beforeSkip.nutrition).not.toEqual(onSkipped.nutrition);

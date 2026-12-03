@@ -19,6 +19,7 @@ import {
   WEEK_DAYS,
   WITHIN_TARGET_SHARE,
   type Expenditure,
+  type MacroKinds,
   type Nutrition,
   type WeekSummary,
   type WeekWater,
@@ -35,7 +36,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { calorieInputOf } from '../profiles/calorie-input.js';
 import { DiaryService, type DayFigures } from './diary.service.js';
 import { weightLine, type WeightPoint } from './weight-line.js';
-import { noteTarget } from '../profiles/profile-targets.js';
+import { kindsOn, noteTarget } from '../profiles/profile-targets.js';
 
 const DAY_MS = 86_400_000;
 
@@ -84,6 +85,12 @@ export class DiarySummaryService {
     const from = dayAfter(end, -(WEEK_DAYS - 1));
     const days = await this.diary.figuresOfDays(userId, profileId, from, end, now);
     const counted = days.filter((day) => day.counted);
+    // The week's macros are judged as its last day judges them.
+    const kept = await this.prisma.profile.findUnique({
+      where: { id: profileId },
+      select: { id: true, macroKinds: true },
+    });
+    const kinds = kept ? await kindsOn(this.prisma, kept, end, now) : null;
     return {
       from,
       to: end,
@@ -91,7 +98,10 @@ export class DiarySummaryService {
       empty: days.length - counted.length,
       eaten: average(counted.map((day) => day.eaten)),
       eatenCountedCarbs: averageCounted(counted.map((day) => day.countedCarbs)),
-      target: averageTarget(counted.map((day) => day.target)),
+      target: averageTarget(
+        counted.map((day) => day.target),
+        kinds,
+      ),
       withinTarget: counted.filter(
         (day) =>
           Math.abs(day.eaten.calories - day.target.calories) <=
@@ -309,10 +319,14 @@ function averageCounted(carbs: readonly (number | null)[]): number | null {
   return Math.round(known.reduce((sum, day) => sum + day, 0) / known.length);
 }
 
-/** The average of the targets of the days that count, the floor of carbohydrate where every day has one. */
+/**
+ * The average of the targets of the days that count, the floor of carbohydrate where every day has one, and how the
+ * week's macros are judged.
+ */
 function averageTarget(
   targets: readonly DayFigures['target'][],
-): (Nutrition & { carbsFloor: number | null }) | null {
+  kinds: MacroKinds | null,
+): (Nutrition & { carbsFloor: number | null; kinds: MacroKinds | null }) | null {
   const mean = average(targets);
   if (!mean) return null;
   const floors = targets.map((target) => target.carbsFloor);
@@ -321,6 +335,7 @@ function averageTarget(
     carbsFloor: floors.every((floor) => floor !== null)
       ? Math.round(floors.reduce((sum, floor) => sum + floor, 0) / floors.length)
       : null,
+    kinds,
   };
 }
 

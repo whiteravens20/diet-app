@@ -23,6 +23,7 @@ import {
   type ActivityLevel,
   type CalorieCalculation,
   type DietType,
+  type MacroKinds,
   type Macros,
   type Sex,
   type TargetMacros,
@@ -492,6 +493,38 @@ export function countedShares(grams: CountedMacros): CountedShares | null {
  */
 export function distanceOnDiet(shares: CountedShares, aim: Macros, dietType: string): number {
   return splitDistance(shares, aimOnDiet(shares, aim, dietType));
+}
+
+/**
+ * How far a day's shares are from the split they aim at, counting of each macro only what its kind holds against it
+ * (`MacroKinds`): of a least what is under it, of a most what is over it, of an aim either. The larger of what is so
+ * over and what is so under: for shares that add up to one, where every macro is an aim, the two are one and the same
+ * and this is `splitDistance`; where a kind lets one side be, the other side counts whole.
+ */
+export function kindsDistance(shares: Macros, aim: Macros, kinds: MacroKinds): number {
+  let over = 0;
+  let under = 0;
+  for (const macro of ['protein', 'fat', 'carbs'] as const) {
+    const by = shares[macro] - aim[macro];
+    if (by > 0 && kinds[macro] !== 'least') over += by;
+    if (by < 0 && kinds[macro] !== 'most') under -= by;
+  }
+  return Math.max(over, under);
+}
+
+/**
+ * `kindsDistance` on a day's diet: where the diet holds carbohydrate in a band (`CARB_FLOOR`), the band rules it
+ * (`aimOnDiet`) and the other two keep their kinds; grams that stand (`banded` false) keep every kind.
+ */
+export function kindsDistanceOnDiet(
+  shares: CountedShares,
+  aim: Macros,
+  dietType: string,
+  kinds: MacroKinds,
+  banded = true,
+): number {
+  if (!banded || carbFloor(dietType) === null) return kindsDistance(shares, aim, kinds);
+  return kindsDistance(shares, aimOnDiet(shares, aim, dietType), { ...kinds, carbs: 'aim' });
 }
 
 /** The split a day's shares are measured against on its diet (`distanceOnDiet`): `aim`, or within a ceiling's band. */

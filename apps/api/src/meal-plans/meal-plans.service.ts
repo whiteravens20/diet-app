@@ -31,6 +31,7 @@ import {
   type KeepLeftRequest,
   type Locale,
   type ChangedPlan,
+  type MacroKinds,
   type MealPlan,
   type MealPlanDay,
   type MealPlanPage,
@@ -61,10 +62,12 @@ import {
   type RebalanceMeal,
 } from '../engine/index.js';
 import { portionsOf, portionsUpTo } from '@diet-app/shared/portions';
+import { kindsOfDays } from '../profiles/profile-targets.js';
 import { SERVING_MAX, SERVING_MIN } from '../engine/optimizer.js';
 import {
   heldSplitOf,
   storedMacroGrams,
+  storedMacroKinds,
   storedPlanGrams,
   storedPlanSplit,
   storedProteinGrams,
@@ -823,6 +826,12 @@ export class MealPlansService {
       PlanOptions.parse(plan.options).mealPrepFriendly,
       toppingFoods,
     );
+    const kinds = await kindsOfDays(
+      this.prisma,
+      { id: plan.profileId, macroKinds: plan.profile?.macroKinds ?? null },
+      plan.days.map((day) => isoDate(day.date)),
+      today,
+    );
     return {
       plan,
       dto: this.toDto(
@@ -840,6 +849,7 @@ export class MealPlansService {
         pieces,
         freezerNow,
         loose,
+        kinds,
       ),
       packed,
       pieces,
@@ -2906,9 +2916,13 @@ export class MealPlansService {
     freezerNow: FreezerNow,
     /** What was bought by weight on the plan's lists (`listsAndFreezerOf`). */
     loose: readonly LooseBuy[] = [],
+    /** How each day's macros are judged (`kindsOfDays`), by its date; a day missing is judged by aims alone. */
+    kinds: ReadonlyMap<string, MacroKinds | null> = new Map(),
   ): MealPlan {
     // Every figure of a meal below counts its pot's whole eggs and tortillas.
     const plan = { ...given, days: piecedDays(given.days, pieces) };
+    // The plan as a whole is judged by the kinds of its profile now.
+    const planKinds = storedMacroKinds(given.profile?.macroKinds);
     const listed = (date: Date): boolean =>
       lists.some((list) => list.fromDate <= date && date <= list.toDate);
     const floor = safetyFloor(plan.profile?.sex ?? null);
@@ -3125,7 +3139,9 @@ export class MealPlansService {
       const overrides = parseDayOverrides(day.overrides);
       const skipped = isSkipped(day);
       const standing = standingOf(dayNutrition.calories, day.calorieTarget, skipped);
-      const off = !skipped && meals.length > 0 && macrosOff(counted, aimed, aimOfDay(day, plan));
+      const dayKinds = kinds.get(isoDate(day.date)) ?? null;
+      const off =
+        !skipped && meals.length > 0 && macrosOff(counted, aimed, aimOfDay(day, plan), dayKinds);
       const targetMacros = shownTargetOfDay(aimOfDay(day, plan), day.calorieTarget, aimed, counted);
       return {
         id: day.id,
@@ -3147,6 +3163,7 @@ export class MealPlansService {
         },
         calorieTarget: day.calorieTarget,
         targetMacros,
+        macroKinds: dayKinds,
         ...standing,
         // Offered where the day stands off its target, from today on.
         resizes:
@@ -3248,9 +3265,10 @@ export class MealPlansService {
         plan,
         averageCounted,
       ),
+      macroKinds: planKinds,
       averageOff: {
         calories: standingOf(average.calories, meanTarget, eaten.length === 0).offTarget,
-        macros: eaten.length > 0 && macrosOff(averageCounted, plan),
+        macros: eaten.length > 0 && macrosOff(averageCounted, plan, undefined, planKinds),
       },
       ingredientReuseScore: plan.reuseScore,
       packs: keptMarked(
@@ -3344,6 +3362,8 @@ interface PlanWithRelations {
         mealCount: number;
         customMacroSplit: unknown;
         customProteinPerKg: number | null;
+        /** How its macros are judged now (`Profile.macroKinds`). */
+        macroKinds: unknown;
         preferences:
           | (LabelLimitColumns & {
               maxMealsPerDaySameKind: number | null;

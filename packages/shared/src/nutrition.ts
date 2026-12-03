@@ -130,6 +130,19 @@ export const MacroGrams = z
   );
 export type MacroGrams = z.infer<typeof MacroGrams>;
 
+/**
+ * How a profile's protein, fat and carbohydrate are judged and planned for (`Profile.macroKinds`): each as the aim it
+ * is (`aim`), protein as a least (`least`: a day under it is short of it, over it is in it) and fat and carbohydrate as
+ * a most (`most`: a day over it is over it, under it is in it). The planner holds a least and a most as it holds
+ * keto's ceiling. On keto and low-carb with the diet's targets the band rules carbohydrate, whatever its kind.
+ */
+export const MacroKinds = z.object({
+  protein: z.enum(['aim', 'least']),
+  fat: z.enum(['aim', 'most']),
+  carbs: z.enum(['aim', 'most']),
+});
+export type MacroKinds = z.infer<typeof MacroKinds>;
+
 /** A full nutrition snapshot — calories plus macros. */
 export const Nutrition = Macros.extend({
   calories: z.number().min(0),

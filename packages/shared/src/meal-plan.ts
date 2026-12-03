@@ -20,6 +20,7 @@ import {
   LabelTotals,
   LOWEST_CALORIE_TARGET,
   MacroChange,
+  MacroKinds,
   Macros,
   MAX_CALORIE_TARGET,
   Nutrition,
@@ -787,6 +788,11 @@ export const MealPlanDay = z.object({
    * their share of its energy; fat takes what is left.
    */
   targetMacros: TargetMacros,
+  /**
+   * How the day's macros are judged: the kinds of the profile in force on the day (`Profile.macroKinds`), null for
+   * aims alone. A band (`carbsFloor`) rules carbohydrate where there is one.
+   */
+  macroKinds: MacroKinds.nullable(),
   /** Signed delta vs. target — positive means over budget. Zero for a skipped day. */
   calorieDelta: z.number(),
   /**
@@ -1285,6 +1291,8 @@ export const MealPlan = z.object({
   averageDailyLabel: LabelTotals,
   /** What a day at the plan's own calorie target aims at of protein, fat and carbohydrate, in grams. */
   targetMacros: TargetMacros,
+  /** How the plan's macros are judged: the kinds of its profile now (`Profile.macroKinds`), null for aims alone. */
+  macroKinds: MacroKinds.nullable(),
   /** Where those averages stand against what the days of the plan aim at, as a day's `offTarget` and `macrosOff` do. */
   averageOff: z.object({ calories: z.enum(['over', 'under']).nullable(), macros: z.boolean() }),
   ingredientReuseScore: z.number().min(0).max(1),
@@ -1351,6 +1359,8 @@ export const PlanOverview = z.object({
   macros: z.object({
     planned: Macros,
     target: TargetMacros,
+    /** How they are judged: the kinds of the profile now (`Profile.macroKinds`), null for aims alone. */
+    kinds: MacroKinds.nullable(),
     /** The carbohydrate of `planned` as the plan's diet counts it (`CountedCarbs`). */
     countedCarbs: CountedCarbs,
   }),
@@ -1447,6 +1457,7 @@ export const MealPlanSummary = MealPlan.omit({
   mealCountMoved: true,
   report: true,
   targetMacros: true,
+  macroKinds: true,
   packs: true,
 });
 export type MealPlanSummary = z.infer<typeof MealPlanSummary>;

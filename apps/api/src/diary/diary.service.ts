@@ -21,6 +21,7 @@ import {
   type DiaryPlanMeal,
   type EatenPantry,
   type Locale,
+  type MacroKinds,
   type Macros,
   type MealType,
   type RebalanceResult,
@@ -80,7 +81,14 @@ import {
   toppingFoodsOf,
   type ToppingFoods,
 } from '../meal-plans/toppings-store.js';
-import { heldOfDay, heldOfDays, heldOn, targetOf, type Held } from '../profiles/profile-targets.js';
+import {
+  heldOfDay,
+  heldOfDays,
+  heldOn,
+  kindsOn,
+  targetOf,
+  type Held,
+} from '../profiles/profile-targets.js';
 import { pickIngredient, pickTitle } from '../recipes/recipes.service.js';
 import { eatenFiber, entryFiber, wholeFigures } from './diary-days.js';
 import { entryDto, entryWith, languages } from './diary-entries.js';
@@ -116,6 +124,7 @@ const PROFILE = {
   customMacroSplit: true,
   customProteinPerKg: true,
   macroGrams: true,
+  macroKinds: true,
   weeklyLossTarget: true,
   manualCalorieTarget: true,
   expenditureCorrectionKcal: true,
@@ -333,7 +342,7 @@ export class DiaryService {
     const going = skipped ? null : planDay;
     // A day gone with no plan to go by aims at what the profile aimed at on it.
     const held = going === null && date < asOf ? await heldOn(this.prisma, profileId, date) : null;
-    const aim = this.aimOf(profile, going, held);
+    const aim = this.aimOf(profile, going, held, await kindsOn(this.prisma, profile, date, asOf));
     const eatenCounted = countedMacros(aim.dietType, eaten, eatenDayFiber);
     const standing = standingOf(planned.calories, planDay?.calorieTarget ?? 0, skipped);
     // Offered where the day stands off its target, from today on, as the plan's view offers it.
@@ -1109,16 +1118,23 @@ export class DiaryService {
       };
     } | null,
     held: Held | null = null,
+    /** How the day's macros are judged (`kindsOn`): the profile's, a plan's day's as well. */
+    kinds: MacroKinds | null = null,
   ): { target: DiaryDay['target']; split: Macros; dietType: string; standing: boolean } {
     if (planDay) {
       const { split, dietType, standing, ...target } = targetOfPlanDay(planDay, planDay.plan);
-      return { target: { ...target, from: 'plan' }, split, dietType, standing: standing === true };
+      return {
+        target: { ...target, from: 'plan', kinds },
+        split,
+        dietType,
+        standing: standing === true,
+      };
     }
     // A day gone aims at what was written down for it: its removed plan's day's own target, or the profile's as it
     // stood on it. Today and the days to come aim at the profile as it stands.
     const { split, dietType, standing, ...target } = held?.target ?? targetOf(profile);
     return {
-      target: { ...target, from: held?.ofAPlan ? 'plan' : 'profile' },
+      target: { ...target, from: held?.ofAPlan ? 'plan' : 'profile', kinds },
       split,
       dietType,
       standing: standing === true,

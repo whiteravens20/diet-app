@@ -23,7 +23,7 @@ const aWeek = (over: Partial<WeekSummary> = {}): WeekSummary => ({
   empty: 2,
   eaten: { calories: 2174, protein: 120, fat: 80, carbs: 270 },
   eatenCountedCarbs: null,
-  target: { calories: 2135, protein: 134, fat: 71, carbs: 240, carbsFloor: null },
+  target: { calories: 2135, protein: 134, fat: 71, carbs: 240, carbsFloor: null, kinds: null },
   withinTarget: 4,
   water: { counted: 7, averageMl: 1630, target: 2000, reached: 4 },
   weight: { kgPerWeek: -0.5, targetKg: 85, reachesTargetOn: '2027-02-01' },
@@ -70,7 +70,7 @@ describe("a profile's week in sum", () => {
       aWeek({
         eaten: { calories: 2000, protein: 125, fat: 156, carbs: 40 },
         eatenCountedCarbs: 22,
-        target: { calories: 2000, protein: 125, fat: 156, carbs: 25, carbsFloor: 0 },
+        target: { calories: 2000, protein: 125, fat: 156, carbs: 25, carbsFloor: 0, kinds: null },
       }),
     );
 

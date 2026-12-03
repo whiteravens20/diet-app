@@ -16,6 +16,7 @@ import {
   LabelNutrient,
   LabelTotals,
   Nutrition,
+  MacroKinds,
   TargetMacros,
 } from './nutrition.js';
 import { LabelNutrients, ProductSource } from './product.js';
@@ -270,6 +271,11 @@ export const DiaryDay = z.object({
     from: z.enum(['plan', 'profile']),
     /** As `TargetMacros` has it: the least carbohydrate a diet whose carbohydrate is a ceiling holds the day to; fat is then what protein and the day's carbohydrate leave. */
     carbsFloor: TargetMacros.shape.carbsFloor,
+    /**
+     * How the day's macros are judged: the kinds of the profile in force on the day (`Profile.macroKinds`), null for
+     * aims alone. A band (`carbsFloor`) rules carbohydrate where there is one.
+     */
+    kinds: MacroKinds.nullable(),
   }),
   /**
    * The plan that holds the day, the one made last where several do, with

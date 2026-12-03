@@ -264,6 +264,7 @@ export default function ProfilePage() {
       customProteinPerKg: proteinPerKgIn(f, editing?.customProteinPerKg ?? null),
       // Grams that stand go where the form sets the targets so, on any diet.
       macroGrams: gramsIn(f, editing?.macroGrams ?? null),
+      macroKinds: editing?.macroKinds ?? null,
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))

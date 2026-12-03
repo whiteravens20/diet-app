@@ -16,6 +16,7 @@ import {
   CalorieCalculation,
   LabelLimits,
   MacroGrams,
+  MacroKinds,
   MacroSplit,
   MAX_CALORIE_TARGET,
   LOWEST_CALORIE_TARGET,
@@ -260,6 +261,11 @@ const profileFields = {
    * or of the custom diet's split. A change that names the split without them goes back to the split's way.
    */
   macroGrams: MacroGrams.nullable(),
+  /**
+   * How the day's protein, fat and carbohydrate are judged and planned for, whatever way sets their targets: protein
+   * an aim or a least, fat and carbohydrate an aim or a most. Null for aims alone, as before the kinds.
+   */
+  macroKinds: MacroKinds.nullable(),
 };
 
 /**
@@ -301,6 +307,7 @@ const newProfile = z.object({
   customMacroSplit: profileFields.customMacroSplit.default(null),
   customProteinPerKg: profileFields.customProteinPerKg.default(null),
   macroGrams: profileFields.macroGrams.default(null),
+  macroKinds: profileFields.macroKinds.default(null),
   preferences: ProfilePreferences.default(PREFERENCE_DEFAULTS),
 });
 
@@ -329,6 +336,8 @@ export const ProfileUpdate = z
     diaryOnly: profileFields.diaryOnly.optional(),
     // And grams that stand, later still: left out, they stay as they are, unless the split is named (the split's way).
     macroGrams: profileFields.macroGrams.optional(),
+    // And the kinds of the macros, later still: left out, they stay as they are.
+    macroKinds: profileFields.macroKinds.optional(),
     // Protein per kilogram came later still: left out, the split that is sent is the custom diet's way.
     customProteinPerKg: profileFields.customProteinPerKg.default(null),
     // The limits of a label came after the clients that send every other part: left out, they

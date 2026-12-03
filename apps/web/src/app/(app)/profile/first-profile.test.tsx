@@ -411,6 +411,7 @@ describe('the profile the steps make', () => {
       customMacroSplit: null,
       customProteinPerKg: null,
       macroGrams: null,
+      macroKinds: null,
       weeklyLossTarget: '0.25',
       manualCalorieTarget: null,
       mealCount: 4,

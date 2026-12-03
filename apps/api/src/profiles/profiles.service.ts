@@ -33,7 +33,7 @@ import { Prisma } from '@prisma/client';
 import { holdAccount } from '../common/hold.js';
 import { storedKindLimits } from '../common/stored-kind-limits.js';
 import { labelLimitsOf } from '../common/label-limits.js';
-import { storedMacroGrams, storedSplit } from '../common/stored-split.js';
+import { storedMacroGrams, storedMacroKinds, storedSplit } from '../common/stored-split.js';
 import { refuseUnderLeast } from '../common/typed-target.js';
 import type { Env } from '../config/env.js';
 import {
@@ -219,6 +219,7 @@ export class ProfilesService {
           customMacroSplit: input.customMacroSplit ?? Prisma.JsonNull,
           customProteinPerKg: input.customProteinPerKg,
           macroGrams: input.macroGrams ?? Prisma.JsonNull,
+          macroKinds: input.macroKinds ?? Prisma.JsonNull,
           mealCount: input.mealCount,
           weightReminderCadence: input.weightReminderCadence,
           cookingReminders: input.cookingReminders,
@@ -330,6 +331,10 @@ export class ProfilesService {
           ...(input.macroGrams === undefined
             ? {}
             : { macroGrams: input.macroGrams ?? Prisma.JsonNull }),
+          // Left out by a client from before the kinds of the macros, they stay as they are.
+          ...(input.macroKinds === undefined
+            ? {}
+            : { macroKinds: input.macroKinds ?? Prisma.JsonNull }),
           preferences: {
             upsert: {
               create: preferenceColumns(preferences),
@@ -409,7 +414,8 @@ export class ProfilesService {
       },
       before,
     );
-    const { customMacroSplit, ...parts } = patch;
+    // The kinds of the macros change no figure: they go to their JSON column alone, whose null is written as such.
+    const { customMacroSplit, macroKinds, ...parts } = patch;
     // A client of before may still send its word about the risk of losing weight: it is no part of the profile.
     delete parts.acknowledgeRisk;
     // Grams that stand are written as worked out above, with what the split named does to them.
@@ -458,6 +464,7 @@ export class ProfilesService {
             : { customMacroSplit: customMacroSplit ?? Prisma.JsonNull }),
           customProteinPerKg,
           macroGrams: macroGrams ?? Prisma.JsonNull,
+          ...(macroKinds === undefined ? {} : { macroKinds: macroKinds ?? Prisma.JsonNull }),
           ...(Object.keys(switched).length > 0
             ? {
                 preferences: {
@@ -606,6 +613,7 @@ export class ProfilesService {
     customMacroSplit: unknown;
     customProteinPerKg: number | null;
     macroGrams: unknown;
+    macroKinds: unknown;
     mealCount: number;
     weightReminderCadence: string;
     cookingReminders: boolean;
@@ -666,6 +674,7 @@ export class ProfilesService {
       customMacroSplit: splitAsItComesOut(row),
       customProteinPerKg: row.customProteinPerKg,
       macroGrams: storedMacroGrams(row.macroGrams),
+      macroKinds: storedMacroKinds(row.macroKinds),
       preferences: {
         favoriteIngredientIds: row.preferences?.favoriteIngredientIds ?? [],
         excludedIngredientIds: row.preferences?.excludedIngredientIds ?? [],

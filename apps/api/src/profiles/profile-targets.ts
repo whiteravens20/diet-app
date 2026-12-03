@@ -2,8 +2,9 @@
 
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { Macros, TargetMacros } from '@diet-app/shared';
+import { MacroKinds, Macros, TargetMacros } from '@diet-app/shared';
 import { calculateCalories, energyShares, profileSplit } from '../engine/index.js';
+import { storedMacroKinds } from '../common/stored-split.js';
 import { calorieInputOf, type CalorieProfile } from './calorie-input.js';
 
 /**
@@ -21,8 +22,16 @@ export const HeldTarget = z.object({
   dietType: z.string(),
   /** Grams that stand set it (`Profile.macroGrams`): it is shown without the band of its diet. Absent before them. */
   standing: z.boolean().optional(),
+  /**
+   * How the day's macros are judged (`Profile.macroKinds`), as the profile chose them: a band (`carbsFloor`) still
+   * rules carbohydrate where there is one. Absent for aims alone, and before the kinds.
+   */
+  kinds: MacroKinds.optional(),
 });
 export type HeldTarget = z.infer<typeof HeldTarget>;
+
+/** What a profile's target is worked out from: what its calories are, and how its macros are judged. */
+export type TargetProfile = CalorieProfile & { macroKinds?: unknown };
 
 /** The columns of a profile its target is worked out from: a write of any of them writes the target down. */
 export const TARGET_COLUMNS = {
@@ -38,12 +47,14 @@ export const TARGET_COLUMNS = {
   weeklyLossTarget: true,
   manualCalorieTarget: true,
   expenditureCorrectionKcal: true,
-} satisfies Record<keyof CalorieProfile, true>;
+  macroKinds: true,
+} satisfies Record<keyof TargetProfile, true>;
 
 /** What [profile] aims at as it stands. */
-export function targetOf(profile: CalorieProfile): HeldTarget {
+export function targetOf(profile: TargetProfile): HeldTarget {
   const input = calorieInputOf(profile);
   const calculation = calculateCalories(input);
+  const kinds = storedMacroKinds(profile.macroKinds);
   return {
     calories: calculation.dailyTarget,
     ...calculation.targetMacros,
@@ -53,6 +64,7 @@ export function targetOf(profile: CalorieProfile): HeldTarget {
       : profileSplit(input, calculation.dailyTarget, calculation.maintenance).shares,
     dietType: input.dietType,
     ...(input.macroGrams ? { standing: true } : {}),
+    ...(kinds ? { kinds } : {}),
   };
 }
 
@@ -151,6 +163,36 @@ export function inForce(rows: readonly TargetFrom[], date: string): HeldTarget |
     found = row.target;
   }
   return found;
+}
+
+/**
+ * How [profile]'s macros are judged on [date] (`HeldTarget.kinds`): as the target written down for it says on a day
+ * before [today], as the profile has them from today on. Null for aims alone. A plan's day is judged so as well: the
+ * kinds are the profile's, never a plan's.
+ */
+export async function kindsOn(
+  db: Pick<Prisma.TransactionClient, 'profileTarget'>,
+  profile: { id: string; macroKinds: unknown },
+  date: string,
+  today: string,
+): Promise<MacroKinds | null> {
+  if (date >= today) return storedMacroKinds(profile.macroKinds);
+  return (await targetOn(db, profile.id, date))?.kinds ?? null;
+}
+
+/** The kinds of [profile]'s macros on each of [dates] (`kindsOn`), its rows read once for them all. */
+export async function kindsOfDays(
+  db: Pick<Prisma.TransactionClient, 'profileTarget'>,
+  profile: { id: string; macroKinds: unknown },
+  dates: readonly string[],
+  today: string,
+): Promise<Map<string, MacroKinds | null>> {
+  const gone = dates.filter((date) => date < today).sort();
+  const rows = gone.length > 0 ? await targetsUpTo(db, profile.id, gone.at(-1)!) : [];
+  const now = storedMacroKinds(profile.macroKinds);
+  return new Map(
+    dates.map((date) => [date, date >= today ? now : (inForce(rows, date)?.kinds ?? null)]),
+  );
 }
 
 /** What a day gone that no plan holds aimed at: a removed plan's day's own target, or the profile's as it stood. */

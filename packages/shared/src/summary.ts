@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { WEEK_DAYS } from './constants.js';
 import { CalendarDay } from './enums.js';
-import { CountedCarbs, Nutrition, TargetMacros } from './nutrition.js';
+import { CountedCarbs, MacroKinds, Nutrition, TargetMacros } from './nutrition.js';
 
 /** A day that counts comes within this share of its target to be "on target". */
 export const WITHIN_TARGET_SHARE = 0.1;
@@ -53,8 +53,11 @@ export const WeekSummary = z.object({
   eaten: Nutrition.nullable(),
   /** The same days' carbohydrate as their diet counts it (`CountedCarbs`), on average: null where a day counts it all. */
   eatenCountedCarbs: CountedCarbs,
-  /** As the diary's day has it, `carbsFloor` included. */
-  target: Nutrition.extend({ carbsFloor: TargetMacros.shape.carbsFloor }).nullable(),
+  /** As the diary's day has it, `carbsFloor` and the kinds of the macros (of the week's last day) included. */
+  target: Nutrition.extend({
+    carbsFloor: TargetMacros.shape.carbsFloor,
+    kinds: MacroKinds.nullable(),
+  }).nullable(),
   /** The days that count which came within a tenth of their target. */
   withinTarget: z.number().int().min(0).max(WEEK_DAYS),
   /** What the days drank; null for a profile that does not track water. */

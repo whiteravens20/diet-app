@@ -74,6 +74,7 @@ export class PlanOverviewService {
           carbs: plan.averageDailyNutrition.carbs,
         },
         target: plan.targetMacros,
+        kinds: plan.macroKinds,
         countedCarbs: plan.averageCountedCarbs,
       },
       eaten: { meals: due.filter((meal) => meal.eatenAt !== null).length, of: due.length },

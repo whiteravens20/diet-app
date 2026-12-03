@@ -3,6 +3,7 @@
 import {
   KCAL_PER_GRAM,
   MacroGrams,
+  MacroKinds,
   MacroSplit,
   type DietType,
   type Macros,
@@ -51,6 +52,11 @@ export type PlanSplit = OwnPlanSplit | NamedPlanSplit | GramsPlanSplit;
 /** The grams that stand a profile keeps (`Profile.macroGrams`), as its JSON holds them; null where it keeps none. */
 export function storedMacroGrams(kept: unknown): Macros | null {
   return MacroGrams.safeParse(kept).data ?? null;
+}
+
+/** The kinds of the macros a profile keeps (`Profile.macroKinds`), or null for aims alone or a stored value it cannot read. */
+export function storedMacroKinds(kept: unknown): MacroKinds | null {
+  return MacroKinds.safeParse(kept).data ?? null;
 }
 
 /** The grams a plan made for grams that stand keeps (`GramsPlanSplit`); null for any other plan. */

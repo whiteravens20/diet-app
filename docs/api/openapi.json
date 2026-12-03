@@ -15146,6 +15146,16 @@
           "targetMacros": {
             "$ref": "#/components/schemas/TargetMacros"
           },
+          "macroKinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroKinds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "averageOff": {
             "type": "object",
             "properties": {
@@ -15269,6 +15279,7 @@
           "averageCountedCarbs",
           "averageDailyLabel",
           "targetMacros",
+          "macroKinds",
           "averageOff",
           "ingredientReuseScore",
           "packs",
@@ -16815,6 +16826,16 @@
                     "type": "null"
                   }
                 ]
+              },
+              "kinds": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MacroKinds"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -16823,7 +16844,8 @@
               "carbs",
               "calories",
               "from",
-              "carbsFloor"
+              "carbsFloor",
+              "kinds"
             ],
             "additionalProperties": false
           },
@@ -20471,6 +20493,69 @@
           "carbs"
         ]
       },
+      "MacroKinds": {
+        "type": "object",
+        "properties": {
+          "protein": {
+            "type": "string",
+            "enum": [
+              "aim",
+              "least"
+            ]
+          },
+          "fat": {
+            "type": "string",
+            "enum": [
+              "aim",
+              "most"
+            ]
+          },
+          "carbs": {
+            "type": "string",
+            "enum": [
+              "aim",
+              "most"
+            ]
+          }
+        },
+        "required": [
+          "protein",
+          "fat",
+          "carbs"
+        ],
+        "additionalProperties": false
+      },
+      "MacroKindsInput": {
+        "type": "object",
+        "properties": {
+          "protein": {
+            "type": "string",
+            "enum": [
+              "aim",
+              "least"
+            ]
+          },
+          "fat": {
+            "type": "string",
+            "enum": [
+              "aim",
+              "most"
+            ]
+          },
+          "carbs": {
+            "type": "string",
+            "enum": [
+              "aim",
+              "most"
+            ]
+          }
+        },
+        "required": [
+          "protein",
+          "fat",
+          "carbs"
+        ]
+      },
       "MacroName": {
         "type": "string",
         "enum": [
@@ -20974,6 +21059,16 @@
           "targetMacros": {
             "$ref": "#/components/schemas/TargetMacros"
           },
+          "macroKinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroKinds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "averageOff": {
             "type": "object",
             "properties": {
@@ -21087,6 +21182,7 @@
           "averageCountedCarbs",
           "averageDailyLabel",
           "targetMacros",
+          "macroKinds",
           "averageOff",
           "ingredientReuseScore",
           "packs",
@@ -21178,6 +21274,16 @@
           "targetMacros": {
             "$ref": "#/components/schemas/TargetMacros"
           },
+          "macroKinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroKinds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "calorieDelta": {
             "type": "number"
           },
@@ -21252,6 +21358,7 @@
           "diary",
           "calorieTarget",
           "targetMacros",
+          "macroKinds",
           "calorieDelta",
           "offTarget",
           "resizes",
@@ -23196,6 +23303,16 @@
               "target": {
                 "$ref": "#/components/schemas/TargetMacros"
               },
+              "kinds": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MacroKinds"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "countedCarbs": {
                 "$ref": "#/components/schemas/CountedCarbs"
               }
@@ -23203,6 +23320,7 @@
             "required": [
               "planned",
               "target",
+              "kinds",
               "countedCarbs"
             ],
             "additionalProperties": false
@@ -24769,6 +24887,17 @@
               }
             ]
           },
+          "macroKinds": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroKinds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preferences": {
             "default": {
               "favoriteIngredientIds": [],
@@ -24853,6 +24982,7 @@
           "customMacroSplit",
           "customProteinPerKg",
           "macroGrams",
+          "macroKinds",
           "preferences",
           "id",
           "userId",
@@ -25011,6 +25141,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MacroGramsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "macroKinds": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroKindsInput"
               },
               {
                 "type": "null"
@@ -25179,6 +25320,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MacroGramsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "macroKinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroKindsInput"
               },
               {
                 "type": "null"
@@ -25711,6 +25862,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MacroGramsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "macroKinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroKindsInput"
               },
               {
                 "type": "null"
@@ -30343,6 +30504,16 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "kinds": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/MacroKinds"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -30350,7 +30521,8 @@
                   "fat",
                   "carbs",
                   "calories",
-                  "carbsFloor"
+                  "carbsFloor",
+                  "kinds"
                 ],
                 "additionalProperties": false
               },
