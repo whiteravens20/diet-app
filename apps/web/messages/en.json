@@ -2288,6 +2288,8 @@
     "movedDiet": "The profile is on the {profile} diet now, and this plan was made for the {plan} diet.",
     "movedMeals": "The profile eats {profile, plural, one {{profile, number, ::group-off}\u00a0meal} other {{profile, number, ::group-off}\u00a0meals}} a day now, and this plan {plan, number, ::group-off}.",
     "movedSplit": "The profile has another split of the macros than this plan now.",
+    "movedWeek": "The profile now has other training or rest days than this plan.",
+    "retargetWeekNote": "The days from today get the kinds of the profile's week and the profile's targets, with the same dishes in other portions. Days set by hand and the days before today stay as they were.",
     "rerollFromToday": "Make the days from today again",
     "rerollFromTodayNote": "The days from today get new dishes with the profile's diet, its number of meals a day and its target. The days before them stay as they were.",
     "takeCount": "Add or take away",

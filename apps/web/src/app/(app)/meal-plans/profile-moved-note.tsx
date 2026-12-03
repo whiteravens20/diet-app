@@ -14,12 +14,13 @@ import { ListNote } from './list-note';
 
 /**
  * One note for a running plan whose profile moved away from it since it was made: its target (`targetMoved`), its
- * split on the custom diet (`splitMoved`), its diet (`dietMoved`) or its number of meals a day (`mealCountMoved`). It
- * names each, and offers what takes them from today. Where the diet moved, the whole plan made again from today ("Ułóż
- * dni od dziś od nowa", in the window that makes a plan again), which takes the diet, the number of meals and the
- * target together; otherwise "Przyjmij od dziś" for the target and the split (`POST /meal-plans/:id/retarget`) and
- * "Uzupełnij lub odejmij" for the number of meals (`POST /meal-plans/:id/meal-count`), both where both moved. Each says
- * beforehand what it does, and what it does to a shopping list. Nothing for a plan nothing of which moved.
+ * split on the custom diet (`splitMoved`), its diet (`dietMoved`), its number of meals a day (`mealCountMoved`) or the
+ * kinds of the days of its week (`weekMoved`). It names each, and offers what takes them from today. Where the diet
+ * moved, the whole plan made again from today ("Ułóż dni od dziś od nowa", in the window that makes a plan again), which
+ * takes the diet, the number of meals and the target together; otherwise "Przyjmij od dziś" for the target, the split
+ * and the week (`POST /meal-plans/:id/retarget`) and "Uzupełnij lub odejmij" for the number of meals
+ * (`POST /meal-plans/:id/meal-count`), both where both moved. Each says beforehand what it does, and what it does to a
+ * shopping list. Nothing for a plan nothing of which moved.
  */
 export function ProfileMovedNote({
   plan,
@@ -48,8 +49,8 @@ export function ProfileMovedNote({
       setError(errorText(e, t(what === 'retarget' ? 'errRetarget' : 'errTakeCount')));
     },
   });
-  const { targetMoved, splitMoved, dietMoved, mealCountMoved } = plan;
-  if (!targetMoved && !splitMoved && !dietMoved && !mealCountMoved) return null;
+  const { targetMoved, splitMoved, dietMoved, mealCountMoved, weekMoved } = plan;
+  if (!targetMoved && !splitMoved && !dietMoved && !mealCountMoved && !weekMoved) return null;
   const today = localDate();
   const listed = plan.days.some((day) => day.date >= today && !day.skipped && day.listed);
   const action = (label: string, note: string, onClick: () => void) => (
@@ -84,12 +85,15 @@ export function ProfileMovedNote({
         </p>
       )}
       {splitMoved && !targetMoved && <p>{t('movedSplit')}</p>}
+      {weekMoved && <p>{t('movedWeek')}</p>}
       {dietMoved ? (
         action(t('rerollFromToday'), t('rerollFromTodayNote'), onReroll)
       ) : (
         <>
-          {(targetMoved || splitMoved) &&
-            action(t('retarget'), t('retargetNote'), () => take.mutate('retarget'))}
+          {(targetMoved || splitMoved || weekMoved) &&
+            action(t('retarget'), t(weekMoved ? 'retargetWeekNote' : 'retargetNote'), () =>
+              take.mutate('retarget'),
+            )}
           {mealCountMoved &&
             action(t('takeCount'), t('takeCountNote'), () => take.mutate('meal-count'))}
         </>

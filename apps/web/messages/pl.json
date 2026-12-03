@@ -2288,6 +2288,8 @@
     "movedDiet": "Profil ma teraz dietę „{profile}”, a ten plan ułożono dla diety „{plan}”.",
     "movedMeals": "Profil ma teraz {profile, plural, one {{profile, number, ::group-off}\u00a0posiłek} few {{profile, number, ::group-off}\u00a0posiłki} many {{profile, number, ::group-off}\u00a0posiłków} other {{profile, number, ::group-off}\u00a0posiłku}} dziennie, a ten plan {plan, number, ::group-off}.",
     "movedSplit": "Profil ma teraz inny podział makroskładników niż ten plan.",
+    "movedWeek": "W profilu są teraz inne dni treningowe lub odpoczynku niż w tym planie.",
+    "retargetWeekNote": "Dni od dziś dostaną rodzaje z tygodnia w profilu i cele z profilu, z tymi samymi daniami w innych porcjach. Dni ustawione ręcznie i wcześniejsze dni zostaną, jak były.",
     "rerollFromToday": "Ułóż dni od dziś od nowa",
     "rerollFromTodayNote": "Dni od dziś dostaną nowe dania z dietą, liczbą posiłków i celem profilu. Wcześniejsze dni zostaną, jak były.",
     "takeCount": "Uzupełnij lub odejmij",

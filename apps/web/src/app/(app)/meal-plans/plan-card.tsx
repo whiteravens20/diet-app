@@ -2016,7 +2016,11 @@ export function PlanCard({
               {t('conflictsNotice', { count: conflicts })}
             </p>
           )}
-          {(plan.targetMoved || plan.splitMoved || plan.dietMoved || plan.mealCountMoved) && (
+          {(plan.targetMoved ||
+            plan.splitMoved ||
+            plan.dietMoved ||
+            plan.mealCountMoved ||
+            plan.weekMoved) && (
             <ProfileMovedNote
               plan={plan}
               onTaken={(changed, cause) =>

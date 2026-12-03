@@ -74,6 +74,17 @@ describe('a running plan its profile moved away from', () => {
     expect(post).toHaveBeenCalledWith(`/meal-plans/${PLAN}/retarget`, { revision: 4 });
   });
 
+  it('says that the week moved, and takes it from today the same way, saying that days set by hand stay', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+    shown(aPlan({ weekMoved: true }));
+
+    expect(screen.getByText(texts.movedWeek)).toBeInTheDocument();
+    expect(screen.getByText(texts.retargetWeekNote)).toBeInTheDocument();
+    expect(screen.queryByText(texts.retargetNote)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: texts.retarget }));
+    expect(post).toHaveBeenCalledWith(`/meal-plans/${PLAN}/retarget`, { revision: 4 });
+  });
+
   it('says both numbers of meals, and adds or takes away the times of day from today, beside the target', async () => {
     const answer = { id: 'the-plan-as-it-left-it', effects: null };
     const post = vi.spyOn(api, 'post').mockResolvedValue(answer as never);
