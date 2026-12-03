@@ -167,6 +167,21 @@ describe('the choice of a diet', () => {
     expect(select).not.toHaveAttribute('aria-describedby');
   });
 
+  it("says on any other diet that one's own percentages come with the custom diet, and nothing of it on the custom diet", async () => {
+    const select = diet('balanced');
+    const said = 'Your own percentages, or protein per kg, come with the “Custom” diet.';
+    expect(screen.getByText(said)).toBeInTheDocument();
+
+    await userEvent.selectOptions(select, 'custom');
+    expect(screen.queryByText(said)).toBeNull();
+    cleanup();
+
+    diet('keto', 'pl');
+    expect(
+      screen.getByText('Własne procenty albo białko na kg daje dieta „Własna”.'),
+    ).toBeInTheDocument();
+  });
+
   it('says it in Polish', () => {
     diet('low_carb', 'pl');
     expect(

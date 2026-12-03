@@ -367,6 +367,7 @@ function TargetsWayChoice({
   onChange: (way: 'diet' | 'grams') => void;
 }) {
   const t = useTranslations('profile');
+  const tDiet = useTranslations('enums.dietType');
   const id = useId();
   return (
     <fieldset className="sm:col-span-2">
@@ -402,6 +403,12 @@ function TargetsWayChoice({
       <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted-foreground">
         {t('targetsWayGramsHint')}
       </p>
+      {/* One's own split in per cent, or protein per kilogram, is the custom diet's way: said where another diet is. */}
+      {diet !== 'custom' && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t('targetsWayOwnHint', { diet: tDiet('custom') })}
+        </p>
+      )}
     </fieldset>
   );
 }

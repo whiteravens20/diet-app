@@ -2988,6 +2988,7 @@
     "targetsWayOwn": "Your own split",
     "targetsWayGrams": "Grams that stand",
     "targetsWayGramsHint": "Protein, fat and carbohydrate in grams that stay when the weight or the pace changes. The calorie target is what they come to, and a training or rest day moves carbohydrate alone.",
+    "targetsWayOwnHint": "Your own percentages, or protein per kg, come with the “{diet}” diet.",
     "gramsProtein": "Protein (g)",
     "gramsFat": "Fat (g)",
     "gramsCarbs": "Carbohydrate (g)",

@@ -2988,6 +2988,7 @@
     "targetsWayOwn": "Własny podział",
     "targetsWayGrams": "Gramy na stałe",
     "targetsWayGramsHint": "Białko, tłuszcz i węglowodany w gramach, które zostają, gdy zmienia się waga albo tempo. Cel kalorii to ich suma, a dzień treningowy lub odpoczynku zmienia tylko węglowodany.",
+    "targetsWayOwnHint": "Własne procenty albo białko na kg daje dieta „{diet}”.",
     "gramsProtein": "Białko (g)",
     "gramsFat": "Tłuszcz (g)",
     "gramsCarbs": "Węglowodany (g)",
