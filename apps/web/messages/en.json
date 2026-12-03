@@ -2985,6 +2985,7 @@
     "pacePregnancyNote": "When pregnant or breastfeeding, do not plan a loss: ask a doctor.",
     "manualKcalOverride": "Manual kcal override",
     "manualKcalHint": "At least {least, number, ::group-off}\u00a0kcal. Leave it empty and the pace decides.",
+    "manualKcalHintGrams": "At least {least, number, ::group-off} kcal. Leave it empty and the grams that stand decide.",
     "auto": "auto",
     "mealsPerDay": "Meals per day",
     "customSplit": "Your split of a day's energy",

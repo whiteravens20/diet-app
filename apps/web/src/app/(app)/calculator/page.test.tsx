@@ -228,6 +228,30 @@ describe('the calculator', () => {
     expect(pace.queryByText(/kcal a day/)).toBeNull();
   });
 
+  it('says, once grams that stand are chosen, that they decide a target left untyped', async () => {
+    await open([aProfile('Anna')]);
+    // As the API answers figures that hold grams that stand: their energy is the target.
+    vi.mocked(api.post).mockImplementation((_path: string, body?: unknown) =>
+      Promise.resolve(
+        ((body as { macroGrams?: unknown } | undefined)?.macroGrams
+          ? aPreview({
+              source: 'manual_override',
+              grams: { calories: 2150, difference: 0, proteinPerKg: 1.88, proteinOutside: null },
+            })
+          : aPreview()) as never,
+      ),
+    );
+    // The grams begin with what the targets come to, once the figures have come to something.
+    await screen.findByText('2209 kcal');
+    expect(screen.getByText(/Leave it empty and the pace decides\./)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: messages.profile.targetsWayGrams }));
+
+    expect(
+      await screen.findByText(/Leave it empty and the grams that stand decide\./),
+    ).toBeInTheDocument();
+  });
+
   it('asks for the split of the custom diet, and works nothing out until it adds up', async () => {
     const { asked } = await open([aProfile('Anna')]);
     await screen.findByText('2209 kcal');

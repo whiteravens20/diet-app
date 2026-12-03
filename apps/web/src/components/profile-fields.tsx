@@ -310,17 +310,20 @@ export function UseChoice({
 export function OwnTargetField({
   initial,
   least = MIN_CALORIE_TARGET,
+  gramsStand = false,
   errorOf,
 }: {
   initial: number | null;
   least?: number;
+  /** Grams that stand are the targets: what decides where no target is typed is them, not the pace. */
+  gramsStand?: boolean;
   errorOf?: ErrorOf;
 }) {
   const t = useTranslations('profile');
   return (
     <Field
       label={t('manualKcalOverride')}
-      hint={t('manualKcalHint', { least })}
+      hint={t(gramsStand ? 'manualKcalHintGrams' : 'manualKcalHint', { least })}
       error={errorOf?.('manualCalorieTarget')}
       optional
     >

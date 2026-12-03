@@ -538,6 +538,7 @@ export default function ProfilePage() {
                   <OwnTargetField
                     initial={editing?.manualCalorieTarget ?? null}
                     least={shown.preview?.calculation.leastTypedTarget}
+                    gramsStand={Boolean(shown.preview?.calculation.grams)}
                     errorOf={errorOf}
                   />
                 </div>

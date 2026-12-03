@@ -2985,6 +2985,7 @@
     "pacePregnancyNote": "W\u00a0ciąży i\u00a0w\u00a0czasie karmienia piersią nie planuj redukcji: zapytaj lekarza.",
     "manualKcalOverride": "Cel kcal wpisany ręcznie",
     "manualKcalHint": "Najmniej {least, number, ::group-off}\u00a0kcal. Zostaw puste, a\u00a0zdecyduje tempo.",
+    "manualKcalHintGrams": "Najmniej {least, number, ::group-off} kcal. Zostaw puste, a zdecydują gramy na stałe.",
     "auto": "auto",
     "mealsPerDay": "Posiłków dziennie",
     "customSplit": "Twój podział energii dnia",

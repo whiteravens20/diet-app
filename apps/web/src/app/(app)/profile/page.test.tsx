@@ -1227,6 +1227,11 @@ describe("the profile form, on a day's water", () => {
       ),
     ).toBeInTheDocument();
     expect(within(pace).queryByText(/kcal a day/)).toBeNull();
+    // And a target left untyped is theirs to decide, not the pace's.
+    expect(
+      screen.getByText(/Leave it empty and the grams that stand decide\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Leave it empty and the pace decides\./)).toBeNull();
   });
 
   it("goes back from grams to the custom diet's own split as the profile keeps it", async () => {

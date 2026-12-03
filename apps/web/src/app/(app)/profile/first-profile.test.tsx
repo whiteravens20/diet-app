@@ -283,6 +283,33 @@ describe('the figures beside the steps of a first profile', () => {
     expect(pace.queryByText(/kcal a day/)).toBeNull();
   });
 
+  it('say, once grams that stand are chosen, that they decide a target left untyped', async () => {
+    open();
+    await aBody();
+    await next();
+    await screen.findByText('2209 kcal');
+    // As the API answers figures that hold grams that stand: their energy is the target.
+    vi.mocked(api.post).mockImplementation((_path: string, body?: unknown) =>
+      Promise.resolve(
+        ((body as { macroGrams?: unknown } | undefined)?.macroGrams
+          ? aPreview({
+              source: 'manual_override',
+              grams: { calories: 2150, difference: 0, proteinPerKg: 1.88, proteinOutside: null },
+            })
+          : aPreview()) as never,
+      ),
+    );
+    expect(screen.getByText(/Leave it empty and the pace decides\./)).toBeInTheDocument();
+    await next();
+    await userEvent.click(screen.getByRole('radio', { name: texts.targetsWayGrams }));
+
+    await back();
+
+    expect(
+      await screen.findByText(/Leave it empty and the grams that stand decide\./),
+    ).toBeInTheDocument();
+  });
+
   it('follow the pace that is chosen', async () => {
     const { asked } = open();
     await aBody();

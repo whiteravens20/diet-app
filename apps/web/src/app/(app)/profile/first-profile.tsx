@@ -265,6 +265,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
                 <OwnTargetField
                   initial={null}
                   least={shown.preview?.calculation.leastTypedTarget}
+                  gramsStand={Boolean(shown.preview?.calculation.grams)}
                 />
               </div>
             </fieldset>

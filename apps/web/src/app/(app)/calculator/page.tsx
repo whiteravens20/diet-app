@@ -140,6 +140,7 @@ export default function CalculatorPage() {
                   <OwnTargetField
                     initial={from?.manualCalorieTarget ?? null}
                     least={shown.preview?.calculation.leastTypedTarget}
+                    gramsStand={Boolean(shown.preview?.calculation.grams)}
                   />
                   <RiskNote reasons={risk} className="sm:col-span-2" />
                 </form>

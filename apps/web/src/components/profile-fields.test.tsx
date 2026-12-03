@@ -145,6 +145,30 @@ describe('a calorie target typed by hand', () => {
       screen.getByText(plain('At least 1123 kcal. Leave it empty and the pace decides.')),
     ).toBeInTheDocument();
   });
+
+  it('says that the grams that stand decide where it is left empty, while they stand, in both languages', () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <OwnTargetField initial={null} least={1123} gramsStand />
+      </NextIntlClientProvider>,
+    );
+    expect(
+      screen.getByText(
+        plain('At least 1123 kcal. Leave it empty and the grams that stand decide.'),
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/the pace decides/)).toBeNull();
+    cleanup();
+
+    render(
+      <NextIntlClientProvider locale="pl" messages={pl}>
+        <OwnTargetField initial={null} least={1123} gramsStand />
+      </NextIntlClientProvider>,
+    );
+    expect(
+      screen.getByText(plain('Najmniej 1123 kcal. Zostaw puste, a zdecydują gramy na stałe.')),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('the risk of a loss for a body under 18 or underweight', () => {
