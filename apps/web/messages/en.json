@@ -2971,6 +2971,7 @@
     "paceHeld": "on hold",
     "paceHeldForAge": "counted as {amount}",
     "paceSlowedNote": "A pace marked “slowed” would take more than a quarter of your maintenance or 1% of your body weight a week, or go under the lowest a calculated plan goes, so the plan takes less.",
+    "paceDecided": "{by, select, grams {The grams that stand set the calorie target} other {The calorie target is typed by hand}}, so the pace does not change it.",
     "paceAgeNote": "From 65\u00a0a plan is made for a loss of at most {amount} a week, so that muscle is not lost with the fat.",
     "paceOlderNote": "At a body-mass index under 30\u00a0the nutrition guidelines for older people advise against losing weight. If you want to lose weight, talk to a doctor about it.",
     "pacePregnancyNote": "When pregnant or breastfeeding, do not plan a loss: ask a doctor.",

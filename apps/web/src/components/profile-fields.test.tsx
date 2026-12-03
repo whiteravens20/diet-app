@@ -11,7 +11,14 @@ import pl from '../../messages/pl.json';
 import { aPreview } from '@/testing/calories';
 import { aPublicConfig } from '@/testing/public-config';
 import { plain } from '@/testing/spaces';
-import { DietFields, OwnTargetField, PaceChoice, RiskNote } from './profile-fields';
+import {
+  DietFields,
+  OwnTargetField,
+  PaceChoice,
+  paceDecidedBy,
+  RiskNote,
+  type PaceDecidedBy,
+} from './profile-fields';
 
 const texts = messages.profile;
 
@@ -28,10 +35,11 @@ function choice(
   initial: Profile['weeklyLossTarget'],
   paces: CalorieCalculation[],
   sex: Profile['sex'] = null,
+  decidedBy: PaceDecidedBy = null,
 ) {
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <PaceChoice initial={initial} paces={paces} unit="kg" sex={sex} />
+      <PaceChoice initial={initial} paces={paces} unit="kg" sex={sex} decidedBy={decidedBy} />
     </NextIntlClientProvider>,
   );
   return screen.getByRole('group', { name: texts.pace });
@@ -43,6 +51,50 @@ describe('the choice of a pace of loss', () => {
 
     expect(within(group).getAllByRole('radio')).toHaveLength(5);
     expect(within(group).queryByText(plain(texts.paceOlderNote))).toBeNull();
+  });
+
+  it('says what no pace comes to where grams that stand or a target typed by hand set the target, and which of them does', () => {
+    // The two faster paces are slowed: what they come to says so, and a note says why.
+    const slowedNote = plain(texts.paceSlowedNote);
+    let group = choice('0.5', aPreview().paces, 'male');
+    expect(within(group).getByText('2209 kcal a day')).toBeInTheDocument();
+    expect(within(group).getByText(slowedNote)).toBeInTheDocument();
+    cleanup();
+
+    group = choice('0.5', aPreview().paces, 'male', 'grams');
+    expect(within(group).getAllByRole('radio')).toHaveLength(5);
+    // The pace's name alone: what it comes to, said beside it otherwise, is not.
+    expect(within(group).getByRole('radio', { name: /^Lose 0\.5\s+kg a week$/ })).toBeChecked();
+    expect(within(group).queryByText(/kcal a day/)).toBeNull();
+    expect(within(group).queryByText(slowedNote)).toBeNull();
+    expect(
+      within(group).getByText(
+        'The grams that stand set the calorie target, so the pace does not change it.',
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+
+    group = choice('0.5', aPreview().paces, 'male', 'typed');
+    expect(within(group).queryByText(/kcal a day/)).toBeNull();
+    expect(
+      within(group).getByText(
+        'The calorie target is typed by hand, so the pace does not change it.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('takes the target for set by a target typed by hand before grams that stand, and by neither where the pace sets it', () => {
+    const grams = { calories: 2150, difference: 0, proteinPerKg: 2, proteinOutside: null };
+    const figures = (over: Partial<CalorieCalculation>) => aPreview(over).calculation;
+
+    expect(paceDecidedBy(undefined)).toBeNull();
+    expect(paceDecidedBy(figures({}))).toBeNull();
+    expect(paceDecidedBy(figures({ source: 'manual_override' }))).toBe('typed');
+    expect(paceDecidedBy(figures({ source: 'manual_override', grams }))).toBe('grams');
+    // A target typed beside the grams, which it goes before.
+    expect(
+      paceDecidedBy(figures({ source: 'manual_override', grams: { ...grams, difference: -150 } })),
+    ).toBe('typed');
   });
 
   it('offers from 65 the two slower paces alone, and says why, with the advice for older people', () => {

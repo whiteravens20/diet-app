@@ -255,6 +255,34 @@ describe('the figures beside the steps of a first profile', () => {
     expect(await screen.findByText('2209 kcal')).toBeInTheDocument();
   });
 
+  it('say what no pace comes to once a target typed by hand sets the target', async () => {
+    open();
+    await aBody();
+    await next();
+    await screen.findByText('2209 kcal');
+    // As the API answers figures with a target typed by hand: it is the target, whatever the pace.
+    vi.mocked(api.post).mockImplementation((_path: string, body?: unknown) =>
+      Promise.resolve(
+        ((body as { manualCalorieTarget?: number | null } | undefined)?.manualCalorieTarget
+          ? aPreview({ source: 'manual_override', dailyTarget: 1900 })
+          : aPreview()) as never,
+      ),
+    );
+    const pace = within(screen.getByRole('group', { name: texts.pace }));
+
+    await userEvent.type(
+      screen.getByRole('spinbutton', {
+        name: (name) => name.startsWith(texts.manualKcalOverride),
+      }),
+      '1900',
+    );
+
+    expect(
+      await pace.findByText('The calorie target is typed by hand, so the pace does not change it.'),
+    ).toBeInTheDocument();
+    expect(pace.queryByText(/kcal a day/)).toBeNull();
+  });
+
   it('follow the pace that is chosen', async () => {
     const { asked } = open();
     await aBody();

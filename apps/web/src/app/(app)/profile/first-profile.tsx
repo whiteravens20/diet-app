@@ -26,6 +26,7 @@ import {
   DietFields,
   OwnTargetField,
   PaceChoice,
+  paceDecidedBy,
   RiskNote,
   UseChoice,
 } from '@/components/profile-fields';
@@ -244,6 +245,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
               <PaceChoice
                 initial="0.5"
                 paces={shown.preview?.paces}
+                decidedBy={paceDecidedBy(shown.preview?.calculation)}
                 unit={unit}
                 sex={typed?.figures?.sex ?? null}
               />

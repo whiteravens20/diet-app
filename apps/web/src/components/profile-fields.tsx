@@ -153,11 +153,24 @@ export function BodyFields({
  * are not offered, unless one of them is the profile's already: it says that
  * it counts as the slower one.
  */
+/** What sets the calorie target in the pace's place: grams that stand, a target typed by hand, or nothing. */
+export type PaceDecidedBy = 'grams' | 'typed' | null;
+
+/**
+ * What sets the calorie target of the figures a form came to in the pace's place: a target typed by hand, which goes
+ * before grams that stand, or the grams' energy; nothing where the pace sets it.
+ */
+export function paceDecidedBy(calculation: CalorieCalculation | undefined): PaceDecidedBy {
+  if (calculation?.source !== 'manual_override') return null;
+  return calculation.grams?.difference === 0 ? 'grams' : 'typed';
+}
+
 export function PaceChoice({
   initial,
   paces,
   unit,
   sex = null,
+  decidedBy = null,
   className,
 }: {
   initial: Profile['weeklyLossTarget'];
@@ -165,6 +178,11 @@ export function PaceChoice({
   unit: WeightUnit;
   /** The sex the form holds: the line on pregnancy is for anybody who is not a man. */
   sex?: Profile['sex'];
+  /**
+   * What sets the calorie target in the pace's place (`paceDecidedBy`): then no pace says what it comes to, which the
+   * target would not be, and a line says what sets it. The pace chosen stays, for when the pace sets the target again.
+   */
+  decidedBy?: PaceDecidedBy;
   className?: string;
 }) {
   const t = useTranslations('profile');
@@ -197,7 +215,7 @@ export function PaceChoice({
               <span>
                 {pace === null ? t('paceNone') : t('paceLose', { amount: amountOf(Number(pace)) })}
               </span>
-              {at && (
+              {at && !decidedBy && (
                 <span className="col-start-2 text-muted-foreground tabular-nums sm:col-start-3 sm:text-right">
                   {t('paceComesTo', { kcal: at.dailyTarget })}
                   {pace !== null && at.goalHeld
@@ -213,9 +231,15 @@ export function PaceChoice({
           );
         })}
       </div>
-      {paces?.some((at, index) => PACES_OF_LOSS[index] !== null && !at.goalHeld && slowed(at)) && (
-        <p className="mt-1.5 text-xs text-muted-foreground">{t('paceSlowedNote')}</p>
+      {decidedBy && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          {t('paceDecided', { by: decidedBy })}
+        </p>
       )}
+      {!decidedBy &&
+        paces?.some((at, index) => PACES_OF_LOSS[index] !== null && !at.goalHeld && slowed(at)) && (
+          <p className="mt-1.5 text-xs text-muted-foreground">{t('paceSlowedNote')}</p>
+        )}
       {paces?.some((at) => at.paceHeldForAge) && (
         <p className="mt-1.5 text-xs text-muted-foreground">
           {t('paceAgeNote', { amount: amountOf(OLDER_FASTEST_PACE_KG) })}

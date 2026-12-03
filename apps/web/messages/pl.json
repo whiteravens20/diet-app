@@ -2971,6 +2971,7 @@
     "paceHeld": "wstrzymane",
     "paceHeldForAge": "liczone jako {amount}",
     "paceSlowedNote": "Tempo oznaczone jako „spowolnione” odebrałoby więcej niż jedną czwartą Twojego zapotrzebowania lub 1% masy ciała na tydzień albo zeszłoby poniżej najniższego celu, jaki wylicza plan. Dlatego plan odejmuje mniej.",
+    "paceDecided": "{by, select, grams {Cel kalorii biorą gramy na stałe} other {Cel kalorii jest wpisany ręcznie}}, więc tempo go nie zmienia.",
     "paceAgeNote": "Od 65\u00a0lat plan zakłada redukcję najwyżej o\u00a0{amount} na tydzień, żeby razem z\u00a0tłuszczem nie tracić mięśni.",
     "paceOlderNote": "Przy BMI poniżej 30\u00a0zalecenia żywieniowe dla osób starszych odradzają odchudzanie. Jeśli chcesz schudnąć, porozmawiaj o\u00a0tym z\u00a0lekarzem.",
     "pacePregnancyNote": "W\u00a0ciąży i\u00a0w\u00a0czasie karmienia piersią nie planuj redukcji: zapytaj lekarza.",

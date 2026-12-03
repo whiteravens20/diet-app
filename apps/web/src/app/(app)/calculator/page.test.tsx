@@ -202,6 +202,32 @@ describe('the calculator', () => {
     expect(screen.getByRole('link', { name: 'profile' })).toHaveAttribute('href', '/profile');
   });
 
+  it('says what no pace comes to once a target typed by hand sets the target', async () => {
+    await open([aProfile('Anna')]);
+    // As the API answers figures with a target typed by hand: it is the target, whatever the pace.
+    vi.mocked(api.post).mockImplementation((_path: string, body?: unknown) =>
+      Promise.resolve(
+        ((body as { manualCalorieTarget?: number | null } | undefined)?.manualCalorieTarget
+          ? aPreview({ source: 'manual_override', dailyTarget: 1900 })
+          : aPreview()) as never,
+      ),
+    );
+    const pace = within(screen.getByRole('group', { name: messages.profile.pace }));
+    expect(await pace.findByText('2209 kcal a day')).toBeInTheDocument();
+
+    await userEvent.type(
+      screen.getByRole('spinbutton', {
+        name: (name) => name.startsWith(fields.manualKcalOverride),
+      }),
+      '1900',
+    );
+
+    expect(
+      await pace.findByText('The calorie target is typed by hand, so the pace does not change it.'),
+    ).toBeInTheDocument();
+    expect(pace.queryByText(/kcal a day/)).toBeNull();
+  });
+
   it('asks for the split of the custom diet, and works nothing out until it adds up', async () => {
     const { asked } = await open([aProfile('Anna')]);
     await screen.findByText('2209 kcal');

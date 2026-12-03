@@ -17,6 +17,7 @@ import {
   DietFields,
   OwnTargetField,
   PaceChoice,
+  paceDecidedBy,
   RiskNote,
 } from '@/components/profile-fields';
 import { Button } from '@/components/ui/button';
@@ -131,6 +132,7 @@ export default function CalculatorPage() {
                   <PaceChoice
                     initial={from ? from.weeklyLossTarget : '0.5'}
                     paces={shown.preview?.paces}
+                    decidedBy={paceDecidedBy(shown.preview?.calculation)}
                     unit={unit}
                     sex={typed ? (typed.figures?.sex ?? null) : (from?.sex ?? null)}
                     className="sm:col-span-2"

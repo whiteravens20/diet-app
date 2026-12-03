@@ -38,6 +38,7 @@ import {
   DietFields,
   OwnTargetField,
   PaceChoice,
+  paceDecidedBy,
   RiskNote,
   UseChoice,
 } from '@/components/profile-fields';
@@ -469,6 +470,7 @@ export default function ProfilePage() {
                 <PaceChoice
                   initial={editing ? editing.weeklyLossTarget : '0.5'}
                   paces={shown.preview?.paces}
+                  decidedBy={paceDecidedBy(shown.preview?.calculation)}
                   unit={unit}
                   sex={typed ? (typed.figures?.sex ?? null) : (editing?.sex ?? null)}
                   className="sm:col-span-2"

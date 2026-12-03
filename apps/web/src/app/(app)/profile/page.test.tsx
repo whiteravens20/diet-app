@@ -1203,6 +1203,32 @@ describe("the profile form, on a day's water", () => {
     expect(screen.getByText(aims)).toBeInTheDocument();
   });
 
+  it('says what no pace comes to once grams that stand set the target, as the figures come to it', async () => {
+    await openForm(aProfile('Me'));
+    // As the API answers figures that hold grams that stand: their energy is the target.
+    vi.mocked(api.post).mockImplementation((_path: string, body?: unknown) =>
+      Promise.resolve(
+        ((body as { macroGrams?: unknown } | undefined)?.macroGrams
+          ? aPreview({
+              source: 'manual_override',
+              grams: { calories: 2150, difference: 0, proteinPerKg: 1.88, proteinOutside: null },
+            })
+          : aPreview()) as never,
+      ),
+    );
+    const pace = screen.getByRole('group', { name: texts.pace });
+    expect(within(pace).getAllByText(/kcal a day/)).not.toHaveLength(0);
+
+    await userEvent.click(gramsWay());
+
+    expect(
+      await within(pace).findByText(
+        'The grams that stand set the calorie target, so the pace does not change it.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(pace).queryByText(/kcal a day/)).toBeNull();
+  });
+
   it("goes back from grams to the custom diet's own split as the profile keeps it", async () => {
     const split = { protein: 30, fat: 30, carbs: 40 };
     const { changes, own } = await openForm(
