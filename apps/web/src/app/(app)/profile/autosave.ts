@@ -31,6 +31,7 @@ import {
   proteinPerKgIn,
   splitIn,
 } from '@/lib/own-targets-form';
+import { weekKindsIn } from '@/components/week-kinds-field';
 import { kindLimitsIn } from './kind-limit-fields';
 import { labelLimitsIn } from './label-limit-fields';
 
@@ -63,6 +64,7 @@ type Part =
   | 'targetsWay'
   | 'grams'
   | 'kinds'
+  | 'week'
   | 'dietType'
   | 'mealCount'
   | 'split'
@@ -91,6 +93,13 @@ const PARTS_BY_NAME: Record<string, Part> = {
   kindProtein: 'kinds',
   kindFat: 'kinds',
   kindCarbs: 'kinds',
+  week0: 'week',
+  week1: 'week',
+  week2: 'week',
+  week3: 'week',
+  week4: 'week',
+  week5: 'week',
+  week6: 'week',
   maxMealsPerDaySameKind: 'kindLimits',
   maxMealsPerWeekSameKind: 'kindLimits',
   kindLimitKind: 'kindLimits',
@@ -212,6 +221,8 @@ function changeOf(part: Part, fields: FormData, kept: Profile, unit: WeightUnit)
       return own({ macroGrams: gramsIn(fields, null) });
     case 'kinds':
       return own({ macroKinds: kindsIn(fields, kept.macroKinds) });
+    case 'week':
+      return own({ weekKinds: weekKindsIn(fields, kept.weekKinds) });
     case 'waterTarget':
       return own({ waterTargetMl: numberOrNull(fields.get('waterTarget')) });
     case 'manualCalorieTarget':

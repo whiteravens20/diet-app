@@ -42,6 +42,7 @@ import {
   RiskNote,
   UseChoice,
 } from '@/components/profile-fields';
+import { WeekKindsField, weekKindsIn } from '@/components/week-kinds-field';
 import {
   OWN_TARGETS_REFUSED,
   gramsIn,
@@ -266,8 +267,7 @@ export default function ProfilePage() {
       // Grams that stand go where the form sets the targets so, on any diet.
       macroGrams: gramsIn(f, editing?.macroGrams ?? null),
       macroKinds: kindsIn(f, editing?.macroKinds ?? null),
-      // The week's kinds of days stay as the profile keeps them; a new profile's days are all usual.
-      weekKinds: editing?.weekKinds ?? null,
+      weekKinds: weekKindsIn(f, editing?.weekKinds ?? null),
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))
@@ -552,6 +552,7 @@ export default function ProfilePage() {
                 </div>
                 {editing && <KeptCorrection profile={editing} />}
                 <RiskNote reasons={risk} className="sm:col-span-2" />
+                <WeekKindsField initial={editing?.weekKinds ?? null} className="sm:col-span-2" />
                 <Field
                   label={t('weightReminderCadence')}
                   hint={t('weightReminderCadenceHint')}

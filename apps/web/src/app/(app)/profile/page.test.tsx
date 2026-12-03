@@ -241,6 +241,69 @@ describe('the kinds of the macros in the profile form', () => {
   });
 });
 
+describe('the week in the profile form', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const days = () =>
+    within(screen.getByRole('group', { name: messages.profile.weekKinds })).getAllByRole(
+      'combobox',
+    ) as HTMLSelectElement[];
+
+  it('names the days Monday first and shows the kinds the profile keeps', async () => {
+    await openForm(
+      aProfile('Me', {
+        weekKinds: ['training', 'normal', 'training', 'normal', 'training', 'normal', 'rest'],
+      }),
+    );
+
+    // Each day's name stands before its choice.
+    expect(days().map((day) => day.previousElementSibling?.textContent)).toEqual([
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ]);
+    expect(days().map((day) => day.value)).toEqual([
+      'training',
+      'normal',
+      'training',
+      'normal',
+      'training',
+      'normal',
+      'rest',
+    ]);
+  });
+
+  it('sends the week as a day changes, and none once every day is usual again', async () => {
+    const { changes, own } = await openForm(aProfile('Me'));
+    expect(days().map((day) => day.value)).toEqual(Array(7).fill('normal'));
+
+    await userEvent.selectOptions(days()[0]!, 'training');
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        [
+          own,
+          { weekKinds: ['training', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal'] },
+        ],
+      ]),
+    );
+    await userEvent.selectOptions(days()[6]!, 'rest');
+    await waitFor(() =>
+      expect(changes().at(-1)).toEqual([
+        own,
+        { weekKinds: ['training', 'normal', 'normal', 'normal', 'normal', 'normal', 'rest'] },
+      ]),
+    );
+    await userEvent.selectOptions(days()[0]!, 'normal');
+    await userEvent.selectOptions(days()[6]!, 'normal');
+    await waitFor(() => expect(changes().at(-1)).toEqual([own, { weekKinds: null }]));
+  });
+});
+
 describe('the limits from labels in the profile form', () => {
   afterEach(() => {
     vi.restoreAllMocks();

@@ -3160,7 +3160,9 @@
     },
     "labelLimitUnit": "g dziennie",
     "labelLimitStarts": "Po włączeniu limit startuje od 5 g soli (WHO), 25 g błonnika (EFSA), 90 g cukrów (wartość referencyjna z etykiet w UE) i {known, select, yes {{saturatedFat, number, ::group-off} g tłuszczów nasyconych, czyli jednej dziesiątej twojego celu (WHO)} other {jednej dziesiątej celu w tłuszczach nasyconych (WHO)}}.",
-    "activityWeek": "Wybierz według przeciętnego tygodnia, razem z treningami. Dni treningowe i odpoczynku w planie tylko przesuwają kalorie między dniami tygodnia."
+    "activityWeek": "Wybierz według przeciętnego tygodnia, razem z treningami. Dni treningowe i odpoczynku tylko przesuwają kalorie między dniami tygodnia.",
+    "weekKinds": "Twój tydzień",
+    "weekKindsHint": "Dzień treningowy ma około 15% kalorii więcej niż zwykły, a dzień odpoczynku około 15% mniej. Średni cel dnia w tygodniu zostaje równy Twojemu celowi. Tak liczą się w dzienniku dni bez planu, a nowy plan zaczyna od tych rodzajów dni."
   },
   "caloriePreview": {
     "title": "Co z tego wynika",

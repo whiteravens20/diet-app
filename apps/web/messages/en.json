@@ -3160,7 +3160,9 @@
     },
     "labelLimitUnit": "g a day",
     "labelLimitStarts": "Turned on, a limit starts at 5 g of salt (WHO), 25 g of fibre (EFSA), 90 g of sugars (the reference intake on EU labels) and {known, select, yes {{saturatedFat, number, ::group-off} g of saturated fat, a tenth of your target (WHO)} other {a tenth of your target in saturated fat (WHO)}}.",
-    "activityWeek": "Choose by an average week, training included. Training and rest days of a plan only move calories between the days of a week."
+    "activityWeek": "Choose by an average week, training included. Training and rest days only move calories between the days of a week.",
+    "weekKinds": "Your week",
+    "weekKindsHint": "A training day has about 15% more calories than a usual one, and a rest day about 15% fewer. The average target of a day of the week stays at your target. Days without a plan count so in the diary, and a new plan starts from these kinds of days."
   },
   "caloriePreview": {
     "title": "What this comes to",
