@@ -116,6 +116,7 @@ export class AppConfigController {
           carbs: [...MacroKinds.shape.carbs.options],
         },
         cuisines: [...CUISINES],
+        weekKinds: true,
       },
       pantry: { clear: true },
     };

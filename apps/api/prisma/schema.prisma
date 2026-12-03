@@ -342,6 +342,8 @@ model Profile {
   // How the day's protein, fat and carbohydrate are judged and planned for (`MacroKinds` of the shared contract):
   // protein an aim or a least, fat and carbohydrate an aim or a most. Null for aims alone.
   macroKinds            Json?
+  // The kind of each day of its week, Monday first (`WeekKinds`); null for a week of usual days.
+  weekKinds             Json?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 

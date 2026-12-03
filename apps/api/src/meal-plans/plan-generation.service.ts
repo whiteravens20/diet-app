@@ -98,6 +98,7 @@ import {
   customSplitOf,
   heldSplitOf,
   ownSharesOf,
+  planSplitOf,
   storedMacroGrams,
   storedMacroKinds,
   storedPlanGrams,
@@ -3093,11 +3094,8 @@ function splitFor(
   },
   base: { target: number; maintenance: number },
 ): PlanSplit | null {
-  const grams = storedMacroGrams(profile.macroGrams);
-  if (grams) return { grams };
-  if (dietType !== 'custom') return heldSplitOf(dietType, profile, base.target, base.maintenance);
-  const split = customSplitOf(profile, base.target);
-  if (!split) {
+  const split = planSplitOf(dietType, profile, base);
+  if (!split && dietType === 'custom') {
     throw new BadRequestException({
       error: 'CUSTOM_SPLIT_MISSING',
       message:

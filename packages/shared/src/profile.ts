@@ -9,6 +9,7 @@ import {
   DietType,
   ProteinKind,
   Sex,
+  WeekKinds,
   WeeklyLossTarget,
 } from './enums.js';
 import { MAX_INGREDIENT_IDS } from './ingredient.js';
@@ -266,6 +267,12 @@ const profileFields = {
    * an aim or a least, fat and carbohydrate an aim or a most. Null for aims alone, as before the kinds.
    */
   macroKinds: MacroKinds.nullable(),
+  /**
+   * The kind of each day of the profile's week, Monday first: a training day aims about 15 % over a usual one and a
+   * rest day about 15 % under, the week's average held on the target, on the days no plan holds and in every plan made
+   * after. Null for a week of usual days, as before the week.
+   */
+  weekKinds: WeekKinds.nullable(),
 };
 
 /**
@@ -308,6 +315,7 @@ const newProfile = z.object({
   customProteinPerKg: profileFields.customProteinPerKg.default(null),
   macroGrams: profileFields.macroGrams.default(null),
   macroKinds: profileFields.macroKinds.default(null),
+  weekKinds: profileFields.weekKinds.default(null),
   preferences: ProfilePreferences.default(PREFERENCE_DEFAULTS),
 });
 
@@ -338,6 +346,8 @@ export const ProfileUpdate = z
     macroGrams: profileFields.macroGrams.optional(),
     // And the kinds of the macros, later still: left out, they stay as they are.
     macroKinds: profileFields.macroKinds.optional(),
+    // And the profile's week, later still: left out, it stays as it is.
+    weekKinds: profileFields.weekKinds.optional(),
     // Protein per kilogram came later still: left out, the split that is sent is the custom diet's way.
     customProteinPerKg: profileFields.customProteinPerKg.default(null),
     // The limits of a label came after the clients that send every other part: left out, they

@@ -230,6 +230,8 @@ export const PublicConfig = z.object({
     }),
     /** The cuisines a profile may like and a recipe may be of (`Cuisine`). */
     cuisines: z.array(Cuisine),
+    /** A profile may keep a kind for each day of its week (`Profile.weekKinds`). */
+    weekKinds: z.boolean(),
   }),
   /** The pantry may be cleared at once (`DELETE /inventory`). */
   pantry: z.object({ clear: z.boolean() }),

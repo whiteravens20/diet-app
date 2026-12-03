@@ -161,6 +161,8 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       customProteinPerKg: proteinPerKgIn(f, null),
       macroGrams: gramsIn(f, null),
       macroKinds: kindsIn(f, null),
+      // The week is set in the profile: the first steps leave every day usual.
+      weekKinds: null,
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))

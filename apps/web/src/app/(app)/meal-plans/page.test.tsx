@@ -51,6 +51,7 @@ const profile: Profile = {
   diaryOnly: false,
   macroGrams: null,
   macroKinds: null,
+  weekKinds: null,
   targetWeightReached: false,
   targetReachedLaterUntil: null,
   activityLevel: 'moderate',

@@ -2,10 +2,50 @@
 
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { MacroKinds, Macros, TargetMacros } from '@diet-app/shared';
-import { calculateCalories, energyShares, profileSplit } from '../engine/index.js';
-import { storedMacroKinds } from '../common/stored-split.js';
+import {
+  MacroKinds,
+  Macros,
+  TargetMacros,
+  WeekKinds,
+  weekdayOf,
+  type DayKind,
+  type DietType,
+} from '@diet-app/shared';
+import {
+  calculateCalories,
+  effectiveDayTarget,
+  energyShares,
+  profileSplit,
+  weekScale,
+  wholePercent,
+} from '../engine/index.js';
+import {
+  planSplitOf,
+  storedMacroKinds,
+  storedWeekKinds,
+  type PlanSplit,
+} from '../common/stored-split.js';
+import { planBaseOf } from '../meal-plans/plan-base.js';
+import { targetOfPlanDay } from '../meal-plans/plan-days.js';
 import { calorieInputOf, type CalorieProfile } from './calorie-input.js';
+
+/**
+ * What a profile's week holds to work out the aim of each of its days (`dayAim`), as a plan made for it then would: the
+ * kind of each day, Monday first (null for a week of usual days); the base a day's target is shaped from (`PlanBase`:
+ * the target, whether the engine worked it out, its floor, and the maintenance a held goal keeps a day's own target
+ * at); and the split a plan of it keeps (`PlanSplit`, as stored), null for its diet's own.
+ */
+const HeldWeek = z.object({
+  kinds: WeekKinds.nullable(),
+  base: z.object({
+    target: z.number(),
+    calculated: z.boolean(),
+    floor: z.number(),
+    holdUnder: z.number().nullable(),
+  }),
+  macroSplit: z.custom<PlanSplit | null>((kept) => kept === null || typeof kept === 'object'),
+});
+type HeldWeek = z.infer<typeof HeldWeek>;
 
 /**
  * What a profile aims at on a day with no plan to go by, as the diary reads it: the day's calories, the grams of the
@@ -27,11 +67,16 @@ export const HeldTarget = z.object({
    * rules carbohydrate where there is one. Absent for aims alone, and before the kinds.
    */
   kinds: MacroKinds.optional(),
+  /**
+   * The profile's week as it stood (`HeldWeek`): the day of the record is shaped by the kind of its weekday. Absent
+   * before the week, and on a day of a plan: every day then aims at the figures above.
+   */
+  week: HeldWeek.optional(),
 });
 export type HeldTarget = z.infer<typeof HeldTarget>;
 
-/** What a profile's target is worked out from: what its calories are, and how its macros are judged. */
-export type TargetProfile = CalorieProfile & { macroKinds?: unknown };
+/** What a profile's target is worked out from: what its calories are, how its macros are judged, and its week. */
+export type TargetProfile = CalorieProfile & { macroKinds?: unknown; weekKinds?: unknown };
 
 /** The columns of a profile its target is worked out from: a write of any of them writes the target down. */
 export const TARGET_COLUMNS = {
@@ -48,6 +93,7 @@ export const TARGET_COLUMNS = {
   manualCalorieTarget: true,
   expenditureCorrectionKcal: true,
   macroKinds: true,
+  weekKinds: true,
 } satisfies Record<keyof TargetProfile, true>;
 
 /** What [profile] aims at as it stands. */
@@ -65,6 +111,81 @@ export function targetOf(profile: TargetProfile): HeldTarget {
     dietType: input.dietType,
     ...(input.macroGrams ? { standing: true } : {}),
     ...(kinds ? { kinds } : {}),
+    week: weekOf(profile),
+  };
+}
+
+/** What [profile]'s week holds to work out each of its days (`HeldWeek`), as a plan made for it now would. */
+function weekOf(profile: TargetProfile): HeldWeek {
+  const base = planBaseOf(profile);
+  return {
+    kinds: storedWeekKinds(profile.weekKinds),
+    base: {
+      target: base.target,
+      calculated: base.calculated,
+      floor: base.floor,
+      holdUnder: base.holdUnder,
+    },
+    macroSplit: planSplitOf(profile.dietType, profile, base),
+  };
+}
+
+/** A day's own setting where no plan holds it (`DiaryDaySetting`): its kind, or a target of its own. */
+interface DaySetting {
+  dayType: DayKind | null;
+  calorieTarget: number | null;
+}
+
+/**
+ * What a day no plan holds aims at, on [date]: [held], the profile's target as it stood, shaped as a day of a plan of
+ * the same kind is (`effectiveDayTarget`, `targetOfPlanDay`): the date's own setting where it has one, which moves that
+ * day alone, else the kind of its weekday in the week, the week's average held on the target. A record from before the
+ * week aims every day at its figures, and shapes a day with a setting of its own from them.
+ */
+export function dayAim(
+  held: HeldTarget,
+  date: string,
+  setting: DaySetting | null = null,
+): HeldTarget {
+  const kinds = held.week?.kinds ?? null;
+  const kind = setting?.dayType ?? kinds?.[weekdayOf(date)] ?? 'normal';
+  const own = setting?.calorieTarget ?? null;
+  // A usual day of a week of usual days aims at the target as it is.
+  if (kind === 'normal' && own === null && kinds === null) return held;
+  const base = held.week?.base ?? {
+    target: held.calories,
+    calculated: true,
+    floor: 0,
+    holdUnder: null,
+  };
+  const macroSplit = held.week
+    ? held.week.macroSplit
+    : held.dietType === 'custom'
+      ? wholePercent(held.split)
+      : null;
+  // The days of the week share it as a plan's do; a date's own setting is out of that sharing.
+  const scale = weekScale((kinds ?? []).map((dayType) => ({ dayType })));
+  const { target } = effectiveDayTarget({
+    base: base.target,
+    baseIsCalculated: base.calculated,
+    floor: base.floor,
+    dayType: kind,
+    scale,
+    ownTarget: own,
+    holdUnder: base.holdUnder,
+  });
+  const day = targetOfPlanDay(
+    {
+      calorieTarget: target,
+      overrides: { dayType: kind, ...(own !== null ? { calorieTarget: own } : {}) },
+      aim: null,
+    },
+    { dietType: held.dietType as DietType, macroSplit, calorieTarget: base.target },
+  );
+  return {
+    ...day,
+    ...(held.kinds ? { kinds: held.kinds } : {}),
+    ...(held.week ? { week: held.week } : {}),
   };
 }
 

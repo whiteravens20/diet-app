@@ -14,6 +14,7 @@ import {
   MAX_DIARY_ENTRIES_A_DAY,
   EstimatedMacro,
   dayAfter,
+  weekdayOf,
   type CopyDiaryDayRequest,
   type CreateDiaryEntryRequest,
   type DiaryDay,
@@ -82,6 +83,7 @@ import {
   type ToppingFoods,
 } from '../meal-plans/toppings-store.js';
 import {
+  dayAim,
   heldOfDay,
   heldOfDays,
   heldOn,
@@ -125,6 +127,7 @@ const PROFILE = {
   customProteinPerKg: true,
   macroGrams: true,
   macroKinds: true,
+  weekKinds: true,
   weeklyLossTarget: true,
   manualCalorieTarget: true,
   expenditureCorrectionKcal: true,
@@ -342,7 +345,13 @@ export class DiaryService {
     const going = skipped ? null : planDay;
     // A day gone with no plan to go by aims at what the profile aimed at on it.
     const held = going === null && date < asOf ? await heldOn(this.prisma, profileId, date) : null;
-    const aim = this.aimOf(profile, going, held, await kindsOn(this.prisma, profile, date, asOf));
+    const aim = this.aimOf(
+      profile,
+      date,
+      going,
+      held,
+      await kindsOn(this.prisma, profile, date, asOf),
+    );
     const eatenCounted = countedMacros(aim.dietType, eaten, eatenDayFiber);
     const standing = standingOf(planned.calories, planDay?.calorieTarget ?? 0, skipped);
     // Offered where the day stands off its target, from today on, as the plan's view offers it.
@@ -369,6 +378,7 @@ export class DiaryService {
           ? { carbsFloor: null }
           : shownTarget(aim.target, aim.target.calories, aim.dietType, eatenCounted)),
       },
+      weekKind: aim.weekKind,
       plan: planDay
         ? {
             id: planDay.planId,
@@ -476,6 +486,7 @@ export class DiaryService {
       const going = planDay && !isSkipped(planDay) ? planDay : null;
       const aim = this.aimOf(
         profile,
+        date,
         going,
         going === null && date < today && held ? heldOfDay(held, date) : null,
       );
@@ -1107,6 +1118,8 @@ export class DiaryService {
    */
   private aimOf(
     profile: DiaryProfile,
+    /** The day: its weekday's kind in the profile's week shapes what a day no plan holds aims at. */
+    date: string,
     planDay: {
       calorieTarget: number;
       overrides: unknown;
@@ -1120,7 +1133,13 @@ export class DiaryService {
     held: Held | null = null,
     /** How the day's macros are judged (`kindsOn`): the profile's, a plan's day's as well. */
     kinds: MacroKinds | null = null,
-  ): { target: DiaryDay['target']; split: Macros; dietType: string; standing: boolean } {
+  ): {
+    target: DiaryDay['target'];
+    split: Macros;
+    dietType: string;
+    standing: boolean;
+    weekKind: DiaryDay['weekKind'];
+  } {
     if (planDay) {
       const { split, dietType, standing, ...target } = targetOfPlanDay(planDay, planDay.plan);
       return {
@@ -1128,16 +1147,22 @@ export class DiaryService {
         split,
         dietType,
         standing: standing === true,
+        weekKind: null,
       };
     }
     // A day gone aims at what was written down for it: its removed plan's day's own target, or the profile's as it
-    // stood on it. Today and the days to come aim at the profile as it stands.
-    const { split, dietType, standing, ...target } = held?.target ?? targetOf(profile);
+    // stood on it, shaped by the kind of its weekday in the week it had then. Today and the days to come aim at the
+    // profile as it stands, shaped by its week now.
+    const record = held?.ofAPlan ? null : (held?.target ?? targetOf(profile));
+    const { split, dietType, standing, ...target } = record ? dayAim(record, date) : held!.target;
+    // The week the day was shaped by is the record's own, no part of what the day says.
+    delete target.week;
     return {
       target: { ...target, from: held?.ofAPlan ? 'plan' : 'profile', kinds },
       split,
       dietType,
       standing: standing === true,
+      weekKind: record ? (record.week?.kinds?.[weekdayOf(date)] ?? 'normal') : null,
     };
   }
 
@@ -1167,7 +1192,7 @@ export class DiaryService {
       going === null && date < (today ?? this.plans.today())
         ? await heldOn(this.prisma, profile.id, date)
         : null;
-    return this.aimOf(profile, going, held);
+    return this.aimOf(profile, date, going, held);
   }
 
   /** What an entry asked for holds, worked out now from what it is of. */

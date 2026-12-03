@@ -33,7 +33,12 @@ import { Prisma } from '@prisma/client';
 import { holdAccount } from '../common/hold.js';
 import { storedKindLimits } from '../common/stored-kind-limits.js';
 import { labelLimitsOf } from '../common/label-limits.js';
-import { storedMacroGrams, storedMacroKinds, storedSplit } from '../common/stored-split.js';
+import {
+  storedMacroGrams,
+  storedMacroKinds,
+  storedSplit,
+  storedWeekKinds,
+} from '../common/stored-split.js';
 import { refuseUnderLeast } from '../common/typed-target.js';
 import type { Env } from '../config/env.js';
 import {
@@ -220,6 +225,7 @@ export class ProfilesService {
           customProteinPerKg: input.customProteinPerKg,
           macroGrams: input.macroGrams ?? Prisma.JsonNull,
           macroKinds: input.macroKinds ?? Prisma.JsonNull,
+          weekKinds: input.weekKinds ?? Prisma.JsonNull,
           mealCount: input.mealCount,
           weightReminderCadence: input.weightReminderCadence,
           cookingReminders: input.cookingReminders,
@@ -335,6 +341,10 @@ export class ProfilesService {
           ...(input.macroKinds === undefined
             ? {}
             : { macroKinds: input.macroKinds ?? Prisma.JsonNull }),
+          // So does the week, left out by a client from before it.
+          ...(input.weekKinds === undefined
+            ? {}
+            : { weekKinds: input.weekKinds ?? Prisma.JsonNull }),
           preferences: {
             upsert: {
               create: preferenceColumns(preferences),
@@ -414,8 +424,9 @@ export class ProfilesService {
       },
       before,
     );
-    // The kinds of the macros change no figure: they go to their JSON column alone, whose null is written as such.
-    const { customMacroSplit, macroKinds, ...parts } = patch;
+    // The kinds of the macros and the week change no figure of the base: each goes to its JSON column alone, whose null
+    // is written as such.
+    const { customMacroSplit, macroKinds, weekKinds, ...parts } = patch;
     // A client of before may still send its word about the risk of losing weight: it is no part of the profile.
     delete parts.acknowledgeRisk;
     // Grams that stand are written as worked out above, with what the split named does to them.
@@ -465,6 +476,7 @@ export class ProfilesService {
           customProteinPerKg,
           macroGrams: macroGrams ?? Prisma.JsonNull,
           ...(macroKinds === undefined ? {} : { macroKinds: macroKinds ?? Prisma.JsonNull }),
+          ...(weekKinds === undefined ? {} : { weekKinds: weekKinds ?? Prisma.JsonNull }),
           ...(Object.keys(switched).length > 0
             ? {
                 preferences: {
@@ -614,6 +626,7 @@ export class ProfilesService {
     customProteinPerKg: number | null;
     macroGrams: unknown;
     macroKinds: unknown;
+    weekKinds: unknown;
     mealCount: number;
     weightReminderCadence: string;
     cookingReminders: boolean;
@@ -675,6 +688,7 @@ export class ProfilesService {
       customProteinPerKg: row.customProteinPerKg,
       macroGrams: storedMacroGrams(row.macroGrams),
       macroKinds: storedMacroKinds(row.macroKinds),
+      weekKinds: storedWeekKinds(row.weekKinds),
       preferences: {
         favoriteIngredientIds: row.preferences?.favoriteIngredientIds ?? [],
         excludedIngredientIds: row.preferences?.excludedIngredientIds ?? [],

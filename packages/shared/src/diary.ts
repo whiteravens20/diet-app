@@ -8,7 +8,7 @@ import {
   MAX_OTHER_PLAN_MEALS_A_DAY,
   OWN_MEAL_LIMITS,
 } from './constants.js';
-import { CalendarDay, DisplayAmount, MealType, Unit } from './enums.js';
+import { CalendarDay, DayKind, DisplayAmount, MealType, Unit } from './enums.js';
 import {
   CountedCarbs,
   EnteredNutrition,
@@ -277,6 +277,11 @@ export const DiaryDay = z.object({
      */
     kinds: MacroKinds.nullable(),
   }),
+  /**
+   * The kind of the day's weekday in the profile's week (`Profile.weekKinds`), as the profile had it on the day; null
+   * where a plan holds the day.
+   */
+  weekKind: DayKind.nullable(),
   /**
    * The plan that holds the day, the one made last where several do, with
    * the day's meals as they are now. `offTarget` is where the plan's day

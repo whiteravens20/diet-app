@@ -16169,6 +16169,14 @@
         ],
         "additionalProperties": false
       },
+      "DayKind": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "rest",
+          "training"
+        ]
+      },
       "DayMealFate": {
         "type": "object",
         "properties": {
@@ -16858,6 +16866,16 @@
             ],
             "additionalProperties": false
           },
+          "weekKind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan": {
             "anyOf": [
               {
@@ -16955,6 +16973,7 @@
           "profileId",
           "date",
           "target",
+          "weekKind",
           "plan",
           "entries",
           "otherPlans",
@@ -24907,6 +24926,17 @@
               }
             ]
           },
+          "weekKinds": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekKinds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preferences": {
             "default": {
               "favoriteIngredientIds": [],
@@ -24992,6 +25022,7 @@
           "customProteinPerKg",
           "macroGrams",
           "macroKinds",
+          "weekKinds",
           "preferences",
           "id",
           "userId",
@@ -25161,6 +25192,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MacroKindsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekKinds": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekKinds"
               },
               {
                 "type": "null"
@@ -25339,6 +25381,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MacroKindsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekKinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekKinds"
               },
               {
                 "type": "null"
@@ -25887,6 +25939,16 @@
               }
             ]
           },
+          "weekKinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekKinds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preferences": {
             "type": "object",
             "properties": {
@@ -26411,13 +26473,17 @@
                 "items": {
                   "$ref": "#/components/schemas/Cuisine"
                 }
+              },
+              "weekKinds": {
+                "type": "boolean"
               }
             },
             "required": [
               "diaryOnly",
               "macroGrams",
               "macroKinds",
-              "cuisines"
+              "cuisines",
+              "weekKinds"
             ],
             "additionalProperties": false
           },
@@ -30528,6 +30594,14 @@
         "type": "string",
         "maxLength": 500,
         "format": "uri"
+      },
+      "WeekKinds": {
+        "minItems": 7,
+        "maxItems": 7,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/DayKind"
+        }
       },
       "WeekSummary": {
         "type": "object",

@@ -266,6 +266,8 @@ export default function ProfilePage() {
       // Grams that stand go where the form sets the targets so, on any diet.
       macroGrams: gramsIn(f, editing?.macroGrams ?? null),
       macroKinds: kindsIn(f, editing?.macroKinds ?? null),
+      // The week's kinds of days stay as the profile keeps them; a new profile's days are all usual.
+      weekKinds: editing?.weekKinds ?? null,
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))

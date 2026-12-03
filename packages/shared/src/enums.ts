@@ -112,6 +112,22 @@ export function dayAfter(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** The day of the week of `day`, Monday first: 0 for a Monday, 6 for a Sunday, as a profile's week counts them. */
+export function weekdayOf(day: string): number {
+  return (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
+/**
+ * The kind of a day: a training day aims about 15 % over a usual day of its week and a rest day about 15 % under, and
+ * the days of the week aim at the target on average.
+ */
+export const DayKind = z.enum(['normal', 'rest', 'training']);
+export type DayKind = z.infer<typeof DayKind>;
+
+/** A profile's week (`Profile.weekKinds`): the kind of each of its days, Monday first. */
+export const WeekKinds = z.array(DayKind).length(7);
+export type WeekKinds = z.infer<typeof WeekKinds>;
+
 /** How hard a recipe is to make. */
 export const Difficulty = z.enum(['easy', 'medium', 'hard']);
 export type Difficulty = z.infer<typeof Difficulty>;

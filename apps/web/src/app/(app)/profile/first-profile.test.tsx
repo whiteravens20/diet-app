@@ -412,6 +412,8 @@ describe('the profile the steps make', () => {
       customProteinPerKg: null,
       macroGrams: null,
       macroKinds: null,
+      // Every day of the week usual: the week is set in the profile.
+      weekKinds: null,
       weeklyLossTarget: '0.25',
       manualCalorieTarget: null,
       mealCount: 4,

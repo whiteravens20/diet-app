@@ -70,6 +70,8 @@ const aDay = (over: Partial<DiaryDay> = {}): DiaryDay => ({
     kinds: null,
     from: 'plan',
   },
+  // A plan holds the day: the week's kind says nothing of it.
+  weekKind: null,
   plan: {
     id: PLAN,
     dayId: PLAN_DAY,

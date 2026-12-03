@@ -5,6 +5,7 @@ import {
   MacroGrams,
   MacroKinds,
   MacroSplit,
+  WeekKinds,
   type DietType,
   type Macros,
 } from '@diet-app/shared';
@@ -57,6 +58,11 @@ export function storedMacroGrams(kept: unknown): Macros | null {
 /** The kinds of the macros a profile keeps (`Profile.macroKinds`), or null for aims alone or a stored value it cannot read. */
 export function storedMacroKinds(kept: unknown): MacroKinds | null {
   return MacroKinds.safeParse(kept).data ?? null;
+}
+
+/** The week a profile keeps (`Profile.weekKinds`), or null for a week of usual days or a stored value it cannot read. */
+export function storedWeekKinds(kept: unknown): WeekKinds | null {
+  return WeekKinds.safeParse(kept).data ?? null;
 }
 
 /** The grams a plan made for grams that stand keeps (`GramsPlanSplit`); null for any other plan. */
@@ -112,4 +118,28 @@ export function customSplitOf(
     ...(wholePercent(ownSplit(sharesOf(split)!, proteinKcal, target).shares) as MacroSplit),
     proteinGrams: proteinKcal / KCAL_PER_GRAM.protein,
   };
+}
+
+/**
+ * The split a plan on [dietType] aims at for this profile at its [base]: the profile's grams that stand where it keeps
+ * them, on any diet (`GramsPlanSplit`); else the profile's own on the custom diet (`customSplitOf`); on a named diet the
+ * grams of protein its share comes to, held for the body, where they were held (`heldSplitOf`). Null where the diet's
+ * share stands, and on the custom diet of a profile that says no split, which a plan refuses.
+ */
+export function planSplitOf(
+  dietType: DietType,
+  profile: {
+    customMacroSplit: unknown;
+    customProteinPerKg: number | null;
+    weightKg: number;
+    age: number;
+    heightCm: number;
+    macroGrams: unknown;
+  },
+  base: { target: number; maintenance: number },
+): PlanSplit | null {
+  const grams = storedMacroGrams(profile.macroGrams);
+  if (grams) return { grams };
+  if (dietType !== 'custom') return heldSplitOf(dietType, profile, base.target, base.maintenance);
+  return customSplitOf(profile, base.target);
 }
