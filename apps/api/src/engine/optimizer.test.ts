@@ -517,6 +517,29 @@ describe('a plan for somebody who prefers a cuisine', () => {
       ).toEqual(plain);
     }
   });
+
+  it('takes Greek dishes in where Mediterranean is preferred, and leans to Greek ones alone where Greek is', () => {
+    /** Two lunches, one of `cuisine`, the other of none. */
+    const lunches = (cuisine: string, preferred: string[]) =>
+      SEEDS.filter(
+        (seed) =>
+          optimisePlan({
+            ...twoLunches({ seed, preferredCuisines: new Set(preferred) }),
+            recipes: [
+              recipe('b1', ['breakfast'], 500),
+              { ...recipe('l-tagged', ['lunch'], 700), cuisine },
+              { ...recipe('l-plain', ['lunch'], 700), cuisine: null },
+              recipe('d1', ['dinner'], 600),
+            ],
+          }).assignments.find((a) => a.slot === 'lunch')!.recipeId === 'l-tagged',
+      ).length;
+    const chance = lunches('greek', []);
+
+    expect(lunches('greek', ['mediterranean'])).toBeGreaterThan(SEEDS.length * 0.7);
+    expect(lunches('greek', ['greek'])).toBeGreaterThan(SEEDS.length * 0.7);
+    // Greek does not take the rest of Mediterranean in.
+    expect(lunches('mediterranean', ['greek'])).toBe(chance);
+  });
 });
 
 describe('a plan and the packs it opens', () => {

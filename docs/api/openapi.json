@@ -15687,6 +15687,7 @@
         "enum": [
           "polish",
           "italian",
+          "greek",
           "asian",
           "mediterranean",
           "middle_eastern",
@@ -25382,7 +25383,7 @@
           },
           "preferredCuisines": {
             "default": [],
-            "maxItems": 8,
+            "maxItems": 9,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Cuisine"
@@ -25511,7 +25512,7 @@
           },
           "preferredCuisines": {
             "default": [],
-            "maxItems": 8,
+            "maxItems": 9,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Cuisine"
@@ -25619,7 +25620,7 @@
             }
           },
           "preferredCuisines": {
-            "maxItems": 8,
+            "maxItems": 9,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Cuisine"
@@ -25913,7 +25914,7 @@
                 }
               },
               "preferredCuisines": {
-                "maxItems": 8,
+                "maxItems": 9,
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Cuisine"

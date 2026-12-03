@@ -77,6 +77,7 @@ export const ALLERGENS = [
 export const CUISINES = [
   'polish',
   'italian',
+  'greek',
   'asian',
   'mediterranean',
   'middle_eastern',

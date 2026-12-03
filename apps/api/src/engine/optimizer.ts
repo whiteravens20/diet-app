@@ -1210,8 +1210,7 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
       ? 0
       : recipe.ingredientIds.filter((id) => favIngs.has(id)).length / recipe.ingredientIds.length;
 
-  const preferredCuisine =
-    recipe.cuisine != null && ctx.preferredCuisines?.has(recipe.cuisine) ? 1 : 0;
+  const preferredCuisine = leansTo(ctx.preferredCuisines, recipe.cuisine) ? 1 : 0;
 
   const complexityPenalty =
     ctx.mealPrepFriendly && recipe.difficulty === 'hard'
@@ -1429,6 +1428,24 @@ function kindsHold(
 function held(past: number, of: number): number {
   return Math.max(0, 1 - (KINDS_STEEPNESS * Math.max(0, past)) / of);
 }
+
+/**
+ * Whether a recipe of `cuisine` is of a cuisine a profile leans to: one it prefers, or one that a cuisine it prefers
+ * takes in (`CUISINES_WITHIN`).
+ */
+function leansTo(
+  preferred: ReadonlySet<string> | undefined,
+  cuisine: string | null | undefined,
+): boolean {
+  if (cuisine == null || !preferred) return false;
+  if (preferred.has(cuisine)) return true;
+  return Object.entries(CUISINES_WITHIN).some(
+    ([wide, within]) => preferred.has(wide) && within.includes(cuisine),
+  );
+}
+
+/** The cuisines a preferred one takes in besides itself: Mediterranean, Greek dishes as well; Greek is Greek alone. */
+const CUISINES_WITHIN: Readonly<Record<string, readonly string[]>> = { mediterranean: ['greek'] };
 
 /** How fast `kindsHold` falls with a part of its aim past what its kind allows. */
 const KINDS_STEEPNESS = 5;
