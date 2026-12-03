@@ -133,6 +133,7 @@ import { countedCarbsOf, countedMacros, energyShares } from '../engine/nutrition
 import { ingredientEaten, productEaten } from '../diary/chosen-food.js';
 import {
   aimOfDay,
+  sizingOfDay,
   averageDay,
   customMacros,
   dayAsItStands,
@@ -1818,6 +1819,7 @@ export class MealPlansService {
             macroSplit: true,
             calorieTarget: true,
             jointPlanId: true,
+            profile: { select: { macroKinds: true } },
           },
         },
         meals: { include: { recipe: { select: REBALANCE_MACRO_SELECT } } },
@@ -1844,13 +1846,9 @@ export class MealPlansService {
           data: { toppingKey: null, toppingAmount: null },
         });
       const macrosBefore = rowsMacros(counted, (r) => r.quantityScale);
+      const sizing = sizingOfDay(day, day.plan);
       const size = (of: RebalanceRow[]) =>
-        sizeDay(
-          of.map(toEngineMeal),
-          day.calorieTarget,
-          aimOfDay(day, day.plan),
-          planOfDay(day, day.plan).dietType,
-        );
+        sizeDay(of.map(toEngineMeal), day.calorieTarget, sizing.aim, sizing.dietType, sizing.kinds);
       const { scales, feasibility } = size(counted);
       const changes = await this.persistScales(rows, scales, tx);
       // A meal its pot holds says so where the day would have given it more.
@@ -2080,6 +2078,7 @@ export class MealPlansService {
     const plan = await db.mealPlan.findUnique({
       where: { id: planId },
       include: {
+        profile: { select: { macroKinds: true } },
         days: {
           orderBy: { date: 'asc' },
           include: {
@@ -2108,8 +2107,7 @@ export class MealPlansService {
         date: isoDate(d.date),
         target: settings.calorieTarget,
         past: isoDate(d.date) < today,
-        aim: aimOfDay(settings, plan),
-        dietType: planOfDay(settings, plan).dietType,
+        ...sizingOfDay(settings, plan),
         rows: cappedBy(
           d.meals.filter((meal) => !changed?.gone.has(meal.id)).map(toRebalanceRow),
           pots,
@@ -2131,6 +2129,7 @@ export class MealPlansService {
           target: d.target,
           aim: d.aim,
           dietType: d.dietType,
+          kinds: d.kinds,
           meals: [...rowsOf(d), ...d.diary].map((row) => ({
             ...toEngineMeal(row),
             locked: toEngineMeal(row).locked || d.past,
@@ -2253,7 +2252,13 @@ export class MealPlansService {
     meals: RebalanceMealRow[],
     day: { calorieTarget: number; overrides: unknown; aim: unknown },
     diary: Pick<DiaryOnDay, 'nutrition' | 'fiber'> | null,
-    plan: { dietType: string; macroSplit: unknown; calorieTarget: number },
+    plan: {
+      dietType: string;
+      macroSplit: unknown;
+      calorieTarget: number;
+      /** The plan's profile, whose kinds the day is sized by (`sizingOfDay`). */
+      profile?: { macroKinds: unknown } | null;
+    },
     pots: ReadonlyMap<string, Pot>,
     /** The least scale of a dish the change of its day may not shrink, by the id of its meal (a training day). */
     least: ReadonlyMap<string, number> = new Map(),
@@ -2263,11 +2268,13 @@ export class MealPlansService {
       ...restRebalanceRows(meals),
       ...diaryRows(diary),
     ];
+    const sizing = sizingOfDay(day, plan);
     const { scales } = sizeDay(
       rows.map(toEngineMeal),
       day.calorieTarget,
-      aimOfDay(day, plan),
-      planOfDay(day, plan).dietType,
+      sizing.aim,
+      sizing.dietType,
+      sizing.kinds,
     );
     return {
       kcal: Math.round(rowsMacros(rows, (r) => scales.get(r.id) ?? r.quantityScale).calories),
@@ -2289,6 +2296,7 @@ export class MealPlansService {
       macroSplit: unknown;
       calorieTarget: number;
       jointPlanId: string | null;
+      profile?: { macroKinds: unknown } | null;
     },
     pots: ReadonlyMap<string, Pot>,
   ): boolean {

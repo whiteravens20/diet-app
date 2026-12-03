@@ -17,7 +17,12 @@ import {
 } from '@diet-app/shared';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { storedPlanGrams, storedProteinGrams, storedSplit } from '../common/stored-split.js';
+import {
+  storedMacroKinds,
+  storedPlanGrams,
+  storedProteinGrams,
+  storedSplit,
+} from '../common/stored-split.js';
 import type { HeldTarget } from '../profiles/profile-targets.js';
 import {
   aimOnDiet,
@@ -36,6 +41,7 @@ import {
   macroSplitOf,
   sharesOf,
   shownTarget,
+  sizingKinds,
   splitDistance,
 } from '../engine/nutrition.js';
 import {
@@ -476,6 +482,21 @@ const KeptAim = z.object({
 type PlanAim = { dietType: string; macroSplit: unknown; calorieTarget: number };
 
 /**
+ * The kinds a day of a plan is sized by (`sizeDay`): those of its profile, stored as `macroKinds`, carbohydrate an aim
+ * where the band of the day's diet rules it, and none for a day of grams that stand without kinds.
+ */
+function kindsOfSizing(
+  macroKinds: unknown,
+  dayPlan: { dietType: string; macroSplit: unknown },
+): MacroKinds | null {
+  return sizingKinds(
+    storedMacroKinds(macroKinds),
+    dayPlan.dietType,
+    storedPlanGrams(dayPlan.macroSplit) === null,
+  );
+}
+
+/**
  * The plan as a day of it aims: as the plan is, or for a day before a change of the plan's diet, split or base target
  * from a later day, as the plan was then (`MealPlanDay.aim`, kept by `keepDayAims`).
  */
@@ -537,6 +558,23 @@ export const aimOfDay = (
         sharesOf(storedSplit(aimed.macroSplit)),
       );
 };
+
+/**
+ * What a day of a plan is sized against (`sizeDay`, `rebalanceDays`, the ranking of a swap): its aim, its diet, and the
+ * kinds its profile judges its macros by (`kindsOfSizing`). Every sizing of a plan's day takes them from here, so that
+ * none of them sizes a day of kinds as one of aims.
+ */
+export function sizingOfDay(
+  day: { calorieTarget: number; overrides: unknown; aim: unknown },
+  plan: PlanAim & { profile?: { macroKinds: unknown } | null },
+): { aim: Macros; dietType: string; kinds: MacroKinds | null } {
+  const aimed = planOfDay(day, plan);
+  return {
+    aim: aimOfDay(day, plan),
+    dietType: aimed.dietType,
+    kinds: kindsOfSizing(plan.profile?.macroKinds, aimed),
+  };
+}
 
 /**
  * The shares of its energy a day of `calories` of a plan aims at: its diet's

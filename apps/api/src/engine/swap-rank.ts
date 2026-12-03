@@ -7,7 +7,13 @@
  *
  * Pure.
  */
-import { KCAL_PER_GRAM, type DietType, type LabelLimits, type Macros } from '@diet-app/shared';
+import {
+  KCAL_PER_GRAM,
+  type DietType,
+  type LabelLimits,
+  type MacroKinds,
+  type Macros,
+} from '@diet-app/shared';
 import { knownFiber, storedTotals } from './label-totals.js';
 import { countedMacros } from './nutrition.js';
 import {
@@ -28,8 +34,9 @@ export interface SwapDay {
   rest: Macros & { calories: number; fiber: number };
   /** Of fibre, sugars, salt and saturated fat, what the rest of the day holds, as the planner counts a day. */
   nutrients: DayNutrients;
-  /** What the day aims at. */
+  /** What the day aims at, and how its macros are judged against it (`energyAway`); no kinds for aims alone. */
   aim: Macros;
+  kinds?: MacroKinds | null;
   /** Its calorie target. */
   target: number;
   /** The profile's own limits of the label, where it sets them. */
@@ -98,6 +105,7 @@ export function rankForDay<T extends SwapCandidate>(day: SwapDay, recipes: reado
         day.rest.fiber + knownFiber(recipe.labelPerServing) * servings,
       ),
       day.aim,
+      day.kinds ?? null,
     );
     const macros = aimKcal > 0 ? 1 - Math.min(1, away / (MACRO_REACH * aimKcal)) : 0;
     return (

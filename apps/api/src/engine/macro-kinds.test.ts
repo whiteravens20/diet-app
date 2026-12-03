@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { MacroKinds } from '@diet-app/shared';
 import {
   countedShares,
+  KINDS_PULL,
   kindsDistance,
   kindsDistanceOnDiet,
   splitDistance,
@@ -26,6 +27,14 @@ describe('how far a day is from its split, by the kinds of its macros', () => {
     expect(kindsDistance(day, split, HELD)).toBe(0);
     // An aim of fat counts its three points under, whole; the least of protein still counts nothing of its five over.
     expect(kindsDistance(day, split, { ...HELD, fat: 'aim' })).toBeCloseTo(0.03, 12);
+  });
+
+  it('counts half of what goes the way a kind allows where a day is planned, none where it is judged', () => {
+    // Five points of protein over its least, five of fat under its most, carbohydrate on its aim.
+    const day = { protein: 0.3, fat: 0.25, carbs: 0.45 };
+    expect(kindsDistance(day, split, HELD)).toBe(0);
+    expect(kindsDistance(day, split, HELD, KINDS_PULL)).toBeCloseTo(0.025, 12);
+    expect(KINDS_PULL).toBe(0.5);
   });
 
   it('counts what a least is short of, and what a most is over', () => {

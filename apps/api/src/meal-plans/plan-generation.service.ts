@@ -48,6 +48,7 @@ import {
   SCORE_WEIGHTS,
   weekScales,
   sizeAssignments,
+  sizingKinds,
   OptimizerError,
   proteinKindsOf,
   recipeCoverage,
@@ -98,6 +99,7 @@ import {
   heldSplitOf,
   ownSharesOf,
   storedMacroGrams,
+  storedMacroKinds,
   storedPlanGrams,
   storedPlanSplit,
   type PlanSplit,
@@ -1695,6 +1697,8 @@ export class PlanGenerationService {
     ownerUserId: string,
     profile: {
       id: string;
+      /** How the profile judges its macros (`Profile.macroKinds`), held as the plan is made. */
+      macroKinds: unknown;
       preferences:
         | ({
             allergens: string[];
@@ -1962,6 +1966,12 @@ export class PlanGenerationService {
       opts.maxRepeatsPerRecipe ??
       this.config.get('DEFAULT_MAX_REPEATS_PER_RECIPE', { infer: true });
     const disliked = new Set(profile.preferences?.dislikedIngredientIds ?? []);
+    // The portions of each day are sized by the kinds its macros are held to, as the meals are picked by them.
+    const kindsOfSizing = sizingKinds(
+      storedMacroKinds(profile.macroKinds),
+      opts.dietType,
+      standing === null,
+    );
     try {
       const draw = (coverage: typeof inventoryCoverage) =>
         optimisePlan(
@@ -1972,6 +1982,8 @@ export class PlanGenerationService {
             dietType: opts.dietType,
             // Grams that stand are aimed at as they are, not inside the diet's band.
             banded: standing === null,
+            // The kinds the profile judges its macros by are held as the plan is made.
+            kinds: storedMacroKinds(profile.macroKinds),
             mealPrepFriendly: opts.mealPrepFriendly,
             meatlessBreakfasts: meatless,
             labelLimits: labelLimitsOf(profile.preferences),
@@ -1997,7 +2009,14 @@ export class PlanGenerationService {
       const kitchen = menuNeeds(opts.fixed ?? [], days.length);
       const drawnPacks = new Map([...kitchen.packs, ...perishablePacks]);
       let result = draw(inventoryCoverage);
-      let sized = sizeAssignments(days, optimizerRecipes, result.assignments, split, opts.dietType);
+      let sized = sizeAssignments(
+        days,
+        optimizerRecipes,
+        result.assignments,
+        split,
+        opts.dietType,
+        kindsOfSizing,
+      );
       let pantryStock = pantry.stock;
       // A package of the freezer the days drawn would not take out, neither eaten whole nor dated soon, draws no dish:
       // where the choice counted it as pantry, the plan is drawn once more without it.
@@ -2023,7 +2042,14 @@ export class PlanGenerationService {
       if (stays.size > 0) {
         pantryStock = withoutPackages(pantryStock!, stays);
         result = draw(coverageOf(optimizerRecipes, requirementsByRecipe, pantryStock));
-        sized = sizeAssignments(days, optimizerRecipes, result.assignments, split, opts.dietType);
+        sized = sizeAssignments(
+          days,
+          optimizerRecipes,
+          result.assignments,
+          split,
+          opts.dietType,
+          kindsOfSizing,
+        );
       }
       const topped = opts.topped;
       return {

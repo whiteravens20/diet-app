@@ -355,7 +355,7 @@ export class DiaryService {
         planDay.meals,
         planDay,
         besides,
-        planDay.plan,
+        { ...planDay.plan, profile },
         await potsOfPlan(this.prisma, planDay.planId, asOf),
       );
     return {

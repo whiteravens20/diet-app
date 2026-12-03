@@ -38,6 +38,7 @@ import {
   type LabelLimits,
   type LabelTotals,
   type LessWasteEffect,
+  type MacroKinds,
   type Macros,
   type MealType,
   type NamedDiet,
@@ -50,6 +51,8 @@ import {
   countedMacros,
   countedShares,
   distanceOnDiet,
+  kindsDistanceOnDiet,
+  KINDS_PULL,
   splitDistance,
   energyShares,
 } from './nutrition.js';
@@ -180,6 +183,11 @@ export interface OptimizerInput {
    * aims at them as they are, carbohydrate under them as far off as over them. Omitted: it does.
    */
   banded?: boolean;
+  /**
+   * How the day's macros are judged (`Profile.macroKinds`): a least of protein and a most of fat or carbohydrate are
+   * held (`kindsHold`), and a direction a kind allows is no distance from the split. Omitted: aims alone.
+   */
+  kinds?: MacroKinds | null;
   mealPrepFriendly: boolean;
   /**
    * Breakfasts without meat or fish (`meatlessHolds` of the plan's setting): every breakfast is a recipe with the
@@ -346,6 +354,9 @@ export const SCORE_WEIGHTS = {
   // How well a keto day keeps its carbohydrate less fibre under its ceiling (`carbHold`): the least weight measured
   // that holds keto days in their band as often as before the nutrient rows had dishes to lean to.
   carbHold: 2,
+  // How well a day keeps to the least and the most its kinds set (`kindsHold`): 4 where 8 held all three kinds on 2
+  // points more of the days and gave plans a tenth fewer dishes (kinds-tune, 2026-12-03).
+  kindsHold: 4,
 };
 export type ScoreWeights = Omit<typeof SCORE_WEIGHTS, 'nutrients'> & {
   nutrients: readonly NutrientRow[];
@@ -776,6 +787,16 @@ function fill(
         : 0);
     const proteinKcal = { kcal: 0 };
     for (const meal of spec.kept ?? []) if (meal.macros) proteinKcal.kcal += meal.calories;
+    // What the day aims at of each macro, as its kinds are held to it (`kindsHold`).
+    const dayAim =
+      spec.macroAim ??
+      (input.macroSplit
+        ? {
+            protein: (input.macroSplit.protein * spec.dailyCalorieTarget) / KCAL_PER_GRAM.protein,
+            fat: (input.macroSplit.fat * spec.dailyCalorieTarget) / KCAL_PER_GRAM.fat,
+            carbs: (input.macroSplit.carbs * spec.dailyCalorieTarget) / KCAL_PER_GRAM.carbs,
+          }
+        : undefined);
     for (const meal of spec.kept ?? []) {
       const share =
         meal.recipeId !== undefined ? recipeById.get(meal.recipeId)?.nutrients : undefined;
@@ -893,6 +914,10 @@ function fill(
             macroSplit: (spec.macroAim && energyShares(spec.macroAim)) ?? input.macroSplit,
             dietType: input.dietType,
             banded: input.banded ?? true,
+            kinds: input.kinds ?? null,
+            dayAim,
+            dayTarget: spec.dailyCalorieTarget,
+            laterKcal: Math.max(0, left - budget),
             weights,
             mealPrepFriendly: input.mealPrepFriendly,
             favoriteIngredientIds: input.favoriteIngredientIds,
@@ -1091,6 +1116,12 @@ interface PickContext {
   dietType: DietType;
   /** Whether the diet's band of carbohydrate holds (`OptimizerInput.banded`). */
   banded: boolean;
+  /** How the day's macros are judged (`OptimizerInput.kinds`); null for aims alone. */
+  kinds: MacroKinds | null;
+  /** What the day aims at of each macro, in grams (nothing where the plan aims at no split), its calories, and the energy its meals after this one are to hold. */
+  dayAim?: Macros;
+  dayTarget: number;
+  laterKcal: number;
   weights: ScoreWeights;
   mealPrepFriendly: boolean;
   favoriteIngredientIds?: ReadonlySet<string>;
@@ -1229,6 +1260,7 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
     nutrients +
     weights.proteinHold * proteinHold(recipe, servings, ctx) +
     weights.carbHold * carbHold(recipe, servings, ctx) +
+    weights.kindsHold * kindsHold(recipe, servings, ctx) +
     weights.reuse * reuse +
     weights.variety * variety +
     weights.favorite * favorite +
@@ -1252,7 +1284,7 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
 function macroFit(
   recipe: OptimizerRecipe,
   servings: number,
-  ctx: Pick<PickContext, 'dayMacros' | 'dayFiber' | 'macroSplit' | 'dietType' | 'banded'>,
+  ctx: Pick<PickContext, 'dayMacros' | 'dayFiber' | 'macroSplit' | 'dietType' | 'banded' | 'kinds'>,
 ): number {
   if (!ctx.macroSplit) return 0;
   const shares = countedShares(
@@ -1267,10 +1299,13 @@ function macroFit(
     ),
   );
   if (!shares) return 0;
-  // Grams that stand are aimed at as they are; a diet's band lets carbohydrate under its ceiling be.
-  const distance = ctx.banded
-    ? distanceOnDiet(shares, ctx.macroSplit, ctx.dietType)
-    : splitDistance(shares, ctx.macroSplit);
+  // Grams that stand are aimed at as they are; a diet's band lets carbohydrate under its ceiling be; a kind lets its
+  // own direction be.
+  const distance = ctx.kinds
+    ? kindsDistanceOnDiet(shares, ctx.macroSplit, ctx.dietType, ctx.kinds, ctx.banded, KINDS_PULL)
+    : ctx.banded
+      ? distanceOnDiet(shares, ctx.macroSplit, ctx.dietType)
+      : splitDistance(shares, ctx.macroSplit);
   return 1 - Math.min(1, distance / MACRO_REACH);
 }
 
@@ -1326,6 +1361,85 @@ function carbHold(
   if (!shares || shares.carbs <= ctx.macroSplit.carbs) return 1;
   return ctx.macroSplit.carbs / shares.carbs;
 }
+
+/**
+ * How well the day keeps to what its kinds set (`MacroKinds`) with this meal on it, as `carbHold` keeps keto's ceiling:
+ * protein at least its aim, fat and carbohydrate at most theirs, in grams of the whole day as a judge counts them. The
+ * day is what it holds so far with this meal, the meals still to come counted at the split for the energy they are to
+ * hold, and a meal of one's own that says nothing of its macros counted at the split as well. So while the day is short
+ * of its target this holds its shares, and on its last meal, or once it is over its calories, its grams: a share just
+ * under a ceiling on a day a little over its target is over it in grams. 1 where every one of them holds, falling
+ * steeply with the part of its aim the worst of them is past it (`KINDS_STEEPNESS`). A band rules carbohydrate on a
+ * diet's targets, where `carbHold` holds it. Nothing without kinds, with aims alone, or where the plan aims at no split.
+ */
+function kindsHold(
+  recipe: OptimizerRecipe,
+  servings: number,
+  ctx: Pick<
+    PickContext,
+    | 'dayMacros'
+    | 'dayFiber'
+    | 'dayKcal'
+    | 'proteinKcal'
+    | 'macroSplit'
+    | 'dietType'
+    | 'banded'
+    | 'kinds'
+    | 'dayAim'
+    | 'dayTarget'
+    | 'laterKcal'
+  >,
+): number {
+  const { kinds, macroSplit, dayAim } = ctx;
+  if (!macroSplit || !dayAim || !kinds) return 0;
+  const bandRulesCarbs = ctx.banded && carbFloor(ctx.dietType) !== null;
+  const least = kinds.protein === 'least';
+  const mosts = (['fat', 'carbs'] as const).filter(
+    (macro) => kinds[macro] === 'most' && !(macro === 'carbs' && bandRulesCarbs),
+  );
+  if (!least && mosts.length === 0) return 0;
+  const counted = countedMacros(
+    ctx.dietType,
+    {
+      protein: ctx.dayMacros.protein + recipe.proteinPerServing * servings,
+      fat: ctx.dayMacros.fat + recipe.fatPerServing * servings,
+      carbs: ctx.dayMacros.carbs + recipe.carbsPerServing * servings,
+    },
+    ctx.dayFiber + recipe.fiberPerServing * servings,
+  );
+  // The energy counted at the split: what is still to come, and the meals of one's own that say nothing of their macros.
+  const atSplit = ctx.laterKcal + Math.max(0, ctx.dayKcal - ctx.proteinKcal);
+  // The day's portions are sized to its target afterwards (`sizeDay`): what it holds comes to the target's energy.
+  const sized =
+    ctx.dayTarget / Math.max(1, ctx.dayKcal + recipe.caloriesPerServing * servings + ctx.laterKcal);
+  const day = (macro: keyof Macros): number =>
+    sized * (counted[macro] + (atSplit * macroSplit[macro]) / KCAL_PER_GRAM[macro]);
+  const scores = mosts.map((macro) =>
+    held(day(macro) - dayAim[macro] * (1 - KINDS_MARGIN), dayAim[macro]),
+  );
+  if (least)
+    scores.push(held(dayAim.protein * (1 + KINDS_MARGIN) - day('protein'), dayAim.protein));
+  return Math.min(...scores);
+}
+
+/**
+ * How much of `kindsHold` a day keeps that is `past` what a kind allows, out of `of`: steep, as the days a judge marks
+ * are mostly a few grams past it (measure-kinds, pass j3b): a tenth past halves it, a fifth takes it all.
+ */
+function held(past: number, of: number): number {
+  return Math.max(0, 1 - (KINDS_STEEPNESS * Math.max(0, past)) / of);
+}
+
+/** How fast `kindsHold` falls with a part of its aim past what its kind allows. */
+const KINDS_STEEPNESS = 5;
+
+/**
+ * How far inside what a kind allows `kindsHold` holds a day, as a part of its aim: a most 4 % under it, a least 4 %
+ * over it, as the rounding of its portions moves a day a few grams either way. On instance A (pass j3e, 2026-12-03),
+ * fat at most alone missed on 4 % of the days planned for a diet's split and 19 % of those for grams that stand with
+ * none, 1 and 5 % with 2 %, 0 and 1 % with 4 %.
+ */
+const KINDS_MARGIN = 0.04;
 
 /**
  * What one serving of a recipe needs of each ingredient, in the ingredient's

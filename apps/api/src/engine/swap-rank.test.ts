@@ -112,3 +112,15 @@ describe('the order a swap offers recipes in', () => {
     expect(ids(rankForDay(day(), [lunch('c'), lunch('a'), lunch('b')]))).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('the order a swap offers recipes in, by the kinds of the day', () => {
+  it('puts first the one that keeps fat under its most, where by aims the two are as far', () => {
+    // Each takes the day 8 g of fat and 18 g of carbohydrate off its aim, the other way round: by aims alike, the first
+    // by its id first; under a most of fat the fat over counts whole, the fat under half.
+    const fatty = lunch('a-fatty', {}, { fatPerServing: 28, carbsPerServing: 57 });
+    const lean = lunch('b-lean', {}, { fatPerServing: 12, carbsPerServing: 93 });
+    expect(ids(rankForDay(day(), [lean, fatty]))).toEqual(['a-fatty', 'b-lean']);
+    const kinds = { protein: 'aim', fat: 'most', carbs: 'aim' } as const;
+    expect(ids(rankForDay(day({ kinds }), [fatty, lean]))).toEqual(['b-lean', 'a-fatty']);
+  });
+});

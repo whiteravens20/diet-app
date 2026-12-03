@@ -34,8 +34,11 @@ function meal(
 const sizeDay = (meals: RebalanceMeal[], target: number, aim: Parameters<typeof sizeDayOn>[2]) =>
   sizeDayOn(meals, target, aim, 'balanced');
 const sizeAssignments = (
-  ...args: Parameters<typeof sizeAssignmentsOn> extends [...infer A, string] ? A : never
-) => sizeAssignmentsOn(...args, 'balanced');
+  days: Parameters<typeof sizeAssignmentsOn>[0],
+  recipes: Parameters<typeof sizeAssignmentsOn>[1],
+  assignments: Parameters<typeof sizeAssignmentsOn>[2],
+  split: Parameters<typeof sizeAssignmentsOn>[3],
+) => sizeAssignmentsOn(days, recipes, assignments, split, 'balanced');
 /** A day to rebalance whose diet counts all of its carbohydrate, unless it says otherwise. */
 type Day = Omit<DayToRebalance, 'dietType'> & { dietType?: string };
 const rebalanceDays = (days: Day[], tolerance?: number) =>
@@ -752,5 +755,52 @@ describe('sizing a day of a diet whose carbohydrate is a ceiling', () => {
     expect(sizeDayOn([salad(30), steak], 2000, aim, 'balanced').scales).toEqual(
       sizeDayOn([salad(0), steak], 2000, aim, 'balanced').scales,
     );
+  });
+});
+
+describe('sizing a day by the kinds of its macros', () => {
+  // A fat breakfast and a lean second one, 40 g of fat and 145 of carbohydrate as even portions give them: energy moved
+  // to the first brings fat up towards its 60 g, carbohydrate down from its number. (No lunch: what leaves a lunch is
+  // held as a dinner grown past it, `dinnerToLunch`.)
+  const meals = (scale = 1, carbs = 95) => [
+    meal('breakfast', 500, {
+      slot: 'breakfast',
+      quantityScale: scale,
+      macros: { protein: 20, fat: 40, carbs: 50 },
+    }),
+    meal('second', 500, {
+      slot: 'second_breakfast',
+      quantityScale: scale,
+      macros: { protein: 20, fat: 0, carbs },
+    }),
+  ];
+  const aim = { protein: 40, fat: 60, carbs: 145 };
+  const FAT_MOST = { protein: 'aim', fat: 'most', carbs: 'aim' } as const;
+  const fatOf = (scales: ReadonlyMap<string, number>) => 40 * scales.get('breakfast')!;
+
+  it('weighs fat under its most at half: what carbohydrate loses for it outweighs it', () => {
+    // A day 30 % over its target is sized to it. Each move of 40 kcal gives 3.2 g of fat and takes 3.6 g of
+    // carbohydrate: by aims a gain, under a most none.
+    expect(fatOf(sizeDayOn(meals(1.3), 1000, aim, 'balanced').scales)).toBeGreaterThan(41);
+    expect(fatOf(sizeDayOn(meals(1.3), 1000, aim, 'balanced', FAT_MOST).scales)).toBeCloseTo(40, 6);
+    // On its target and under its most, a day stays as it is.
+    expect(fatOf(sizeDayOn(meals(), 1000, aim, 'balanced', FAT_MOST).scales)).toBeCloseTo(40, 6);
+  });
+
+  it('still brings fat under its most towards its number, where little else is lost, and not past it', () => {
+    // A second breakfast of 60 g of carbohydrate: each move takes 0.8 g of it for 3.2 g of fat.
+    const low = { ...aim, carbs: 110 };
+    const fat = fatOf(
+      sizeDayOn(meals(1.3, 60), 1000, { ...low, fat: 44 }, 'balanced', FAT_MOST).scales,
+    );
+    expect(fat).toBeGreaterThan(41);
+    expect(fat).toBeLessThanOrEqual(44 + 1e-9);
+  });
+
+  it('rebalances a day off its target by its kinds as well', () => {
+    const day = (kinds: DayToRebalance['kinds']) =>
+      rebalanceDaysOn([{ target: 1000, aim, dietType: 'balanced', kinds, meals: meals(1.3) }]);
+    expect(fatOf(day(null).scales)).toBeGreaterThan(41);
+    expect(fatOf(day(FAT_MOST).scales)).toBeCloseTo(40, 6);
   });
 });

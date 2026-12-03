@@ -1381,6 +1381,139 @@ describe('a plan made for grams that stand on keto', () => {
   });
 });
 
+describe('a plan whose macros have kinds', () => {
+  /** The weights with one term alone: the split's fit, or the hold of the kinds. */
+  const only = (term: 'macroFit' | 'kindsHold'): ScoreWeights => ({
+    ...SCORE_WEIGHTS,
+    macroFit: term === 'macroFit' ? 1 : 0,
+    nutrients: NUTRIENT_ROWS.map((row) => ({ ...row, weight: 0 })),
+    proteinHold: 0,
+    carbHold: 0,
+    kindsHold: term === 'kindsHold' ? 1 : 0,
+  });
+  /** Two breakfasts alike in all but their fat: `fat` grams, or 12. */
+  const dish = (id: string, slots: OptimizerRecipe['mealTypes'], fat: number) => ({
+    ...recipe(id, slots, 20 * 4 + fat * 9 + 60 * 4),
+    proteinPerServing: 20,
+    fatPerServing: fat,
+    carbsPerServing: 60,
+    fiberPerServing: 0,
+  });
+  const day =
+    (kinds: OptimizerInput['kinds'], fat = 40) =>
+    (seed: number): OptimizerInput => ({
+      ...baseInput,
+      recipes: [
+        dish('b-fat', ['breakfast'], fat),
+        dish('b-lean', ['breakfast'], 12),
+        dish('l1', ['lunch'], 22),
+        dish('d1', ['dinner'], 22),
+      ],
+      days: uniformDays(1, ['breakfast', 'lunch', 'dinner'], 2000),
+      macroSplit: { protein: 0.15, fat: 0.3, carbs: 0.55 },
+      dietType: 'balanced',
+      kinds,
+      seed,
+    });
+  const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+  const fatTaken = (input: (seed: number) => OptimizerInput, weights: ScoreWeights): number =>
+    SEEDS.filter(
+      (seed) =>
+        optimisePlan(input(seed), weights).assignments.find((a) => a.slot === 'breakfast')!
+          .recipeId === 'b-fat',
+    ).length;
+
+  it('holds fat under its most, where a day of aims alone leaves the choice to the draw', () => {
+    // 40 g at breakfast take the day over the 30 % of fat its split aims at; 12 g keep it under.
+    const most = { protein: 'aim', fat: 'most', carbs: 'aim' } as const;
+    expect(fatTaken(day(most), only('kindsHold'))).toBe(0);
+    // Without kinds the hold weighs both alike: the draw of each seed decides.
+    expect(fatTaken(day(null), only('kindsHold'))).toBeGreaterThan(0);
+  });
+
+  it('holds the grams its day comes to once sized to its target, not its shares alone', () => {
+    // Alike by their shares (29.5 % of their energy fat, under the 30 % aimed at), not by their labels: the dense one's
+    // says 400 kcal of the 440 its macros hold, so at the day's 500 kcal it holds 18 g of fat, over the 16.7 g aimed at.
+    const breakfast = (id: string, calories: number, scale: number): OptimizerRecipe => ({
+      ...recipe(id, ['breakfast'], calories),
+      proteinPerServing: 25.6 * scale,
+      fatPerServing: 16.4 * scale,
+      carbsPerServing: 62.4 * scale,
+      fiberPerServing: 0,
+    });
+    const morning =
+      (kinds: OptimizerInput['kinds']) =>
+      (seed: number): OptimizerInput => ({
+        ...baseInput,
+        recipes: [breakfast('b-plain', 500, 1), breakfast('b-dense', 400, 0.88)],
+        days: uniformDays(1, ['breakfast'], 500),
+        macroSplit: { protein: 0.2, fat: 0.3, carbs: 0.5 },
+        dietType: 'balanced',
+        kinds,
+        seed,
+      });
+    const denseTaken = (kinds: OptimizerInput['kinds']): number =>
+      SEEDS.filter(
+        (seed) =>
+          optimisePlan(morning(kinds)(seed), only('kindsHold')).assignments[0]!.recipeId ===
+          'b-dense',
+      ).length;
+    expect(denseTaken({ protein: 'aim', fat: 'most', carbs: 'aim' })).toBe(0);
+    expect(denseTaken(null)).toBeGreaterThan(0);
+  });
+
+  it('counts the day as sizing brings it to its target, a breakfast over its energy holding less once sized down', () => {
+    // 440 kcal a serving come to 550 kcal in the quarters a serving is taken in, 18 g of fat; sized down to the day's
+    // 500 they hold 16.4 g, under the 16.7 g aimed at. The other's 17.2 g at 500 kcal are over it either way.
+    const breakfast = (id: string, calories: number, fat: number): OptimizerRecipe => ({
+      ...recipe(id, ['breakfast'], calories),
+      fatPerServing: fat,
+      proteinPerServing: (calories * 0.2) / 4,
+      carbsPerServing: (calories - fat * 9 - calories * 0.2) / 4,
+      fiberPerServing: 0,
+    });
+    const input = (seed: number): OptimizerInput => ({
+      ...baseInput,
+      recipes: [breakfast('b-sized', 440, 14.4), breakfast('b-over', 500, 17.2)],
+      days: uniformDays(1, ['breakfast'], 500),
+      macroSplit: { protein: 0.2, fat: 0.3, carbs: 0.5 },
+      dietType: 'balanced',
+      kinds: { protein: 'aim', fat: 'most', carbs: 'aim' },
+      seed,
+    });
+    // The energy each comes to is left out: the hold alone decides.
+    const weights = { ...only('kindsHold'), calorieFit: 0 };
+    const sizedTaken = SEEDS.filter(
+      (seed) => optimisePlan(input(seed), weights).assignments[0]!.recipeId === 'b-sized',
+    ).length;
+    expect(sizedTaken).toBe(SEEDS.length);
+  });
+
+  it('keeps a day a little inside its most, as the rounding of portions moves it a few grams', () => {
+    // At 500 kcal fat may come to 16.7 g: 16.5 g are under it by a gram's part, 15.3 g by more than the margin.
+    const breakfast = (id: string, fat: number): OptimizerRecipe => ({
+      ...recipe(id, ['breakfast'], 500),
+      fatPerServing: fat,
+      proteinPerServing: 25,
+      carbsPerServing: (500 - fat * 9 - 100) / 4,
+      fiberPerServing: 0,
+    });
+    const input = (seed: number): OptimizerInput => ({
+      ...baseInput,
+      recipes: [breakfast('b-edge', 16.5), breakfast('b-room', 15.3)],
+      days: uniformDays(1, ['breakfast'], 500),
+      macroSplit: { protein: 0.2, fat: 0.3, carbs: 0.5 },
+      dietType: 'balanced',
+      kinds: { protein: 'aim', fat: 'most', carbs: 'aim' },
+      seed,
+    });
+    const roomTaken = SEEDS.filter(
+      (seed) => optimisePlan(input(seed), only('kindsHold')).assignments[0]!.recipeId === 'b-room',
+    ).length;
+    expect(roomTaken).toBe(SEEDS.length);
+  });
+});
+
 describe('a plan whose breakfasts are without meat or fish', () => {
   const veg = (r: OptimizerRecipe): OptimizerRecipe => ({ ...r, dietTags: ['vegetarian'] });
   /** Two breakfasts with meat, one without, a second breakfast with meat alone, over four weeks. */

@@ -496,18 +496,33 @@ export function distanceOnDiet(shares: CountedShares, aim: Macros, dietType: str
 }
 
 /**
+ * How much a macro past its aim counts in the direction its kind allows, where a day is planned and sized
+ * (`kindsDistance`, `energyAway`): half of what the other way counts. Within its kinds a day still leans towards its
+ * numbers, and what a ceiling leaves of the day's energy goes to the other macros no further than it must: with all
+ * three kinds, protein 37 g over its least on average where nothing pulled it took 44 g, with as many days missing
+ * their kinds (kinds-tune, 2026-12-03). A judge counts none of it (`macrosOff`).
+ */
+export const KINDS_PULL = 0.5;
+
+/**
  * How far a day's shares are from the split they aim at, counting of each macro only what its kind holds against it
  * (`MacroKinds`): of a least what is under it, of a most what is over it, of an aim either. The larger of what is so
  * over and what is so under: for shares that add up to one, where every macro is an aim, the two are one and the same
  * and this is `splitDistance`; where a kind lets one side be, the other side counts whole.
  */
-export function kindsDistance(shares: Macros, aim: Macros, kinds: MacroKinds): number {
+export function kindsDistance(
+  shares: Macros,
+  aim: Macros,
+  kinds: MacroKinds,
+  /** What a share past its aim counts in the direction its kind allows, as a part of the other way: none to a judge. */
+  pull = 0,
+): number {
   let over = 0;
   let under = 0;
   for (const macro of ['protein', 'fat', 'carbs'] as const) {
     const by = shares[macro] - aim[macro];
-    if (by > 0 && kinds[macro] !== 'least') over += by;
-    if (by < 0 && kinds[macro] !== 'most') under -= by;
+    if (by > 0) over += (kinds[macro] === 'least' ? pull : 1) * by;
+    if (by < 0) under -= (kinds[macro] === 'most' ? pull : 1) * by;
   }
   return Math.max(over, under);
 }
@@ -522,9 +537,25 @@ export function kindsDistanceOnDiet(
   dietType: string,
   kinds: MacroKinds,
   banded = true,
+  pull = 0,
 ): number {
-  if (!banded || carbFloor(dietType) === null) return kindsDistance(shares, aim, kinds);
-  return kindsDistance(shares, aimOnDiet(shares, aim, dietType), { ...kinds, carbs: 'aim' });
+  if (!banded || carbFloor(dietType) === null) return kindsDistance(shares, aim, kinds, pull);
+  return kindsDistance(shares, aimOnDiet(shares, aim, dietType), { ...kinds, carbs: 'aim' }, pull);
+}
+
+/**
+ * The kinds a day's portions are sized by (`sizeDay`): carbohydrate an aim where a diet's band rules it, and none where
+ * every macro is an aim.
+ */
+export function sizingKinds(
+  kinds: MacroKinds | null,
+  dietType: string,
+  banded = true,
+): MacroKinds | null {
+  if (!kinds) return null;
+  const held: MacroKinds =
+    banded && carbFloor(dietType) !== null ? { ...kinds, carbs: 'aim' } : kinds;
+  return held.protein === 'aim' && held.fat === 'aim' && held.carbs === 'aim' ? null : held;
 }
 
 /** The split a day's shares are measured against on its diet (`distanceOnDiet`): `aim`, or within a ceiling's band. */

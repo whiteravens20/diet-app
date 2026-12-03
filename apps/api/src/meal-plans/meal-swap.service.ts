@@ -67,7 +67,7 @@ import {
   type CookedMeal,
 } from './meal-plans.service.js';
 import {
-  aimOfDay,
+  sizingOfDay,
   isoDate,
   mealLabel,
   mealNutrition,
@@ -630,7 +630,7 @@ export class MealSwapService {
       limits,
       dayIndex,
       rest,
-      aim: aimOfDay(meal.day, meal.day.plan),
+      ...sizingOfDay(meal.day, meal.day.plan),
       today,
       cooking: cookedWith.get(meal.id) ?? [],
     };
@@ -937,6 +937,7 @@ const dayOf = (slot: Slot): SwapDay => ({
   rest: slot.rest,
   nutrients: slot.nutrients,
   aim: slot.aim,
+  kinds: slot.kinds,
   target: slot.meal.day.calorieTarget,
   limits: slot.labelLimits,
   held: slot.held,

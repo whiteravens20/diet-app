@@ -16,7 +16,7 @@
  *
  * Pure and deterministic: same inputs → same scales. No randomness, no I/O.
  */
-import { KCAL_PER_GRAM, type Macros, type MealType } from '@diet-app/shared';
+import { KCAL_PER_GRAM, type MacroKinds, type Macros, type MealType } from '@diet-app/shared';
 import {
   SERVING_MAX,
   SERVING_MIN,
@@ -24,7 +24,7 @@ import {
   type OptimizerDay,
   type OptimizerRecipe,
 } from './optimizer.js';
-import { countedMacros } from './nutrition.js';
+import { countedMacros, KINDS_PULL } from './nutrition.js';
 
 export interface RebalanceMeal {
   id: string;
@@ -210,11 +210,23 @@ const MACRO_GAIN = 0.002;
 const ON_TARGET = 0.02;
 const NOTHING_MUCH = 0.01;
 
-/** How far what a day holds is from what it aims at, in kcal of protein, fat and carbohydrate. */
-export const energyAway = (held: Macros, aim: Macros): number =>
-  KCAL_PER_GRAM.protein * Math.abs(held.protein - aim.protein) +
-  KCAL_PER_GRAM.fat * Math.abs(held.fat - aim.fat) +
-  KCAL_PER_GRAM.carbs * Math.abs(held.carbs - aim.carbs);
+/**
+ * How far what a day holds is from what it aims at, in kcal of protein, fat and carbohydrate, as its kinds have it
+ * (`MacroKinds`): above a least and under a most counts `KINDS_PULL` of what the other way does. Without kinds every
+ * macro is an aim.
+ */
+export const energyAway = (held: Macros, aim: Macros, kinds: MacroKinds | null = null): number =>
+  KCAL_PER_GRAM.protein * awayBy(held.protein - aim.protein, kinds?.protein) +
+  KCAL_PER_GRAM.fat * awayBy(held.fat - aim.fat, kinds?.fat) +
+  KCAL_PER_GRAM.carbs * awayBy(held.carbs - aim.carbs, kinds?.carbs);
+
+/** How far a macro `by` grams off its aim is, by its kind. */
+const awayBy = (by: number, kind: MacroKinds[keyof MacroKinds] | undefined): number =>
+  kind === 'least'
+    ? Math.max(0, -by) + KINDS_PULL * Math.max(0, by)
+    : kind === 'most'
+      ? Math.max(0, by) + KINDS_PULL * Math.max(0, -by)
+      : Math.abs(by);
 
 /** What a day holds of protein, fat and carbohydrate at these portions. */
 function heldBy(meals: RebalanceMeal[], scales: Map<string, number>): Macros {
@@ -235,12 +247,14 @@ function heldBy(meals: RebalanceMeal[], scales: Map<string, number>): Macros {
  * meal stays within `MACRO_BAND` of where it began, within the bounds of a
  * serving and of its growth, and a meal that is pinned, or that says nothing of
  * its macros, stays. No move leaves dinner further above lunch (`dinnerLead`).
+ * Nearer is as the day's kinds judge it (`energyAway`).
  */
 function evenOutMacros(
   meals: RebalanceMeal[],
   even: Map<string, number>,
   aim: Macros,
   target: number,
+  kinds: MacroKinds | null = null,
 ): Map<string, number> {
   const scales = new Map(even);
   const free = meals.filter((m) => !m.locked && m.calories > 0 && m.servings > 0 && m.macros);
@@ -282,7 +296,7 @@ function evenOutMacros(
     const kcal = step * target;
     for (;;) {
       let best: { from: RebalanceMeal; to: RebalanceMeal; after: Macros } | null = null;
-      let nearest = energyAway(held, aim) - MACRO_GAIN * target;
+      let nearest = energyAway(held, aim, kinds) - MACRO_GAIN * target;
       for (const from of free) {
         const lower = scales.get(from.id)! - kcal / (from.calories * from.servings);
         if (lower < bounds.get(from.id)!.lowest) continue;
@@ -292,7 +306,7 @@ function evenOutMacros(
           if (higher > bounds.get(to.id)!.highest) continue;
           if (widensDinnerLead(from, to, kcal)) continue;
           const after = movedTo(from, to, kcal);
-          const away = energyAway(after, aim);
+          const away = energyAway(after, aim, kinds);
           if (away < nearest) {
             nearest = away;
             best = { from, to, after };
@@ -322,21 +336,26 @@ function evenOutMacros(
  * gain for its macros or for its dinner, stays as it is: a portion does not
  * change for less, so a day asked again stays. `best-effort` flags a day that
  * the bounds of a serving keep outside the window (e.g. a huge custom meal that
- * overshoots the target alone).
+ * overshoots the target alone). `kinds` are how the day's macros are judged
+ * (`energyAway`): those the planner held, none for aims alone.
  */
 export function sizeDay(
   day: RebalanceMeal[],
   target: number,
   aim: Macros,
   dietType: string,
+  kinds: MacroKinds | null = null,
 ): RebalanceResult {
   const meals = countedMeals(day, dietType);
-  const sized = dinnerToLunch(meals, evenOutMacros(meals, solve(meals, target), aim, target));
+  const sized = dinnerToLunch(
+    meals,
+    evenOutMacros(meals, solve(meals, target), aim, target, kinds),
+  );
   const now = new Map(meals.map((m) => [m.id, m.quantityScale]));
   const stays =
     within(totalKcal(meals, now), target, ON_TARGET) &&
-    energyAway(heldBy(meals, now), aim) <=
-      energyAway(heldBy(meals, sized), aim) + NOTHING_MUCH * target &&
+    energyAway(heldBy(meals, now), aim, kinds) <=
+      energyAway(heldBy(meals, sized), aim, kinds) + NOTHING_MUCH * target &&
     Math.max(0, dinnerLead(meals, now)) - Math.max(0, dinnerLead(meals, sized)) <=
       NOTHING_MUCH * target;
   const scales = stays ? now : sized;
@@ -422,6 +441,7 @@ export function sizeAssignments(
   assignments: readonly OptimizerAssignment[],
   split: Macros,
   dietType: string,
+  kinds: MacroKinds | null = null,
 ): SizedAssignment[] {
   const recipeOf = new Map(recipes.map((recipe) => [recipe.id, recipe]));
   const sized = new Map<OptimizerAssignment, number>();
@@ -433,6 +453,7 @@ export function sizeAssignments(
       day.dailyCalorieTarget,
       aimOfPlanned(day, split),
       dietType,
+      kinds,
     );
     for (const meal of placed) sized.set(meal, scales.get(meal.slot)!);
   });
@@ -451,6 +472,8 @@ export interface DayToRebalance {
   aim?: Macros;
   /** The day's diet, by which its carbohydrate is counted against `aim` (`countedMacros`). */
   dietType: string;
+  /** How the day's macros are judged against `aim` (`energyAway`); none for aims alone. */
+  kinds?: MacroKinds | null;
 }
 
 export interface DaysRebalanceResult extends RebalanceResult {
@@ -491,7 +514,10 @@ export function rebalanceDays(
       quantityScale: scales.get(m.id)!,
     }));
     const even = solve(now, target);
-    const sized = dinnerToLunch(now, d.aim ? evenOutMacros(now, even, d.aim, target) : even);
+    const sized = dinnerToLunch(
+      now,
+      d.aim ? evenOutMacros(now, even, d.aim, target, d.kinds ?? null) : even,
+    );
     for (const [id, scale] of sized) scales.set(id, scale);
   };
 
