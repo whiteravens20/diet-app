@@ -31,6 +31,7 @@ export const NotificationType = z.enum([
   'product_withdrawn',
   'cooking_reminder',
   'water_reminder',
+  'diary_reminder',
 ]);
 export type NotificationType = z.infer<typeof NotificationType>;
 
@@ -115,6 +116,10 @@ export const WaterReminderPayload = z.object({
   target: z.number().int().min(1),
 });
 export type WaterReminderPayload = z.infer<typeof WaterReminderPayload>;
+
+/** Payload for `type='diary_reminder'`: the day, by the account's clock, with nothing in the profile's diary yet. */
+export const DiaryReminderPayload = z.object({ day: CalendarDay });
+export type DiaryReminderPayload = z.infer<typeof DiaryReminderPayload>;
 
 export const Notification = z.object({
   id: z.string().uuid(),

@@ -206,6 +206,7 @@ import {
 import { mealEaten } from './meal-eaten.js';
 import { holdProfile } from '../common/hold.js';
 import { entriesOfDays } from '../diary/diary-entries.js';
+import { readDiaryReminder } from '../notifications/diary-reminder.service.js';
 import {
   claimAt,
   holdDays,
@@ -1148,6 +1149,8 @@ export class MealPlansService {
         }
         if ((meal.eatenAt !== null) === eaten) return null;
         await tx.plannedMeal.update({ where: { id: mealId }, data: { eatenAt: at } });
+        // A meal eaten writes the day: its diary's reminder still unread is read now.
+        if (eaten) await readDiaryReminder(tx, meal.day.plan.profileId, isoDate(meal.day.date));
         await keepPieces(tx, [mealId]);
         return this.sizeUnlessKept(meal.dayId, tx, today);
       },

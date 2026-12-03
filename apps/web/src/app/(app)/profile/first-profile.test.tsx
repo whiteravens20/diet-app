@@ -414,6 +414,9 @@ describe('the profile the steps make', () => {
       macroKinds: null,
       // Every day of the week usual: the week is set in the profile.
       weekKinds: null,
+      // The diary's reminder off, at its usual hour.
+      diaryReminders: false,
+      diaryReminderHour: 20,
       weeklyLossTarget: '0.25',
       manualCalorieTarget: null,
       mealCount: 4,

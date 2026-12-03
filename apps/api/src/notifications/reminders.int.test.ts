@@ -14,6 +14,7 @@ import { aPlan, aProfile, aUser, as, type TestUser } from '../testing/factories.
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { PlanGenerationService } from '../meal-plans/plan-generation.service.js';
 import { CookingReminderService } from './cooking-reminder.service.js';
+import { DiaryReminderService } from './diary-reminder.service.js';
 import { WaterReminderService } from './water-reminder.service.js';
 import { WeightReminderService } from './weight-reminder.service.js';
 
@@ -24,6 +25,7 @@ describe('the reminders that keep the hours of an account', () => {
   let cooking: CookingReminderService;
   let water: WaterReminderService;
   let weight: WeightReminderService;
+  let diary: DiaryReminderService;
   const at = (moment: string) => new Date(moment);
 
   beforeAll(async () => {
@@ -33,6 +35,7 @@ describe('the reminders that keep the hours of an account', () => {
     cooking = t.app.get(CookingReminderService);
     water = t.app.get(WaterReminderService);
     weight = t.app.get(WeightReminderService);
+    diary = t.app.get(DiaryReminderService);
   });
 
   afterAll(async () => {
@@ -47,7 +50,9 @@ describe('the reminders that keep the hours of an account', () => {
 
   const zone = (timeZone: string | null) =>
     t.prisma.user.update({ where: { id: user.id }, data: { timeZone } });
-  const reminders = (type: 'water_reminder' | 'cooking_reminder' | 'weight_reminder') =>
+  const reminders = (
+    type: 'water_reminder' | 'cooking_reminder' | 'weight_reminder' | 'diary_reminder',
+  ) =>
     t.prisma.notification.findMany({
       where: { profileId: profile.id, type },
       orderBy: { createdAt: 'asc' },
@@ -384,6 +389,104 @@ describe('the reminders that keep the hours of an account', () => {
         data: { cookingReminders: false },
       });
       expect(await cooking.scan(at('2026-11-09T18:30:00Z'))).toBe(0);
+    });
+  });
+
+  describe('writing the day down', () => {
+    const day = '2026-11-09';
+    const switchOn = (diaryReminderHour?: number) =>
+      t
+        .http()
+        .patch(`/api/profiles/${profile.id}`)
+        .set(as(user))
+        .send({ diaryReminders: true, ...(diaryReminderHour ? { diaryReminderHour } : {}) })
+        .expect(200);
+
+    beforeEach(async () => {
+      await zone('Europe/Warsaw');
+    });
+
+    it('is off, at 20 by default, and once switched on reminds of an empty day from its hour by the account’s clock, once', async () => {
+      expect(profile).toMatchObject({ diaryReminders: false, diaryReminderHour: 20 });
+      // Switched off: nothing at any hour.
+      expect(await diary.scan(at(`${day}T20:30:00Z`))).toBe(0);
+
+      expect((await switchOn(21)).body).toMatchObject({
+        diaryReminders: true,
+        diaryReminderHour: 21,
+      });
+      // 20:30 in Warsaw is before its hour; 21:00 there is 20:00 UTC in November.
+      expect(await diary.scan(at(`${day}T19:30:00Z`))).toBe(0);
+      expect(await diary.scan(at(`${day}T20:00:00Z`))).toBe(1);
+      expect(await diary.scan(at(`${day}T21:00:00Z`))).toBe(0);
+      const [made] = await reminders('diary_reminder');
+      expect(made!.payload).toEqual({ day });
+      expect(made!.readAt).toBeNull();
+    });
+
+    it('takes an hour of the evening only', async () => {
+      await t
+        .http()
+        .patch(`/api/profiles/${profile.id}`)
+        .set(as(user))
+        .send({ diaryReminderHour: 17 })
+        .expect(400);
+      await t
+        .http()
+        .patch(`/api/profiles/${profile.id}`)
+        .set(as(user))
+        .send({ diaryReminderHour: 24 })
+        .expect(400);
+    });
+
+    it('reminds nobody whose day holds an entry or an eaten meal of a plan, and an entry written reads the reminder', async () => {
+      // Days by the real clock: an entry is written through the API on today alone.
+      const dayOn = (offset: number) => dayAfter(new Date().toISOString().slice(0, 10), offset);
+      const [written, eaten, empty] = [dayOn(-2), dayOn(-1), dayOn(0)];
+      await switchOn();
+      await t.prisma.diaryEntry.create({
+        data: {
+          profileId: profile.id,
+          date: new Date(written),
+          mealType: 'lunch',
+          kind: 'meal',
+          name: 'Soup',
+          servings: 1,
+          calories: 300,
+          protein: 15,
+          fat: 10,
+          carbs: 38,
+        },
+      });
+      expect(await diary.scan(at(`${written}T20:00:00Z`))).toBe(0);
+
+      // A meal of a plan eaten on the next day.
+      const plan = await aPlan(t, user, profile, { startDate: eaten, durationDays: 1 });
+      await t.prisma.plannedMeal.update({
+        where: { id: plan.days[0]!.meals[0]!.id },
+        data: { eatenAt: new Date(`${eaten}T12:00:00Z`) },
+      });
+      expect(await diary.scan(at(`${eaten}T20:00:00Z`))).toBe(0);
+
+      // Today is empty: reminded, and an entry written reads the reminder.
+      expect(await diary.scan(at(`${empty}T20:00:00Z`))).toBe(1);
+      await t
+        .http()
+        .post('/api/diary/entries')
+        .set(as(user))
+        .set('X-Client-Date', empty)
+        .send({
+          profileId: profile.id,
+          date: empty,
+          mealType: 'dinner',
+          kind: 'meal',
+          name: 'Soup',
+          nutrition: { calories: 300 },
+        })
+        .expect(201);
+      const [read] = await reminders('diary_reminder');
+      expect(read!.payload).toEqual({ day: empty });
+      expect(read!.readAt).not.toBeNull();
     });
   });
 });

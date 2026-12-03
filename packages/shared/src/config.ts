@@ -232,6 +232,8 @@ export const PublicConfig = z.object({
     cuisines: z.array(Cuisine),
     /** A profile may keep a kind for each day of its week (`Profile.weekKinds`). */
     weekKinds: z.boolean(),
+    /** A profile may be reminded in the evening of a day with nothing in its diary (`Profile.diaryReminders`). */
+    diaryReminders: z.boolean(),
   }),
   /** The pantry may be cleared at once (`DELETE /inventory`). */
   pantry: z.object({ clear: z.boolean() }),

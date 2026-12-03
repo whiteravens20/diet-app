@@ -117,6 +117,7 @@ export class AppConfigController {
         },
         cuisines: [...CUISINES],
         weekKinds: true,
+        diaryReminders: true,
       },
       pantry: { clear: true },
     };

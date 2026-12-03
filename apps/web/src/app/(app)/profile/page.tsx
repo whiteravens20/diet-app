@@ -10,6 +10,7 @@ import { useCallback, useId, useState } from 'react';
 import {
   DEFAULT_PROFILES_PER_ACCOUNT,
   DEFAULT_WATER_TARGET_ML,
+  DIARY_REMINDER_DEFAULT_HOUR,
   MAX_WATER_TARGET_ML,
   MIN_WATER_TARGET_ML,
   NO_LABEL_LIMITS,
@@ -268,6 +269,9 @@ export default function ProfilePage() {
       macroGrams: gramsIn(f, editing?.macroGrams ?? null),
       macroKinds: kindsIn(f, editing?.macroKinds ?? null),
       weekKinds: weekKindsIn(f, editing?.weekKinds ?? null),
+      // The diary's reminder stays as the profile keeps it; a new profile's is off, at its usual hour.
+      diaryReminders: editing?.diaryReminders ?? false,
+      diaryReminderHour: editing?.diaryReminderHour ?? DIARY_REMINDER_DEFAULT_HOUR,
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))

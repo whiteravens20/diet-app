@@ -26,6 +26,9 @@ import {
 import { WeightReminderCadence } from './weight.js';
 import {
   DEFAULT_WATER_TARGET_ML,
+  DIARY_REMINDER_DEFAULT_HOUR,
+  DIARY_REMINDER_FROM_HOUR,
+  DIARY_REMINDER_TO_HOUR,
   MAX_WATER_TARGET_ML,
   MIN_WATER_TARGET_ML,
   PROTEIN_PER_KG,
@@ -226,6 +229,10 @@ const profileFields = {
   cookingReminders: z.boolean(),
   /** Reminders to drink through the day while the day is behind its water target. */
   waterReminders: z.boolean(),
+  /** A reminder in the evening, at `diaryReminderHour`, of a day with nothing in its diary and nothing of a plan eaten. */
+  diaryReminders: z.boolean(),
+  /** The hour of that reminder, by the account's clock: from `DIARY_REMINDER_FROM_HOUR` to `DIARY_REMINDER_TO_HOUR`. */
+  diaryReminderHour: z.number().int().min(DIARY_REMINDER_FROM_HOUR).max(DIARY_REMINDER_TO_HOUR),
   /**
    * The profile only keeps the diary: a client leaves the planner's settings and cards out of sight and ends the
    * first steps at the diary. The planner stays open to it, and what the profile holds stays as it is.
@@ -310,6 +317,8 @@ const newProfile = z.object({
   weightReminderCadence: profileFields.weightReminderCadence.default('weekly'),
   cookingReminders: profileFields.cookingReminders.default(true),
   waterReminders: profileFields.waterReminders.default(false),
+  diaryReminders: profileFields.diaryReminders.default(false),
+  diaryReminderHour: profileFields.diaryReminderHour.default(DIARY_REMINDER_DEFAULT_HOUR),
   diaryOnly: profileFields.diaryOnly.default(false),
   customMacroSplit: profileFields.customMacroSplit.default(null),
   customProteinPerKg: profileFields.customProteinPerKg.default(null),
@@ -340,6 +349,8 @@ export const ProfileUpdate = z
     // The reminders of cooking and of water came after them too: left out, they stay as they are.
     cookingReminders: profileFields.cookingReminders.optional(),
     waterReminders: profileFields.waterReminders.optional(),
+    diaryReminders: profileFields.diaryReminders.optional(),
+    diaryReminderHour: profileFields.diaryReminderHour.optional(),
     // So did keeping the diary alone: left out, it stays as it is.
     diaryOnly: profileFields.diaryOnly.optional(),
     // And grams that stand, later still: left out, they stay as they are, unless the split is named (the split's way).

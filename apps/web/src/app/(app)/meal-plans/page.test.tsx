@@ -53,6 +53,8 @@ const profile: Profile = {
   macroGrams: null,
   macroKinds: null,
   weekKinds: null,
+  diaryReminders: false,
+  diaryReminderHour: 20,
   targetWeightReached: false,
   targetReachedLaterUntil: null,
   activityLevel: 'moderate',

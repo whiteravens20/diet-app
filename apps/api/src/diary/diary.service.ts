@@ -97,6 +97,7 @@ import {
 import { planBaseOf } from '../meal-plans/plan-base.js';
 import { pickIngredient, pickTitle } from '../recipes/recipes.service.js';
 import { eatenFiber, entryFiber, settingOfRow, wholeFigures } from './diary-days.js';
+import { readDiaryReminder } from '../notifications/diary-reminder.service.js';
 import { entryDto, entryWith, languages } from './diary-entries.js';
 import { ingredientEaten, productEaten } from './chosen-food.js';
 import { entryEaten } from './entry-eaten.js';
@@ -571,6 +572,8 @@ export class DiaryService {
             },
             select: { id: true },
           });
+          // Who just wrote the day is not told to write it: its reminder still unread is read now.
+          await readDiaryReminder(tx, req.profileId, req.date);
           await keep(tx, row.id);
           return row.id;
         });
@@ -981,6 +984,7 @@ export class DiaryService {
                 createdAt: new Date(now + index),
               })),
             });
+            await readDiaryReminder(tx, profileId, to);
           }
           // What the key keeps is how many entries the copy wrote: the day itself is read again as it is.
           await keep(tx, String(copies.length));

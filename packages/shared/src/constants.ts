@@ -287,6 +287,14 @@ export const WATER_REMINDER_BEHIND_ML = 250;
 export const WATER_REMINDER_EVERY_HOURS = 3;
 export const WATER_REMINDER_AFTER_WATER_HOURS = 2;
 
+/**
+ * The hours of the evening a profile may be reminded at to write down a day with nothing in its diary, by the
+ * account's clock (`Profile.diaryReminderHour`): from the first to the last, the default where it chooses none.
+ */
+export const DIARY_REMINDER_FROM_HOUR = 18;
+export const DIARY_REMINDER_TO_HOUR = 23;
+export const DIARY_REMINDER_DEFAULT_HOUR = 20;
+
 /** When a profile is reminded to weigh itself, by the account's clock: from the first hour to before the last. */
 export const WEIGHT_REMINDER_FROM_HOUR = 7;
 export const WEIGHT_REMINDER_TO_HOUR = 21;

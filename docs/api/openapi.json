@@ -22196,7 +22196,8 @@
           "product_replaced",
           "product_withdrawn",
           "cooking_reminder",
-          "water_reminder"
+          "water_reminder",
+          "diary_reminder"
         ]
       },
       "Nutrition": {
@@ -25102,6 +25103,16 @@
             "default": false,
             "type": "boolean"
           },
+          "diaryReminders": {
+            "default": false,
+            "type": "boolean"
+          },
+          "diaryReminderHour": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 18,
+            "maximum": 23
+          },
           "diaryOnly": {
             "default": false,
             "type": "boolean"
@@ -25243,6 +25254,8 @@
           "weightReminderCadence",
           "cookingReminders",
           "waterReminders",
+          "diaryReminders",
+          "diaryReminderHour",
           "diaryOnly",
           "customMacroSplit",
           "customProteinPerKg",
@@ -25373,6 +25386,16 @@
           "waterReminders": {
             "default": false,
             "type": "boolean"
+          },
+          "diaryReminders": {
+            "default": false,
+            "type": "boolean"
+          },
+          "diaryReminderHour": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 18,
+            "maximum": 23
           },
           "diaryOnly": {
             "default": false,
@@ -25567,6 +25590,14 @@
           },
           "waterReminders": {
             "type": "boolean"
+          },
+          "diaryReminders": {
+            "type": "boolean"
+          },
+          "diaryReminderHour": {
+            "type": "integer",
+            "minimum": 18,
+            "maximum": 23
           },
           "diaryOnly": {
             "type": "boolean"
@@ -26118,6 +26149,14 @@
           },
           "waterReminders": {
             "type": "boolean"
+          },
+          "diaryReminders": {
+            "type": "boolean"
+          },
+          "diaryReminderHour": {
+            "type": "integer",
+            "minimum": 18,
+            "maximum": 23
           },
           "diaryOnly": {
             "type": "boolean"
@@ -26702,6 +26741,9 @@
               },
               "weekKinds": {
                 "type": "boolean"
+              },
+              "diaryReminders": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -26709,7 +26751,8 @@
               "macroGrams",
               "macroKinds",
               "cuisines",
-              "weekKinds"
+              "weekKinds",
+              "diaryReminders"
             ],
             "additionalProperties": false
           },

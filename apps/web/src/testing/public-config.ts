@@ -116,6 +116,7 @@ export function aPublicConfig(overrides: Partial<PublicConfig> = {}): PublicConf
       macroKinds: { protein: ['aim', 'least'], fat: ['aim', 'most'], carbs: ['aim', 'most'] },
       cuisines: [...CUISINES],
       weekKinds: true,
+      diaryReminders: true,
     },
     pantry: { clear: true },
     ...overrides,

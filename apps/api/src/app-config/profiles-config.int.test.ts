@@ -22,6 +22,7 @@ describe('what the public configuration says a profile may hold, for a client to
       macroKinds: { protein: ['aim', 'least'], fat: ['aim', 'most'], carbs: ['aim', 'most'] },
       cuisines: [...CUISINES],
       weekKinds: true,
+      diaryReminders: true,
     });
     expect(config.profiles.cuisines).toContain('greek');
     expect(config.pantry).toEqual({ clear: true });

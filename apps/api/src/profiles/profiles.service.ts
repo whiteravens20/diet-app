@@ -230,6 +230,8 @@ export class ProfilesService {
           weightReminderCadence: input.weightReminderCadence,
           cookingReminders: input.cookingReminders,
           waterReminders: input.waterReminders,
+          diaryReminders: input.diaryReminders,
+          diaryReminderHour: input.diaryReminderHour,
           diaryOnly: input.diaryOnly,
           preferences: { create: preferenceColumns({ ...input.preferences, labelLimits }) },
         },
@@ -332,6 +334,11 @@ export class ProfilesService {
             ? {}
             : { cookingReminders: input.cookingReminders }),
           ...(input.waterReminders === undefined ? {} : { waterReminders: input.waterReminders }),
+          // Left out by a client from before the diary's reminder, it stays as it is.
+          ...(input.diaryReminders === undefined ? {} : { diaryReminders: input.diaryReminders }),
+          ...(input.diaryReminderHour === undefined
+            ? {}
+            : { diaryReminderHour: input.diaryReminderHour }),
           // Left out by a client from before keeping the diary alone, it stays as it is.
           ...(input.diaryOnly === undefined ? {} : { diaryOnly: input.diaryOnly }),
           ...(input.macroGrams === undefined
@@ -631,6 +638,8 @@ export class ProfilesService {
     weightReminderCadence: string;
     cookingReminders: boolean;
     waterReminders: boolean;
+    diaryReminders: boolean;
+    diaryReminderHour: number;
     diaryOnly: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -683,6 +692,8 @@ export class ProfilesService {
       weightReminderCadence: WeightReminderCadence.parse(row.weightReminderCadence),
       cookingReminders: row.cookingReminders,
       waterReminders: row.waterReminders,
+      diaryReminders: row.diaryReminders,
+      diaryReminderHour: row.diaryReminderHour,
       diaryOnly: row.diaryOnly,
       customMacroSplit: splitAsItComesOut(row),
       customProteinPerKg: row.customProteinPerKg,

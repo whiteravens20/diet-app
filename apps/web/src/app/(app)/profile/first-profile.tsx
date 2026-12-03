@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   DEFAULT_WATER_TARGET_ML,
+  DIARY_REMINDER_DEFAULT_HOUR,
   type Allergen,
   type DietType,
   type Profile,
@@ -163,6 +164,9 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       macroKinds: kindsIn(f, null),
       // The week is set in the profile: the first steps leave every day usual.
       weekKinds: null,
+      // The diary's reminder is switched on in the profile: off at first, at its usual hour.
+      diaryReminders: false,
+      diaryReminderHour: DIARY_REMINDER_DEFAULT_HOUR,
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))
