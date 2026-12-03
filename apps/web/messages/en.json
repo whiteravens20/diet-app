@@ -3135,7 +3135,7 @@
     "favouritesLabel": "Favourite ingredients",
     "favouritesHint": "The planner leans toward recipes using these.",
     "cuisinesLabel": "Cuisines I like",
-    "cuisinesHint": "The planner leans towards recipes of these. Nothing is ruled out, and many recipes belong to no cuisine in particular.",
+    "cuisinesHint": "The planner leans towards recipes of these. Nothing is ruled out, and many recipes belong to no cuisine in particular. Mediterranean takes Greek dishes in as well.",
     "dislikedLabel": "Foods I would rather not eat",
     "dislikedHint": "The planner and the swaps take a recipe with one of these only where nothing else fits the meal. To rule a food out altogether, put it under “Avoid ingredients”.",
     "avoidLabel": "Avoid ingredients",

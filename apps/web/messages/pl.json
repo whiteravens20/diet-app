@@ -3135,7 +3135,7 @@
     "favouritesLabel": "Ulubione składniki",
     "favouritesHint": "Planer preferuje przepisy z tymi składnikami.",
     "cuisinesLabel": "Kuchnie, które lubię",
-    "cuisinesHint": "Planer chętniej sięga po przepisy z tych kuchni. Nic nie jest wykluczane, a wiele przepisów nie należy do żadnej konkretnej kuchni.",
+    "cuisinesHint": "Planer chętniej sięga po przepisy z tych kuchni. Nic nie jest wykluczane, a wiele przepisów nie należy do żadnej konkretnej kuchni. Śródziemnomorska obejmuje też dania greckie.",
     "dislikedLabel": "Produkty, których wolę nie jeść",
     "dislikedHint": "Planer i zamiany sięgają po przepis z którymś z nich tylko wtedy, gdy nic innego nie pasuje do posiłku. Żeby wykluczyć produkt całkowicie, dodaj go do „Unikanych składników”.",
     "avoidLabel": "Unikane składniki",
