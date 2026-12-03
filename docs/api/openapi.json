@@ -26347,6 +26347,83 @@
               "meatlessBreakfasts"
             ],
             "additionalProperties": false
+          },
+          "profiles": {
+            "type": "object",
+            "properties": {
+              "diaryOnly": {
+                "type": "boolean"
+              },
+              "macroGrams": {
+                "type": "boolean"
+              },
+              "macroKinds": {
+                "type": "object",
+                "properties": {
+                  "protein": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "aim",
+                        "least"
+                      ]
+                    }
+                  },
+                  "fat": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "aim",
+                        "most"
+                      ]
+                    }
+                  },
+                  "carbs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "aim",
+                        "most"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "protein",
+                  "fat",
+                  "carbs"
+                ],
+                "additionalProperties": false
+              },
+              "cuisines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Cuisine"
+                }
+              }
+            },
+            "required": [
+              "diaryOnly",
+              "macroGrams",
+              "macroKinds",
+              "cuisines"
+            ],
+            "additionalProperties": false
+          },
+          "pantry": {
+            "type": "object",
+            "properties": {
+              "clear": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "clear"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -26357,7 +26434,9 @@
           "catalogue",
           "accounts",
           "products",
-          "plans"
+          "plans",
+          "profiles",
+          "pantry"
         ],
         "additionalProperties": false
       },

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 /** The public configuration a component under test finds already loaded. */
+import { CUISINES } from '@diet-app/shared/constants';
 import {
   DietType,
   MEAL_SLOTS_BY_COUNT,
@@ -109,6 +110,13 @@ export function aPublicConfig(overrides: Partial<PublicConfig> = {}): PublicConf
         },
       },
     },
+    profiles: {
+      diaryOnly: true,
+      macroGrams: true,
+      macroKinds: { protein: ['aim', 'least'], fat: ['aim', 'most'], carbs: ['aim', 'most'] },
+      cuisines: [...CUISINES],
+    },
+    pantry: { clear: true },
     ...overrides,
   };
 }

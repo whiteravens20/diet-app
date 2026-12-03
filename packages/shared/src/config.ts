@@ -2,8 +2,9 @@
 
 import * as z from './zod.js';
 import { AiDataPolicy, OperatorAiAccess } from './ai.js';
-import { DietType, MealType } from './enums.js';
+import { Cuisine, DietType, MealType } from './enums.js';
 import { MAX_PLAN_DAYS, PlanRelaxation } from './meal-plan.js';
+import { MacroKinds } from './nutrition.js';
 import { MOST_PROFILES_PER_ACCOUNT } from './profile.js';
 
 /**
@@ -212,5 +213,25 @@ export const PublicConfig = z.object({
       byDiet: z.record(DietType, z.number().int().min(0)),
     }),
   }),
+  /**
+   * What a profile may hold that came after the first clients. A client offers each part where the instance names it
+   * here: an instance older than a part refuses it.
+   */
+  profiles: z.object({
+    /** A profile may keep the diary alone (`Profile.diaryOnly`). */
+    diaryOnly: z.boolean(),
+    /** A profile may set grams that stand as its macro targets (`Profile.macroGrams`). */
+    macroGrams: z.boolean(),
+    /** The kinds each macro target may take (`Profile.macroKinds`): an aim, a least or a most. */
+    macroKinds: z.object({
+      protein: z.array(MacroKinds.shape.protein),
+      fat: z.array(MacroKinds.shape.fat),
+      carbs: z.array(MacroKinds.shape.carbs),
+    }),
+    /** The cuisines a profile may like and a recipe may be of (`Cuisine`). */
+    cuisines: z.array(Cuisine),
+  }),
+  /** The pantry may be cleared at once (`DELETE /inventory`). */
+  pantry: z.object({ clear: z.boolean() }),
 });
 export type PublicConfig = z.infer<typeof PublicConfig>;

@@ -4,6 +4,8 @@ import { productsOffered } from '../products/offered.js';
 import { Controller, Get } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  CUISINES,
+  MacroKinds,
   MEAL_SLOTS_BY_COUNT,
   MealCountKey,
   NamedDiet,
@@ -105,6 +107,17 @@ export class AppConfigController {
         carbsLessFibre: NamedDiet.options.filter((diet) => carbFloor(diet) !== null),
         meatlessBreakfasts: { least: COVERAGE_FLOOR, byDiet: catalogue.meatlessBreakfasts },
       },
+      profiles: {
+        diaryOnly: true,
+        macroGrams: true,
+        macroKinds: {
+          protein: [...MacroKinds.shape.protein.options],
+          fat: [...MacroKinds.shape.fat.options],
+          carbs: [...MacroKinds.shape.carbs.options],
+        },
+        cuisines: [...CUISINES],
+      },
+      pantry: { clear: true },
     };
   }
 }
