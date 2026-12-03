@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -858,6 +858,125 @@ describe('a row of the pantry taken out', () => {
     expect(screen.getByText(dumplings.name)).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(UNDO_FOR_MS * 2));
     expect(sent).not.toHaveBeenCalled();
+  });
+});
+
+describe('the pantry cleared', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** A package of `ingredient` in the freezer, the `nth` of its packages. */
+  const aPackage = (ingredient: Ingredient, quantity: number, nth: number): InventoryItem => ({
+    ...aRow(ingredient, quantity, '2026-12-30'),
+    id: aRow(ingredient, quantity, null).id.replace(/.$/, String(nth)),
+    frozen: true,
+  });
+  const clearButton = () => screen.getByRole('button', { name: texts.clearButton });
+  const clearWindow = () => screen.findByRole('dialog', { name: 'Clear the pantry of Anna?' });
+  const sent = () => vi.spyOn(api, 'request').mockResolvedValue(undefined as never);
+
+  it('is offered beside adding while the pantry shows anything, and not for one that is empty', async () => {
+    await open([], []);
+    expect(screen.queryByRole('button', { name: texts.clearButton })).toBeNull();
+    cleanup();
+
+    await open([], [aRow(dumplings, 12, null)]);
+    expect(clearButton()).toBeInTheDocument();
+  });
+
+  it('clears what is fresh after its warning, and the freezer as well only where its box is ticked', async () => {
+    await open([], [aRow(dumplings, 12, null), aRow(bottled, 2, null), aPackage(dumplings, 6, 1)]);
+    const request = sent();
+
+    await userEvent.click(clearButton());
+    const shown = within(await clearWindow());
+    expect(shown.getByText('2 fresh items go.')).toBeInTheDocument();
+    expect(
+      shown.getByText(
+        'This cannot be undone. Shopping lists will no longer count these as at home.',
+      ),
+    ).toBeInTheDocument();
+    const box = shown.getByRole('checkbox', { name: /^The freezer too: 1\spackage$/ });
+    expect(box).not.toBeChecked();
+    await userEvent.click(shown.getByRole('button', { name: texts.clearConfirm }));
+
+    expect(request).toHaveBeenCalledWith(`/inventory?profileId=${profile.id}&frozen=false`, {
+      method: 'DELETE',
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(clearButton());
+    const again = within(await clearWindow());
+    await userEvent.click(again.getByRole('checkbox', { name: /^The freezer too: 1\spackage$/ }));
+    expect(
+      again.getByText(
+        'This cannot be undone. Shopping lists will no longer count these as at home. Plans that took packages from the freezer will choose again.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(again.getByRole('button', { name: texts.clearConfirm }));
+
+    expect(request).toHaveBeenLastCalledWith(`/inventory?profileId=${profile.id}&frozen=true`, {
+      method: 'DELETE',
+    });
+  });
+
+  it('clears nothing where nothing is fresh until the freezer is ticked', async () => {
+    await open([], [aPackage(dumplings, 6, 1), aPackage(dumplings, 6, 2)]);
+    const request = sent();
+
+    await userEvent.click(clearButton());
+    const shown = within(await clearWindow());
+    expect(shown.getByText('Nothing fresh is in it.')).toBeInTheDocument();
+    const confirm = shown.getByRole('button', { name: texts.clearConfirm });
+    expect(confirm).toBeDisabled();
+
+    await userEvent.click(shown.getByRole('checkbox', { name: /^The freezer too: 2\spackages$/ }));
+    await userEvent.click(confirm);
+    expect(request).toHaveBeenCalledWith(`/inventory?profileId=${profile.id}&frozen=true`, {
+      method: 'DELETE',
+    });
+  });
+
+  it('says in the window why the pantry was not cleared, and stays open', async () => {
+    await open([], [aRow(dumplings, 12, null)]);
+    // The connection broke: the window has no word of the API's to give, and says its own.
+    vi.spyOn(api, 'request').mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await userEvent.click(clearButton());
+    const shown = within(await clearWindow());
+    await userEvent.click(shown.getByRole('button', { name: texts.clearConfirm }));
+
+    expect(await shown.findByRole('alert')).toHaveTextContent(texts.errClear);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('sends a removal still waiting before the window opens, counts the pantry without it, and clears once it is through', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] });
+    await open([], [aRow(dumplings, 12, null), aRow(bottled, 2, null)]);
+    // The removal is answered only when the test says so.
+    let through: (value: unknown) => void = () => {};
+    const request = vi
+      .spyOn(api, 'request')
+      .mockImplementationOnce(() => new Promise((resolve) => (through = resolve)) as never)
+      .mockResolvedValue(undefined as never);
+
+    await userEvent.click(screen.getByRole('button', { name: `Remove ${dumplings.name}` }));
+    expect(request).not.toHaveBeenCalled();
+    await userEvent.click(clearButton());
+
+    expect(request).toHaveBeenCalledWith(`/inventory/${aRow(dumplings, 12, null).id}`, {
+      method: 'DELETE',
+      keepalive: true,
+    });
+    const shown = within(await clearWindow());
+    expect(shown.getByText('1 fresh item goes.')).toBeInTheDocument();
+    const confirm = shown.getByRole('button', { name: texts.clearConfirm });
+    expect(confirm).toBeDisabled();
+
+    await act(async () => through(undefined));
+    await waitFor(() => expect(confirm).toBeEnabled());
   });
 });
 

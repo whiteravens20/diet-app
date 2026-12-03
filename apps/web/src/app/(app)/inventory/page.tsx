@@ -29,6 +29,7 @@ import { useFormat } from '@/lib/use-format';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { FreezeDialog, portionCount, portionsFit, PortionsLine } from './portions';
 import { StillGoodDialog } from './still-good-dialog';
+import type { ClearPantryDialog } from './clear-pantry-dialog';
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 
@@ -71,6 +72,10 @@ export default function InventoryPage() {
   const today = localDate();
   // Whether the window things are added to the pantry in is open: it stays open for the next until it is closed.
   const [adding, setAdding] = useState(false);
+  // Whether the window that clears the pantry is open. It is fetched the first time it is asked for: a page that is
+  // not cleared does not carry it.
+  const [clearing, setClearing] = useState(false);
+  const [ClearWindow, setClearWindow] = useState<typeof ClearPantryDialog | null>(null);
   // What ties the window's way to a row's amount to the field of that row.
   const rowsId = useId();
   const quantityId = (item: InventoryItem) => `${rowsId}-quantity-${item.id}`;
@@ -154,9 +159,10 @@ export default function InventoryPage() {
     );
   }
 
+  // What the page shows: the rows less any whose removal waits or went.
+  const shown = items.filter((item) => !later.hidden(item));
   const grouped = new Map<string, InventoryItem[]>();
-  for (const item of items) {
-    if (later.hidden(item)) continue;
+  for (const item of shown) {
     const bucket = grouped.get(item.ingredient.category) ?? [];
     bucket.push(item);
     grouped.set(item.ingredient.category, bucket);
@@ -179,10 +185,36 @@ export default function InventoryPage() {
 
       {/* The rows first: what is added is added in a window over them. */}
       {activeProfileId && (
-        <Button type="button" onClick={() => setAdding(true)}>
-          <Plus className="h-4 w-4" aria-hidden />
-          {t('addButton')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={() => setAdding(true)}>
+            <Plus className="h-4 w-4" aria-hidden />
+            {t('addButton')}
+          </Button>
+          {/* Beside adding, while the pantry shows anything. A removal still waiting goes first: the window counts
+              the pantry without it, and clears nothing it would have taken. */}
+          {shown.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              className="text-destructive"
+              onClick={() => {
+                later.sendNow();
+                setClearing(true);
+                if (!ClearWindow)
+                  import('./clear-pantry-dialog').then(
+                    (loaded) => setClearWindow(() => loaded.ClearPantryDialog),
+                    () => {
+                      setClearing(false);
+                      setError(t('errClear'));
+                    },
+                  );
+              }}
+            >
+              <Trash className="h-4 w-4" aria-hidden />
+              {t('clearButton')}
+            </Button>
+          )}
+        </div>
       )}
 
       {error && (
@@ -408,6 +440,15 @@ export default function InventoryPage() {
             freeze.mutate({ profileId: activeProfileId, id: freezing.id, portions })
           }
           onClose={() => setFreezing(null)}
+        />
+      )}
+      {clearing && activeProfileId && ClearWindow && (
+        <ClearWindow
+          profileId={activeProfileId}
+          profile={profileList.find((one) => one.id === activeProfileId)?.name ?? ''}
+          rows={shown}
+          waiting={remove.isPending}
+          onClose={() => setClearing(false)}
         />
       )}
       {stillGood && (

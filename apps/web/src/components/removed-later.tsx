@@ -81,7 +81,8 @@ export function useRemovedLater<T>(
     return (waiting !== null && keyOf(waiting) === key) || sent.has(key);
   };
 
-  return { waiting, hidden, remove, undo };
+  // `sendNow` sends a removal still waiting at once: for what is about to change what it removes.
+  return { waiting, hidden, remove, undo, sendNow: settle };
 }
 
 /** What was removed, and the way to take it back while it waits to be sent. */
