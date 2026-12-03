@@ -2999,6 +2999,18 @@
     "targetsWayGrams": "Gramy na stałe",
     "targetsWayGramsHint": "Białko, tłuszcz i węglowodany w gramach, które zostają, gdy zmienia się waga albo tempo. Cel kalorii to ich suma, a dzień treningowy lub odpoczynku zmienia tylko węglowodany.",
     "targetsWayOwnHint": "Własne procenty albo białko na kg daje dieta „{diet}”.",
+    "kinds": {
+      "title": "Cel czy granica",
+      "protein": "Białko",
+      "fat": "Tłuszcz",
+      "carbs": "Węglowodany",
+      "aim": "cel",
+      "least": "co najmniej",
+      "most": "najwyżej",
+      "band": "Trzyma je pasmo diety.",
+      "hint": "„Co najmniej” i „najwyżej” to granice zamiast celu: plan trzyma każdy dzień po ich stronie, a przy stałym celu kalorii to, czego ubywa w jednym makro, dokłada w pozostałych.",
+      "plant": "Na diecie roślinnej przy trzech granicach naraz część dni może wyjść kilka gramów ponad normę: roślinnych dań bogatych w białko jest mało."
+    },
     "gramsProtein": "Białko (g)",
     "gramsFat": "Tłuszcz (g)",
     "gramsCarbs": "Węglowodany (g)",

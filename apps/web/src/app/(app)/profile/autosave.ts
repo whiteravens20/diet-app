@@ -26,6 +26,7 @@ import {
   OWN_TARGETS_REFUSED,
   gramsIn,
   gramsRefusalOf,
+  kindsIn,
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
@@ -61,6 +62,7 @@ type Part =
   | 'use'
   | 'targetsWay'
   | 'grams'
+  | 'kinds'
   | 'dietType'
   | 'mealCount'
   | 'split'
@@ -86,6 +88,9 @@ const PARTS_BY_NAME: Record<string, Part> = {
   macroGramsProtein: 'grams',
   macroGramsFat: 'grams',
   macroGramsCarbs: 'grams',
+  kindProtein: 'kinds',
+  kindFat: 'kinds',
+  kindCarbs: 'kinds',
   maxMealsPerDaySameKind: 'kindLimits',
   maxMealsPerWeekSameKind: 'kindLimits',
   kindLimitKind: 'kindLimits',
@@ -205,6 +210,8 @@ function changeOf(part: Part, fields: FormData, kept: Profile, unit: WeightUnit)
       );
     case 'grams':
       return own({ macroGrams: gramsIn(fields, null) });
+    case 'kinds':
+      return own({ macroKinds: kindsIn(fields, kept.macroKinds) });
     case 'waterTarget':
       return own({ waterTargetMl: numberOrNull(fields.get('waterTarget')) });
     case 'manualCalorieTarget':

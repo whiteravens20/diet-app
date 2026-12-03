@@ -46,6 +46,7 @@ import {
   OWN_TARGETS_REFUSED,
   gramsIn,
   gramsRefusalOf,
+  kindsIn,
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
@@ -264,7 +265,7 @@ export default function ProfilePage() {
       customProteinPerKg: proteinPerKgIn(f, editing?.customProteinPerKg ?? null),
       // Grams that stand go where the form sets the targets so, on any diet.
       macroGrams: gramsIn(f, editing?.macroGrams ?? null),
-      macroKinds: editing?.macroKinds ?? null,
+      macroKinds: kindsIn(f, editing?.macroKinds ?? null),
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))
@@ -610,6 +611,7 @@ export default function ProfilePage() {
                   split={editing?.customMacroSplit ?? null}
                   perKg={editing?.customProteinPerKg ?? null}
                   grams={editing?.macroGrams ?? null}
+                  kinds={editing?.macroKinds ?? null}
                   gramsNow={shown.preview?.calculation.targetMacros ?? null}
                   target={shown.preview?.calculation.dailyTarget ?? null}
                   weightKg={typed?.figures?.weightKg ?? editing?.weightKg ?? null}

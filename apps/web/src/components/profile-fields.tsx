@@ -14,12 +14,14 @@ import {
   type CalorieCalculation,
   type DietType,
   type MacroGrams,
+  type MacroKinds,
   type Macros,
   type MacroSplit,
   type Profile,
   type WeightUnit,
 } from '@diet-app/shared';
 import { NAMED_DIETS, supplyOf } from '@/lib/catalogue';
+import { KIND_FIELDS } from '@/lib/own-targets-form';
 import type { Risk } from '@/lib/typed-figures';
 import { useConfig } from '@/lib/use-config';
 import { useFormat } from '@/lib/use-format';
@@ -383,6 +385,9 @@ const DIET_CAUTIONS: Partial<Record<DietType, 'lowCarb' | 'vegan' | 'highProtein
 /** The diets whose carbohydrate is a ceiling rather than an aim. */
 const CARB_CEILING_DIETS: ReadonlySet<DietType> = new Set(['low_carb', 'keto']);
 
+/** The diets without meat or fish, whose dishes rich in protein are few. */
+const PLANT_DIETS: ReadonlySet<DietType> = new Set(['vegan', 'vegetarian']);
+
 /**
  * How a profile's macro targets are set: as its diet splits a day (on the custom diet, its own split or protein per
  * kilogram), or as grams that stand. The form keeps the choice as `targetsWay`, which the form readers go by
@@ -496,6 +501,7 @@ export function DietFields({
   split: firstSplit,
   perKg: firstPerKg = null,
   grams: firstGrams = null,
+  kinds: firstKinds,
   gramsNow = null,
   target = null,
   weightKg = null,
@@ -524,6 +530,11 @@ export function DietFields({
   onDietChange?: (diet: DietType) => void;
   /** Told once the fields of one's own targets are in the form, so that it reads them. */
   onFieldsShown?: () => void;
+  /**
+   * How the profile's macros are judged (`Profile.macroKinds`), the lists of which the form shows under the targets'
+   * way (`MacroKindsFields`); none where it writes no profile (the calculator).
+   */
+  kinds?: MacroKinds | null;
 }) {
   const t = useTranslations('profile');
   const tCatalogue = useTranslations('catalogue');
@@ -622,6 +633,89 @@ export function DietFields({
           onShown={onFieldsShown}
         />
       )}
+      {firstKinds !== undefined && (
+        <MacroKindsFields
+          first={firstKinds}
+          diet={diet}
+          bandRulesCarbs={way === 'diet' && CARB_CEILING_DIETS.has(diet)}
+        />
+      )}
     </>
+  );
+}
+
+/** The kinds the lists offer: protein an aim or a least, fat and carbohydrate an aim or a most. */
+const KIND_CHOICES = {
+  protein: ['aim', 'least'],
+  fat: ['aim', 'most'],
+  carbs: ['aim', 'most'],
+} as const satisfies { [M in keyof MacroKinds]: readonly MacroKinds[M][] };
+
+/**
+ * How each macro's target is judged (`MacroKinds`), as three short lists under the targets' way, "cel" unless the
+ * profile keeps another. On keto and low-carb with the diet's targets the band rules carbohydrate: in place of its list
+ * a line says so, and what the profile keeps of it stays (`kindsIn`).
+ */
+function MacroKindsFields({
+  first,
+  diet,
+  bandRulesCarbs,
+}: {
+  first: MacroKinds | null;
+  diet: DietType;
+  bandRulesCarbs: boolean;
+}) {
+  const t = useTranslations('profile.kinds');
+  const id = useId();
+  // The lists stay the form's own; these follow them for the line on a plant diet.
+  const [kinds, setKinds] = useState<MacroKinds>({
+    protein: first?.protein ?? 'aim',
+    fat: first?.fat ?? 'aim',
+    carbs: first?.carbs ?? 'aim',
+  });
+  // A plant diet holds all three limits on fewer dishes: some of its days come out a few grams over (pass j3g on A).
+  const plantLimits =
+    PLANT_DIETS.has(diet) &&
+    kinds.protein === 'least' &&
+    kinds.fat === 'most' &&
+    kinds.carbs === 'most';
+  return (
+    <fieldset className="sm:col-span-2" aria-describedby={`${id}-hint`}>
+      <legend className="text-sm font-medium">{t('title')}</legend>
+      <div className="mt-1.5 grid gap-4 sm:grid-cols-3">
+        {(['protein', 'fat', 'carbs'] as const).map((macro) =>
+          macro === 'carbs' && bandRulesCarbs ? (
+            <div key={macro} className="space-y-1.5 text-sm">
+              <p className="font-medium">{t(macro)}</p>
+              <p className="text-xs text-muted-foreground">{t('band')}</p>
+            </div>
+          ) : (
+            <Field key={macro} label={t(macro)}>
+              <select
+                name={KIND_FIELDS[macro]}
+                className={selectClass}
+                defaultValue={first?.[macro] ?? 'aim'}
+                onChange={(e) =>
+                  setKinds((now) => ({
+                    ...now,
+                    [macro]: e.target.value as MacroKinds[typeof macro],
+                  }))
+                }
+              >
+                {KIND_CHOICES[macro].map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(kind)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ),
+        )}
+      </div>
+      <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted-foreground">
+        {t('hint')}
+      </p>
+      {plantLimits && <p className="mt-1 text-xs text-muted-foreground">{t('plant')}</p>}
+    </fieldset>
   );
 }

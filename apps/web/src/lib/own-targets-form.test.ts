@@ -7,6 +7,7 @@ import {
   OWN_TARGETS_REFUSED,
   gramsIn,
   gramsRefusalOf,
+  kindsIn,
   ownTargetsFault,
   ownTargetsProblem,
   proteinPerKgIn,
@@ -101,5 +102,32 @@ describe('what a form holds of grams that stand', () => {
       [],
     );
     expect(gramsRefusalOf(new Error('nothing to say'))).toEqual([]);
+  });
+});
+
+describe('what a form holds of the kinds of the macros', () => {
+  const form = (fields: Record<string, string>) => {
+    const f = new FormData();
+    for (const [name, value] of Object.entries(fields)) f.set(name, value);
+    return f;
+  };
+
+  it('reads the three lists, and nothing where all of them are aims', () => {
+    expect(
+      kindsIn(form({ kindProtein: 'least', kindFat: 'aim', kindCarbs: 'most' }), null),
+    ).toEqual({ protein: 'least', fat: 'aim', carbs: 'most' });
+    const kept = { protein: 'least', fat: 'most', carbs: 'most' } as const;
+    expect(
+      kindsIn(form({ kindProtein: 'aim', kindFat: 'aim', kindCarbs: 'aim' }), kept),
+    ).toBeNull();
+  });
+
+  it("keeps what the profile holds of a macro without its list: carbohydrate under a diet's band", () => {
+    const kept = { protein: 'least', fat: 'aim', carbs: 'most' } as const;
+    expect(kindsIn(form({ kindProtein: 'aim', kindFat: 'most' }), kept)).toEqual({
+      protein: 'aim',
+      fat: 'most',
+      carbs: 'most',
+    });
   });
 });

@@ -283,3 +283,64 @@ describe('the choice of a diet', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('the kinds of the macros under the targets', () => {
+  const kindsTexts = messages.profile.kinds;
+  function lists(diet: DietType, kinds: Profile['macroKinds'] | undefined) {
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+    client.setQueryData(['config'], aPublicConfig());
+    render(
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <form aria-label="profile">
+            <DietFields diet={diet} split={null} meals={false} kinds={kinds} />
+          </form>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+  }
+  const list = (macro: 'protein' | 'fat' | 'carbs') =>
+    screen.queryByRole('combobox', { name: kindsTexts[macro] });
+
+  it('offers protein an aim or a least, fat and carbohydrate an aim or a most, an aim unless the profile keeps another', () => {
+    lists('balanced', { protein: 'least', fat: 'aim', carbs: 'aim' });
+    expect(
+      within(list('protein')!)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([kindsTexts.aim, kindsTexts.least]);
+    expect(list('protein')).toHaveValue('least');
+    expect(
+      within(list('fat')!)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([kindsTexts.aim, kindsTexts.most]);
+    expect(list('fat')).toHaveValue('aim');
+    expect(list('carbs')).toHaveValue('aim');
+    expect(screen.getByRole('group', { name: kindsTexts.title })).toHaveAccessibleDescription(
+      plain(kindsTexts.hint),
+    );
+  });
+
+  it("leaves carbohydrate to keto's band with the diet's targets, and offers no lists where no profile is written", () => {
+    lists('keto', null);
+    expect(list('carbs')).toBeNull();
+    expect(screen.getByText(kindsTexts.band)).toBeInTheDocument();
+    expect(list('fat')).toBeInTheDocument();
+    cleanup();
+    lists('balanced', undefined);
+    expect(list('protein')).toBeNull();
+  });
+
+  it('says on a plant diet with all three limits that some days may come out a few grams over', async () => {
+    lists('vegan', { protein: 'least', fat: 'most', carbs: 'aim' });
+    expect(screen.queryByText(plain(kindsTexts.plant))).toBeNull();
+    await userEvent.selectOptions(list('carbs')!, 'most');
+    expect(screen.getByText(plain(kindsTexts.plant))).toBeInTheDocument();
+    cleanup();
+    lists('balanced', { protein: 'least', fat: 'most', carbs: 'most' });
+    expect(screen.queryByText(plain(kindsTexts.plant))).toBeNull();
+  });
+});

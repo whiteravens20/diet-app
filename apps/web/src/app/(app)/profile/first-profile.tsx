@@ -34,6 +34,7 @@ import {
   OWN_TARGETS_REFUSED,
   gramsIn,
   gramsRefusalOf,
+  kindsIn,
   ownTargetsProblem,
   proteinPerKgIn,
   splitIn,
@@ -159,7 +160,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       // Protein per kilogram goes only where the form sets protein so: a split alone is the split's way.
       customProteinPerKg: proteinPerKgIn(f, null),
       macroGrams: gramsIn(f, null),
-      macroKinds: null,
+      macroKinds: kindsIn(f, null),
       weeklyLossTarget: (f.get('weeklyLossTarget') as ProfileInput['weeklyLossTarget']) || null,
       manualCalorieTarget: f.get('manualCalorieTarget')
         ? Number(f.get('manualCalorieTarget'))
@@ -285,6 +286,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
                   onFieldsShown={onChange}
                   gramsNow={shown.preview?.calculation.targetMacros ?? null}
                   diet="balanced"
+                  kinds={null}
                   onDietChange={setDiet}
                   limitsOn
                   mealCount={3}

@@ -218,6 +218,28 @@ async function openForm(first: Profile, unit?: 'kg' | 'lb') {
 /** Leaves the field being typed in, as a tab to the next one does. */
 const leave = () => userEvent.tab();
 
+describe('the kinds of the macros in the profile form', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('sends the kinds the lists hold as they change, and none once every macro is an aim again', async () => {
+    const { changes, own } = await openForm(aProfile('Me'));
+    const lists = screen.getByRole('group', { name: messages.profile.kinds.title });
+    const list = (macro: 'protein' | 'fat') =>
+      within(lists).getByRole('combobox', { name: messages.profile.kinds[macro] });
+
+    await userEvent.selectOptions(list('protein'), 'least');
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        [own, { macroKinds: { protein: 'least', fat: 'aim', carbs: 'aim' } }],
+      ]),
+    );
+    await userEvent.selectOptions(list('protein'), 'aim');
+    await waitFor(() => expect(changes().at(-1)).toEqual([own, { macroKinds: null }]));
+  });
+});
+
 describe('the limits from labels in the profile form', () => {
   afterEach(() => {
     vi.restoreAllMocks();

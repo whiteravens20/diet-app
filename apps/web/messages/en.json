@@ -2999,6 +2999,18 @@
     "targetsWayGrams": "Grams that stand",
     "targetsWayGramsHint": "Protein, fat and carbohydrate in grams that stay when the weight or the pace changes. The calorie target is what they come to, and a training or rest day moves carbohydrate alone.",
     "targetsWayOwnHint": "Your own percentages, or protein per kg, come with the “{diet}” diet.",
+    "kinds": {
+      "title": "Aim or limit",
+      "protein": "Protein",
+      "fat": "Fat",
+      "carbs": "Carbohydrate",
+      "aim": "aim",
+      "least": "at least",
+      "most": "at most",
+      "band": "The diet's band holds it.",
+      "hint": "“At least” and “at most” are limits in place of an aim: the plan keeps every day on their side, and with the calorie target fixed, what one macro gives up goes to the others.",
+      "plant": "On a plant diet with all three limits, some days may come out a few grams over: plant dishes rich in protein are few."
+    },
     "gramsProtein": "Protein (g)",
     "gramsFat": "Fat (g)",
     "gramsCarbs": "Carbohydrate (g)",

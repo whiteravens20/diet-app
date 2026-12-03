@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { MacroGrams, MacroSplit } from '@diet-app/shared';
+import type { MacroGrams, MacroKinds, MacroSplit } from '@diet-app/shared';
 
 /*
  * What a form reads of the custom diet's targets that `OwnTargetsFields` holds in it, and what it says when it does
@@ -128,4 +128,24 @@ export function gramsRefusalOf(error: unknown): GramsRefusal[] {
       said.push({ key: 'gramsEnergyLeast', values: { kcal: least } });
   }
   return said;
+}
+
+/** The fields of the form that hold the kinds (`kindsIn`). */
+export const KIND_FIELDS = {
+  protein: 'kindProtein',
+  fat: 'kindFat',
+  carbs: 'kindCarbs',
+} as const satisfies Record<keyof MacroKinds, string>;
+
+/**
+ * The kinds the lists of the form hold (`MacroKindsFields` of the profile's fields): a macro without its list
+ * (carbohydrate under a diet's band) keeps what `kept` holds of it. None where every macro is an aim.
+ */
+export function kindsIn(f: FormData, kept: MacroKinds | null): MacroKinds | null {
+  const of = <M extends keyof MacroKinds>(macro: M): MacroKinds[M] => {
+    const field = f.get(KIND_FIELDS[macro]);
+    return field === null ? (kept?.[macro] ?? 'aim') : (String(field) as MacroKinds[M]);
+  };
+  const kinds: MacroKinds = { protein: of('protein'), fat: of('fat'), carbs: of('carbs') };
+  return kinds.protein === 'aim' && kinds.fat === 'aim' && kinds.carbs === 'aim' ? null : kinds;
 }
