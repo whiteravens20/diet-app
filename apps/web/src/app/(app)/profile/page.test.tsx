@@ -1223,7 +1223,7 @@ describe("the profile form, on a day's water", () => {
 
     expect(
       await within(pace).findByText(
-        'The grams that stand set the calorie target, so the pace does not change it.',
+        'With grams that stand, the pace does not change the calorie target.',
       ),
     ).toBeInTheDocument();
     expect(within(pace).queryByText(/kcal a day/)).toBeNull();
@@ -1232,6 +1232,41 @@ describe("the profile form, on a day's water", () => {
       screen.getByText(/Leave it empty and the grams that stand decide\./),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Leave it empty and the pace decides\./)).toBeNull();
+  });
+
+  it('says a target typed beside grams that stand sets it, not the grams', async () => {
+    await openForm(aProfile('Me'));
+    // As the API answers figures with grams that stand and a target typed beside them: the typed one is the target.
+    vi.mocked(api.post).mockImplementation((_path: string, body?: unknown) =>
+      Promise.resolve(
+        ((body as { macroGrams?: unknown } | undefined)?.macroGrams
+          ? aPreview({
+              source: 'manual_override',
+              dailyTarget: 2000,
+              grams: { calories: 2150, difference: -150, proteinPerKg: 1.88, proteinOutside: null },
+            })
+          : aPreview()) as never,
+      ),
+    );
+    const pace = screen.getByRole('group', { name: texts.pace });
+    await userEvent.click(gramsWay());
+    await within(pace).findByText(
+      'With grams that stand, the pace does not change the calorie target.',
+    );
+
+    await userEvent.type(
+      screen.getByRole('spinbutton', {
+        name: (name) => name.startsWith(texts.manualKcalOverride),
+      }),
+      '2000',
+    );
+    await leave();
+
+    expect(
+      await within(pace).findByText(
+        'With a target typed by hand, the pace does not change the calorie target.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it("goes back from grams to the custom diet's own split as the profile keeps it", async () => {

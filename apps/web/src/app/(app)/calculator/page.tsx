@@ -132,7 +132,11 @@ export default function CalculatorPage() {
                   <PaceChoice
                     initial={from ? from.weeklyLossTarget : '0.5'}
                     paces={shown.preview?.paces}
-                    decidedBy={paceDecidedBy(shown.preview?.calculation)}
+                    decidedBy={paceDecidedBy(
+                      shown.preview?.calculation,
+                      (typed ? typed.figures?.manualCalorieTarget : from?.manualCalorieTarget) !=
+                        null,
+                    )}
                     unit={unit}
                     sex={typed ? (typed.figures?.sex ?? null) : (from?.sex ?? null)}
                     className="sm:col-span-2"

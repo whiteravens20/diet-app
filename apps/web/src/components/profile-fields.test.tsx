@@ -69,7 +69,7 @@ describe('the choice of a pace of loss', () => {
     expect(within(group).queryByText(slowedNote)).toBeNull();
     expect(
       within(group).getByText(
-        'The grams that stand set the calorie target, so the pace does not change it.',
+        'With grams that stand, the pace does not change the calorie target.',
       ),
     ).toBeInTheDocument();
     cleanup();
@@ -78,23 +78,37 @@ describe('the choice of a pace of loss', () => {
     expect(within(group).queryByText(/kcal a day/)).toBeNull();
     expect(
       within(group).getByText(
-        'The calorie target is typed by hand, so the pace does not change it.',
+        'With a target typed by hand, the pace does not change the calorie target.',
       ),
     ).toBeInTheDocument();
   });
 
-  it('takes the target for set by a target typed by hand before grams that stand, and by neither where the pace sets it', () => {
+  it('takes the target for set by a target the form holds before grams that stand, by the grams held or not, and by neither where the pace sets it', () => {
     const grams = { calories: 2150, difference: 0, proteinPerKg: 2, proteinOutside: null };
     const figures = (over: Partial<CalorieCalculation>) => aPreview(over).calculation;
 
-    expect(paceDecidedBy(undefined)).toBeNull();
-    expect(paceDecidedBy(figures({}))).toBeNull();
-    expect(paceDecidedBy(figures({ source: 'manual_override' }))).toBe('typed');
-    expect(paceDecidedBy(figures({ source: 'manual_override', grams }))).toBe('grams');
+    expect(paceDecidedBy(undefined, false)).toBeNull();
+    expect(paceDecidedBy(figures({}), false)).toBeNull();
+    expect(paceDecidedBy(figures({ source: 'manual_override' }), true)).toBe('typed');
+    expect(paceDecidedBy(figures({ source: 'manual_override', grams }), false)).toBe('grams');
     // A target typed beside the grams, which it goes before.
     expect(
-      paceDecidedBy(figures({ source: 'manual_override', grams: { ...grams, difference: -150 } })),
+      paceDecidedBy(
+        figures({ source: 'manual_override', grams: { ...grams, difference: -150 } }),
+        true,
+      ),
     ).toBe('typed');
+    // The maintenance a body planned no loss is held at, with nothing typed: the grams, not a typed target.
+    expect(
+      paceDecidedBy(
+        figures({
+          source: 'manual_override',
+          goalHeld: true,
+          grams: { ...grams, difference: 340 },
+        }),
+        false,
+      ),
+    ).toBe('grams');
   });
 
   it('offers from 65 the two slower paces alone, and says why, with the advice for older people', () => {

@@ -278,7 +278,9 @@ describe('the figures beside the steps of a first profile', () => {
     );
 
     expect(
-      await pace.findByText('The calorie target is typed by hand, so the pace does not change it.'),
+      await pace.findByText(
+        'With a target typed by hand, the pace does not change the calorie target.',
+      ),
     ).toBeInTheDocument();
     expect(pace.queryByText(/kcal a day/)).toBeNull();
   });
@@ -307,6 +309,48 @@ describe('the figures beside the steps of a first profile', () => {
 
     expect(
       await screen.findByText(/Leave it empty and the grams that stand decide\./),
+    ).toBeInTheDocument();
+  });
+
+  it('say a target typed beside grams that stand sets it, not the grams', async () => {
+    open();
+    await aBody();
+    await next();
+    await screen.findByText('2209 kcal');
+    vi.mocked(api.post).mockImplementation((_path: string, body?: unknown) => {
+      const asked = body as
+        { macroGrams?: unknown; manualCalorieTarget?: number | null } | undefined;
+      return Promise.resolve(
+        (asked?.macroGrams
+          ? aPreview({
+              source: 'manual_override',
+              grams: {
+                calories: 2150,
+                difference: asked.manualCalorieTarget ? asked.manualCalorieTarget - 2150 : 0,
+                proteinPerKg: 1.88,
+                proteinOutside: null,
+              },
+            })
+          : aPreview()) as never,
+      );
+    });
+    await next();
+    await userEvent.click(screen.getByRole('radio', { name: texts.targetsWayGrams }));
+    await back();
+    const pace = within(screen.getByRole('group', { name: texts.pace }));
+    await pace.findByText('With grams that stand, the pace does not change the calorie target.');
+
+    await userEvent.type(
+      screen.getByRole('spinbutton', {
+        name: (name) => name.startsWith(texts.manualKcalOverride),
+      }),
+      '2000',
+    );
+
+    expect(
+      await pace.findByText(
+        'With a target typed by hand, the pace does not change the calorie target.',
+      ),
     ).toBeInTheDocument();
   });
 

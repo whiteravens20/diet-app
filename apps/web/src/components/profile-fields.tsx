@@ -157,12 +157,16 @@ export function BodyFields({
 export type PaceDecidedBy = 'grams' | 'typed' | null;
 
 /**
- * What sets the calorie target of the figures a form came to in the pace's place: a target typed by hand, which goes
- * before grams that stand, or the grams' energy; nothing where the pace sets it.
+ * What sets the calorie target of the figures a form came to in the pace's place: a target typed by hand (`typed`: the
+ * form holds one), which goes before grams that stand, or else the grams, whether their energy is the target or a
+ * body planned no loss is held at its maintenance; nothing where the pace sets it.
  */
-export function paceDecidedBy(calculation: CalorieCalculation | undefined): PaceDecidedBy {
+export function paceDecidedBy(
+  calculation: CalorieCalculation | undefined,
+  typed: boolean,
+): PaceDecidedBy {
   if (calculation?.source !== 'manual_override') return null;
-  return calculation.grams?.difference === 0 ? 'grams' : 'typed';
+  return calculation.grams && !typed ? 'grams' : 'typed';
 }
 
 export function PaceChoice({

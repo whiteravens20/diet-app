@@ -245,7 +245,10 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
               <PaceChoice
                 initial="0.5"
                 paces={shown.preview?.paces}
-                decidedBy={paceDecidedBy(shown.preview?.calculation)}
+                decidedBy={paceDecidedBy(
+                  shown.preview?.calculation,
+                  typed?.figures?.manualCalorieTarget != null,
+                )}
                 unit={unit}
                 sex={typed?.figures?.sex ?? null}
               />

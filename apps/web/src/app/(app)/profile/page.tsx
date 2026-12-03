@@ -470,7 +470,11 @@ export default function ProfilePage() {
                 <PaceChoice
                   initial={editing ? editing.weeklyLossTarget : '0.5'}
                   paces={shown.preview?.paces}
-                  decidedBy={paceDecidedBy(shown.preview?.calculation)}
+                  decidedBy={paceDecidedBy(
+                    shown.preview?.calculation,
+                    (typed ? typed.figures?.manualCalorieTarget : editing?.manualCalorieTarget) !=
+                      null,
+                  )}
                   unit={unit}
                   sex={typed ? (typed.figures?.sex ?? null) : (editing?.sex ?? null)}
                   className="sm:col-span-2"
