@@ -1145,6 +1145,96 @@ describe('the diary', () => {
   });
 });
 
+describe('"Ustawienia dnia" of a day no plan holds', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const texts = messages.diary.daySetting;
+  /** A day no plan holds, a training day of the profile's week. */
+  const ofTheWeek = (over: Partial<DiaryDay> = {}): DiaryDay =>
+    aDay({
+      plan: null,
+      target: { ...aDay().target, from: 'profile' },
+      weekKind: 'training',
+      ...over,
+    });
+  const open = async () => {
+    await userEvent.click(screen.getByRole('button', { name: texts.open }));
+    return within(await screen.findByRole('dialog', { name: texts.title }));
+  };
+
+  it('says what shapes the day, and is offered on it', async () => {
+    await renderPage(ofTheWeek());
+
+    expect(screen.getByText(messages.mealPlans.daySettings.lineTraining)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: texts.open })).toBeInTheDocument();
+  });
+
+  it('is not offered on a day a plan holds, which is set in its plan', async () => {
+    await renderPage(aDay());
+
+    expect(screen.queryByRole('button', { name: texts.open })).toBeNull();
+  });
+
+  it('gives the day a kind of its own, saying that the week’s average moves by it', async () => {
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue(ofTheWeek({ setting: { dayType: 'rest', calorieTarget: null } }) as never);
+    await renderPage(ofTheWeek());
+    const window = await open();
+    const kind = window.getByLabelText(texts.kind);
+
+    expect(kind).toHaveValue('week');
+    expect(window.getByRole('option', { name: 'As in your week (Training)' })).toBeInTheDocument();
+    expect(window.getByText(texts.note)).toBeInTheDocument();
+    await userEvent.selectOptions(kind, 'rest');
+    await userEvent.click(window.getByRole('button', { name: messages.common.save }));
+
+    expect(put).toHaveBeenCalledWith('/diary/day-setting', {
+      profileId: PROFILE,
+      date: TODAY,
+      dayType: 'rest',
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('gives the day a target of its own only as a whole number this body may type', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue(ofTheWeek() as never);
+    await renderPage(ofTheWeek(), {}, true, {}, { leastTypedTarget: 1500 });
+    const window = await open();
+
+    await userEvent.selectOptions(window.getByLabelText(texts.kind), 'own');
+    const target = window.getByLabelText(texts.ownTarget);
+    await userEvent.type(target, '1200');
+    expect(window.getByRole('alert')).toHaveTextContent('Type a whole number from 1500 to 6000.');
+    expect(window.getByRole('button', { name: messages.common.save })).toBeDisabled();
+
+    await userEvent.clear(target);
+    await userEvent.type(target, '2500');
+    await userEvent.click(window.getByRole('button', { name: messages.common.save }));
+
+    expect(put).toHaveBeenCalledWith('/diary/day-setting', {
+      profileId: PROFILE,
+      date: TODAY,
+      calorieTarget: 2500,
+    });
+  });
+
+  it('shows a target of its own the day keeps, and sends the day back to its week', async () => {
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue(ofTheWeek() as never);
+    await renderPage(ofTheWeek({ setting: { dayType: null, calorieTarget: 2500 } }));
+
+    expect(screen.getByText(texts.ownLine)).toBeInTheDocument();
+    const window = await open();
+    expect(window.getByLabelText(texts.kind)).toHaveValue('own');
+    expect(window.getByLabelText(texts.ownTarget)).toHaveValue(2500);
+    await userEvent.selectOptions(window.getByLabelText(texts.kind), 'week');
+    await userEvent.click(window.getByRole('button', { name: messages.common.save }));
+
+    expect(remove).toHaveBeenCalledWith(`/diary/day-setting?profileId=${PROFILE}&date=${TODAY}`);
+  });
+});
+
 describe('the diary of a profile with grams that stand', () => {
   afterEach(() => {
     vi.restoreAllMocks();

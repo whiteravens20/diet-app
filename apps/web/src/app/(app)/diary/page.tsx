@@ -67,6 +67,12 @@ const DayHistoryDialog = dynamic(
   { ssr: false },
 );
 
+/** Fetched when "Ustawienia dnia" is opened, as the history is. */
+const DaySettingDialog = dynamic(
+  () => import('./day-setting-dialog').then((dialog) => dialog.DaySettingDialog),
+  { ssr: false },
+);
+
 /** The meals of a day in the order they are eaten. */
 const EATING_ORDER = MEAL_SLOTS_BY_COUNT[5]!;
 
@@ -158,6 +164,8 @@ function DiaryContent() {
       : null;
   // The history of the plan's day ("Historia dnia"), opened under the day's figures or from the card after a change.
   const [historyOpen, setHistoryOpen] = useState(false);
+  // "Ustawienia dnia" of a day no plan holds.
+  const [settingOpen, setSettingOpen] = useState(false);
 
   /** What a change of the diary or of a plan's day touches: the day, and every view of a plan, which counts the diary. */
   const refresh = () =>
@@ -376,6 +384,10 @@ function DiaryContent() {
                 rebalance.mutate({ planId, body: { scope: 'day', date: shown.date } })
               }
               onHistory={() => setHistoryOpen(true)}
+              // A day no plan holds, from a year back on, takes a kind or a target of its own.
+              onSettings={
+                shown.target.from === 'profile' && !tooOld ? () => setSettingOpen(true) : undefined
+              }
             />
 
             {ahead ? (
@@ -516,6 +528,17 @@ function DiaryContent() {
           onDismiss={() => setToast(null)}
         />
       )}
+      {settingOpen && shown && (
+        <DaySettingDialog
+          day={shown}
+          onSaved={(saved) => {
+            qc.setQueryData(['diary', active?.id, date], saved);
+            setSettingOpen(false);
+            void refresh();
+          }}
+          onClose={() => setSettingOpen(false)}
+        />
+      )}
       {historyOpen && day.data?.plan && (
         <DayHistoryDialog
           of={{
@@ -626,6 +649,7 @@ function DaySummary({
   busy,
   onRebalance,
   onHistory,
+  onSettings,
 }: {
   day: DiaryDay;
   /** The day is before today: its meals are done with, and what it is off by goes to the days after it. */
@@ -634,6 +658,8 @@ function DaySummary({
   onRebalance: (planId: string) => void;
   /** Opens the history of the plan's day ("Historia dnia"). */
   onHistory: () => void;
+  /** Opens "Ustawienia dnia", for a day no plan holds; left out for any other. */
+  onSettings?: () => void;
 }) {
   const t = useTranslations('diary');
   const tPlans = useTranslations('mealPlans');
@@ -661,6 +687,18 @@ function DaySummary({
   const written = day.entries.length > 0;
   // Offered where sizing the day again would move a meal, as the server works it out.
   const resizable = plan?.resizes ?? false;
+  // What shapes the target of a day no plan holds: its own target, or a kind of its own or of its weekday in the week.
+  const kind = day.setting?.dayType ?? day.weekKind;
+  const shaped =
+    day.setting?.calorieTarget != null
+      ? t('daySetting.ownLine')
+      : kind === 'training'
+        ? tPlans('daySettings.lineTraining')
+        : kind === 'rest'
+          ? tPlans('daySettings.lineRest')
+          : day.setting?.dayType === 'normal' && day.weekKind !== 'normal'
+            ? t('daySetting.normalLine')
+            : null;
   return (
     <Card>
       <CardHeader>
@@ -783,6 +821,20 @@ function DaySummary({
                 {tPlans('toastHistory')}
               </Button>
             </div>
+          </div>
+        )}
+        {onSettings && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 text-sm">
+            {shaped && <p className="text-muted-foreground">{shaped}</p>}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-haspopup="dialog"
+              onClick={onSettings}
+            >
+              {t('daySetting.open')}
+            </Button>
           </div>
         )}
         {/* Where the target comes from, what ≈ and the marks of the label mean: once, under the figures they explain. */}
