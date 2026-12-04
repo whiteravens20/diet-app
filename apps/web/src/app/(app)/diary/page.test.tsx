@@ -1295,6 +1295,72 @@ describe('the diary', () => {
     expect(screen.queryByText(spaced(plain(texts.alcoholNote)))).not.toBeInTheDocument();
   });
 
+  it("shows the profile's meals on a day it rules, each with its add and what it ate of its share of the day", async () => {
+    const meals = [
+      { mealType: 'breakfast' as const, target: 593 },
+      { mealType: 'lunch' as const, target: 830 },
+      { mealType: 'dinner' as const, target: 712 },
+    ];
+    await renderPage(
+      aDay({
+        plan: null,
+        target: { ...aDay().target, from: 'profile' },
+        meals,
+        entries: [
+          anEntry({
+            mealType: 'lunch',
+            estimated: true,
+            nutrition: { calories: 320, protein: 20, fat: 10, carbs: 30 },
+          }),
+        ],
+      }),
+    );
+
+    for (const meal of ['breakfast', 'lunch', 'dinner'] as const) {
+      expect(
+        screen.getByRole('heading', { name: messages.enums.mealType[meal] }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', {
+          name: texts.addTo.replace('{meal}', messages.enums.mealType[meal]),
+        }),
+      ).toBeInTheDocument();
+    }
+    expect(screen.getByText('0 of 593 kcal')).toBeInTheDocument();
+    // An estimate stays one in the meal's figure.
+    expect(screen.getByText('≈ 320 of 830 kcal')).toBeInTheDocument();
+    expect(screen.getByText('0 of 712 kcal')).toBeInTheDocument();
+    expect(screen.queryByText(texts.emptyTitle)).not.toBeInTheDocument();
+  });
+
+  it("shows the profile's meals with no share where the profile shows none", async () => {
+    await renderPage(
+      aDay({
+        plan: null,
+        entries: [],
+        target: { ...aDay().target, from: 'profile' },
+        meals: [
+          { mealType: 'breakfast', target: null },
+          { mealType: 'dinner', target: null },
+        ],
+      }),
+    );
+
+    expect(
+      screen.getByRole('heading', { name: messages.enums.mealType.breakfast }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: messages.enums.mealType.dinner }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: messages.enums.mealType.lunch })).toBeNull();
+    for (const meal of ['breakfast', 'dinner'] as const) {
+      const section = screen
+        .getByRole('heading', { name: messages.enums.mealType[meal] })
+        .closest('section')!;
+      expect(within(section as HTMLElement).queryByText(/ of /)).toBeNull();
+    }
+  });
+
   it('says that a day holds nothing yet where neither a plan nor an entry is there', async () => {
     await renderPage(
       aDay({

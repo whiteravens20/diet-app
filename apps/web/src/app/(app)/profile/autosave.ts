@@ -55,6 +55,7 @@ type Part =
   | 'weeklyLossTarget'
   | 'targetWeight'
   | 'targetWeightBy'
+  | 'mealShares'
   | 'waterTracking'
   | 'waterTarget'
   | 'manualCalorieTarget'
@@ -138,6 +139,7 @@ const OWN_PARTS: ReadonlySet<string> = new Set<Part>([
   'weeklyLossTarget',
   'targetWeight',
   'targetWeightBy',
+  'mealShares',
   'waterTracking',
   'waterTarget',
   'manualCalorieTarget',
@@ -205,6 +207,8 @@ function changeOf(part: Part, fields: FormData, kept: Profile, unit: WeightUnit)
       });
     case 'waterTracking':
       return own({ waterTracking: fields.get('waterTracking') === 'on' });
+    case 'mealShares':
+      return own({ mealShares: fields.get('mealShares') === 'on' });
     case 'cookingReminders':
       return own({ cookingReminders: fields.get('cookingReminders') === 'on' });
     case 'waterReminders':

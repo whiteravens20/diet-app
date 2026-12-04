@@ -223,6 +223,24 @@ async function openForm(first: Profile, unit?: 'kg' | 'lb', preview = aPreview()
 /** Leaves the field being typed in, as a tab to the next one does. */
 const leave = () => userEvent.tab();
 
+describe("each meal's share of the day in the profile form", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the switch the moment it is ticked, and again once it is not', async () => {
+    const { changes, own } = await openForm(aProfile('Me'), 'kg');
+    const box = screen.getByRole('checkbox', { name: new RegExp(messages.profile.mealShares) });
+
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    await waitFor(() => expect(changes()).toEqual([[own, { mealShares: true }]]));
+    await userEvent.click(box);
+    await waitFor(() => expect(changes()).toHaveLength(2));
+    expect(changes()[1]).toEqual([own, { mealShares: false }]);
+  });
+});
+
 describe('the day of the target weight in the profile form', () => {
   afterEach(() => {
     vi.restoreAllMocks();

@@ -292,7 +292,7 @@ export default function ProfilePage() {
       weightKg: weightIn(f.get('weight'), editing?.weightKg, unit) ?? 0,
       targetWeightKg: weightIn(f.get('targetWeight'), editing?.targetWeightKg, unit),
       targetWeightBy: String(f.get('targetWeightBy') ?? '') || null,
-      mealShares: false,
+      mealShares: f.get('mealShares') === 'on',
       // Left empty, the profile drinks to no target. While water is not tracked, the target and the
       // reminder to drink are out of sight and stay as the profile had them.
       waterTargetMl: tracking
@@ -712,6 +712,21 @@ export default function ProfilePage() {
                   weightKg={typed?.figures?.weightKg ?? editing?.weightKg ?? null}
                   errorOf={errorOf}
                 />
+                {/* Each meal's share of the day in the diary, on days without a plan. */}
+                <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    name="mealShares"
+                    className="mt-1"
+                    defaultChecked={editing?.mealShares ?? false}
+                  />
+                  <span>
+                    <span className="font-medium">{t('mealShares')}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t('mealSharesHint')}
+                    </span>
+                  </span>
+                </label>
               </FormSection>
               <FormSection title={t('section.variety')} hidden={diaryOnly}>
                 <Field

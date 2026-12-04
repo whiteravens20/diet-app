@@ -319,7 +319,9 @@ function DiaryContent() {
         (slot) =>
           shown.plan?.meals.some((meal) => meal.mealType === slot) ||
           shown.otherPlans.some((meal) => meal.mealType === slot) ||
-          shown.entries.some((entry) => entry.mealType === slot),
+          shown.entries.some((entry) => entry.mealType === slot) ||
+          // A day the profile's target rules shows the profile's meals even with nothing in them.
+          shown.meals?.some((meal) => meal.mealType === slot),
       )
     : [];
   const busy = eat.isPending || rebalance.isPending || remove.isPending;
@@ -912,12 +914,30 @@ function MealSection({
   // What another plan of the profile that holds the day had eaten at this time of day counts as eaten too.
   const others = day.otherPlans.filter((meal) => meal.mealType === slot);
   const entries = day.entries.filter((entry) => entry.mealType === slot && !hidden(entry));
+  // The meal's share of the day's target, where the profile shows the shares; what was eaten against it, "≈" where an
+  // entry's figures are an estimate, as the day says it.
+  const share = day.meals?.find((meal) => meal.mealType === slot)?.target ?? null;
+  const eaten =
+    entries.reduce((sum, entry) => sum + entry.nutrition.calories, 0) +
+    others.reduce((sum, meal) => sum + meal.nutrition.calories, 0);
+  const estimated = entries.some((entry) => entry.estimated);
+  const holds = planned.length + others.length + entries.length > 0;
   return (
     <section aria-labelledby={`${id}-title`} className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 id={`${id}-title`} className="text-lg font-semibold">
-          {tMeal(slot)}
-        </h2>
+        <div className="min-w-0">
+          <h2 id={`${id}-title`} className="text-lg font-semibold">
+            {tMeal(slot)}
+          </h2>
+          {share !== null && (
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {t('mealShare', {
+                eaten: `${estimated ? '≈ ' : ''}${fmt.number(Math.round(eaten))}`,
+                target: share,
+              })}
+            </p>
+          )}
+        </div>
         {canAdd && (
           <Button
             type="button"
@@ -931,157 +951,160 @@ function MealSection({
           </Button>
         )}
       </div>
-      <Card>
-        <ul className="divide-y divide-border">
-          {planned.map((meal) => (
-            <li key={meal.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-              <div className="min-w-0 flex-1 basis-48">
-                <p id={`${id}-${meal.id}`} className="break-words text-sm font-medium">
-                  {/* A meal of a recipe opens in its window, as the plan shows it; closing it comes back here. */}
-                  {meal.recipeId && day.plan ? (
+      {/* A meal of the profile with nothing in it yet is its name and its button alone. */}
+      {holds && (
+        <Card>
+          <ul className="divide-y divide-border">
+            {planned.map((meal) => (
+              <li key={meal.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p id={`${id}-${meal.id}`} className="break-words text-sm font-medium">
+                    {/* A meal of a recipe opens in its window, as the plan shows it; closing it comes back here. */}
+                    {meal.recipeId && day.plan ? (
+                      <Link
+                        href={`/meal-plans?profile=${day.profileId}&plan=${day.plan.id}&day=${day.date}&meal=${meal.id}&from=diary`}
+                        className="text-primary hover:underline"
+                      >
+                        {fmt.text(meal.name)}
+                      </Link>
+                    ) : (
+                      fmt.text(meal.name)
+                    )}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t('fromPlan')}
+                    {DOT}
+                    {/* A portion of a shared pot is the plan's, which a split by weight comes only near. */}
+                    {meal.fromPot
+                      ? t('mealKcalFromPot', { kcal: meal.nutrition.calories })
+                      : t('mealKcal', { kcal: meal.nutrition.calories })}
+                  </p>
+                  {/* What was put on this plate alone is counted with the meal. */}
+                  {meal.topping && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('mealTopping', {
+                        name: fmt.text(meal.topping.name),
+                        amount: shownAmount(meal.topping.display),
+                      })}
+                    </p>
+                  )}
+                </div>
+                <label className="flex min-h-6 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={meal.eaten}
+                    disabled={busy || !canEat}
+                    aria-describedby={`${id}-${meal.id}`}
+                    onChange={() => onEat(meal)}
+                  />
+                  {t('eatenToggle')}
+                </label>
+              </li>
+            ))}
+            {others.map((meal) => (
+              <li key={meal.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p id={`${id}-${meal.id}`} className="break-words text-sm font-medium">
+                    {/* It opens in its own plan, where it was eaten. */}
                     <Link
-                      href={`/meal-plans?profile=${day.profileId}&plan=${day.plan.id}&day=${day.date}&meal=${meal.id}&from=diary`}
+                      href={`/meal-plans?profile=${day.profileId}&plan=${meal.planId}&day=${day.date}&meal=${meal.id}&from=diary`}
                       className="text-primary hover:underline"
                     >
                       {fmt.text(meal.name)}
                     </Link>
-                  ) : (
-                    fmt.text(meal.name)
-                  )}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('fromPlan')}
-                  {DOT}
-                  {/* A portion of a shared pot is the plan's, which a split by weight comes only near. */}
-                  {meal.fromPot
-                    ? t('mealKcalFromPot', { kcal: meal.nutrition.calories })
-                    : t('mealKcal', { kcal: meal.nutrition.calories })}
-                </p>
-                {/* What was put on this plate alone is counted with the meal. */}
-                {meal.topping && (
-                  <p className="text-xs text-muted-foreground">
-                    {t('mealTopping', {
-                      name: fmt.text(meal.topping.name),
-                      amount: shownAmount(meal.topping.display),
-                    })}
                   </p>
-                )}
-              </div>
-              <label className="flex min-h-6 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4"
-                  checked={meal.eaten}
-                  disabled={busy || !canEat}
-                  aria-describedby={`${id}-${meal.id}`}
-                  onChange={() => onEat(meal)}
-                />
-                {t('eatenToggle')}
-              </label>
-            </li>
-          ))}
-          {others.map((meal) => (
-            <li key={meal.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-              <div className="min-w-0 flex-1 basis-48">
-                <p id={`${id}-${meal.id}`} className="break-words text-sm font-medium">
-                  {/* It opens in its own plan, where it was eaten. */}
-                  <Link
-                    href={`/meal-plans?profile=${day.profileId}&plan=${meal.planId}&day=${day.date}&meal=${meal.id}&from=diary`}
-                    className="text-primary hover:underline"
+                  <p className="text-xs text-muted-foreground">
+                    {t('fromOtherPlan')}
+                    {DOT}
+                    {meal.fromPot
+                      ? t('mealKcalFromPot', { kcal: meal.nutrition.calories })
+                      : t('mealKcal', { kcal: meal.nutrition.calories })}
+                  </p>
+                  {meal.topping && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('mealTopping', {
+                        name: fmt.text(meal.topping.name),
+                        amount: shownAmount(meal.topping.display),
+                      })}
+                    </p>
+                  )}
+                </div>
+                <label className="flex min-h-6 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={meal.eaten}
+                    disabled={busy}
+                    aria-describedby={`${id}-${meal.id}`}
+                    onChange={() => onEat(meal, meal.planId)}
+                  />
+                  {t('eatenToggle')}
+                </label>
+              </li>
+            ))}
+            {entries.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="break-words text-sm font-medium">{fmt.text(entry.name)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {held(amountOf(entry))}
+                    {DOT}
+                    {held(t('mealKcal', { kcal: entry.nutrition.calories }))}
+                    {DOT}
+                    {t('entryMacros', entry.nutrition)}
+                    {entry.estimated && (
+                      <>
+                        {DOT}
+                        <span className="whitespace-nowrap font-medium text-foreground">
+                          ≈ {t('estimated')}
+                        </span>
+                      </>
+                    )}
+                    {entry.kind === 'product' && (
+                      <>
+                        {DOT}
+                        <span className="whitespace-nowrap">
+                          {t(
+                            entry.productSource === 'own'
+                              ? 'entrySourceOwn'
+                              : entry.productSource === 'instance'
+                                ? 'entrySourceInstance'
+                                : 'entrySource',
+                          )}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('editLabel', { name: entry.name })}
+                    onClick={() => onEdit(entry)}
                   >
-                    {fmt.text(meal.name)}
-                  </Link>
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('fromOtherPlan')}
-                  {DOT}
-                  {meal.fromPot
-                    ? t('mealKcalFromPot', { kcal: meal.nutrition.calories })
-                    : t('mealKcal', { kcal: meal.nutrition.calories })}
-                </p>
-                {meal.topping && (
-                  <p className="text-xs text-muted-foreground">
-                    {t('mealTopping', {
-                      name: fmt.text(meal.topping.name),
-                      amount: shownAmount(meal.topping.display),
-                    })}
-                  </p>
-                )}
-              </div>
-              <label className="flex min-h-6 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4"
-                  checked={meal.eaten}
-                  disabled={busy}
-                  aria-describedby={`${id}-${meal.id}`}
-                  onChange={() => onEat(meal, meal.planId)}
-                />
-                {t('eatenToggle')}
-              </label>
-            </li>
-          ))}
-          {entries.map((entry) => (
-            <li key={entry.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-              <div className="min-w-0 flex-1 basis-48">
-                <p className="break-words text-sm font-medium">{fmt.text(entry.name)}</p>
-                <p className="text-xs text-muted-foreground">
-                  {held(amountOf(entry))}
-                  {DOT}
-                  {held(t('mealKcal', { kcal: entry.nutrition.calories }))}
-                  {DOT}
-                  {t('entryMacros', entry.nutrition)}
-                  {entry.estimated && (
-                    <>
-                      {DOT}
-                      <span className="whitespace-nowrap font-medium text-foreground">
-                        ≈ {t('estimated')}
-                      </span>
-                    </>
-                  )}
-                  {entry.kind === 'product' && (
-                    <>
-                      {DOT}
-                      <span className="whitespace-nowrap">
-                        {t(
-                          entry.productSource === 'own'
-                            ? 'entrySourceOwn'
-                            : entry.productSource === 'instance'
-                              ? 'entrySourceInstance'
-                              : 'entrySource',
-                        )}
-                      </span>
-                    </>
-                  )}
-                </p>
-              </div>
-              <div className="flex gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t('editLabel', { name: entry.name })}
-                  onClick={() => onEdit(entry)}
-                >
-                  <Pencil className="h-4 w-4" />
-                  {t('edit')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  aria-label={t('removeLabel', { name: entry.name })}
-                  onClick={() => onRemove(entry)}
-                >
-                  <Trash className="h-4 w-4" />
-                  {t('remove')}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Card>
+                    <Pencil className="h-4 w-4" />
+                    {t('edit')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={t('removeLabel', { name: entry.name })}
+                    onClick={() => onRemove(entry)}
+                  >
+                    <Trash className="h-4 w-4" />
+                    {t('remove')}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </section>
   );
 }
