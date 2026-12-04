@@ -32,6 +32,7 @@ const aProfile = (over: Partial<Profile> = {}): Profile =>
     weightKg: 80,
     targetWeightKg: null,
     targetWeightBy: null,
+    mealShares: false,
     ...over,
   }) as Profile;
 

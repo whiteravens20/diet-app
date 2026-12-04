@@ -285,6 +285,11 @@ const profileFields = {
    * after. Null for a week of usual days, as before the week.
    */
   weekKinds: WeekKinds.nullable(),
+  /**
+   * Whether the diary shows each meal of `mealCount` with its share of the day's target, on a day no plan holds: the
+   * planner's weights of the slots, scaled to the profile's meals (`DiaryDay.meals`).
+   */
+  mealShares: z.boolean(),
 };
 
 /**
@@ -331,6 +336,7 @@ const newProfile = z.object({
   macroGrams: profileFields.macroGrams.default(null),
   macroKinds: profileFields.macroKinds.default(null),
   weekKinds: profileFields.weekKinds.default(null),
+  mealShares: profileFields.mealShares.default(false),
   preferences: ProfilePreferences.default(PREFERENCE_DEFAULTS),
 });
 
@@ -365,6 +371,8 @@ export const ProfileUpdate = z
     macroKinds: profileFields.macroKinds.optional(),
     // And the profile's week, later still: left out, it stays as it is.
     weekKinds: profileFields.weekKinds.optional(),
+    // And the shares of the meals, later still: left out, they stay as they are.
+    mealShares: profileFields.mealShares.optional(),
     // And the day of the target weight, later still: left out, it stays as it is.
     targetWeightBy: profileFields.targetWeightBy.optional(),
     // Protein per kilogram came later still: left out, the split that is sent is the custom diet's way.

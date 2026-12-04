@@ -21,6 +21,7 @@ const aProfile = (over: Partial<Profile> = {}): Profile =>
     weightKg: 84.6,
     targetWeightKg: 85,
     targetWeightBy: null,
+    mealShares: false,
     weeklyLossTarget: '0.5',
     targetWeightReached: true,
     targetReachedLaterUntil: null,

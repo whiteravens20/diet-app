@@ -103,6 +103,12 @@ describe('the diary of a profile', () => {
         // A week of usual days, and no setting of the day's own.
         weekKind: 'normal',
         setting: null,
+        // The profile's three meals, each with no share: it shows none.
+        meals: [
+          { mealType: 'breakfast', target: null },
+          { mealType: 'lunch', target: null },
+          { mealType: 'dinner', target: null },
+        ],
         plan: null,
         entries: [],
         otherPlans: [],

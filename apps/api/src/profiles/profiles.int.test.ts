@@ -152,6 +152,7 @@ describe('changing a profile', () => {
         waterTargetMl: 2000,
         waterTracking: true,
         targetWeightBy: null,
+        mealShares: false,
       });
       expect(made.preferences).toMatchObject({
         allergens: [],
@@ -206,6 +207,19 @@ describe('changing a profile', () => {
       expect(set.targetWeightBy).toBe('2027-03-01');
       expect(left.targetWeightBy).toBe('2027-03-01');
       expect(cleared.targetWeightBy).toBeNull();
+    });
+
+    it('keeps the shares of the meals switched on, and leaves them to a client that sends none', async () => {
+      const on: Profile = (await put({ ...whole(), mealShares: true }).expect(200)).body;
+      const left: Profile = (
+        await put(without(on, 'id', 'userId', 'createdAt', 'updatedAt', 'mealShares')).expect(200)
+      ).body;
+
+      expect(on.mealShares).toBe(true);
+      expect(left.mealShares).toBe(true);
+      expect((await put({ ...whole(), mealShares: false }).expect(200)).body.mealShares).toBe(
+        false,
+      );
     });
 
     it.each(['2027-02-30', '1999-12-31', '2027-3-1'])(

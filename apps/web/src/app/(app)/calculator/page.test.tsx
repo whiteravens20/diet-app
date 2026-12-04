@@ -28,6 +28,7 @@ const aProfile = (name: string, over: Partial<Profile> = {}): Profile => ({
   weightKg: 80,
   targetWeightKg: null,
   targetWeightBy: null,
+  mealShares: false,
   waterTargetMl: 2000,
   waterTracking: true,
   expenditureCorrectionKcal: null,

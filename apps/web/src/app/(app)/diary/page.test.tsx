@@ -74,6 +74,8 @@ const aDay = (over: Partial<DiaryDay> = {}): DiaryDay => ({
   // A plan holds the day: neither the week's kind nor a setting of its own says anything of it.
   weekKind: null,
   setting: null,
+  // Nor the profile's meals.
+  meals: null,
   plan: {
     id: PLAN,
     dayId: PLAN_DAY,

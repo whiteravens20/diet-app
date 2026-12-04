@@ -121,6 +121,7 @@ export class AppConfigController {
         weekKinds: true,
         diaryReminders: true,
         goalDate: true,
+        mealShares: true,
       },
       pantry: { clear: true },
       diary: { recent: true },

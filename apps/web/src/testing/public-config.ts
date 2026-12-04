@@ -118,6 +118,7 @@ export function aPublicConfig(overrides: Partial<PublicConfig> = {}): PublicConf
       weekKinds: true,
       diaryReminders: true,
       goalDate: true,
+      mealShares: true,
     },
     pantry: { clear: true },
     diary: { recent: true },

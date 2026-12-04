@@ -13,7 +13,7 @@ describe('what the public configuration says a profile may hold, for a client to
     await t.close();
   });
 
-  it('names keeping the diary alone, grams that stand, the kinds of each target, every cuisine, the week, the day of the target weight, the clear of the pantry and what the diary offers again', async () => {
+  it('names keeping the diary alone, grams that stand, the kinds of each target, every cuisine, the week, the day of the target weight, the shares of the meals, the clear of the pantry and what the diary offers again', async () => {
     const config = (await t.http().get('/api/config').expect(200)).body as PublicConfig;
 
     expect(config.profiles).toEqual({
@@ -24,6 +24,7 @@ describe('what the public configuration says a profile may hold, for a client to
       weekKinds: true,
       diaryReminders: true,
       goalDate: true,
+      mealShares: true,
     });
     expect(config.profiles.cuisines).toContain('greek');
     expect(config.pantry).toEqual({ clear: true });

@@ -17106,6 +17106,39 @@
               }
             ]
           },
+          "meals": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mealType": {
+                      "$ref": "#/components/schemas/MealType"
+                    },
+                    "target": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mealType",
+                    "target"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan": {
             "anyOf": [
               {
@@ -17230,6 +17263,7 @@
           "target",
           "weekKind",
           "setting",
+          "meals",
           "plan",
           "entries",
           "otherPlans",
@@ -25558,6 +25592,10 @@
               }
             ]
           },
+          "mealShares": {
+            "default": false,
+            "type": "boolean"
+          },
           "preferences": {
             "default": {
               "favoriteIngredientIds": [],
@@ -25647,6 +25685,7 @@
           "macroGrams",
           "macroKinds",
           "weekKinds",
+          "mealShares",
           "preferences",
           "id",
           "userId",
@@ -25854,6 +25893,10 @@
               }
             ]
           },
+          "mealShares": {
+            "default": false,
+            "type": "boolean"
+          },
           "preferences": {
             "default": {
               "favoriteIngredientIds": [],
@@ -26059,6 +26102,9 @@
                 "type": "null"
               }
             ]
+          },
+          "mealShares": {
+            "type": "boolean"
           },
           "acknowledgeRisk": {
             "type": "boolean"
@@ -26630,6 +26676,9 @@
               }
             ]
           },
+          "mealShares": {
+            "type": "boolean"
+          },
           "preferences": {
             "type": "object",
             "properties": {
@@ -27167,6 +27216,9 @@
               },
               "goalDate": {
                 "type": "boolean"
+              },
+              "mealShares": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -27176,7 +27228,8 @@
               "cuisines",
               "weekKinds",
               "diaryReminders",
-              "goalDate"
+              "goalDate",
+              "mealShares"
             ],
             "additionalProperties": false
           },

@@ -237,6 +237,8 @@ export const PublicConfig = z.object({
     diaryReminders: z.boolean(),
     /** A profile may name the day it wants to weigh its target weight by (`Profile.targetWeightBy`). */
     goalDate: z.boolean(),
+    /** A profile may show each meal's share of the day in the diary (`Profile.mealShares`, `DiaryDay.meals`). */
+    mealShares: z.boolean(),
   }),
   /** The pantry may be cleared at once (`DELETE /inventory`). */
   pantry: z.object({ clear: z.boolean() }),

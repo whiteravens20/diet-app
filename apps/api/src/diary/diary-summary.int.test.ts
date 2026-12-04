@@ -201,6 +201,72 @@ describe("what a profile's diary and weights come to", () => {
     const day = (date: string) =>
       get<DiaryDay>(`/api/diary/day?profileId=${profile.id}&date=${date}`);
 
+    it("show the profile's meals, with their shares of the day where it shows them, a day gone as it had them", async () => {
+      await madeAMonthAgo();
+      const change = (parts: object) =>
+        t
+          .http()
+          .patch(`/api/profiles/${profile.id}`)
+          .set(as(user))
+          .set('X-Client-Date', today)
+          .send(parts)
+          .expect(200);
+      const sum = (meals: DiaryDay['meals']) =>
+        meals!.reduce((all, meal) => all + (meal.target ?? 0), 0);
+      const types = (meals: DiaryDay['meals']) => meals!.map((meal) => meal.mealType);
+
+      // A record from before the shares: the profile's three meals, each with no share.
+      expect((await day(today)).meals).toEqual([
+        { mealType: 'breakfast', target: null },
+        { mealType: 'lunch', target: null },
+        { mealType: 'dinner', target: null },
+      ]);
+
+      // Switched on today: the target shared as the planner weighs the slots, 0.25, 0.35 and 0.30 of 0.90 of 2135.
+      await change({ mealShares: true });
+      const now = await day(today);
+      expect(now.meals).toEqual([
+        { mealType: 'breakfast', target: 593 },
+        { mealType: 'lunch', target: 830 },
+        { mealType: 'dinner', target: 712 },
+      ]);
+      // A day gone keeps what it had: no shares.
+      expect((await day(daysAgo(1))).meals!.every((meal) => meal.target === null)).toBe(true);
+
+      // What was switched on is a day gone's from the day it was: a later change of the meals leaves that day as it was.
+      await t.prisma.profileTarget.updateMany({
+        where: { profileId: profile.id, from: new Date(today) },
+        data: { from: new Date(daysAgo(2)) },
+      });
+      for (const [count, slots] of [
+        [2, ['breakfast', 'dinner']],
+        [4, ['breakfast', 'lunch', 'dinner', 'snack']],
+        [5, ['breakfast', 'second_breakfast', 'lunch', 'snack', 'dinner']],
+      ] as const) {
+        await change({ mealCount: count });
+        const shown = await day(today);
+        expect(types(shown.meals)).toEqual(slots);
+        expect(sum(shown.meals)).toBe(shown.target.calories);
+      }
+      expect((await day(daysAgo(1))).meals).toEqual(now.meals);
+
+      // A day with a target of its own shares that one.
+      await t
+        .http()
+        .put('/api/diary/day-setting')
+        .set(as(user))
+        .set('X-Client-Date', today)
+        .send({ profileId: profile.id, date: today, calorieTarget: 1800 })
+        .expect((answer) => expect(answer.status).toBeLessThan(300));
+      const own = await day(today);
+      expect(own.target.calories).toBe(1800);
+      expect(sum(own.meals)).toBe(1800);
+
+      // Switched off: the meals stay, with no share.
+      await change({ mealShares: false });
+      expect((await day(today)).meals!.every((meal) => meal.target === null)).toBe(true);
+    });
+
     it('keep the target they had when a weight logged today moves it', async () => {
       await madeAMonthAgo();
       for (const days of [1, 2, 3]) await eat(daysAgo(days), 2135);

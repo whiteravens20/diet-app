@@ -311,7 +311,7 @@ export interface OptimizerResult {
 }
 
 /** Fraction of daily calories nominally allocated to each meal slot. */
-const SLOT_WEIGHT: Record<MealType, number> = {
+export const SLOT_WEIGHT: Record<MealType, number> = {
   breakfast: 0.25,
   second_breakfast: 0.1,
   lunch: 0.35,

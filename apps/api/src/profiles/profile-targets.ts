@@ -5,17 +5,20 @@ import { z } from 'zod';
 import {
   MacroKinds,
   Macros,
+  MEAL_SLOTS_BY_COUNT,
   TargetMacros,
   WeekKinds,
   weekdayOf,
   type DayKind,
   type DietType,
+  type MealType,
 } from '@diet-app/shared';
 import {
   calculateCalories,
   effectiveDayTarget,
   energyShares,
   profileSplit,
+  SLOT_WEIGHT,
   weekScale,
   wholePercent,
 } from '../engine/index.js';
@@ -72,11 +75,22 @@ export const HeldTarget = z.object({
    * before the week, and on a day of a plan: every day then aims at the figures above.
    */
   week: HeldWeek.optional(),
+  /**
+   * The profile's meals as they stood (`Profile.mealCount`), and whether it showed each one's share of the day
+   * (`Profile.mealShares`): what a day the record rules shows of its meals. Absent before them: no shares, and the
+   * meals the profile has now.
+   */
+  meals: z.object({ count: z.number().int().min(2).max(5), shares: z.boolean() }).optional(),
 });
 export type HeldTarget = z.infer<typeof HeldTarget>;
 
 /** What a profile's target is worked out from: what its calories are, how its macros are judged, and its week. */
-export type TargetProfile = CalorieProfile & { macroKinds?: unknown; weekKinds?: unknown };
+export type TargetProfile = CalorieProfile & {
+  macroKinds?: unknown;
+  weekKinds?: unknown;
+  mealCount?: number;
+  mealShares?: boolean;
+};
 
 /** The columns of a profile its target is worked out from: a write of any of them writes the target down. */
 export const TARGET_COLUMNS = {
@@ -94,6 +108,8 @@ export const TARGET_COLUMNS = {
   expenditureCorrectionKcal: true,
   macroKinds: true,
   weekKinds: true,
+  mealCount: true,
+  mealShares: true,
 } satisfies Record<keyof TargetProfile, true>;
 
 /** What [profile] aims at as it stands. */
@@ -112,6 +128,9 @@ export function targetOf(profile: TargetProfile): HeldTarget {
     ...(input.macroGrams ? { standing: true } : {}),
     ...(kinds ? { kinds } : {}),
     week: weekOf(profile),
+    ...(profile.mealCount !== undefined
+      ? { meals: { count: profile.mealCount, shares: profile.mealShares ?? false } }
+      : {}),
   };
 }
 
@@ -128,6 +147,36 @@ function weekOf(profile: TargetProfile): HeldWeek {
     },
     macroSplit: planSplitOf(profile.dietType, profile, base),
   };
+}
+
+/**
+ * The meals a day [held] rules shows (`DiaryDay.meals`): the profile's meals as the record holds them, or [presentCount]
+ * for a record from before them, each with its share of [calories] where the record shows the shares, the planner's
+ * weights of the slots (`SLOT_WEIGHT`) scaled to these meals, rounded so that the shares sum to the day's target: each
+ * share is cut down to whole kilocalories, and what that leaves goes a kilocalorie at a time to the largest remainders.
+ */
+export function dayMeals(
+  held: HeldTarget,
+  presentCount: number,
+  calories: number,
+): { mealType: MealType; target: number | null }[] {
+  const { count, shares } = held.meals ?? { count: presentCount, shares: false };
+  const slots = MEAL_SLOTS_BY_COUNT[count] ?? MEAL_SLOTS_BY_COUNT[3]!;
+  if (!shares) return slots.map((mealType) => ({ mealType, target: null }));
+  const total = Math.round(calories);
+  const weight = slots.reduce((sum, slot) => sum + SLOT_WEIGHT[slot], 0);
+  const exact = slots.map((slot) => (total * SLOT_WEIGHT[slot]) / weight);
+  const whole = exact.map(Math.floor);
+  let left = total - whole.reduce((sum, part) => sum + part, 0);
+  for (const index of exact
+    .map((part, at) => ({ rest: part - Math.floor(part), at }))
+    .sort((a, b) => b.rest - a.rest || a.at - b.at)
+    .map(({ at }) => at)) {
+    if (left <= 0) break;
+    whole[index]! += 1;
+    left -= 1;
+  }
+  return slots.map((mealType, at) => ({ mealType, target: whole[at]! }));
 }
 
 /** A day's own setting where no plan holds it (`DiaryDaySetting`): its kind, or a target of its own. */

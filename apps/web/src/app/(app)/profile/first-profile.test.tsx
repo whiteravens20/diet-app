@@ -404,6 +404,7 @@ describe('the profile the steps make', () => {
       weightKg: 70.5,
       targetWeightKg: 64,
       targetWeightBy: null,
+      mealShares: false,
       // A new profile tracks water.
       waterTargetMl: 2000,
       waterTracking: true,

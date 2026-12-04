@@ -310,6 +310,8 @@ model Profile {
   // share of a day and carbohydrate takes the rest (`ownSplit`).
   customProteinPerKg  Float?
   mealCount           Int           @default(3)
+  // The diary shows each meal of `mealCount` with its share of the day's target, as the planner weighs its slots.
+  mealShares          Boolean       @default(false)
   // Transient counter — incremented on every plan-level generation that
   // actually applied the inventory bias. Reset to 0 when it reaches
   // `preferences.inventoryBiasResetEvery` (and the next round skips the bias).

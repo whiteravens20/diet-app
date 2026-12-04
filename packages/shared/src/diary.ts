@@ -375,6 +375,13 @@ export const DiaryDay = z.object({
   /** The day's own setting ("Ustawienia dnia"); null where it has none, and where a plan holds the day. */
   setting: DiaryDaySetting.nullable(),
   /**
+   * The meals a day the profile's target rules (`target.from` 'profile') shows even with nothing in them: the
+   * profile's meals (`Profile.mealCount`) as it had them on the day, each with its share of the day's target in kcal
+   * where the profile shows the shares (`Profile.mealShares`), the planner's weights of the slots scaled to these
+   * meals, the rounded shares summing to the target; null shares where it does not. Null where a plan holds the day.
+   */
+  meals: z.array(z.object({ mealType: MealType, target: z.number().int().nullable() })).nullable(),
+  /**
    * The plan that holds the day, the one made last where several do, with
    * the day's meals as they are now. `offTarget` is where the plan's day
    * stands with the entries counted as eaten, as its rebalance counts them.

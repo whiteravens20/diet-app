@@ -87,6 +87,7 @@ import {
 } from '../meal-plans/toppings-store.js';
 import {
   dayAim,
+  dayMeals,
   heldOfDay,
   heldOfDays,
   heldOn,
@@ -134,6 +135,8 @@ const PROFILE = {
   macroGrams: true,
   macroKinds: true,
   weekKinds: true,
+  mealCount: true,
+  mealShares: true,
   weeklyLossTarget: true,
   manualCalorieTarget: true,
   expenditureCorrectionKcal: true,
@@ -396,6 +399,7 @@ export class DiaryService {
       },
       weekKind: aim.weekKind,
       setting,
+      meals: aim.meals,
       plan: planDay
         ? {
             id: planDay.planId,
@@ -1173,6 +1177,7 @@ export class DiaryService {
     dietType: string;
     standing: boolean;
     weekKind: DiaryDay['weekKind'];
+    meals: DiaryDay['meals'];
   } {
     if (planDay) {
       const { split, dietType, standing, ...target } = targetOfPlanDay(planDay, planDay.plan);
@@ -1182,6 +1187,7 @@ export class DiaryService {
         dietType,
         standing: standing === true,
         weekKind: null,
+        meals: null,
       };
     }
     // A day gone aims at what was written down for it: its removed plan's day's own target, or the profile's as it
@@ -1191,14 +1197,17 @@ export class DiaryService {
     const { split, dietType, standing, ...target } = record
       ? dayAim(record, date, setting)
       : held!.target;
-    // The week the day was shaped by is the record's own, no part of what the day says.
+    // The week the day was shaped by and its meals are the record's own, no part of what the day's target says.
     delete target.week;
+    delete target.meals;
     return {
       target: { ...target, from: held?.ofAPlan ? 'plan' : 'profile', kinds },
       split,
       dietType,
       standing: standing === true,
       weekKind: record ? (record.week?.kinds?.[weekdayOf(date)] ?? 'normal') : null,
+      // The meals the day shows, with their shares of what it aims at, as the record held them.
+      meals: record ? dayMeals(record, profile.mealCount, target.calories) : null,
     };
   }
 

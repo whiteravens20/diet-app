@@ -228,6 +228,7 @@ export class ProfilesService {
           macroKinds: input.macroKinds ?? Prisma.JsonNull,
           weekKinds: input.weekKinds ?? Prisma.JsonNull,
           mealCount: input.mealCount,
+          mealShares: input.mealShares,
           weightReminderCadence: input.weightReminderCadence,
           cookingReminders: input.cookingReminders,
           waterReminders: input.waterReminders,
@@ -336,6 +337,8 @@ export class ProfilesService {
           customMacroSplit: input.customMacroSplit ?? Prisma.JsonNull,
           customProteinPerKg: input.customProteinPerKg,
           mealCount: input.mealCount,
+          // Left out by a client from before the shares of the meals, they stay as they are.
+          ...(input.mealShares === undefined ? {} : { mealShares: input.mealShares }),
           weightReminderCadence: input.weightReminderCadence,
           // Left out by a client from before the reminders, they stay as they are.
           ...(input.cookingReminders === undefined
@@ -648,6 +651,7 @@ export class ProfilesService {
     macroKinds: unknown;
     weekKinds: unknown;
     mealCount: number;
+    mealShares: boolean;
     weightReminderCadence: string;
     cookingReminders: boolean;
     waterReminders: boolean;
@@ -703,6 +707,7 @@ export class ProfilesService {
       weeklyLossTarget: row.weeklyLossTarget as WeeklyTarget,
       manualCalorieTarget: row.manualCalorieTarget,
       mealCount: row.mealCount,
+      mealShares: row.mealShares,
       weightReminderCadence: WeightReminderCadence.parse(row.weightReminderCadence),
       cookingReminders: row.cookingReminders,
       waterReminders: row.waterReminders,
