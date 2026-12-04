@@ -182,19 +182,83 @@ describe("a day's history", () => {
     expect(after.undo).toBeNull();
   });
 
-  it('keeps an eaten mark with the meal it marked, and offers no undo of it', async () => {
+  it('keeps an eaten mark with the meal it marked, and offers no undo of a mark that moved no portion', async () => {
     const meal = dayOne().meals[0]!;
 
     await plans.setEaten(user.id, 'en', plan.id, meal.id, true, TODAY);
 
     const day = await history();
     expect(day.events[0]).toMatchObject({ cause: 'eaten', own: true });
+    expect(day.events[0]!.meals).toHaveLength(1);
     expect(day.events[0]!.meals.find((one) => one.mealId === meal.id)).toMatchObject({
       before: { eaten: false },
       after: { eaten: true },
     });
     expect(day.holds.eatenMeals).toEqual([meal.recipe!.title]);
     expect(day.undo).toBeNull();
+  });
+
+  it('puts back by its undo the portions an eaten mark moved, the mark left, and the next mark moves nothing', async () => {
+    await offTarget();
+    const grown = dayOne().meals[0]!;
+    const before = await scales();
+
+    const marked = await plans.setEaten(user.id, 'en', plan.id, grown.id, true, TODAY);
+    const moved = marked.rebalance?.changes ?? [];
+    expect(moved.length).toBeGreaterThan(0);
+
+    const day = await history();
+    expect(day.events[0]).toMatchObject({ cause: 'eaten', own: true });
+    expect(day.undo).toMatchObject({ kind: 'restore', eventId: day.events[0]!.id, alsoDays: [] });
+    // The portions it moved, and not the meal it marked, whose portion it left.
+    expect(new Map(day.undo!.restore.map((one) => [one.mealId, one.scale]))).toEqual(
+      new Map(moved.map((change) => [change.mealId, change.before])),
+    );
+    expect(day.undo!.restore.map((one) => one.mealId)).not.toContain(grown.id);
+
+    await plans.rebalance(
+      user.id,
+      'en',
+      plan.id,
+      { scope: 'day', restore: day.undo!.restore },
+      TODAY,
+    );
+    expect(await scales()).toEqual(before);
+    const eaten = await t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: grown.id } });
+    expect(eaten.eatenAt).not.toBeNull();
+
+    // What the undo put back is the user's choice of the day's portions, which a mark leaves as it is.
+    await plans.setEaten(user.id, 'en', plan.id, dayOne().meals[1]!.id, true, TODAY);
+    expect(await scales()).toEqual(before);
+  });
+
+  it('puts back by its undo the portions taking a mark off moved, the meal left unmarked', async () => {
+    const [marked, other] = dayOne().meals;
+    await plans.setEaten(user.id, 'en', plan.id, marked!.id, true, TODAY);
+    // Another dish grew meanwhile: the day is over its target.
+    await t.prisma.plannedMeal.update({ where: { id: other!.id }, data: { quantityScale: 1.7 } });
+    const before = await scales();
+
+    const unmarked = await plans.setEaten(user.id, 'en', plan.id, marked!.id, false, TODAY);
+    const moved = unmarked.rebalance?.changes ?? [];
+    expect(moved.length).toBeGreaterThan(0);
+
+    const day = await history();
+    expect(day.events[0]).toMatchObject({ cause: 'not-eaten', own: true });
+    expect(new Map(day.undo!.restore.map((one) => [one.mealId, one.scale]))).toEqual(
+      new Map(moved.map((change) => [change.mealId, change.before])),
+    );
+
+    await plans.rebalance(
+      user.id,
+      'en',
+      plan.id,
+      { scope: 'day', restore: day.undo!.restore },
+      TODAY,
+    );
+    expect(await scales()).toEqual(before);
+    const meal = await t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: marked!.id } });
+    expect(meal.eatenAt).toBeNull();
   });
 
   it("makes the day's portions the user's choice by keeping them, which an eaten mark leaves as it is", async () => {

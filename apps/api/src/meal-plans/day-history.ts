@@ -39,6 +39,9 @@ const NOT_UNDONE: ReadonlySet<DayEventCause> = new Set([
   'leftover-undo',
 ]);
 
+/** Causes that mark a meal eaten or not: their undo puts back the portions they moved, and the mark stays. */
+const MARKS: ReadonlySet<DayEventCause> = new Set(['eaten', 'not-eaten']);
+
 /** Causes taken back by the swap's own undo (`UndoSwapRequest`), while the plan stands as the swap left it. */
 const SWAPS: ReadonlySet<DayEventCause> = new Set(['swap', 'ingredient-swap']);
 
@@ -78,14 +81,29 @@ async function titlesOf(
 }
 
 /** Whether a change of a meal moved its portion alone: the same dish, eaten or not as it was. */
-function portionOnly(meal: StoredEventMeal): boolean {
+/** A meal the change marked eaten or not and left at its portion. */
+function markOnly(meal: StoredEventMeal): boolean {
   const { before, after } = meal;
   return (
     before !== null &&
     after !== null &&
     before.recipeId === after.recipeId &&
     before.customName === after.customName &&
-    before.eaten === after.eaten &&
+    before.leftover === after.leftover &&
+    before.scale === after.scale &&
+    before.eaten !== after.eaten
+  );
+}
+
+/** A meal the change moved the portion of alone; with `marked`, one it may have marked eaten or not as well. */
+function portionOnly(meal: StoredEventMeal, marked = false): boolean {
+  const { before, after } = meal;
+  return (
+    before !== null &&
+    after !== null &&
+    before.recipeId === after.recipeId &&
+    before.customName === after.customName &&
+    (marked || before.eaten === after.eaten) &&
     before.leftover === after.leftover
   );
 }
@@ -253,8 +271,12 @@ async function undoOf(
     if (swap?.revision !== plan.revision) return null;
     return { kind: 'swap', eventId: last.row.id, restore: [], alsoDays };
   }
-  const meals = all.flatMap((event) => (event.changes as unknown as StoredEventChanges).meals);
-  if (meals.length === 0 || !meals.every(portionOnly)) return null;
+  // A mark is no portion: the undo of a change that marked a meal leaves the mark as it is, and puts back the portions.
+  const marks = MARKS.has(cause.data);
+  const meals = all
+    .flatMap((event) => (event.changes as unknown as StoredEventChanges).meals)
+    .filter((meal) => !(marks && markOnly(meal)));
+  if (meals.length === 0 || !meals.every((meal) => portionOnly(meal, marks))) return null;
   return {
     kind: 'restore',
     eventId: last.row.id,
