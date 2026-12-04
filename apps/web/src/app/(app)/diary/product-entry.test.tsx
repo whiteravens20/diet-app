@@ -53,6 +53,7 @@ function renderWindow(products = offered, messages: typeof en = en, locale = 'en
     <NextIntlClientProvider locale={locale} messages={messages}>
       <QueryClientProvider client={client}>
         <AddEntryDialog
+          profileId="11111111-1111-4111-8111-111111111111"
           meal="snack"
           date="2026-11-02"
           busy={false}
@@ -73,6 +74,10 @@ async function openOnProducts(products = offered) {
   await user.click(opened.window.getByRole('radio', { name: texts.kindProduct }));
   return { ...opened, user, field: opened.window.getByRole('searchbox') };
 }
+
+/** The reads of products among `get`'s: the window reads what was eaten lately as well, which is not a product's. */
+const productReads = (get: { mock: { calls: unknown[][] } }) =>
+  get.mock.calls.filter(([path]) => String(path).startsWith('/products'));
 
 describe('a product in the window that adds to a diary', () => {
   afterEach(() => {
@@ -140,7 +145,7 @@ describe('a product in the window that adds to a diary', () => {
         const { window, user, field } = await openOnProducts();
         await user.type(field, typed);
         await new Promise((resolve) => setTimeout(resolve, 350));
-        expect(get).not.toHaveBeenCalled();
+        expect(productReads(get)).toEqual([]);
         expect(window.queryByText(texts.productNothingHere)).not.toBeInTheDocument();
       },
     );
@@ -163,7 +168,7 @@ describe('a product in the window that adds to a diary', () => {
       // Eight digits on the way to thirteen can be a code too, and asking about one counts.
       await user.type(field, '59005123');
       await new Promise((resolve) => setTimeout(resolve, 350));
-      expect(get).not.toHaveBeenCalled();
+      expect(productReads(get)).toEqual([]);
 
       await user.type(field, '20359');
       await user.click(window.getByRole('button', { name: texts.productCheck }));
@@ -176,7 +181,7 @@ describe('a product in the window that adds to a diary', () => {
       const get = vi.spyOn(api, 'get').mockResolvedValue(MILK as never);
       const { window, user, field, onSubmit } = await openOnProducts();
       await user.type(field, '5900512320359{Enter}');
-      expect(get).toHaveBeenCalledTimes(1);
+      expect(productReads(get)).toHaveLength(1);
       await window.findByText('Mleko 3,2%');
       expect(onSubmit).not.toHaveBeenCalled();
     });
@@ -193,7 +198,7 @@ describe('a product in the window that adds to a diary', () => {
       const { window, user, field } = await openOnProducts();
       await user.type(field, '5900512320358{Enter}');
       expect(window.getByRole('alert')).toHaveTextContent(texts.productCodeBad);
-      expect(get).not.toHaveBeenCalled();
+      expect(productReads(get)).toEqual([]);
 
       // Going on typing takes the words back.
       await user.type(field, '1');

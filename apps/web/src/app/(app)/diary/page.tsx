@@ -482,6 +482,7 @@ function DiaryContent() {
 
       {adding && (
         <AddEntryDialog
+          profileId={active.id}
           meal={adding}
           date={date}
           busy={add.isPending}

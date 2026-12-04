@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import type {
   CreateDiaryEntryRequest,
+  DiaryRecentItem,
   Ingredient,
   MealType,
   Product,
@@ -53,6 +54,11 @@ const OwnProductForm = dynamic(
   () => import('@/components/own-product-form').then((form) => form.OwnProductForm),
   { ssr: false, loading: () => <Skeleton className="h-96" /> },
 );
+// What was eaten often and lately comes with the window, not with the page under it.
+const RecentEntries = dynamic(() => import('./recent-entries').then((list) => list.RecentEntries), {
+  ssr: false,
+  loading: () => null,
+});
 
 /**
  * The window an entry is added to a day of the diary in: a recipe of the
@@ -64,6 +70,7 @@ const OwnProductForm = dynamic(
  * it; the API works out the rest.
  */
 export function AddEntryDialog({
+  profileId,
   meal,
   date,
   busy,
@@ -71,6 +78,8 @@ export function AddEntryDialog({
   onClose,
   onSubmit,
 }: {
+  /** The profile whose diary it writes in: what it ate often and lately is offered first. */
+  profileId: string;
   meal: MealType;
   date: string;
   busy: boolean;
@@ -152,6 +161,35 @@ export function AddEntryDialog({
           : kind === 'product' && productCalories === null
             ? t('productNoFiguresShort')
             : null;
+
+  /** A thing eaten before, chosen from the list: the window holds it as if it had been found, in its last amount. */
+  const pickOffered = (item: DiaryRecentItem) => {
+    setSearch('');
+    setKind(item.kind);
+    if (item.kind === 'recipe') {
+      setRecipe(item.recipe);
+      setServings(String(item.servings));
+    } else if (item.kind === 'ingredient') {
+      setIngredient(item.ingredient);
+      setQuantity(String(item.amount.quantity));
+      // A unit the food is no longer given in is its first.
+      const units = item.ingredient.recipeUnits;
+      setUnit(units.includes(item.amount.unit) ? item.amount.unit : units[0]!);
+    } else if (item.kind === 'product') {
+      setProduct(item.product);
+      setQuantity(String(item.quantity));
+    } else {
+      setName(item.name);
+      setServings(String(item.servings));
+      setCalories(String(item.nutrition.calories));
+      setProtein(item.nutrition.protein?.toString() ?? '');
+      setFat(item.nutrition.fat?.toString() ?? '');
+      setCarbs(item.nutrition.carbs?.toString() ?? '');
+    }
+  };
+  // Nothing chosen, searched or typed yet.
+  const untouched =
+    !recipe && !ingredient && !product && !search.trim() && !name.trim() && !calories.trim();
 
   const pickKind = (next: Kind) => {
     setKind(next);
@@ -249,6 +287,9 @@ export function AddEntryDialog({
         </div>
       )}
       <form hidden={writing !== null} className="space-y-4 p-4" onSubmit={submit}>
+        {untouched && (
+          <RecentEntries profileId={profileId} mealType={mealType} onPick={pickOffered} />
+        )}
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{t('kindLegend')}</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-1">

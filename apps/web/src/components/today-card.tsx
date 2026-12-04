@@ -115,6 +115,7 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
       </CardContent>
       {adding && (
         <AddEntryDialog
+          profileId={profile.id}
           meal={adding}
           date={today}
           busy={add.isPending}

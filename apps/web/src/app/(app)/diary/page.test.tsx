@@ -521,6 +521,110 @@ describe('the diary', () => {
     });
   });
 
+  describe("the add window's things eaten often and lately", () => {
+    const often = {
+      kind: 'recipe',
+      recipe: { id: RECIPE, title: 'Oat porridge', nutritionPerServing: { calories: 320 } },
+      servings: 1.5,
+      calories: 480,
+    };
+    const coffee = {
+      kind: 'meal',
+      name: 'Coffee with milk',
+      servings: 1,
+      // Its fat and carbohydrate were estimated: they are left to be estimated again.
+      nutrition: { calories: 60, protein: 3 },
+      calories: 60,
+    };
+    /** The page, its add window open on breakfast, the API offering `offered`; and the asks for the list. */
+    const opened = async (offered: object = { frequent: [often], recent: [coffee] }) => {
+      await renderPage();
+      const read = vi.mocked(api.get).getMockImplementation()!;
+      const asked: string[] = [];
+      vi.mocked(api.get).mockImplementation((path: string) => {
+        if (!path.startsWith('/diary/recent?')) return read(path);
+        asked.push(path);
+        return Promise.resolve(offered as never);
+      });
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: texts.addTitle }));
+      return { window: within(screen.getByRole('dialog', { name: texts.addTitle })), user, asked };
+    };
+
+    it('offers above the kinds what was eaten often at the meal, then lately, each in its amount and energy', async () => {
+      const { window, asked } = await opened();
+
+      expect(await window.findByRole('heading', { name: texts.recentOften })).toBeInTheDocument();
+      expect(window.getByRole('heading', { name: texts.recentLately })).toBeInTheDocument();
+      expect(window.getByRole('button', { name: /^Oat porridge/ })).toHaveTextContent(
+        spaced('Oat porridge1.5 servings · 480 kcal'),
+      );
+      expect(window.getByRole('button', { name: /^Coffee with milk/ })).toHaveTextContent(
+        spaced('Coffee with milk1 serving · 60 kcal'),
+      );
+      expect(asked).toEqual([`/diary/recent?profileId=${PROFILE}&mealType=breakfast`]);
+    });
+
+    it('fills the window with a recipe at a press, in its last servings, and writes nothing until its button', async () => {
+      const { window, user } = await opened();
+      const posted = vi.spyOn(api, 'post').mockResolvedValue(anEntry() as never);
+
+      await user.click(await window.findByRole('button', { name: /^Oat porridge/ }));
+
+      expect(window.getByRole('spinbutton', { name: texts.servings })).toHaveValue(1.5);
+      expect(window.getByText('Adds 480 kcal to the day.')).toBeInTheDocument();
+      // Chosen, the list goes: the window holds the recipe as if it had been found.
+      expect(window.queryByRole('heading', { name: texts.recentOften })).not.toBeInTheDocument();
+      expect(posted).not.toHaveBeenCalled();
+      await user.click(window.getByRole('button', { name: texts.submit }));
+      expect(posted).toHaveBeenCalledWith('/diary/entries', {
+        kind: 'recipe',
+        mealType: 'breakfast',
+        recipeId: RECIPE,
+        servings: 1.5,
+        profileId: PROFILE,
+        date: TODAY,
+      });
+    });
+
+    it("fills a meal of one's own with the figures it was given, an estimated one left empty", async () => {
+      const { window, user } = await opened();
+
+      await user.click(await window.findByRole('button', { name: /^Coffee with milk/ }));
+
+      expect(window.getByRole('radio', { name: texts.kindMeal })).toBeChecked();
+      expect(window.getByRole('textbox', { name: texts.mealName })).toHaveValue('Coffee with milk');
+      expect(window.getByRole('spinbutton', { name: texts.calories })).toHaveValue(60);
+      expect(window.getByRole('spinbutton', { name: texts.protein })).toHaveValue(3);
+      expect(window.getByRole('spinbutton', { name: texts.fat })).toHaveValue(null);
+      expect(window.getByRole('spinbutton', { name: texts.carbs })).toHaveValue(null);
+    });
+
+    it('asks again for the meal chosen in the window, and goes once something is searched', async () => {
+      const { window, user, asked } = await opened();
+      await window.findByRole('heading', { name: texts.recentOften });
+
+      await user.selectOptions(window.getByRole('combobox', { name: texts.mealLabel }), 'snack');
+      await waitFor(() =>
+        expect(asked).toContain(`/diary/recent?profileId=${PROFILE}&mealType=snack`),
+      );
+
+      await user.type(
+        window.getByRole('searchbox', { name: `${texts.searchRecipe} ${texts.searchHint}` }),
+        'oat',
+      );
+      expect(window.queryByRole('heading', { name: texts.recentOften })).not.toBeInTheDocument();
+    });
+
+    it('is not there where nothing was eaten', async () => {
+      const { window, asked } = await opened({ frequent: [], recent: [] });
+
+      await waitFor(() => expect(asked).toHaveLength(1));
+      expect(window.queryByRole('heading', { name: texts.recentLately })).not.toBeInTheDocument();
+      expect(window.getByRole('radio', { name: texts.kindRecipe })).toBeChecked();
+    });
+  });
+
   it('changes how much of an entry there was, and the meal it is under', async () => {
     await renderPage();
     const patched = vi.spyOn(api, 'patch').mockResolvedValue(anEntry() as never);
