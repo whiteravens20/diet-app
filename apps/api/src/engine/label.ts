@@ -33,6 +33,8 @@ export interface LabelFigures extends LabelNutrientFigures {
   protein: number | null;
   fat: number | null;
   carbs: number | null;
+  /** Its alcohol as the label says it, in % vol; null where it says none that can be right. */
+  alcoholByVolume: number | null;
   /** The label gives no energy: the figure is worked out from its macronutrients. */
   energyWorkedOut: boolean;
   /** The figures do not add up, or one of them cannot be right. */
@@ -93,6 +95,8 @@ export function readLabel(raw: LabelReading): LabelFigures {
   }
 
   const fiber = grams(raw.fiber);
+  // A label gives alcohol in % vol, a share of the volume: its energy is of the grams that share holds.
+  const alcoholByVolume = within(raw.alcohol, 100);
   const saltGiven = grams(raw.salt);
   const sodium = grams(raw.sodium);
   const salt = saltGiven ?? (sodium === null ? null : grams(sodium * SALT_PER_SODIUM));
@@ -103,8 +107,7 @@ export function readLabel(raw: LabelReading): LabelFigures {
   let apart = false;
   if (allMacros) {
     const worked = kcalFromLabel(protein!, fat!, carbs!, {
-      // A label gives alcohol in % vol, a share of the volume: its energy is of the grams that share holds.
-      alcohol: alcoholGramsIn100(grams(raw.alcohol) ?? 0),
+      alcohol: alcoholGramsIn100(alcoholByVolume ?? 0),
       polyols: grams(raw.polyols) ?? 0,
       fiber: fiber ?? 0,
     });
@@ -128,6 +131,7 @@ export function readLabel(raw: LabelReading): LabelFigures {
     sugars: rounded(grams(raw.sugars)),
     salt: rounded(salt),
     saturatedFat: rounded(grams(raw.saturatedFat)),
+    alcoholByVolume: rounded(alcoholByVolume),
     energyWorkedOut,
     doubtful: macrosWrong || apart,
   };
@@ -159,6 +163,8 @@ export interface LabelEntryFigures extends LabelNutrientFigures {
   carbs: number;
   /** Its energy was worked out, or a macronutrient its label lacks was estimated. */
   estimated: boolean;
+  /** The grams of alcohol the amount holds; null where the label says nothing of it. */
+  alcohol: number | null;
 }
 
 /**
@@ -180,7 +186,14 @@ export function labelEntryFigures(
     ...(label.carbs === null ? {} : { carbs: label.carbs }),
   };
   const lacking = label.protein === null || label.fat === null || label.carbs === null;
-  const macros = filledMacros(label.calories, known, split);
+  // What its alcohol holds is no macronutrient: one the label lacks is estimated from the energy left beside it.
+  const alcoholIn100 =
+    label.alcoholByVolume === null ? null : alcoholGramsIn100(label.alcoholByVolume);
+  const macros = filledMacros(
+    Math.max(0, label.calories - (alcoholIn100 ?? 0) * ALCOHOL.kcalPerGram),
+    known,
+    split,
+  );
   const factor = quantity / 100;
   const scaled = (value: number | null): number | null => (value === null ? null : value * factor);
   return {
@@ -193,5 +206,6 @@ export function labelEntryFigures(
     salt: scaled(label.salt),
     saturatedFat: scaled(label.saturatedFat),
     estimated: lacking || label.energyWorkedOut,
+    alcohol: scaled(alcoholIn100),
   };
 }

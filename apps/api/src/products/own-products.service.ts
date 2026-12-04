@@ -42,6 +42,7 @@ function columnsOf(body: OwnProductBody, code: string | null) {
     packAmount: body.packAmount,
     servingAmount: body.servingAmount,
     ...per100,
+    alcoholByVolume: body.alcoholByVolume,
     // What cannot be true the contract refused: figures that merely do not add up are written, and marked.
     doubtful: readLabel({
       kcal: per100.calories,
@@ -54,7 +55,8 @@ function columnsOf(body: OwnProductBody, code: string | null) {
       salt: per100.salt,
       sodium: null,
       saturatedFat: per100.saturatedFat,
-      alcohol: null,
+      // The energy of its alcohol is a part of what it states: a spirit is no doubtful product.
+      alcohol: body.alcoholByVolume,
       polyols: null,
     }).doubtful,
   };

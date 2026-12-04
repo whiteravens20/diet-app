@@ -150,6 +150,7 @@ export const productColumns = (row: ProductRow) => ({
   sugars: row.sugars,
   salt: row.salt,
   saturatedFat: row.saturatedFat,
+  alcoholByVolume: row.alcoholByVolume,
   energyWorkedOut: row.energyWorkedOut,
   doubtful: row.doubtful,
   changedAt: row.changedAt === null ? null : new Date(row.changedAt),
@@ -182,6 +183,8 @@ export interface HeldProduct {
   sugars: number | null;
   salt: number | null;
   saturatedFat: number | null;
+  /** Its alcohol as the label says it, in % vol. */
+  alcoholByVolume: number | null;
   energyWorkedOut: boolean;
   doubtful: boolean;
   changedAt: Date | null;
@@ -213,6 +216,7 @@ export function productDto(row: HeldProduct): Product {
       salt: row.salt,
       saturatedFat: row.saturatedFat,
     },
+    alcoholByVolume: row.alcoholByVolume,
     energyWorkedOut: row.energyWorkedOut,
     doubtful: row.doubtful,
     correction: false,
@@ -256,6 +260,7 @@ export function productOfOwn(row: HeldOwnProduct): Product {
       salt: row.salt,
       saturatedFat: row.saturatedFat,
     },
+    alcoholByVolume: row.alcoholByVolume,
     energyWorkedOut: false,
     doubtful: row.doubtful,
     correction: row.correction,

@@ -196,6 +196,7 @@ export async function addedProducts(prisma: PrismaService): Promise<ProductAddit
         salt: row.salt,
         saturatedFat: row.saturatedFat,
       },
+      alcoholByVolume: row.alcoholByVolume,
       acceptedAt: row.acceptedAt?.toISOString() ?? null,
     })),
   };

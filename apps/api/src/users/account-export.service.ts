@@ -219,6 +219,8 @@ export class AccountExportService {
             : null,
         // Those of them that are only a part of what it holds.
         labelAtLeast: entry.labelAtLeast,
+        // The grams of alcohol it holds, from its product's label; null where nothing says it.
+        alcohol: entry.alcohol,
         estimated: entry.estimated,
         // Of a meal of one's own, which macronutrients were estimated.
         estimatedMacros: entry.estimatedMacros,
@@ -305,6 +307,7 @@ export class AccountExportService {
           salt: product.salt,
           saturatedFat: product.saturatedFat,
         },
+        alcoholByVolume: product.alcoholByVolume,
         state: product.state,
         reason: product.reason,
         sentAt: product.sentAt?.toISOString() ?? null,

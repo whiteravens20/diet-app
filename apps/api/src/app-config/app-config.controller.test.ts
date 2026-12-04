@@ -42,10 +42,10 @@ const packageVersion = (
 
 describe('GET /api/config', () => {
   it.each([
-    ['lookups on', true, [], { offered: true, lookups: true }],
-    ['lookups on and a country', true, ['poland'], { offered: true, lookups: true }],
-    ['a country alone', false, ['poland'], { offered: true, lookups: false }],
-    ['neither', false, [], { offered: false, lookups: false }],
+    ['lookups on', true, [], { offered: true, lookups: true, alcohol: true }],
+    ['lookups on and a country', true, ['poland'], { offered: true, lookups: true, alcohol: true }],
+    ['a country alone', false, ['poland'], { offered: true, lookups: false, alcohol: true }],
+    ['neither', false, [], { offered: false, lookups: false, alcohol: true }],
   ])('says what it offers of products with %s', async (_, lookups, countries, products) => {
     const answer = await configOf({
       OLLAMA_USER_POLICY: 'off',

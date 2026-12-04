@@ -12733,6 +12733,18 @@
             ],
             "additionalProperties": false
           },
+          "alcoholByVolume": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "energyWorkedOut": {
             "type": "boolean"
           },
@@ -12774,6 +12786,7 @@
           "packAmount",
           "servingAmount",
           "per100",
+          "alcoholByVolume",
           "energyWorkedOut",
           "doubtful",
           "changedAt",
@@ -17175,6 +17188,31 @@
           "eatenLabel": {
             "$ref": "#/components/schemas/LabelTotals"
           },
+          "eatenAlcohol": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "grams": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "calories": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "grams",
+                  "calories"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "labelNotes": {
             "maxItems": 4,
             "type": "array",
@@ -17198,6 +17236,7 @@
           "eaten",
           "eatenCountedCarbs",
           "eatenLabel",
+          "eatenAlcohol",
           "labelNotes",
           "estimated"
         ],
@@ -17404,6 +17443,17 @@
           "estimated": {
             "type": "boolean"
           },
+          "alcohol": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "estimatedMacros": {
             "maxItems": 3,
             "type": "array",
@@ -17437,6 +17487,7 @@
           "label",
           "labelAtLeast",
           "estimated",
+          "alcohol",
           "estimatedMacros",
           "takenFromPantry",
           "createdAt"
@@ -22655,6 +22706,18 @@
             ],
             "additionalProperties": false
           },
+          "alcoholByVolume": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "energyWorkedOut": {
             "type": "boolean"
           },
@@ -22711,6 +22774,7 @@
           "packAmount",
           "servingAmount",
           "per100",
+          "alcoholByVolume",
           "energyWorkedOut",
           "doubtful",
           "correction",
@@ -22897,6 +22961,19 @@
             },
             "required": [
               "calories"
+            ]
+          },
+          "alcoholByVolume": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -24709,6 +24786,18 @@
             ],
             "additionalProperties": false
           },
+          "alcoholByVolume": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "energyWorkedOut": {
             "type": "boolean"
           },
@@ -24741,6 +24830,7 @@
           "packAmount",
           "servingAmount",
           "per100",
+          "alcoholByVolume",
           "energyWorkedOut",
           "doubtful",
           "correction",
@@ -24860,6 +24950,19 @@
                   ],
                   "additionalProperties": false
                 },
+                "alcoholByVolume": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "acceptedAt": {
                   "anyOf": [
                     {
@@ -24881,6 +24984,7 @@
                 "packAmount",
                 "servingAmount",
                 "per100",
+                "alcoholByVolume",
                 "acceptedAt"
               ],
               "additionalProperties": false
@@ -25187,6 +25291,18 @@
             ],
             "additionalProperties": false
           },
+          "alcoholByVolume": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "energyWorkedOut": {
             "type": "boolean"
           },
@@ -25230,6 +25346,7 @@
           "packAmount",
           "servingAmount",
           "per100",
+          "alcoholByVolume",
           "energyWorkedOut",
           "doubtful",
           "changedAt",
@@ -26758,11 +26875,15 @@
               },
               "lookups": {
                 "type": "boolean"
+              },
+              "alcohol": {
+                "type": "boolean"
               }
             },
             "required": [
               "offered",
-              "lookups"
+              "lookups",
+              "alcohol"
             ],
             "additionalProperties": false
           },
@@ -31605,6 +31726,17 @@
           "estimated": {
             "type": "boolean"
           },
+          "alcohol": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "estimatedMacros": {
             "maxItems": 3,
             "type": "array",
@@ -31648,6 +31780,7 @@
           "label",
           "labelAtLeast",
           "estimated",
+          "alcohol",
           "estimatedMacros",
           "takenFromPantry",
           "createdAt",

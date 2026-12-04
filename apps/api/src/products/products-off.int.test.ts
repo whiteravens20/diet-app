@@ -35,7 +35,7 @@ describe('an instance whose operator switched lookups off and named no country',
 
   it('offers no product', async () => {
     const config = await t.http().get('/api/config').expect(200);
-    expect(config.body.products).toEqual({ offered: false, lookups: false });
+    expect(config.body.products).toEqual({ offered: false, lookups: false, alcohol: true });
   });
 
   it('has no products of an account either', async () => {

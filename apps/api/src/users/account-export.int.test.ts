@@ -284,6 +284,7 @@ describe('everything an account holds, as one file', () => {
         nutrition: { calories: 180, protein: 3.5, fat: 0.3, carbs: 39.5 },
         label: null,
         labelAtLeast: [],
+        alcohol: null,
         estimated: false,
         estimatedMacros: [],
         takenFromPantry: [],
@@ -439,6 +440,25 @@ describe('everything an account holds, as one file', () => {
       }),
     ]);
     expect(text.includes('Cudzy')).toBe(false);
+  });
+
+  it('holds the alcohol its products say', async () => {
+    await t.prisma.ownProduct.create({
+      data: {
+        userId: user.id,
+        name: 'Nalewka babci',
+        searchText: 'nalewka babci',
+        unit: 'ml',
+        calories: 250,
+        alcoholByVolume: 30,
+      },
+    });
+
+    const { file } = await fileOf();
+
+    expect(file.ownProducts).toEqual([
+      expect.objectContaining({ name: 'Nalewka babci', alcoholByVolume: 30 }),
+    ]);
   });
 
   it('holds nothing that proves who the account is: no password, no token, no key, no secret', async () => {

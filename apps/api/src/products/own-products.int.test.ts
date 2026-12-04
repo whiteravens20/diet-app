@@ -54,8 +54,30 @@ const aBody = (over: Partial<OwnProductBody> = {}): OwnProductBody => ({
     salt: 0.01,
     saturatedFat: 0,
   },
+  alcoholByVolume: null,
   ...over,
 });
+
+/** A spirit as its pack words it: its energy is that of its alcohol. */
+const VODKA: Partial<OwnProductBody> = {
+  name: 'Wódka żytnia',
+  brand: null,
+  pack: '0,5 l',
+  unit: 'ml',
+  packAmount: 500,
+  servingAmount: 50,
+  per100: {
+    calories: 222,
+    protein: 0,
+    fat: 0,
+    carbs: 0,
+    fiber: null,
+    sugars: null,
+    salt: null,
+    saturatedFat: null,
+  },
+  alcoholByVolume: 40,
+};
 
 describe('the products an account writes for itself', () => {
   let t: TestApp;
@@ -178,6 +200,8 @@ describe('the products an account writes for itself', () => {
       ],
       ['sugars above the carbohydrates', { per100: { ...aBody().per100, carbs: 10, sugars: 11 } }],
       ['saturated fat above the fat', { per100: { ...aBody().per100, fat: 1, saturatedFat: 2 } }],
+      ['alcohol over the whole of it', { alcoholByVolume: 101 }],
+      ['alcohol below nothing', { alcoholByVolume: -1 }],
       ['a code that does not close', { code: '5900512320350' }],
       ['a name without a letter', { name: '...' }],
     ])('refuses %s', async (_what, over) => {
@@ -198,7 +222,17 @@ describe('the products an account writes for itself', () => {
         packAmount: null,
         servingAmount: null,
         per100: { calories: 240, protein: null, salt: null },
+        alcoholByVolume: null,
       });
+    });
+
+    it('keeps the alcohol its pack says, so that a spirit is no doubtful product', async () => {
+      const said = await written(aBody(VODKA));
+      const unsaid = await written(aBody({ ...VODKA, code: null, alcoholByVolume: null }));
+
+      expect(said).toMatchObject({ alcoholByVolume: 40, doubtful: false });
+      // Without its alcohol, nothing in it holds the energy its pack says.
+      expect(unsaid).toMatchObject({ alcoholByVolume: null, doubtful: true });
     });
 
     it('marks figures that merely do not add up, for whoever reviews them', async () => {
@@ -499,6 +533,33 @@ describe('the products an account writes for itself', () => {
       expect(added.nutrition.protein).toBeGreaterThan(0);
     });
 
+    it('gives an entry the alcohol its pack says, as it does an entry moved to it', async () => {
+      const vodka = await written(aBody(VODKA));
+      const juice = await written(
+        aBody({
+          ...VODKA,
+          code: null,
+          name: 'Sok jabłkowy',
+          per100: { ...VODKA.per100!, calories: 45, carbs: 11 },
+          alcoholByVolume: null,
+        }),
+      );
+
+      const added = (await entry(vodka.id)).body as DiaryEntry;
+      const plain = (await entry(juice.id)).body as DiaryEntry;
+      const moved = await t
+        .http()
+        .patch(`/api/diary/entries/${plain.id}`)
+        .set(as(user))
+        .send({ productId: vodka.id })
+        .expect(200);
+
+      // 40 % vol of 50 ml: 20 ml of alcohol, 15.8 g.
+      expect(added.alcohol).toBe(15.8);
+      expect(plain.alcohol).toBeNull();
+      expect((moved.body as DiaryEntry).alcohol).toBe(15.8);
+    });
+
     it("cannot be another account's", async () => {
       const product = await written();
       const other = await aUser(t);
@@ -764,6 +825,22 @@ describe('the products an account writes for itself', () => {
   describe('withdrawn by the administrator', () => {
     const withdraw = (id: string, reason = 'Błędne dane.') =>
       t.http().post(`/api/admin/products/accepted/${id}/withdraw`).set(asAdmin).send({ reason });
+
+    it("keeps the alcohol its author wrote, in the base, in the instance's files and back with its author", async () => {
+      expect((await accept(await sent(aBody(VODKA)))).status).toBe(204);
+      const row = await t.prisma.product.findUniqueOrThrow({ where: { code: JAM } });
+      const onDisk = JSON.parse(
+        readFileSync(join(files, 'products.json'), 'utf8'),
+      ) as ProductAdditions;
+
+      await withdraw(row.id).expect(204);
+
+      expect(row.alcoholByVolume).toBe(40);
+      expect(onDisk.products[0]!.alcoholByVolume).toBe(40);
+      const [mine] = (await t.http().get('/api/products/own').set(as(user))).body
+        .items as OwnProduct[];
+      expect(mine).toMatchObject({ state: 'rejected', alcoholByVolume: 40 });
+    });
 
     it('goes back to its author as turned down, with its entries', async () => {
       expect((await accept(await sent())).status).toBe(204);

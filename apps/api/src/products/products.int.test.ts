@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { DiaryEntry, Product } from '@diet-app/shared';
+import type { DiaryDay, DiaryEntry, Product } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aProfile, as, aUser, type TestUser } from '../testing/factories.js';
@@ -110,6 +110,23 @@ describe('the products an account can read', () => {
       expect(JSON.stringify(headers)).not.toContain(user.accessToken);
       expect(JSON.stringify(headers)).not.toContain(user.email);
       expect(Object.keys(headers).sort()).toEqual(['accept', 'connection', 'host', 'user-agent']);
+    });
+
+    it('keeps the alcohol a label gives, in % vol', async () => {
+      off.answers.set(OTHER, {
+        code: OTHER,
+        product_name: 'Piwo jasne',
+        nutriments: {
+          'energy-kcal_100g': 43,
+          proteins_100g: 0.5,
+          fat_100g: 0,
+          carbohydrates_100g: 3.6,
+          alcohol_100g: 5,
+        },
+      });
+
+      expect(((await byCode(OTHER).expect(200)).body as Product).alcoholByVolume).toBe(5);
+      expect(((await byCode(MILK).expect(200)).body as Product).alcoholByVolume).toBeNull();
     });
 
     it('keeps what it heard for everybody, and asks about it once', async () => {
@@ -479,6 +496,24 @@ describe('the products an account can read', () => {
         },
       });
 
+    /** A beer as its label words it: 5 % vol. */
+    const BEER = {
+      code: OTHER,
+      name: 'Piwo jasne',
+      brand: null,
+      searchText: 'piwo jasne',
+      calories: 43,
+      protein: 0.5,
+      fat: 0,
+      carbs: 3.6,
+      sugars: null,
+      salt: null,
+      alcoholByVolume: 5,
+    };
+    const dayOf = async (date: string = TODAY) =>
+      (await t.http().get('/api/diary/day').set(as(user)).query({ profileId, date }).expect(200))
+        .body as DiaryDay;
+
     beforeEach(async () => {
       profileId = (await aProfile(t, user)).id;
     });
@@ -508,6 +543,58 @@ describe('the products an account can read', () => {
         .query({ profileId, date: TODAY })
         .expect(200);
       expect(day.body.eaten.calories).toBe(150);
+    });
+
+    it('holds the alcohol its label says of its amount, and the day sums it with its energy', async () => {
+      const beer = await aProduct(BEER);
+      const milk = await aProduct();
+
+      const written = await write({ productId: beer.id, quantity: 330 }).expect(201);
+      const plain = await write({ productId: milk.id, quantity: 250 }).expect(201);
+
+      // 5 % vol of 330 ml: 16.5 ml of alcohol, 13 g.
+      expect((written.body as DiaryEntry).alcohol).toBe(13);
+      expect((plain.body as DiaryEntry).alcohol).toBeNull();
+      expect((await dayOf()).eatenAlcohol).toEqual({ grams: 13, calories: 91 });
+    });
+
+    it('says nothing of alcohol on a day that holds none, whether a label says none or nothing', async () => {
+      const free = await aProduct({
+        ...BEER,
+        name: 'Piwo bezalkoholowe',
+        searchText: 'piwo bezalkoholowe',
+        alcoholByVolume: 0,
+      });
+      const milk = await aProduct();
+
+      const none = await write({ productId: free.id, quantity: 500 }).expect(201);
+      await write({ productId: milk.id, quantity: 250 }).expect(201);
+
+      expect((none.body as DiaryEntry).alcohol).toBe(0);
+      expect((await dayOf()).eatenAlcohol).toBeNull();
+    });
+
+    it('changes its alcohol in proportion to its amount, and a copy keeps it', async () => {
+      const beer = await aProduct(BEER);
+      const written = await write({ productId: beer.id, quantity: 330 }).expect(201);
+
+      const changed = await t
+        .http()
+        .patch(`/api/diary/entries/${written.body.id}`)
+        .set(as(user))
+        .send({ quantity: 660 })
+        .expect(200);
+      const copy = await t
+        .http()
+        .post('/api/diary/copy')
+        .set(as(user))
+        .set('X-Client-Date', TODAY)
+        .send({ profileId, from: TODAY, to: YESTERDAY })
+        .expect(201);
+
+      expect((changed.body as DiaryEntry).alcohol).toBe(26);
+      expect(copy.body.day.entries[0].alcohol).toBe(26);
+      expect(copy.body.day.eatenAlcohol).toEqual({ grams: 26, calories: 182 });
     });
 
     it('keeps its figures and its name when the product changes or goes', async () => {
@@ -624,6 +711,15 @@ describe('the products an account can read', () => {
       });
     });
 
+    it('goes into the account export with its alcohol', async () => {
+      const beer = await aProduct(BEER);
+      await write({ productId: beer.id, quantity: 330 }).expect(201);
+
+      const file = await t.http().get('/api/users/me/export').set(as(user)).expect(200);
+
+      expect(file.body.diary[0].alcohol).toBeCloseTo(13.0185);
+    });
+
     it('goes into the account export, with what the label says', async () => {
       const product = await aProduct();
       await write({ productId: product.id, quantity: 250 }).expect(201);
@@ -638,8 +734,8 @@ describe('the products an account can read', () => {
     });
   });
 
-  it('are said to be offered, and looked up, in what a page reads first', async () => {
+  it('are said to be offered, looked up and to take their alcohol in what a page reads first', async () => {
     const config = await t.http().get('/api/config').expect(200);
-    expect(config.body.products).toEqual({ offered: true, lookups: true });
+    expect(config.body.products).toEqual({ offered: true, lookups: true, alcohol: true });
   });
 });

@@ -239,6 +239,7 @@ async function storeProducts(
       packAmount: product.packAmount,
       servingAmount: product.servingAmount,
       ...product.per100,
+      alcoholByVolume: product.alcoholByVolume,
       origin: 'accepted' as const,
       acceptedAt: product.acceptedAt === null ? null : new Date(product.acceptedAt),
     };

@@ -216,6 +216,11 @@ export const DiaryEntry = z.object({
   labelAtLeast: z.array(LabelNutrient).max(LabelNutrient.options.length),
   /** A figure was estimated: of a meal written by its energy, or of a product whose label lacks it. */
   estimated: z.boolean(),
+  /**
+   * The grams of alcohol it holds, worked out when it was written from what its product's label says; null where
+   * nothing says it (any other kind, a product whose label is silent), which is not none.
+   */
+  alcohol: z.number().min(0).nullable(),
   /** Of a meal of one's own, the macronutrients that were estimated from its energy; empty for the other kinds. */
   estimatedMacros: z.array(EstimatedMacro).max(EstimatedMacro.options.length),
   /**
@@ -401,6 +406,11 @@ export const DiaryDay = z.object({
   eatenCountedCarbs: CountedCarbs,
   /** Fibre, sugars, salt and saturated fat of the same. */
   eatenLabel: LabelTotals,
+  /**
+   * The alcohol of the entries that say it, in grams, and the energy it holds (a part of `eaten.calories`); null on a
+   * day none of them holds any.
+   */
+  eatenAlcohol: z.object({ grams: z.number().min(0), calories: z.number().min(0) }).nullable(),
   /** The limits of the profile that what was eaten crosses. */
   labelNotes: z.array(LabelLimitNote).max(LabelNutrient.options.length),
   /** A figure of what was eaten is estimated. */

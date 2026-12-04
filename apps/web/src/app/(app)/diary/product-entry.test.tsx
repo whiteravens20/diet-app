@@ -37,12 +37,13 @@ const MILK: Product = {
     saturatedFat: 2.1,
   },
   energyWorkedOut: false,
+  alcoholByVolume: null,
   doubtful: false,
   correction: false,
   changedAt: '2026-08-28T14:32:51.000Z',
 };
 
-const offered: PublicConfig['products'] = { offered: true, lookups: true };
+const offered: PublicConfig['products'] = { offered: true, lookups: true, alcohol: true };
 
 /** The window as a page opens it, on an instance that says the given of its products. */
 function renderWindow(products = offered, messages: typeof en = en, locale = 'en') {
@@ -85,7 +86,7 @@ describe('a product in the window that adds to a diary', () => {
   });
 
   it('is not offered where the instance offers none', () => {
-    const { window } = renderWindow({ offered: false, lookups: false });
+    const { window } = renderWindow({ offered: false, lookups: false, alcohol: true });
     expect(window.queryByRole('radio', { name: texts.kindProduct })).not.toBeInTheDocument();
     expect(window.getByRole('radio', { name: texts.kindMeal })).toBeInTheDocument();
   });
@@ -312,7 +313,11 @@ describe('a product in the window that adds to a diary', () => {
 
     it('says only of the instance where it asks nobody else', async () => {
       vi.spyOn(api, 'get').mockRejectedValue(new ApiClientError(404, 'PRODUCT_NOT_FOUND', 'No.'));
-      const { window, user, field } = await openOnProducts({ offered: true, lookups: false });
+      const { window, user, field } = await openOnProducts({
+        offered: true,
+        lookups: false,
+        alcohol: true,
+      });
       await user.type(field, '5900512320359{Enter}');
       expect(await window.findByRole('alert')).toHaveTextContent(texts.productNotFoundHere);
     });

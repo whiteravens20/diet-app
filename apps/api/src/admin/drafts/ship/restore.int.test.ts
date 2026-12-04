@@ -328,6 +328,44 @@ describe('restoring what an instance added to its catalogue', () => {
     ).toMatchObject({ origin: 'imported', name: 'Z importu' });
   });
 
+  it('takes back the alcohol a product said, and knows none of one from a file written before products said it', async () => {
+    const product = (code: string, name: string) => ({
+      code,
+      name,
+      brand: null,
+      pack: null,
+      unit: 'ml',
+      packAmount: null,
+      servingAmount: null,
+      per100: {
+        calories: 222,
+        protein: 0,
+        fat: 0,
+        carbs: 0,
+        fiber: null,
+        sugars: null,
+        salt: null,
+        saturatedFat: null,
+      },
+      acceptedAt: '2026-10-01T10:00:00.000Z',
+    });
+    writeFileSync(
+      join(dir, 'products.json'),
+      JSON.stringify({
+        license: 'ODbL-1.0',
+        products: [
+          { ...product('5900512320359', 'Wódka żytnia'), alcoholByVolume: 40 },
+          product('4001724819806', 'Wódka z dawnego pliku'),
+        ],
+      }),
+    );
+
+    expect((await restore()).body.products).toEqual({ added: 2, skipped: 0 });
+    const held = (code: string) => t.prisma.product.findUniqueOrThrow({ where: { code } });
+    expect((await held('5900512320359')).alcoholByVolume).toBe(40);
+    expect((await held('4001724819806')).alcoholByVolume).toBeNull();
+  });
+
   it('tells the panel what the directory holds and whether a ship can still write there', async () => {
     const config = () => t.http().get('/api/admin/drafts/ship/config').set(asAdmin).expect(200);
     expect((await config()).body.instanceData).toEqual({

@@ -48,6 +48,8 @@ export const Product = z.object({
     fat: z.number().nullable(),
     carbs: z.number().nullable(),
   }),
+  /** Its alcohol as the label says it, in % vol; null where the label says nothing of it, which is not none. */
+  alcoholByVolume: z.number().min(0).max(100).nullable(),
   /** The label gives no energy: the figure is worked out from its macronutrients. */
   energyWorkedOut: z.boolean(),
   /** The label's figures do not add up, or one of them cannot be right. */
@@ -126,6 +128,8 @@ export const OwnProductBody = z
       salt: GramsIn100,
       saturatedFat: GramsIn100,
     }),
+    /** Its alcohol as the pack says it, in % vol; left out, it is not known. */
+    alcoholByVolume: z.number().min(0).max(100).nullable().default(null),
   })
   .superRefine(({ per100 }, context) => {
     const { protein, fat, carbs, sugars, saturatedFat } = per100;
@@ -218,7 +222,11 @@ export const ProductAdditions = z.object({
       packAmount: true,
       servingAmount: true,
       per100: true,
-    }).extend({ acceptedAt: z.string().datetime().nullable() }),
+    }).extend({
+      // A file written before a product said its alcohol holds none of it: not known.
+      alcoholByVolume: z.number().min(0).max(100).nullable().default(null),
+      acceptedAt: z.string().datetime().nullable(),
+    }),
   ),
 });
 export type ProductAdditions = z.infer<typeof ProductAdditions>;

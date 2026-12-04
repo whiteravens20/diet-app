@@ -107,6 +107,26 @@ describe('the import of products', () => {
       });
     });
 
+    it('the alcohol a label gives, in % vol', async () => {
+      off.exportBytes = packedExport([
+        {
+          ...row(POLISH, 'en:poland', 'Piwo jasne'),
+          'energy-kcal_100g': 43,
+          proteins_100g: 0.5,
+          fat_100g: 0,
+          carbohydrates_100g: 3.6,
+          sugars_100g: 0,
+          alcohol_100g: 5,
+        },
+        row(GERMAN, 'en:germany'),
+      ]);
+
+      expect(await products.run(NIGHT)).toBe(true);
+
+      expect(await held(POLISH)).toMatchObject({ alcoholByVolume: 5, doubtful: false });
+      expect((await held(GERMAN))?.alcoholByVolume).toBeNull();
+    });
+
     it('no product of another country that only looks like one of those named', async () => {
       off.exportBytes = packedExport([
         row(POLISH, 'en:poland'),
@@ -214,6 +234,18 @@ describe('the import of products', () => {
       // What did not change was not written.
       const untouched = (rows: typeof before) => rows.find((one) => one.code === GERMAN)?.readAt;
       expect(untouched(after)).toEqual(untouched(before));
+    });
+
+    it('writes the alcohol a label now gives of a product it holds', async () => {
+      off.exportBytes = packedExport([
+        row(POLISH, 'en:poland', 'Mleko Łaciate'),
+        row(GERMAN, 'en:germany'),
+        { ...row(BOTH, 'en:poland,en:germany'), alcohol_100g: 4.5 },
+      ]);
+      await products.run(new Date(NIGHT.getTime() + 7 * 24 * HOUR));
+
+      expect(await state()).toMatchObject({ added: 0, changed: 1, removed: 0 });
+      expect((await held(BOTH))?.alcoholByVolume).toBe(4.5);
     });
 
     it('removes what the export no longer brings, and a diary keeps what it wrote', async () => {

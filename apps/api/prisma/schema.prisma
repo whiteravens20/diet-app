@@ -485,6 +485,8 @@ model DiaryEntry {
   sugars       Float?
   salt         Float?
   saturatedFat Float?
+  // The grams of alcohol it holds, from its product's label when it was written; null where nothing says it.
+  alcohol      Float?
   // Which of those four are only a part of what the entry holds (`LabelNutrient`s of the shared
   // contract): a recipe of which an ingredient has no figure for it.
   labelAtLeast String[]       @default([])
@@ -559,6 +561,8 @@ model Product {
   energyWorkedOut Boolean       @default(false)
   // The label's figures do not add up, or one of them cannot be right.
   doubtful        Boolean       @default(false)
+  // Its alcohol as the label says it, in % vol (Open Food Facts keeps it so); null where the label says nothing.
+  alcoholByVolume Float?
   origin          ProductOrigin
   // When Open Food Facts last changed it, where it says.
   changedAt       DateTime?
@@ -605,6 +609,8 @@ model OwnProduct {
   saturatedFat  Float?
   // Its figures do not add up, which is what a reviewer sees.
   doubtful      Boolean         @default(false)
+  // Its alcohol as the pack says it, in % vol; null where it was not written.
+  alcoholByVolume Float?
   // Written for a code the base holds: the account's own figures in place of
   // the base's, for it alone. It is never sent, and gives way to nothing.
   correction    Boolean         @default(false)

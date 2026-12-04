@@ -35,9 +35,26 @@ describe('what a label says', () => {
       sugars: 4.7,
       salt: 0.1,
       saturatedFat: 2.1,
+      alcoholByVolume: null,
       energyWorkedOut: false,
       doubtful: false,
     });
+  });
+
+  it('keeps its alcohol as it gives it, in % vol', () => {
+    expect(
+      readLabel(reading({ kcal: 43, protein: 0.5, fat: 0, carbs: 3.6, alcohol: 5 })),
+    ).toMatchObject({
+      alcoholByVolume: 5,
+      doubtful: false,
+    });
+  });
+
+  it.each([
+    ['over the whole of it', 140],
+    ['below nothing', -1],
+  ])('counts as unknown an alcohol %s', (_, alcohol) => {
+    expect(readLabel(reading({ ...YOGHURT, alcohol })).alcoholByVolume).toBeNull();
   });
 
   it('takes the energy from kilojoules where it gives no kilocalories', () => {
@@ -170,6 +187,41 @@ describe('what an amount of a product comes to', () => {
       salt: 0.25,
       saturatedFat: null,
       estimated: false,
+      alcohol: null,
+    });
+  });
+
+  it('holds the grams of alcohol its label says, in proportion', () => {
+    const label = readLabel(reading({ kcal: 43, protein: 0.5, fat: 0, carbs: 3.6, alcohol: 5 }));
+    const figures = labelEntryFigures(label, 500, split)!;
+    // 5 % vol of 500 ml: 25 ml of alcohol, 0.789 g a millilitre.
+    expect(figures.alcohol).toBeCloseTo(19.725);
+    expect(figures).toMatchObject({
+      calories: 215,
+      protein: 2.5,
+      fat: 0,
+      carbs: 18,
+      estimated: false,
+    });
+  });
+
+  it('estimates what the label lacks from the energy its alcohol leaves', () => {
+    const label = readLabel(reading({ kcal: 83, protein: 0.1, fat: 0, alcohol: 12 }));
+    const figures = labelEntryFigures(label, 100, split)!;
+    expect(figures.estimated).toBe(true);
+    // 12 % vol hold 9.5 g of alcohol, 66 kcal: the carbohydrates are what is left beside the protein.
+    expect(figures.carbs * 4 + figures.protein * 4).toBeCloseTo(83 - 12 * 0.789 * 7);
+    expect(figures.calories).toBe(83);
+  });
+
+  it('gives the macronutrients nothing where its alcohol carries all the energy', () => {
+    const label = readLabel(reading({ kcal: 220, alcohol: 40 }));
+    expect(labelEntryFigures(label, 100, split)).toMatchObject({
+      calories: 220,
+      protein: 0,
+      fat: 0,
+      carbs: 0,
+      estimated: true,
     });
   });
 

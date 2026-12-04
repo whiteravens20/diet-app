@@ -35,6 +35,7 @@ const BASE: Product = {
     saturatedFat: 2.1,
   },
   energyWorkedOut: false,
+  alcoholByVolume: null,
   doubtful: false,
   correction: false,
   changedAt: null,
@@ -113,6 +114,7 @@ describe("the form a product of one's own is written in", () => {
         fiber: null,
         salt: null,
       },
+      alcoholByVolume: null,
     });
     expect(onSaved).toHaveBeenCalledWith(MINE);
   });

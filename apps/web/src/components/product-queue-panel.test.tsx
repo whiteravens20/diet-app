@@ -32,6 +32,7 @@ const WAITING: ProductUnderReview = {
     saturatedFat: 0.5,
   },
   energyWorkedOut: false,
+  alcoholByVolume: null,
   doubtful: false,
   changedAt: null,
   sentAt: '2026-11-02T10:00:00.000Z',

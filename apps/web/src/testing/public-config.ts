@@ -60,7 +60,7 @@ export function aPublicConfig(overrides: Partial<PublicConfig> = {}): PublicConf
     instance: { supportUrl: null, operatorContact: null, androidAppUrl: null, version: '0.0.0' },
     catalogue: { supply: aSupply(), recipes: 183, ingredients: 419 },
     accounts: { maxProfiles: 2 },
-    products: { offered: false, lookups: false },
+    products: { offered: false, lookups: false, alcohol: true },
     plans: {
       maxRepeatsPerRecipe: null,
       mealSlots: {

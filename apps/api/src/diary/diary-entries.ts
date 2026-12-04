@@ -94,6 +94,7 @@ export function entryDto(row: EntryRow, locale: Locale): DiaryEntry {
       (nutrient): nutrient is LabelNutrient => LabelNutrient.safeParse(nutrient).success,
     ),
     estimated: row.estimated,
+    alcohol: row.alcohol === null ? null : tenths(row.alcohol),
     estimatedMacros: row.estimatedMacros.filter(
       (macro): macro is EstimatedMacro => EstimatedMacro.safeParse(macro).success,
     ),

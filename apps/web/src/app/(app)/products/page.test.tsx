@@ -40,6 +40,7 @@ const A_PRODUCT: OwnProduct = {
     saturatedFat: null,
   },
   energyWorkedOut: false,
+  alcoholByVolume: null,
   doubtful: false,
   correction: false,
   changedAt: null,
@@ -52,7 +53,10 @@ const A_PRODUCT: OwnProduct = {
 function shown(items: OwnProduct[] = [A_PRODUCT], offered = true) {
   const list = vi.spyOn(api, 'get').mockResolvedValue({ items });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(['config'], aPublicConfig({ products: { offered, lookups: offered } }));
+  client.setQueryData(
+    ['config'],
+    aPublicConfig({ products: { offered, lookups: offered, alcohol: true } }),
+  );
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <QueryClientProvider client={client}>

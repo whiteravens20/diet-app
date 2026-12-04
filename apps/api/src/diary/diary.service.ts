@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
+  ALCOHOL,
   DIARY_DAYS_BACK,
   DIARY_QUANTITY_LIMITS,
   MAX_DIARY_ENTRIES_A_DAY,
@@ -167,6 +168,7 @@ type Written = Pick<
   | 'salt'
   | 'saturatedFat'
   | 'labelAtLeast'
+  | 'alcohol'
 > &
   Figures;
 
@@ -409,6 +411,7 @@ export class DiaryService {
       eaten,
       eatenCountedCarbs: countedCarbsOf(aim.dietType, eatenCounted),
       eatenLabel,
+      eatenAlcohol: alcoholOf(rows),
       labelNotes: labelNotes(eatenLabel, labelLimitsOf(profile.preferences)),
       estimated: rows.some((row) => row.estimated),
     };
@@ -659,6 +662,8 @@ export class DiaryService {
         quantity: change.quantity,
         ...scaledFigures(row, factor),
         ...scaledLabel(row, factor),
+        // Its alcohol is of the amount, as its energy is.
+        alcohol: row.alcohol === null ? null : row.alcohol * factor,
       },
     });
     if (changed.count === 0) throw entryNotFound();
@@ -975,6 +980,7 @@ export class DiaryService {
             salt: entry.salt,
             saturatedFat: entry.saturatedFat,
             labelAtLeast: entry.labelAtLeast,
+            alcohol: entry.alcohol,
           })),
         ];
         // The copies keep their order: the first of them is the first written.
@@ -1407,6 +1413,16 @@ export class DiaryService {
       ...scaledFigures({ calories, ...macros }, req.servings),
     };
   }
+}
+
+/**
+ * The alcohol of the entries that say it, in grams to the tenth, and its energy in whole kcal; null where none holds
+ * any. A meal of a plan, and an entry whose product says nothing of it, are not counted: not known, never none.
+ */
+function alcoholOf(rows: readonly { alcohol: number | null }[]): DiaryDay['eatenAlcohol'] {
+  const grams = rows.reduce((sum, row) => sum + (row.alcohol ?? 0), 0);
+  if (grams <= 0) return null;
+  return { grams: Math.round(grams * 10) / 10, calories: Math.round(grams * ALCOHOL.kcalPerGram) };
 }
 
 /** What an entry's label says for another amount of it. */

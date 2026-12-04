@@ -167,7 +167,8 @@ export const PublicConfig = z.object({
    * has any way to know one, and `lookups` whether a code it does not hold is
    * asked of Open Food Facts.
    */
-  products: z.object({ offered: z.boolean(), lookups: z.boolean() }),
+  /** `alcohol`: a product of one's own may say its alcohol (`OwnProductBody.alcoholByVolume`). */
+  products: z.object({ offered: z.boolean(), lookups: z.boolean(), alcohol: z.boolean() }),
   plans: z.object({
     /**
      * The most times one recipe appears in a plan whose request names no

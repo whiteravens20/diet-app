@@ -79,6 +79,8 @@ export class AppConfigController {
       products: {
         offered: productsOffered(this.config),
         lookups: this.config.get('OPEN_FOOD_FACTS_LOOKUPS', { infer: true }),
+        // A product of one's own may say its alcohol.
+        alcohol: true,
       },
       plans: {
         maxRepeatsPerRecipe:
