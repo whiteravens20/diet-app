@@ -22,7 +22,7 @@
     "/split": 201
   },
   "contract": {
-    "/profile": 255,
+    "/profile": 256,
     "/products": 240,
     "/calculator": 244,
     "/meal-plans": 281
