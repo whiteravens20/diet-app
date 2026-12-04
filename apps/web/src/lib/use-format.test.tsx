@@ -41,6 +41,7 @@ describe('dates, numbers and units, as the language of the application writes th
       expect(shown((f) => f.day('2026-01-05'))).toBe('Mon, Jan 5');
       expect(shown((f) => f.date('2026-01-05'))).toBe('Jan 5, 2026');
       expect(shown((f) => f.dayShort('2026-01-05'))).toBe('Jan 5');
+      expect(shown((f) => f.dayMonth('2026-01-05'))).toBe('January 5');
       expect(shown((f) => f.dates('2026-01-05', '2026-01-11'))).toBe('Jan 5 – 11, 2026');
     }
     expect(shown((f) => f.day('2026-01-05'), 'pl')).toBe('pon., 5 sty');

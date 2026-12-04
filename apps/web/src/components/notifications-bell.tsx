@@ -21,6 +21,7 @@ import type {
 import { WATER_AMOUNTS_ML } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
 import { held } from '@/lib/figure-line';
+import { localDate } from '@/lib/http';
 import { useAmount } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
@@ -65,10 +66,19 @@ export function useNotificationText(): (notification: Notification) => string {
   const amount = useAmount();
   const liters = (ml: number) => fmt.unit(ml / 1000, 'liter', 2);
   return (n) => {
-    if (n.type === 'diary_reminder') return t('diary_reminder');
+    // A reminder of a day gone, read after it, names its day.
+    if (n.type === 'diary_reminder') {
+      const { day } = n.payload as DiaryReminderPayload;
+      return day === localDate()
+        ? t('diary_reminder')
+        : t('diary_reminder_day', { day: fmt.dayMonth(day) });
+    }
     if (n.type === 'water_reminder') {
-      const { ml, target } = n.payload as WaterReminderPayload;
-      return t('water_reminder', { drunk: liters(ml), target: liters(target) });
+      const { day, ml, target } = n.payload as WaterReminderPayload;
+      const figures = { drunk: liters(ml), target: liters(target) };
+      return day === localDate()
+        ? t('water_reminder', figures)
+        : t('water_reminder_day', { ...figures, day: fmt.dayMonth(day) });
     }
     if (n.type === 'cooking_reminder') {
       // A reminder made before it said what to take out of the freezer has no `thaw`.

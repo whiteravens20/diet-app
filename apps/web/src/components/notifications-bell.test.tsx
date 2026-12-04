@@ -12,6 +12,7 @@ import type { Notification } from '@diet-app/shared';
 import messages from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import { api } from '@/lib/api';
+import { localDate } from '@/lib/http';
 import { plain, spaced } from '@/testing/spaces';
 import { NotificationsBell, useNotificationText } from './notifications-bell';
 
@@ -168,15 +169,21 @@ describe('NotificationsBell', () => {
       );
     });
 
-    it('says that the diary holds nothing today', () => {
-      expect(said('diary_reminder', { day: '2026-11-09' })).toBe(
+    it('says that the diary holds nothing today, and names the day of a reminder read after it', () => {
+      expect(said('diary_reminder', { day: localDate() })).toBe(
         'Nothing is in the diary today yet: write down what was eaten.',
+      );
+      expect(said('diary_reminder', { day: '2026-11-09' })).toBe(
+        'Nothing is in the diary for November 9: write down what was eaten.',
       );
     });
 
-    it('says what the day drank against its target', () => {
-      expect(said('water_reminder', { day: '2026-11-09', ml: 600, target: 2000 })).toBe(
+    it('says what the day drank against its target, and names the day of a reminder read after it', () => {
+      expect(said('water_reminder', { day: localDate(), ml: 600, target: 2000 })).toBe(
         'Water today: 0.6 L of 2 L.',
+      );
+      expect(said('water_reminder', { day: '2026-11-09', ml: 600, target: 2000 })).toBe(
+        'Water on November 9: 0.6 L of 2 L.',
       );
     });
   });

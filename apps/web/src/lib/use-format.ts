@@ -15,6 +15,8 @@ export interface Format {
   date(day: string): string;
   /** A calendar day at its shortest, for an axis: "Jan 5", "5 sty". */
   dayShort(day: string): string;
+  /** A calendar day by its day and its month in words, as a sentence names it: "January 5", "5 stycznia". */
+  dayMonth(day: string): string;
   /** The month a calendar day lies in, with its year: "January 2026", "styczeń 2026". */
   month(day: string): string;
   /** The weekday of a calendar day: at its shortest ("Mon", "pon.") or in full ("Monday", "poniedziałek"). */
@@ -84,6 +86,8 @@ export function useFormat(): Format {
       date: (day) => format.dateTime(utcDay(day), { dateStyle: 'medium', timeZone: 'UTC' }),
       dayShort: (day) =>
         format.dateTime(utcDay(day), { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+      dayMonth: (day) =>
+        format.dateTime(utcDay(day), { day: 'numeric', month: 'long', timeZone: 'UTC' }),
       month: (day) =>
         format.dateTime(utcDay(day), { month: 'long', year: 'numeric', timeZone: 'UTC' }),
       weekday: (day, form = 'short') =>

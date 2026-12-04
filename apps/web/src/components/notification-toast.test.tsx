@@ -8,6 +8,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notification } from '@diet-app/shared';
 import { api } from '@/lib/api';
+import { localDate } from '@/lib/http';
 import { plain, spaced } from '@/testing/spaces';
 import messages from '../../messages/en.json';
 import { NotificationsBell } from './notifications-bell';
@@ -42,7 +43,8 @@ const drink = (id: string): Notification => ({
   id,
   profileId: PROFILE,
   type: 'water_reminder',
-  payload: { day: '2026-11-09', ml: 600, target: 2000 },
+  // A reminder that comes in is of the day it came on.
+  payload: { day: localDate(), ml: 600, target: 2000 },
   createdAt: '2026-11-09T12:00:00.000Z',
   readAt: null,
 });
@@ -181,7 +183,7 @@ describe('a notification that comes in', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: spaced('+330 ml') }));
     });
-    expect(post).toHaveBeenCalledWith('/water', { profileId: PROFILE, day: '2026-11-09', ml: 330 });
+    expect(post).toHaveBeenCalledWith('/water', { profileId: PROFILE, day: localDate(), ml: 330 });
     expect(plain((await screen.findByText(/^Added/)).textContent)).toBe('Added 330 ml · Me');
     expect(screen.queryByRole('button', { name: spaced('+250 ml') })).not.toBeInTheDocument();
     await act(async () => {
