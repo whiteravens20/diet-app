@@ -577,6 +577,16 @@ export function sizingOfDay(
 }
 
 /**
+ * Whether sizing keeps a day of the plan that is on its target as it is, whatever its macros (`sizeDay`): a plan that
+ * wastes less, whose portions close the packs that were bought for them (`closePacks`), which the macros alone do not
+ * open again.
+ */
+export function keepsOnTarget(plan: { options: unknown }): boolean {
+  const options = PlanOptions.safeParse(plan.options);
+  return options.success && (options.data.lessWaste || options.data.noWaste);
+}
+
+/**
  * The shares of its energy a day of `calories` of a plan aims at: its diet's
  * split, or on the custom diet its own; for a plan that keeps grams of protein,
  * protein the energy of those grams and the rest as its diet splits it

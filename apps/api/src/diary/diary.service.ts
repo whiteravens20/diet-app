@@ -206,7 +206,13 @@ export class DiaryService {
           overrides: true,
           aim: true,
           plan: {
-            select: { dietType: true, macroSplit: true, calorieTarget: true, jointPlanId: true },
+            select: {
+              dietType: true,
+              macroSplit: true,
+              calorieTarget: true,
+              jointPlanId: true,
+              options: true,
+            },
           },
           meals: {
             select: {

@@ -135,6 +135,7 @@ import { ingredientEaten, productEaten } from '../diary/chosen-food.js';
 import {
   aimOfDay,
   sizingOfDay,
+  keepsOnTarget,
   averageDay,
   customMacros,
   dayAsItStands,
@@ -1825,6 +1826,7 @@ export class MealPlansService {
             macroSplit: true,
             calorieTarget: true,
             jointPlanId: true,
+            options: true,
             profile: { select: { macroKinds: true } },
           },
         },
@@ -1853,8 +1855,16 @@ export class MealPlansService {
         });
       const macrosBefore = rowsMacros(counted, (r) => r.quantityScale);
       const sizing = sizingOfDay(day, day.plan);
+      const keep = keepsOnTarget(day.plan);
       const size = (of: RebalanceRow[]) =>
-        sizeDay(of.map(toEngineMeal), day.calorieTarget, sizing.aim, sizing.dietType, sizing.kinds);
+        sizeDay(
+          of.map(toEngineMeal),
+          day.calorieTarget,
+          sizing.aim,
+          sizing.dietType,
+          sizing.kinds,
+          keep,
+        );
       const { scales, feasibility } = size(counted);
       const changes = await this.persistScales(rows, scales, tx);
       // A meal its pot holds says so where the day would have given it more.
@@ -2262,6 +2272,8 @@ export class MealPlansService {
       dietType: string;
       macroSplit: unknown;
       calorieTarget: number;
+      /** What the plan was made with: whether a day on its target stays (`keepsOnTarget`). */
+      options: unknown;
       /** The plan's profile, whose kinds the day is sized by (`sizingOfDay`). */
       profile?: { macroKinds: unknown } | null;
     },
@@ -2281,6 +2293,7 @@ export class MealPlansService {
       sizing.aim,
       sizing.dietType,
       sizing.kinds,
+      keepsOnTarget(plan),
     );
     return {
       kcal: Math.round(rowsMacros(rows, (r) => scales.get(r.id) ?? r.quantityScale).calories),
@@ -2302,6 +2315,7 @@ export class MealPlansService {
       macroSplit: unknown;
       calorieTarget: number;
       jointPlanId: string | null;
+      options: unknown;
       profile?: { macroKinds: unknown } | null;
     },
     pots: ReadonlyMap<string, Pot>,

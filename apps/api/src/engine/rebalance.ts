@@ -345,6 +345,8 @@ export function sizeDay(
   aim: Macros,
   dietType: string,
   kinds: MacroKinds | null = null,
+  /** A day on its target stays as it is, whatever its macros and its dinner: a plan's own choice (`keepsOnTarget`). */
+  keepOnTarget = false,
 ): RebalanceResult {
   const meals = countedMeals(day, dietType);
   const sized = dinnerToLunch(
@@ -354,10 +356,11 @@ export function sizeDay(
   const now = new Map(meals.map((m) => [m.id, m.quantityScale]));
   const stays =
     within(totalKcal(meals, now), target, ON_TARGET) &&
-    energyAway(heldBy(meals, now), aim, kinds) <=
-      energyAway(heldBy(meals, sized), aim, kinds) + NOTHING_MUCH * target &&
-    Math.max(0, dinnerLead(meals, now)) - Math.max(0, dinnerLead(meals, sized)) <=
-      NOTHING_MUCH * target;
+    (keepOnTarget ||
+      (energyAway(heldBy(meals, now), aim, kinds) <=
+        energyAway(heldBy(meals, sized), aim, kinds) + NOTHING_MUCH * target &&
+        Math.max(0, dinnerLead(meals, now)) - Math.max(0, dinnerLead(meals, sized)) <=
+          NOTHING_MUCH * target));
   const scales = stays ? now : sized;
   return {
     scales,

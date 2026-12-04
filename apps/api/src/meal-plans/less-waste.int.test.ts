@@ -6,6 +6,7 @@ import {
   RegenerateRequest,
   type MealPlan,
   type Profile,
+  type RebalanceResult,
   type ShoppingList,
 } from '@diet-app/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -61,6 +62,72 @@ describe('a plan that wastes less', () => {
         .send({ includePast: true, ...body })
         .expect(201)
     ).body as MealPlan;
+
+  it('keeps a day on its target as it is, whatever its macros, where a plan made as usual sizes it again', async () => {
+    const plan = await generate();
+    const day = plan.days[0]!;
+    const dishes = day.meals.filter((meal) => meal.recipe !== null);
+    const kcal = (meal: (typeof dishes)[number]) =>
+      meal.recipe!.nutritionPerServing.calories * meal.servings;
+    const leanness = (meal: (typeof dishes)[number]) =>
+      meal.recipe!.nutritionPerServing.protein / meal.recipe!.nutritionPerServing.calories;
+    const byLeanness = [...dishes].sort((a, b) => leanness(b) - leanness(a));
+    const lean = byLeanness[0]!;
+    const rich = byLeanness.at(-1)!;
+    // The day at its target, a tenth of it moved from its leanest dish into its richest: the macros alone would move it.
+    const total = dishes.reduce((sum, meal) => sum + kcal(meal) * meal.quantityScale, 0);
+    const moved = 0.1 * day.calorieTarget;
+    for (const meal of dishes) {
+      let scale = (meal.quantityScale * day.calorieTarget) / total;
+      if (meal.id === lean.id) scale -= moved / kcal(meal);
+      if (meal.id === rich.id) scale += moved / kcal(meal);
+      await t.prisma.plannedMeal.update({ where: { id: meal.id }, data: { quantityScale: scale } });
+    }
+    const portions = async () =>
+      Object.fromEntries(
+        (
+          await t.prisma.plannedMeal.findMany({
+            where: { dayId: day.id },
+            select: { id: true, quantityScale: true },
+          })
+        ).map((meal) => [meal.id, meal.quantityScale]),
+      );
+    const set = await portions();
+    const stored = (await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } }))
+      .options as Record<string, unknown>;
+    const wastesLess = (lessWaste: boolean) =>
+      t.prisma.mealPlan.update({
+        where: { id: plan.id },
+        data: { options: { ...stored, lessWaste } },
+      });
+    const sized = async () =>
+      (
+        (
+          await t
+            .http()
+            .post(`/api/meal-plans/${plan.id}/rebalance`)
+            .set(as(user))
+            .send({ scope: 'day', date: day.date })
+            .expect(201)
+        ).body as RebalanceResult
+      ).rebalance!.changes;
+
+    await wastesLess(true);
+    expect(await sized()).toEqual([]);
+    const other = dishes.find((meal) => meal.id !== lean.id && meal.id !== rich.id);
+    if (other)
+      await t
+        .http()
+        .patch(`/api/meal-plans/${plan.id}/meals/${other.id}/eaten`)
+        .set(as(user))
+        .send({ eaten: true })
+        .expect(200);
+    expect(await portions()).toEqual(set);
+
+    // The same day of a plan made as usual: its macros move its portions.
+    await wastesLess(false);
+    expect((await sized()).length).toBeGreaterThan(0);
+  });
 
   it('is made only where it is asked for, and the plan says which it is', async () => {
     expect((await generate()).options.lessWaste).toBe(false);

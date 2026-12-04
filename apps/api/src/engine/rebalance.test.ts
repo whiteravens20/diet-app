@@ -304,6 +304,49 @@ describe('sizing the meals of a day for its macros', () => {
   });
 });
 
+describe('a day of a plan that wastes less', () => {
+  // A low-carb day of 2280 kcal, as its plan closed its packs: breakfast eaten, lunch rich, dinner lean.
+  const day = (): RebalanceMeal[] => [
+    meal('breakfast', 345, {
+      servings: 1.75,
+      quantityScale: 1.04,
+      locked: true,
+      slot: 'breakfast',
+      macros: { protein: 23, fat: 27, carbs: 4 },
+    }),
+    meal('lunch', 639, {
+      servings: 1.5,
+      slot: 'lunch',
+      macros: { protein: 30, fat: 54, carbs: 15 },
+    }),
+    meal('dinner', 286, {
+      servings: 2.5,
+      slot: 'dinner',
+      macros: { protein: 32, fat: 15, carbs: 6 },
+    }),
+  ];
+  const aim = { protein: 171, fat: 152, carbs: 57 };
+
+  it('keeps a day on its target as it is, where a plan made as usual moves energy into the dish its macros lack', () => {
+    const usual = sizeDayOn(day(), 2280, aim, 'low_carb').scales;
+    expect(usual.get('lunch')).toBeLessThan(1);
+    expect(usual.get('dinner')).toBeGreaterThan(1);
+
+    const kept = sizeDayOn(day(), 2280, aim, 'low_carb', null, true).scales;
+    expect(kept.get('lunch')).toBe(1);
+    expect(kept.get('dinner')).toBe(1);
+  });
+
+  it('sizes a day off its target as a plan made as usual does', () => {
+    const over = day().map((one) => (one.id === 'lunch' ? { ...one, quantityScale: 1.3 } : one));
+
+    const kept = sizeDayOn(over, 2280, aim, 'low_carb', null, true).scales;
+
+    expect(dayKcal(over, kept)).toBeCloseTo(2280, 0);
+    expect(kept).toEqual(sizeDayOn(over, 2280, aim, 'low_carb').scales);
+  });
+});
+
 describe('lunch, the main meal of a day', () => {
   // One meal nearly all protein, one nearly all carbohydrate, one nearly all fat.
   const lean = { protein: 130, fat: 3, carbs: 5 };
