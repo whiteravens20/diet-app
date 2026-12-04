@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { CaloriePreviewRequest, WeightUnit } from '@diet-app/shared';
-import { figuresIn, riskIn, type Risk } from './typed-figures';
+import { figuresIn, goalIn, riskIn, type Risk, type TypedGoal } from './typed-figures';
 
 /** What a profile form held when it was last read. */
 export interface TypedForm {
@@ -12,6 +12,8 @@ export interface TypedForm {
   figures: CaloriePreviewRequest | null;
   /** Why losing weight is a risk for the body they describe, when a loss is asked for. */
   reasons: Risk[];
+  /** The weight it works towards and the day it names for it. */
+  goal: TypedGoal;
 }
 
 /**
@@ -40,6 +42,7 @@ export function useProfileForm(
         form: changed.form,
         figures: figuresIn(form.current, unit, keptWeightKg),
         reasons: riskIn(form.current, unit, keptWeightKg),
+        goal: goalIn(form.current, unit),
       });
   }, [changed, unit, keptWeightKg]);
   return {

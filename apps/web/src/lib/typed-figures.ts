@@ -119,3 +119,18 @@ export function figuresIn(
   });
   return asked.success ? asked.data : null;
 }
+
+/** The weight a form works towards and the day it names for it, as typed. */
+export interface TypedGoal {
+  /** In kilograms; null for the field left empty. */
+  targetKg: number | null;
+  /** A day of the calendar; null for the field left empty. */
+  by: string | null;
+}
+
+/** The weight `form` works towards and the day it names for it, as typed. */
+export function goalIn(form: HTMLFormElement, unit: WeightUnit): TypedGoal {
+  const fields = new FormData(form);
+  const by = String(fields.get('targetWeightBy') ?? '');
+  return { targetKg: weightIn(fields.get('targetWeight'), null, unit), by: by === '' ? null : by };
+}

@@ -183,12 +183,15 @@ function WaterLine({ water }: { water: WeekSummary['water'] }) {
   );
 }
 
-/** Where the weights lead: their pace a week and, with a target weight, when it is reached at that pace. */
+/**
+ * Where the weights lead: their pace a week and, with a target weight, when it is reached at that pace, and how far that
+ * is from the day the profile wants to weigh it by.
+ */
 function WeightLine({ summary }: { summary: WeekSummary }) {
   const t = useTranslations('weekSummary');
   const fmt = useFormat();
   const unit = useWeightUnit();
-  const { kgPerWeek, targetKg, reachesTargetOn } = summary.weight;
+  const { kgPerWeek, targetKg, reachesTargetOn, targetBy, weeksBeforeTargetBy } = summary.weight;
   if (kgPerWeek === null) return <p className="text-muted-foreground">{t('trendNone')}</p>;
   // In the account's unit, as the weight card shows weights.
   const kg = (value: number) =>
@@ -204,6 +207,17 @@ function WeightLine({ summary }: { summary: WeekSummary }) {
           {reachesTargetOn
             ? t('reaches', { target: kg(targetKg), date: fmt.date(reachesTargetOn) })
             : t('leadsAway', { target: kg(targetKg) })}
+          {/* How far that lands from the day the profile wants to weigh it by. */}
+          {targetBy !== null && weeksBeforeTargetBy !== null && (
+            <>
+              {' '}
+              {weeksBeforeTargetBy > 0
+                ? t('goalAhead', { weeks: weeksBeforeTargetBy, date: fmt.date(targetBy) })
+                : weeksBeforeTargetBy < 0
+                  ? t('goalBehind', { weeks: -weeksBeforeTargetBy, date: fmt.date(targetBy) })
+                  : t('goalOnTime', { date: fmt.date(targetBy) })}
+            </>
+          )}
         </>
       )}
     </p>

@@ -5,9 +5,9 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Profile } from '@diet-app/shared';
+import { dayAfter, type Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
-import { ApiClientError } from '@/lib/http';
+import { ApiClientError, localDate } from '@/lib/http';
 import { aPreview } from '@/testing/calories';
 import { aPublicConfig } from '@/testing/public-config';
 import messages from '../../../../messages/en.json';
@@ -141,7 +141,7 @@ describe('the profile page, on how many profiles an account may hold', () => {
  * real one does, for an account that weighs in `unit` (the browser's own when left out). The form
  * is ready once its first figures are in. `changes` are what the form sent, each to its route.
  */
-async function openForm(first: Profile, unit?: 'kg' | 'lb') {
+async function openForm(first: Profile, unit?: 'kg' | 'lb', preview = aPreview()) {
   let kept = first;
   vi.spyOn(api, 'get').mockImplementation((path: string) =>
     Promise.resolve(
@@ -154,7 +154,7 @@ async function openForm(first: Profile, unit?: 'kg' | 'lb') {
             : []) as never,
     ),
   );
-  vi.spyOn(api, 'post').mockResolvedValue(aPreview() as never);
+  vi.spyOn(api, 'post').mockResolvedValue(preview as never);
   const request = vi
     .spyOn(api, 'request')
     .mockImplementation((path: string, init?: RequestInit) => {
@@ -221,6 +221,177 @@ async function openForm(first: Profile, unit?: 'kg' | 'lb') {
 
 /** Leaves the field being typed in, as a tab to the next one does. */
 const leave = () => userEvent.tab();
+
+describe('the day of the target weight in the profile form', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const texts = messages.profile;
+  /** The day `days` days from the browser's today. */
+  const inDays = (days: number) => dayAfter(localDate(), days);
+  /** A day as the English of the page says it. */
+  const dateOf = (day: string) =>
+    new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(
+      new Date(`${day}T00:00:00Z`),
+    );
+  const dayField = () => screen.getByLabelText(texts.targetWeightBy, { exact: false });
+  const setPace = () => screen.queryByRole('button', { name: texts.goalSetPace });
+  /** The pace of `kg` a week, named with what it comes to. */
+  const pace = (kg: string) =>
+    within(screen.getByRole('group', { name: texts.pace })).getByRole('radio', {
+      name: new RegExp(`^Lose ${kg.replace('.', '\\.')}\\s?kg a week`),
+    });
+
+  it('keeps the day once its field is left, and gives it up again', async () => {
+    const { changes, own } = await openForm(aProfile('Me', { targetWeightKg: 75 }));
+
+    await userEvent.type(dayField(), '2027-03-01');
+    await leave();
+    await waitFor(() => expect(changes()).toEqual([[own, { targetWeightBy: '2027-03-01' }]]));
+
+    await userEvent.clear(dayField());
+    await leave();
+    await waitFor(() => expect(changes()).toHaveLength(2));
+    expect(changes()[1]).toEqual([own, { targetWeightBy: null }]);
+  });
+
+  it('follows the day and the target weight as they are typed, before either is kept', async () => {
+    await openForm(aProfile('Me', { targetWeightKg: 75 }), 'kg');
+    const needs = 'To get there, the weight has to fall by about 0.5 kg a week.';
+    expect(screen.queryByText(needs)).toBeNull();
+
+    await userEvent.type(dayField(), inDays(70));
+    expect(await screen.findByText(needs)).toBeInTheDocument();
+
+    expect(screen.getByText(texts.goalPaceChosen)).toBeInTheDocument();
+
+    // 78 kg is 2 kg to lose in ten weeks: 0.2 kg a week, which a quarter of a kilogram reaches.
+    const target = screen.getByLabelText(/^Weight to work towards/);
+    await userEvent.clear(target);
+    await userEvent.type(target, '78');
+    expect(
+      await screen.findByText('To get there, the weight has to fall by about 0.2 kg a week.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('A pace of 0.25 kg a week is enough.')).toBeInTheDocument();
+  });
+
+  it('names the slowest pace that gets there and chooses it at a press, which a change of another field leaves as it is', async () => {
+    // 5 kg in ten weeks: half a kilogram a week, which the pace of a kilogram does too but faster.
+    const { changes, own } = await openForm(
+      aProfile('Me', { targetWeightKg: 75, targetWeightBy: inDays(70), weeklyLossTarget: '1.0' }),
+      'kg',
+    );
+
+    expect(
+      screen.getByText('To get there, the weight has to fall by about 0.5 kg a week.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('A pace of 0.5 kg a week is enough.')).toBeInTheDocument();
+    await userEvent.click(setPace()!);
+
+    expect(pace('0.5')).toBeChecked();
+    await waitFor(() => expect(changes()).toEqual([[own, { weeklyLossTarget: '0.5' }]]));
+    expect(screen.getByText(texts.goalPaceChosen)).toBeInTheDocument();
+    expect(setPace()).toBeNull();
+
+    // Another part of the profile changed after it sends that part alone, and the pace stays chosen.
+    await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'vegetarian');
+    await waitFor(() => expect(changes()).toHaveLength(2));
+    expect(changes()[1]).toEqual([own, { dietType: 'vegetarian' }]);
+    expect(pace('0.5')).toBeChecked();
+  });
+
+  it('gives the day the fastest pace a plan keeps gets there around, for a day too near, and chooses that pace', async () => {
+    // 5 kg in two weeks is more than the 0.63 kg a week the two fastest paces are slowed to: that takes 56 days.
+    const { changes, own } = await openForm(
+      aProfile('Me', { targetWeightKg: 75, targetWeightBy: inDays(14) }),
+      'kg',
+    );
+
+    expect(
+      screen.getByText('To get there, the weight has to fall by about 2.5 kg a week.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `That is faster than a safe pace. At the fastest safe one, 0.63 kg a week, the weight reaches the target around ${dateOf(inDays(56))}.`,
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(setPace()!);
+
+    expect(pace('0.75')).toBeChecked();
+    await waitFor(() => expect(changes()).toEqual([[own, { weeklyLossTarget: '0.75' }]]));
+    expect(setPace()).toBeNull();
+  });
+
+  it('says that a day gone is gone', async () => {
+    await openForm(aProfile('Me', { targetWeightKg: 75, targetWeightBy: inDays(-1) }));
+
+    expect(screen.getByText(texts.goalPassed)).toBeInTheDocument();
+    expect(setPace()).toBeNull();
+  });
+
+  it('says nothing of a day for a weight reached already', async () => {
+    await openForm(aProfile('Me', { targetWeightKg: 80, targetWeightBy: inDays(70) }));
+
+    expect(screen.queryByText(/To get there/)).toBeNull();
+    expect(screen.queryByText(texts.goalPassed)).toBeNull();
+    expect(setPace()).toBeNull();
+  });
+
+  it('names no pace where a target typed by hand sets the calorie target', async () => {
+    await openForm(
+      aProfile('Me', {
+        targetWeightKg: 75,
+        targetWeightBy: inDays(70),
+        manualCalorieTarget: 1900,
+      }),
+      'kg',
+      aPreview({ source: 'manual_override', dailyTarget: 1900 }),
+    );
+
+    expect(
+      screen.getByText('To get there, the weight has to fall by about 0.5 kg a week.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/is enough/)).toBeNull();
+    expect(setPace()).toBeNull();
+  });
+
+  it('says the amounts in pounds for an account that weighs in them', async () => {
+    await openForm(
+      aProfile('Me', { targetWeightKg: 75, targetWeightBy: inDays(70), weeklyLossTarget: '1.0' }),
+      'lb',
+    );
+
+    expect(
+      await screen.findByText('To get there, the weight has to fall by about 1.1 lb a week.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('A pace of 1.1 lb a week is enough.')).toBeInTheDocument();
+  });
+
+  it('gives a new profile the day typed in its form', async () => {
+    await renderPage([aProfile('First')], 2);
+    const post = vi
+      .spyOn(api, 'post')
+      .mockImplementation((path: string) =>
+        Promise.resolve((path === '/profiles' ? aProfile('New') : aPreview()) as never),
+      );
+    await userEvent.click(screen.getByRole('button', { name: texts.addProfile }));
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), 'New');
+    await userEvent.type(screen.getByLabelText(texts.age), '30');
+    await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
+    // The unit follows the language the test's browser gives; 180 is a weight in either.
+    await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '180');
+    await userEvent.type(dayField(), '2027-06-30');
+
+    const button = screen.getByRole('button', { name: texts.createProfile });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/profiles', expect.anything()));
+    expect(post.mock.calls.find(([path]) => path === '/profiles')![1]).toMatchObject({
+      targetWeightBy: '2027-06-30',
+    });
+  });
+});
 
 describe('the kinds of the macros in the profile form', () => {
   afterEach(() => {

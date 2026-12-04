@@ -138,6 +138,24 @@ describe("a profile's week in sum", () => {
     );
   });
 
+  it('says how many weeks before or after the day of the target weight the weight reaches it', async () => {
+    const reaches =
+      'Weight: −0.5 kg a week. At this pace the weight reaches 85 kg around Feb 1, 2027.';
+    const says = async (weeksBeforeTargetBy: number, sentence: string) => {
+      shown(aWeek({ weight: { ...aWeek().weight, targetBy: '2027-02-22', weeksBeforeTargetBy } }));
+      // The account's unit comes a moment after the page: the line says the weight in it then.
+      await waitFor(() =>
+        expect(plain(screen.getByText(/^Weight:/).textContent)).toBe(`${reaches} ${sentence}`),
+      );
+      cleanup();
+    };
+
+    await says(3, 'That is 3 weeks before the goal date (Feb 22, 2027).');
+    await says(1, 'That is a week before the goal date (Feb 22, 2027).');
+    await says(-2, 'That is 2 weeks after the goal date (Feb 22, 2027).');
+    await says(0, 'That matches the goal date (Feb 22, 2027).');
+  });
+
   it('says what a trend needs where there are too few weights, and that nothing was written', async () => {
     shown(
       aWeek({

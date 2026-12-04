@@ -43,6 +43,8 @@ export function aPreview(calculation: Partial<CalorieCalculation> = {}): Calorie
         weeklyLossTarget: pace,
         dailyTarget: AT_EACH_PACE[index]!,
         dailyDeficit: 2759 - AT_EACH_PACE[index]!,
+        // What that deficit loses at first, as the engine says it: 7700 kcal a kilogram, to the hundredth.
+        weeklyLossKg: Math.round(((2759 - AT_EACH_PACE[index]!) * 7 * 100) / 7700) / 100,
         requestedDeficit: index * 275,
         deficitCapped: index > 2,
       }),

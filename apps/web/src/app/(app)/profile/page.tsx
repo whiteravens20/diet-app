@@ -19,12 +19,15 @@ import {
   type Profile,
   type ProfileInput,
   type ProfilePreferencesPatch,
+  type WeeklyLossTarget,
   type WeightReminderCadence,
 } from '@diet-app/shared';
 import { CUISINES } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { figuresOf, riskOf } from '@/lib/typed-figures';
+import { goalAdvice } from '@/lib/goal-pace';
+import { localDate } from '@/lib/http';
 import { useProfileForm } from '@/lib/use-profile-form';
 import { useConfig } from '@/lib/use-config';
 import { useErrorText } from '@/lib/use-error-text';
@@ -36,6 +39,7 @@ import { IngredientPicker } from '@/components/ingredient-picker';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CaloriePreviewPanel, useCaloriePreview } from '@/components/calorie-preview';
+import { GoalAdviceNote } from '@/components/goal-advice';
 import {
   BodyFields,
   DietFields,
@@ -150,6 +154,36 @@ export default function ProfilePage() {
         ? figuresOf(editing)
         : null,
   );
+  // What sets the calorie target in the pace's place, if anything does.
+  const decidedBy = paceDecidedBy(
+    shown.preview?.calculation,
+    (typed ? typed.figures?.manualCalorieTarget : editing?.manualCalorieTarget) != null,
+  );
+  // What the day of the target weight asks of the pace, as the form holds them.
+  const goal = typed
+    ? typed.goal
+    : { targetKg: editing?.targetWeightKg ?? null, by: editing?.targetWeightBy ?? null };
+  const advice = goalAdvice({
+    weightKg: typed ? (typed.figures?.weightKg ?? null) : (editing?.weightKg ?? null),
+    ...goal,
+    today: localDate(),
+    paces: shown.preview?.paces,
+    paceSets: decidedBy === null,
+    // As the choice of the pace begins: the profile's, or half a kilogram for a new one.
+    chosen: typed
+      ? (typed.figures?.weeklyLossTarget ?? null)
+      : editing
+        ? editing.weeklyLossTarget
+        : '0.5',
+  });
+  // The pace the advice names, chosen as a click on it would: a form that keeps each change keeps it.
+  const choosePace = (pace: WeeklyLossTarget) => {
+    const choice = form.current?.querySelector<HTMLInputElement>(
+      `input[name="weeklyLossTarget"][value="${pace}"]`,
+    );
+    choice?.click();
+    choice?.focus({ preventScroll: true });
+  };
   // The profile the steps of a first profile have just made: the page says what comes next.
   const [made, setMade] = useState<Profile | null>(null);
   // Creation is opt-in: the form stays hidden until the user clicks "Add".
@@ -257,7 +291,7 @@ export default function ProfilePage() {
       heightCm: Number(f.get('heightCm')),
       weightKg: weightIn(f.get('weight'), editing?.weightKg, unit) ?? 0,
       targetWeightKg: weightIn(f.get('targetWeight'), editing?.targetWeightKg, unit),
-      targetWeightBy: null,
+      targetWeightBy: String(f.get('targetWeightBy') ?? '') || null,
       // Left empty, the profile drinks to no target. While water is not tracked, the target and the
       // reminder to drink are out of sight and stay as the profile had them.
       waterTargetMl: tracking
@@ -488,11 +522,7 @@ export default function ProfilePage() {
                 <PaceChoice
                   initial={editing ? editing.weeklyLossTarget : '0.5'}
                   paces={shown.preview?.paces}
-                  decidedBy={paceDecidedBy(
-                    shown.preview?.calculation,
-                    (typed ? typed.figures?.manualCalorieTarget : editing?.manualCalorieTarget) !=
-                      null,
-                  )}
+                  decidedBy={decidedBy}
                   unit={unit}
                   sex={typed ? (typed.figures?.sex ?? null) : (editing?.sex ?? null)}
                   className="sm:col-span-2"
@@ -518,6 +548,24 @@ export default function ProfilePage() {
                     }
                   />
                 </Field>
+                <Field
+                  label={t('targetWeightBy')}
+                  hint={t('targetWeightByHint')}
+                  error={errorOf?.('targetWeightBy')}
+                  optional
+                >
+                  <Input
+                    name="targetWeightBy"
+                    type="date"
+                    defaultValue={editing?.targetWeightBy ?? ''}
+                  />
+                </Field>
+                <GoalAdviceNote
+                  advice={advice}
+                  unit={unit}
+                  onPace={choosePace}
+                  className="sm:col-span-2"
+                />
                 <label className="flex items-start gap-2 text-sm sm:col-span-2">
                   <input
                     type="checkbox"

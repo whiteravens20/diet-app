@@ -54,6 +54,7 @@ type Part =
   | 'activityLevel'
   | 'weeklyLossTarget'
   | 'targetWeight'
+  | 'targetWeightBy'
   | 'waterTracking'
   | 'waterTarget'
   | 'manualCalorieTarget'
@@ -136,6 +137,7 @@ const OWN_PARTS: ReadonlySet<string> = new Set<Part>([
   'activityLevel',
   'weeklyLossTarget',
   'targetWeight',
+  'targetWeightBy',
   'waterTracking',
   'waterTarget',
   'manualCalorieTarget',
@@ -193,6 +195,8 @@ function changeOf(part: Part, fields: FormData, kept: Profile, unit: WeightUnit)
       return own({
         targetWeightKg: weightIn(fields.get('targetWeight'), kept.targetWeightKg, unit),
       });
+    case 'targetWeightBy':
+      return own({ targetWeightBy: String(fields.get('targetWeightBy') ?? '') || null });
     case 'activityLevel':
       return own({ activityLevel: fields.get('activityLevel') as ActivityLevel });
     case 'weeklyLossTarget':
