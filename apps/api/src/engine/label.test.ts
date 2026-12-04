@@ -134,9 +134,10 @@ describe('what a label says', () => {
     });
 
     it('not where the rest of the energy is the alcohol it names', () => {
-      const vodka = { kcal: 231, protein: 0, fat: 0, carbs: 0 };
+      // 40 % vol hold 31.6 g of alcohol in 100 ml, 221 kcal; read as 40 g, they would carry 280.
+      const vodka = { kcal: 222, protein: 0, fat: 0, carbs: 0 };
       expect(readLabel(reading(vodka)).doubtful).toBe(true);
-      expect(readLabel(reading({ ...vodka, alcohol: 33 })).doubtful).toBe(false);
+      expect(readLabel(reading({ ...vodka, alcohol: 40 })).doubtful).toBe(false);
     });
 
     it('not where its carbohydrates are the polyols it names', () => {

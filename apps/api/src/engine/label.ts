@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { KCAL_PER_GRAM, type Macros } from '@diet-app/shared';
+import { ALCOHOL, alcoholGramsIn100, KCAL_PER_GRAM, type Macros } from '@diet-app/shared';
 import { filledMacros } from './nutrition.js';
 
 /** A label's figures as a source words them, in 100 g or ml: numbers, and null where it gives none. */
@@ -48,7 +48,7 @@ const SALT_PER_SODIUM = 2.5;
 const MOST_MACROS_PER_100 = 105;
 
 /** The energy of what a label counts besides the three macronutrients, in kcal a gram, as EU labels reckon it. */
-const KCAL_A_GRAM_BESIDES = { alcohol: 7, polyols: 2.4, fiber: 2 } as const;
+const KCAL_A_GRAM_BESIDES = { alcohol: ALCOHOL.kcalPerGram, polyols: 2.4, fiber: 2 } as const;
 
 /**
  * How far the energy a label states may lie from what its figures come to
@@ -103,7 +103,8 @@ export function readLabel(raw: LabelReading): LabelFigures {
   let apart = false;
   if (allMacros) {
     const worked = kcalFromLabel(protein!, fat!, carbs!, {
-      alcohol: grams(raw.alcohol) ?? 0,
+      // A label gives alcohol in % vol, a share of the volume: its energy is of the grams that share holds.
+      alcohol: alcoholGramsIn100(grams(raw.alcohol) ?? 0),
       polyols: grams(raw.polyols) ?? 0,
       fiber: fiber ?? 0,
     });
