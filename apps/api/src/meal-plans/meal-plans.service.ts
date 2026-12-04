@@ -53,6 +53,7 @@ import {
   safetyFloor,
   macroSplitOf,
   macrosOfShares,
+  onTarget,
   rebalanceDays,
   REBALANCE_TOLERANCE,
   sizeDay,
@@ -1968,6 +1969,16 @@ export class MealPlansService {
       ],
       (r) => r.quantityScale,
     );
+    // A plan that wastes less keeps a day on its target as it is, its plates and toppings with it: the shopping and the
+    // pot were for them (`keepsOnTarget`). Not where a change parted the dishes of the two plans, nor where a topping
+    // or a plate stands on a meal that is no longer a place for one: those are put right as ever.
+    if (
+      keepsOnTarget(day.plan) &&
+      partners.every((shared) => oneDish.has(shared.id)) &&
+      open.every((m) => (m.toppingKey === null && m.plate === null) || places.includes(m)) &&
+      onTarget(macrosBefore.calories, day.calorieTarget)
+    )
+      return { feasibility: 'in-window', changes: [], macrosBefore, macrosAfter: macrosBefore };
     const aim = aimOfDay(day, day.plan);
     const bare = [...rowsWith(new Map()), ...stays].map(toEngineMeal);
     const plates = plateDay(bare, new Map(), plating, aim, planOfDay(day, day.plan).dietType);

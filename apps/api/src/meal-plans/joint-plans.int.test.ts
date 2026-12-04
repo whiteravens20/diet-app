@@ -97,6 +97,68 @@ describe('a plan made together with another profile of the account', () => {
     expect(adams.report!.apart).toEqual([]);
   });
 
+  it('keeps a day on its target as it is, plates and toppings with it, where the plan wastes less', async () => {
+    const plan = await together();
+    const date = plan.days[0]!.date;
+    const theirs = plan.joint!.planId;
+    // The day without toppings, at its target, a tenth of it moved from its leanest dish into its richest: the macros
+    // alone would move it.
+    await t.prisma.plannedMeal.updateMany({
+      where: { day: { planId: plan.id, date: new Date(date) } },
+      data: { toppingKey: null, toppingAmount: null },
+    });
+    const day = (await read(plan.id)).days[0]!;
+    const dishes = day.meals.filter((meal) => meal.recipe !== null && meal.nutrition.calories > 0);
+    const kcal = (meal: PlannedMeal) => meal.nutrition.calories / meal.quantityScale;
+    const leanness = (meal: PlannedMeal) => meal.nutrition.protein / meal.nutrition.calories;
+    const byLeanness = [...dishes].sort((a, b) => leanness(b) - leanness(a));
+    const lean = byLeanness[0]!;
+    const rich = byLeanness.at(-1)!;
+    const total = dishes.reduce((sum, meal) => sum + meal.nutrition.calories, 0);
+    const moved = 0.1 * day.calorieTarget;
+    for (const meal of dishes) {
+      let scale = (meal.quantityScale * day.calorieTarget) / total;
+      if (meal.id === lean.id) scale -= moved / kcal(meal);
+      if (meal.id === rich.id) scale += moved / kcal(meal);
+      await t.prisma.plannedMeal.update({ where: { id: meal.id }, data: { quantityScale: scale } });
+    }
+    const both = () =>
+      t.prisma.plannedMeal.findMany({
+        where: { day: { planId: { in: [plan.id, theirs] }, date: new Date(date) } },
+        select: {
+          id: true,
+          quantityScale: true,
+          plate: true,
+          toppingKey: true,
+          toppingAmount: true,
+        },
+        orderBy: { id: 'asc' },
+      });
+    const set = await both();
+    const stored = (await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } }))
+      .options as Record<string, unknown>;
+    const wastesLess = (lessWaste: boolean) =>
+      t.prisma.mealPlan.update({
+        where: { id: plan.id },
+        data: { options: { ...stored, lessWaste } },
+      });
+    const sized = async () =>
+      (
+        await t.app
+          .get(MealPlansService)
+          .rebalance(user.id, 'en', plan.id, { scope: 'day', date }, '2026-01-05')
+      ).rebalance!.changes;
+
+    await wastesLess(true);
+    expect(await sized()).toEqual([]);
+    expect(await both()).toEqual(set);
+
+    // The same day of a plan made as usual: its plates, toppings or portions move.
+    await wastesLess(false);
+    await sized();
+    expect(await both()).not.toEqual(set);
+  });
+
   it('holds the same dish at the times of day both have, linked as one meal, a portion sized to each', async () => {
     const adams = await together();
     const ewas = await read(adams.joint!.planId);

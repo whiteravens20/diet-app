@@ -261,6 +261,45 @@ describe('a topping on one plate of a joint plan', () => {
     expect(after.revision).toBeGreaterThan(adams.revision);
   });
 
+  it('goes from the plate when the other person changes the dish they shared, on plans that waste less as well', async () => {
+    const ewas = await together(ewa, adam);
+    const adams = await read(ewas.joint!.planId);
+    // Plans that waste less keep a day on its target as it is: a dish no longer both eat is put right all the same.
+    for (const id of [ewas.id, adams.id]) {
+      const stored = (await t.prisma.mealPlan.findUniqueOrThrow({ where: { id } }))
+        .options as Record<string, unknown>;
+      await t.prisma.mealPlan.update({
+        where: { id },
+        data: { options: { ...stored, lessWaste: true } },
+      });
+    }
+    const [{ day, meal }] = toppingsOf(adams);
+    // His day of the topping at its target, the topping counted: a day such a plan keeps as it is.
+    const toppings = day.meals.reduce(
+      (sum, one) => sum + (one.topping?.nutrition.calories ?? 0),
+      0,
+    );
+    const dishes = day.meals.filter((one) => one.recipe !== null);
+    const dishKcal = dishes.reduce((sum, one) => sum + one.nutrition.calories, 0);
+    for (const one of dishes) {
+      await t.prisma.plannedMeal.update({
+        where: { id: one.id },
+        data: { quantityScale: (one.quantityScale * (day.calorieTarget - toppings)) / dishKcal },
+      });
+    }
+
+    await aSwap(t, user, {
+      planId: ewas.id,
+      plannedMealId: meal!.shared!.with.mealId,
+      strategy: 'random',
+    });
+
+    const after = await read(adams.id);
+    const his = after.days.flatMap((one) => one.meals).find((one) => one.id === meal!.id)!;
+    expect(his.shared).toBeNull();
+    expect(his.topping).toBeNull();
+  });
+
   /** What the meals of the days hold that a swap and its undo move, as the plan keeps them. */
   const rowsOf = (dayIds: readonly string[]) =>
     t.prisma.plannedMeal.findMany({

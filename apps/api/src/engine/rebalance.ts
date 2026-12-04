@@ -210,6 +210,9 @@ const MACRO_GAIN = 0.002;
 const ON_TARGET = 0.02;
 const NOTHING_MUCH = 0.01;
 
+/** Whether a day of `kcal` is on its `target` (`ON_TARGET`): a day a plan keeps as it is (`sizeDay`'s `keepOnTarget`). */
+export const onTarget = (kcal: number, target: number): boolean => within(kcal, target, ON_TARGET);
+
 /**
  * How far what a day holds is from what it aims at, in kcal of protein, fat and carbohydrate, as its kinds have it
  * (`MacroKinds`): above a least and under a most counts `KINDS_PULL` of what the other way does. Without kinds every
