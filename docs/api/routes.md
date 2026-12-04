@@ -2,7 +2,7 @@
 
 Written by `npm run contract` from the controllers; a test fails when this file is not what the command writes. The same routes with every schema in full are in [`openapi.json`](openapi.json).
 
-245 routes. Every request that is refused is answered with an `ApiError`: a status, a code and a sentence. A route that names no limit of its own is under the general one of the instance (`RATE_LIMIT_MAX` requests in `RATE_LIMIT_WINDOW` seconds for each sender).
+246 routes. Every request that is refused is answered with an `ApiError`: a status, a code and a sentence. A route that names no limit of its own is under the general one of the instance (`RATE_LIMIT_MAX` requests in `RATE_LIMIT_WINDOW` seconds for each sender).
 
 ## admin
 
@@ -137,6 +137,7 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | `POST /api/diary/expenditure/accept` | an account | Take the correction proposed; refused with `EXPENDITURE_NOTHING_PROPOSED` where none is. | `ExpenditureRequest` | 200 `Expenditure` | 20 in a minute |
 | `POST /api/diary/expenditure/drop` | an account | Take a kept correction away: the formula's target again, and no proposal for two weeks. | `ExpenditureRequest` | 200 `Expenditure` | 20 in a minute |
 | `POST /api/diary/expenditure/later` | an account | Put the proposal off for two weeks. | `ExpenditureRequest` | 200 `Expenditure` | 20 in a minute |
+| `GET /api/diary/recent` | an account | What the add window of a meal offers before anything is searched: what the profile ate at that meal at least `DIARY_RECENT.frequentLeast` times in the last `DIARY_RECENT.days` days by the client's day (`X-Client-Date`), the most often first, then the others it ate lately, the latest first, six of each. A recipe counts written in the diary or eaten from a plan; each comes in the amount it was eaten in last, and one that can no longer be written is left out. | query `DiaryRecentQuery` | 200 `DiaryRecent` |  |
 | `GET /api/diary/week` | an account | The week of a profile in sum: the seven days that end with `?to=`, or with yesterday by the client's day. What the days with an entry or an eaten meal ate on average against what they aimed at, how many came within a tenth of it, and where the weights of the last 28 days lead. | query `WeekSummaryQuery` | 200 `WeekSummary` |  |
 
 ## favorite-sets

@@ -120,6 +120,7 @@ export class AppConfigController {
         diaryReminders: true,
       },
       pantry: { clear: true },
+      diary: { recent: true },
     };
   }
 }

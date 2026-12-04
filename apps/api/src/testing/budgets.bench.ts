@@ -431,6 +431,13 @@ describe('the budgets of the server, at the reference catalogue', () => {
       READ,
       async () => (await ask(user, 'GET', `/api/meal-plans/overview?profileId=${profileId}`)).ms,
     );
+    // What the diary's add window offers again: one read of the last sixty days, one of each kind of thing they name.
+    await measure(
+      'GET /diary/recent',
+      READ,
+      async () =>
+        (await ask(user, 'GET', `/api/diary/recent?profileId=${profileId}&mealType=breakfast`)).ms,
+    );
     expect(overBudget()).toEqual([]);
   });
 

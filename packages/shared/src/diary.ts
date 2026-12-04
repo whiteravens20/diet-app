@@ -3,6 +3,7 @@
 import * as z from './zod.js';
 import {
   DIARY_QUANTITY_LIMITS,
+  DIARY_RECENT,
   MAX_DIARY_ENTRIES_A_DAY,
   MAX_DIARY_ENTRIES_KEPT,
   MAX_OTHER_PLAN_MEALS_A_DAY,
@@ -21,7 +22,9 @@ import {
   MacroKinds,
   TargetMacros,
 } from './nutrition.js';
-import { LabelNutrients, ProductSource } from './product.js';
+import { Ingredient } from './ingredient.js';
+import { LabelNutrients, Product, ProductSource } from './product.js';
+import { Recipe } from './recipe.js';
 
 /**
  * The diary of a profile: what it ate on a day, planned or not.
@@ -227,6 +230,59 @@ export type DiaryEntry = z.infer<typeof DiaryEntry>;
 /** Whose day, and which. */
 export const DiaryDayQuery = z.object({ profileId: z.string().uuid(), date: CalendarDay });
 export type DiaryDayQuery = z.infer<typeof DiaryDayQuery>;
+
+/** What the add window of a meal (`mealType`) of a profile's diary offers before anything is searched. */
+export const DiaryRecentQuery = z.object({ profileId: z.string().uuid(), mealType: MealType });
+export type DiaryRecentQuery = z.infer<typeof DiaryRecentQuery>;
+
+/** The energy the amount offered holds as it would be written now, in whole kcal. */
+const OfferedCalories = z.number().int().min(0);
+
+/**
+ * Something eaten before, as the add window offers it again, in the amount it was eaten in last at the window's meal
+ * (or last at all where never there): a recipe, written in the diary or eaten from a plan, in servings; an ingredient
+ * in its amount; a product (the base's or one's own) in grams or millilitres; a meal of one's own by its name, with the
+ * figures of a serving that were given (an estimated one is left out, to be estimated again).
+ */
+export const DiaryRecentItem = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('recipe'),
+    recipe: Recipe,
+    servings: Servings,
+    calories: OfferedCalories,
+  }),
+  z.object({
+    kind: z.literal('ingredient'),
+    ingredient: Ingredient,
+    amount: IngredientAmount,
+    calories: OfferedCalories,
+  }),
+  z.object({
+    kind: z.literal('product'),
+    product: Product,
+    quantity: z.number().gt(0).max(DIARY_QUANTITY_LIMITS.g),
+    calories: OfferedCalories,
+  }),
+  z.object({
+    kind: z.literal('meal'),
+    name: z.string().min(1).max(OWN_MEAL_LIMITS.name),
+    servings: Servings,
+    nutrition: DiaryMealNutrition,
+    calories: OfferedCalories,
+  }),
+]);
+export type DiaryRecentItem = z.infer<typeof DiaryRecentItem>;
+
+/**
+ * What the add window offers before anything is searched: the things eaten at its meal at least
+ * `DIARY_RECENT.frequentLeast` times in the last `DIARY_RECENT.days` days, the most often first (`frequent`), then the
+ * others eaten in those days, the latest first (`recent`); at most `DIARY_RECENT.shown` of each.
+ */
+export const DiaryRecent = z.object({
+  frequent: z.array(DiaryRecentItem).max(DIARY_RECENT.shown),
+  recent: z.array(DiaryRecentItem).max(DIARY_RECENT.shown),
+});
+export type DiaryRecent = z.infer<typeof DiaryRecent>;
 
 /** A meal of the plan that holds the day, as the diary shows it. */
 export const DiaryPlanMeal = z.object({

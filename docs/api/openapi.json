@@ -4221,6 +4221,74 @@
         }
       }
     },
+    "/api/diary/recent": {
+      "get": {
+        "operationId": "Diary_recent",
+        "tags": [
+          "diary"
+        ],
+        "summary": "What the add window of a meal offers before anything is searched: what the profile ate at that meal at least `DIARY_RECENT.frequentLeast` times in the last `DIARY_RECENT.days` days by the client's day (`X-Client-Date`), the most often first, then the others it ate lately, the latest first, six of each.",
+        "description": "What the add window of a meal offers before anything is searched: what the profile ate at that meal at least `DIARY_RECENT.frequentLeast` times in the last `DIARY_RECENT.days` days by the client's day (`X-Client-Date`), the most often first, then the others it ate lately, the latest first, six of each. A recipe counts written in the diary or eaten from a plan; each comes in the amount it was eaten in last, and one that can no longer be written is left out.\n\nAsked by an account.",
+        "security": [
+          {
+            "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "mealType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MealType"
+            }
+          },
+          {
+            "name": "X-Client-Date",
+            "in": "header",
+            "required": false,
+            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language names and texts are answered in. English without it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaryRecent"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      }
+    },
     "/api/diary/week": {
       "get": {
         "operationId": "DiarySummary_week",
@@ -15771,7 +15839,7 @@
                 "maximum": 20
               },
               "nutrition": {
-                "$ref": "#/components/schemas/DiaryMealNutrition"
+                "$ref": "#/components/schemas/DiaryMealNutritionInput"
               }
             },
             "required": [
@@ -17410,6 +17478,35 @@
         },
         "required": [
           "calories"
+        ],
+        "additionalProperties": false
+      },
+      "DiaryMealNutritionInput": {
+        "type": "object",
+        "properties": {
+          "calories": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "protein": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "fat": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "carbs": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "calories"
         ]
       },
       "DiaryPlanMeal": {
@@ -17484,6 +17581,165 @@
           "fromPot"
         ],
         "additionalProperties": false
+      },
+      "DiaryRecent": {
+        "type": "object",
+        "properties": {
+          "frequent": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiaryRecentItem"
+            }
+          },
+          "recent": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiaryRecentItem"
+            }
+          }
+        },
+        "required": [
+          "frequent",
+          "recent"
+        ],
+        "additionalProperties": false
+      },
+      "DiaryRecentItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "recipe"
+              },
+              "recipe": {
+                "$ref": "#/components/schemas/Recipe"
+              },
+              "servings": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 20
+              },
+              "calories": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "kind",
+              "recipe",
+              "servings",
+              "calories"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "ingredient"
+              },
+              "ingredient": {
+                "$ref": "#/components/schemas/Ingredient"
+              },
+              "amount": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 5000
+                  },
+                  "unit": {
+                    "$ref": "#/components/schemas/Unit"
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "unit"
+                ],
+                "additionalProperties": false
+              },
+              "calories": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "kind",
+              "ingredient",
+              "amount",
+              "calories"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "product"
+              },
+              "product": {
+                "$ref": "#/components/schemas/Product"
+              },
+              "quantity": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 5000
+              },
+              "calories": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "kind",
+              "product",
+              "quantity",
+              "calories"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "meal"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "servings": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 20
+              },
+              "nutrition": {
+                "$ref": "#/components/schemas/DiaryMealNutrition"
+              },
+              "calories": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "servings",
+              "nutrition",
+              "calories"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "DietType": {
         "type": "string",
@@ -26767,6 +27023,18 @@
               "clear"
             ],
             "additionalProperties": false
+          },
+          "diary": {
+            "type": "object",
+            "properties": {
+              "recent": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "recent"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -26779,7 +27047,8 @@
           "products",
           "plans",
           "profiles",
-          "pantry"
+          "pantry",
+          "diary"
         ],
         "additionalProperties": false
       },

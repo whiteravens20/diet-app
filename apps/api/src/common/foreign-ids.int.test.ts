@@ -508,6 +508,11 @@ const ASKS: Ask[] = [
     (ids) => `/api/diary/day?profileId=${ids.profile}&date=${ids.date}`,
   ],
   [
+    "read what a profile's diary offers again at a meal",
+    'get',
+    (ids) => `/api/diary/recent?profileId=${ids.profile}&mealType=lunch`,
+  ],
+  [
     'write an entry into the diary of a profile',
     'post',
     () => '/api/diary/entries',

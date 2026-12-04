@@ -20,6 +20,8 @@ import {
   DiaryDay,
   DiaryDayQuery,
   DiaryDaySettingRequest,
+  DiaryRecent,
+  DiaryRecentQuery,
   EatenPantry,
   UpdateDiaryEntryRequest,
   type Locale,
@@ -33,12 +35,16 @@ import { IdempotencyKey } from '../common/idempotency-key.decorator.js';
 import { RequestLocale } from '../common/request-locale.decorator.js';
 import { requiredUuid, ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { DiaryRecentService } from './diary-recent.service.js';
 import { DiaryService } from './diary.service.js';
 
 @Controller('diary')
 @UseGuards(JwtAuthGuard)
 export class DiaryController {
-  constructor(private readonly diary: DiaryService) {}
+  constructor(
+    private readonly diary: DiaryService,
+    private readonly recentlyEaten: DiaryRecentService,
+  ) {}
 
   /**
    * A day of a profile's diary: the entries written for it, the meals of the
@@ -56,6 +62,24 @@ export class DiaryController {
     @ClientDate() today: string | null,
   ) {
     return this.diary.day(user.id, locale, query.profileId, query.date, today);
+  }
+
+  /**
+   * What the add window of a meal offers before anything is searched: what the profile ate at that meal at least
+   * `DIARY_RECENT.frequentLeast` times in the last `DIARY_RECENT.days` days by the client's day (`X-Client-Date`), the
+   * most often first, then the others it ate lately, the latest first, six of each. A recipe counts written in the
+   * diary or eaten from a plan; each comes in the amount it was eaten in last, and one that can no longer be written is
+   * left out.
+   */
+  @Get('recent')
+  @Answers(DiaryRecent)
+  recent(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @Query(new ZodValidationPipe(DiaryRecentQuery)) query: DiaryRecentQuery,
+    @ClientDate() today: string | null,
+  ) {
+    return this.recentlyEaten.recent(user.id, locale, query.profileId, query.mealType, today);
   }
 
   /**

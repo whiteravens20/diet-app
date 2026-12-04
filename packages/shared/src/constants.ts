@@ -181,6 +181,13 @@ export const MAX_LISTS_PER_PLAN = 10;
 export const DIARY_DAYS_BACK = 366;
 
 /**
+ * What the diary's add window offers before anything is searched (`GET /diary/recent`): how many days back, by the
+ * client's day, it looks at what was eaten; how many things it offers of each of its parts; and how often a thing must
+ * have been eaten at the window's meal to be among the frequent ones.
+ */
+export const DIARY_RECENT = { days: 60, shown: 6, frequentLeast: 2 } as const;
+
+/**
  * The most of one ingredient a diary entry may hold, in the unit it is given
  * in: more than anybody eats of one food in a day, and a bound on a slip of
  * the keyboard.

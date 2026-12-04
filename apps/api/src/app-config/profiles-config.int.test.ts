@@ -13,7 +13,7 @@ describe('what the public configuration says a profile may hold, for a client to
     await t.close();
   });
 
-  it('names keeping the diary alone, grams that stand, the kinds of each target, every cuisine, the week and the clear of the pantry', async () => {
+  it('names keeping the diary alone, grams that stand, the kinds of each target, every cuisine, the week, the clear of the pantry and what the diary offers again', async () => {
     const config = (await t.http().get('/api/config').expect(200)).body as PublicConfig;
 
     expect(config.profiles).toEqual({
@@ -26,5 +26,6 @@ describe('what the public configuration says a profile may hold, for a client to
     });
     expect(config.profiles.cuisines).toContain('greek');
     expect(config.pantry).toEqual({ clear: true });
+    expect(config.diary).toEqual({ recent: true });
   });
 });

@@ -119,6 +119,7 @@ export function aPublicConfig(overrides: Partial<PublicConfig> = {}): PublicConf
       diaryReminders: true,
     },
     pantry: { clear: true },
+    diary: { recent: true },
     ...overrides,
   };
 }

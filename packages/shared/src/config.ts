@@ -237,5 +237,7 @@ export const PublicConfig = z.object({
   }),
   /** The pantry may be cleared at once (`DELETE /inventory`). */
   pantry: z.object({ clear: z.boolean() }),
+  /** The diary's add window may offer what a profile ate often and lately (`GET /diary/recent`). */
+  diary: z.object({ recent: z.boolean() }),
 });
 export type PublicConfig = z.infer<typeof PublicConfig>;
