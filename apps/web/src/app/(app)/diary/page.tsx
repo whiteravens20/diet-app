@@ -56,10 +56,14 @@ import { RemovedBar, useRemovedLater } from '@/components/removed-later';
 import { useEatenPantry } from '@/components/eaten-pantry';
 import { WaterCard } from '@/components/water-card';
 import { WeekSummaryCard } from '@/components/week-summary';
+
 import { DOT, held } from '@/lib/figure-line';
 import { carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
 import { kindStandingOf, kindsOfDay } from '@/lib/macro-kinds';
 import { gramsProteinOutsideValues } from '@/lib/grams-notice';
+
+// What the diary's files take is loaded apart: few open it, and the day is shown without it.
+const DiaryFiles = dynamic(() => import('./diary-files'), { ssr: false, loading: () => null });
 
 /** Fetched when the history of the plan's day is opened: no first visit of the diary waits for the window. */
 const DayHistoryDialog = dynamic(
@@ -468,6 +472,9 @@ function DiaryContent() {
 
       {/* The profile's weeks in sum, from the one before today back a week at a time, folded to one line. */}
       {active && <WeekSummaryCard profile={active} weeks folded />}
+
+      {/* The diary of a span as files for a spreadsheet: fetched only once the page has shown the day. */}
+      {active && <DiaryFiles profileId={active.id} />}
 
       {copying && (
         <CopyDay
