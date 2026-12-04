@@ -2,6 +2,8 @@
 
 import {
   dayAfter,
+  DIARY_DAYS_BACK,
+  type DiaryExport,
   type DiaryDay,
   type Expenditure,
   type Profile,
@@ -188,6 +190,52 @@ describe("what a profile's diary and weights come to", () => {
         targetBy: '2027-06-30',
         weeksBeforeTargetBy: null,
       });
+    });
+  });
+
+  describe('the diary as its files take it', () => {
+    const exported = (from: string, to: string, expected = 200) =>
+      t
+        .http()
+        .get(`/api/diary/export?profileId=${profile.id}&from=${from}&to=${to}`)
+        .set(as(user))
+        .set('X-Client-Date', today)
+        .expect(expected);
+
+    it('gives each day of the span with what it aimed at and ate, its water and weight, and each thing eaten', async () => {
+      await eat(daysAgo(2), 1800);
+      await eat(daysAgo(2), 300);
+      await t.prisma.waterEntry.create({
+        data: { profileId: profile.id, day: new Date(daysAgo(2)), ml: 750 },
+      });
+      await weigh(2, 90.4);
+
+      const file: DiaryExport = (await exported(daysAgo(3), daysAgo(1))).body;
+
+      expect(file.days.map((day) => day.date)).toEqual([daysAgo(3), daysAgo(2), daysAgo(1)]);
+      const [before, written, after] = file.days;
+      expect(written).toMatchObject({ eaten: { calories: 2100 }, waterMl: 750, weightKg: 90.4 });
+      expect(written!.target.calories).toBe(2135);
+      expect(before).toMatchObject({ eaten: { calories: 0 }, waterMl: null, weightKg: null });
+      expect(after!.target.calories).toBe(2135);
+      expect(file.entries).toHaveLength(2);
+      expect(file.entries[0]).toMatchObject({
+        date: daysAgo(2),
+        mealType: 'lunch',
+        name: 'Obiad',
+        calories: 1800,
+        fromPlan: false,
+        estimated: false,
+      });
+    });
+
+    it('refuses a span ahead of today, ending before it begins, or older than the diary keeps', async () => {
+      expect((await exported(today, dayAfter(today, 1), 400)).body.issues[0].path).toBe('to');
+      expect((await exported(daysAgo(1), daysAgo(3), 400)).body.issues[0].path).toBe('from');
+      expect((await exported(daysAgo(DIARY_DAYS_BACK + 1), today, 400)).body.issues[0].path).toBe(
+        'from',
+      );
+      await exported(daysAgo(DIARY_DAYS_BACK), today);
     });
   });
 

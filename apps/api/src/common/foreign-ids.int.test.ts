@@ -479,6 +479,12 @@ const ASKS: Ask[] = [
 
   ['read the week of a profile in sum', 'get', (ids) => `/api/diary/week?profileId=${ids.profile}`],
   [
+    'read the diary of a profile as its files take it',
+    'get',
+    (ids) =>
+      `/api/diary/export?profileId=${ids.profile}&from=${new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`,
+  ],
+  [
     'read the real expenditure of a profile',
     'get',
     (ids) => `/api/diary/expenditure?profileId=${ids.profile}`,

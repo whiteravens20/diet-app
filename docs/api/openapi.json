@@ -4221,6 +4221,86 @@
         }
       }
     },
+    "/api/diary/export": {
+      "get": {
+        "operationId": "DiarySummary_export",
+        "tags": [
+          "diary"
+        ],
+        "summary": "The diary of a profile from `?from=` to `?to=` as its two files take it: each day with what it aimed at and ate, the water and the last weight, and each thing eaten.",
+        "description": "The diary of a profile from `?from=` to `?to=` as its two files take it: each day with what it aimed at and ate, the water and the last weight, and each thing eaten. At most a year back, none ahead of today; a heavier read than a day's, so held to fewer a minute.\n\nAsked by an account.\n\nLimited to 10 in a minute, for each sender.",
+        "security": [
+          {
+            "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CalendarDay"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CalendarDay"
+            }
+          },
+          {
+            "name": "X-Client-Date",
+            "in": "header",
+            "required": false,
+            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language names and texts are answered in. English without it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaryExport"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        },
+        "x-rate-limit": {
+          "times": 10,
+          "seconds": 60
+        }
+      }
+    },
     "/api/diary/recent": {
       "get": {
         "operationId": "Diary_recent",
@@ -17536,6 +17616,186 @@
           "product",
           "meal"
         ]
+      },
+      "DiaryExport": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/CalendarDay"
+          },
+          "to": {
+            "$ref": "#/components/schemas/CalendarDay"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "$ref": "#/components/schemas/CalendarDay"
+                },
+                "target": {
+                  "type": "object",
+                  "properties": {
+                    "calories": {
+                      "type": "number"
+                    },
+                    "protein": {
+                      "type": "number"
+                    },
+                    "fat": {
+                      "type": "number"
+                    },
+                    "carbs": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "calories",
+                    "protein",
+                    "fat",
+                    "carbs"
+                  ],
+                  "additionalProperties": false
+                },
+                "eaten": {
+                  "type": "object",
+                  "properties": {
+                    "calories": {
+                      "type": "number"
+                    },
+                    "protein": {
+                      "type": "number"
+                    },
+                    "fat": {
+                      "type": "number"
+                    },
+                    "carbs": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "calories",
+                    "protein",
+                    "fat",
+                    "carbs"
+                  ],
+                  "additionalProperties": false
+                },
+                "waterMl": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "weightKg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "date",
+                "target",
+                "eaten",
+                "waterMl",
+                "weightKg"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "calories": {
+                  "type": "number"
+                },
+                "protein": {
+                  "type": "number"
+                },
+                "fat": {
+                  "type": "number"
+                },
+                "carbs": {
+                  "type": "number"
+                },
+                "date": {
+                  "$ref": "#/components/schemas/CalendarDay"
+                },
+                "mealType": {
+                  "$ref": "#/components/schemas/MealType"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "servings": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Unit"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "alcohol": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "estimated": {
+                  "type": "boolean"
+                },
+                "fromPlan": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "calories",
+                "protein",
+                "fat",
+                "carbs",
+                "date",
+                "mealType",
+                "name",
+                "servings",
+                "quantity",
+                "unit",
+                "alcohol",
+                "estimated",
+                "fromPlan"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days",
+          "entries"
+        ],
+        "additionalProperties": false
       },
       "DiaryMealNutrition": {
         "type": "object",

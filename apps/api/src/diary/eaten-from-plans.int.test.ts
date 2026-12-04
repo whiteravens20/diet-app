@@ -4,6 +4,7 @@ import {
   GeneratePlanRequest,
   MAX_DIARY_ENTRIES_KEPT,
   type DiaryDay,
+  type DiaryExport,
   type MealPlan,
   type PlanCalendar,
   type Profile,
@@ -104,6 +105,36 @@ describe('what was eaten from a plan', () => {
           .expect(200)
       ).body as string,
     ) as { diary: { date: string; name: string }[] };
+
+  it("gives what a plan's day had eaten in the diary's file, named as the diary names it", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const plan = await aPlan(t, user, profile, { durationDays: 1, startDate: today });
+    const meal = plan.days[0]!.meals[0]!;
+    // The plan's day has come.
+    plansTodayIs(today);
+    await eat(plan.id, meal.id);
+    const shown = (await diaryOf(today)).plan!.meals.find((one) => one.id === meal.id)!;
+
+    const file = (
+      await t
+        .http()
+        .get(`/api/diary/export?profileId=${profile.id}&from=${today}&to=${today}`)
+        .set(as(user))
+        .set('X-Client-Date', today)
+        .expect(200)
+    ).body as DiaryExport;
+
+    expect(file.entries).toEqual([
+      expect.objectContaining({
+        date: today,
+        mealType: meal.mealType,
+        name: shown.name,
+        calories: shown.nutrition.calories,
+        fromPlan: true,
+      }),
+    ]);
+    expect(file.days[0]!.eaten.calories).toBeCloseTo(shown.nutrition.calories, 0);
+  });
 
   it('stays in the diary as entries of its days once the plan is removed: the days, the week and the file read the same', async () => {
     const plan = await aPlan(t, user, profile, { durationDays: 3 });

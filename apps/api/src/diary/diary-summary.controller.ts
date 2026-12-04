@@ -2,11 +2,20 @@
 
 import { Body, Controller, Get, HttpCode, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Expenditure, ExpenditureRequest, WeekSummary, WeekSummaryQuery } from '@diet-app/shared';
+import {
+  DiaryExport,
+  DiaryExportQuery,
+  Expenditure,
+  ExpenditureRequest,
+  WeekSummary,
+  WeekSummaryQuery,
+  type Locale,
+} from '@diet-app/shared';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { Answers } from '../common/answers.decorator.js';
 import { ClientDate } from '../common/client-date.decorator.js';
 import { CurrentUser, type RequestUser } from '../common/current-user.decorator.js';
+import { RequestLocale } from '../common/request-locale.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { DiarySummaryService } from './diary-summary.service.js';
 
@@ -29,6 +38,23 @@ export class DiarySummaryController {
     @Query(new ZodValidationPipe(WeekSummaryQuery)) query: WeekSummaryQuery,
   ) {
     return this.summary.week(user.id, query.profileId, query.to, today);
+  }
+
+  /**
+   * The diary of a profile from `?from=` to `?to=` as its two files take it: each day with what it aimed at and ate,
+   * the water and the last weight, and each thing eaten. At most a year back, none ahead of today; a heavier read than
+   * a day's, so held to fewer a minute.
+   */
+  @Get('export')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Answers(DiaryExport)
+  export(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @ClientDate() today: string | null,
+    @Query(new ZodValidationPipe(DiaryExportQuery)) query: DiaryExportQuery,
+  ) {
+    return this.summary.export(user.id, locale, query.profileId, query.from, query.to, today);
   }
 
   /**

@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { WEEK_DAYS } from './constants.js';
-import { CalendarDay } from './enums.js';
+import { CalendarDay, MealType, Unit } from './enums.js';
 import { CountedCarbs, MacroKinds, Nutrition, TargetMacros } from './nutrition.js';
 
 /** A day that counts comes within this share of its target to be "on target". */
@@ -19,6 +19,56 @@ export const WeekSummaryQuery = z.object({
   to: CalendarDay.optional(),
 });
 export type WeekSummaryQuery = z.infer<typeof WeekSummaryQuery>;
+
+/** What the diary's files ask for (`GET /diary/export`): the days from `from` to `to`, none ahead of today, none older than the diary keeps. */
+export const DiaryExportQuery = z.object({
+  profileId: z.string().uuid(),
+  from: CalendarDay,
+  to: CalendarDay,
+});
+export type DiaryExportQuery = z.infer<typeof DiaryExportQuery>;
+
+/** Energy and the three macros, in kcal and grams. */
+const ExportFigures = z.object({
+  calories: z.number(),
+  protein: z.number(),
+  fat: z.number(),
+  carbs: z.number(),
+});
+
+/**
+ * The diary of a span as its two files take it: each day with what it aimed at, what it ate, the water drunk and the
+ * last weight noted on it (null where none), and each thing eaten, an entry or a meal of a plan marked eaten, in the
+ * order of the days and of the meals.
+ */
+export const DiaryExport = z.object({
+  from: CalendarDay,
+  to: CalendarDay,
+  days: z.array(
+    z.object({
+      date: CalendarDay,
+      target: ExportFigures,
+      eaten: ExportFigures,
+      waterMl: z.number().int().nullable(),
+      weightKg: z.number().nullable(),
+    }),
+  ),
+  entries: z.array(
+    ExportFigures.extend({
+      date: CalendarDay,
+      mealType: MealType,
+      name: z.string(),
+      servings: z.number().nullable(),
+      quantity: z.number().nullable(),
+      unit: Unit.nullable(),
+      /** Grams of alcohol, where what was eaten says it; null where nothing says it. */
+      alcohol: z.number().nullable(),
+      estimated: z.boolean(),
+      fromPlan: z.boolean(),
+    }),
+  ),
+});
+export type DiaryExport = z.infer<typeof DiaryExport>;
 
 /** Where the weights of a profile lead: the fitted line's pace, and the day it reaches the target weight. */
 export const WeightTrend = z.object({

@@ -1,9 +1,16 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Profile } from '@prisma/client';
 import {
   dayAfter,
+  DIARY_DAYS_BACK,
+  MEAL_SLOTS_BY_COUNT,
   EXPENDITURE_DAYS,
   EXPENDITURE_EVERY_DAYS,
   EXPENDITURE_LATER_DAYS,
@@ -18,7 +25,11 @@ import {
   TREND_LEAST_WEIGHTS,
   WEEK_DAYS,
   WITHIN_TARGET_SHARE,
+  type DiaryExport,
   type Expenditure,
+  type Locale,
+  type Macros,
+  type MealType,
   type MacroKinds,
   type Nutrition,
   type WeekSummary,
@@ -32,6 +43,8 @@ import {
   KCAL_PER_KG_FAT,
 } from '../engine/nutrition.js';
 import { isoDate } from '../meal-plans/plan-days.js';
+import { pickTitle } from '../recipes/recipes.service.js';
+import { eatenMeals } from './eaten-meals.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { calorieInputOf } from '../profiles/calorie-input.js';
 import { DiaryService, type DayFigures } from './diary.service.js';
@@ -39,6 +52,12 @@ import { weightLine, type WeightPoint } from './weight-line.js';
 import { kindsOn, noteTarget } from '../profiles/profile-targets.js';
 
 const DAY_MS = 86_400_000;
+
+/** The meals of a day in the order they are eaten. */
+const EATING_ORDER: readonly MealType[] = MEAL_SLOTS_BY_COUNT[5]!;
+
+/** Energy and the three macros of a day or of what was eaten. */
+type Figures = Macros & { calories: number };
 
 /** How far ahead a trend is said to reach a target weight: further than this, it is not in sight. */
 const FURTHEST_DAYS_AHEAD = 730;
@@ -109,6 +128,116 @@ export class DiarySummaryService {
       ).length,
       water: await this.water(profileId, from, end),
       weight: await this.trend(profileId, end),
+    };
+  }
+
+  /**
+   * The diary of a profile from `from` to `to` as its two files take it (`DiaryExport`): each day with what it aimed at
+   * and ate (`DiaryService.figuresOfDays`), the water drunk and the last weight noted, and each thing eaten, its entries
+   * and the meals of its plans marked eaten, named in `locale`. A span ahead of today, older than the diary keeps, or
+   * ending before it begins is refused.
+   */
+  async export(
+    userId: string,
+    locale: Locale,
+    profileId: string,
+    from: string,
+    to: string,
+    today: string | null,
+  ): Promise<DiaryExport> {
+    const now = today ?? isoDate(new Date());
+    const wrong = (path: 'from' | 'to', message: string) =>
+      new BadRequestException({
+        statusCode: 400,
+        error: 'VALIDATION_FAILED',
+        message: 'Request payload failed validation.',
+        issues: [{ path, message, code: 'custom' }],
+      });
+    if (to > now) throw wrong('to', 'The span ends no later than today.');
+    if (from > to) throw wrong('from', 'The span begins no later than it ends.');
+    if (from < dayAfter(now, -DIARY_DAYS_BACK))
+      throw wrong('from', `The span begins at most ${DIARY_DAYS_BACK} days back.`);
+    // The profile is the caller's before anything else of it is read.
+    const days = await this.diary.figuresOfDays(userId, profileId, from, to, now);
+    const range = { gte: new Date(from), lte: new Date(to) };
+    const [water, weights, entries, meals] = await Promise.all([
+      this.prisma.waterEntry.groupBy({
+        by: ['day'],
+        where: { profileId, day: range },
+        _sum: { ml: true },
+      }),
+      this.weights(profileId, from, to),
+      this.prisma.diaryEntry.findMany({
+        where: { profileId, date: range },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          date: true,
+          mealType: true,
+          name: true,
+          servings: true,
+          quantity: true,
+          unit: true,
+          calories: true,
+          protein: true,
+          fat: true,
+          carbs: true,
+          alcohol: true,
+          estimated: true,
+        },
+      }),
+      eatenMeals(this.prisma, profileId, range.gte, range.lte),
+    ]);
+    const drunk = new Map(water.map((row) => [isoDate(row.day), row._sum.ml ?? 0]));
+    // The last weight noted on each day.
+    const weighed = new Map(
+      weights.map((point) => [isoDate(new Date(point.day * DAY_MS)), point.kg] as const),
+    );
+    const figures = ({ calories, protein, fat, carbs }: Figures) => ({
+      calories,
+      protein,
+      fat,
+      carbs,
+    });
+    const order = (mealType: string) => EATING_ORDER.indexOf(mealType as MealType);
+    const eaten = [
+      ...entries.map((entry) => ({
+        date: isoDate(entry.date),
+        mealType: entry.mealType as MealType,
+        name: entry.name,
+        servings: entry.servings,
+        quantity: entry.quantity,
+        unit: entry.unit,
+        ...figures(entry),
+        alcohol: entry.alcohol,
+        estimated: entry.estimated,
+        fromPlan: false,
+      })),
+      ...meals.map((meal) => ({
+        date: meal.date,
+        mealType: meal.mealType,
+        name:
+          meal.own?.name ??
+          (meal.recipe ? pickTitle(locale, meal.recipe.translations, meal.recipe.title) : ''),
+        servings: meal.servings,
+        quantity: null,
+        unit: null,
+        ...figures(meal.nutrition),
+        alcohol: null,
+        estimated: meal.own?.estimated ?? false,
+        fromPlan: true,
+      })),
+    ].sort((a, b) => a.date.localeCompare(b.date) || order(a.mealType) - order(b.mealType));
+    return {
+      from,
+      to,
+      days: days.map((day) => ({
+        date: day.date,
+        target: figures(day.target),
+        eaten: figures(day.eaten),
+        waterMl: drunk.get(day.date) || null,
+        weightKg: weighed.get(day.date) ?? null,
+      })),
+      entries: eaten,
     };
   }
 
