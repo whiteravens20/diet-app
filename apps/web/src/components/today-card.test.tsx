@@ -69,16 +69,15 @@ function shown(answer: DiaryDay | Error) {
         ? Promise.reject(answer)
         : Promise.resolve(answer as never),
   );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <TodayCard profile={profile} />
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );
-  return { get };
+  return { get, client };
 }
 
 describe("today's card on the dashboard", () => {
@@ -117,6 +116,24 @@ describe("today's card on the dashboard", () => {
     // Written, the window goes.
     expect(await screen.findByRole('button', { name: texts.addTitle })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it("reads the bell again once an entry is written, the day's reminder read by the API", async () => {
+    const { client } = shown(aDay());
+    const invalidated = vi.spyOn(client, 'invalidateQueries');
+    vi.spyOn(api, 'post').mockResolvedValue({ kind: 'meal', planChange: null } as never);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: texts.addTitle }));
+    await user.click(screen.getByRole('button', { name: 'Write it' }));
+
+    await vi.waitFor(() =>
+      expect(
+        invalidated.mock.calls.filter(
+          ([filters]) => filters?.queryKey?.[0] === 'notifications-unread',
+        ),
+      ).toHaveLength(1),
+    );
   });
 
   it.each([

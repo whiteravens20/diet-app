@@ -193,6 +193,8 @@ function DiaryContent() {
     onSuccess: async (written) => {
       setAdding(null);
       planChanged(written);
+      // The API read the day's reminder to write it down, still unread: the bell says so at once.
+      void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await refresh();
       // On a day no list covers, what an ingredient or a recipe written was may come off the pantry: never by itself.
       if (written.kind === 'ingredient' || written.kind === 'recipe')
@@ -234,6 +236,8 @@ function DiaryContent() {
     onMutate: nextStep,
     onSuccess: async (result, { planId, meal }) => {
       setToast(wordOf(planId, result));
+      // A meal eaten writes the day, and its reminder still unread is read: the bell says so at once.
+      if (!meal.eaten) void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await refresh();
       // On a day no list covers, what was eaten may come off the pantry, or what was taken go back: never by itself.
       eatenPantry.ask(`/meal-plans/${planId}/meals/${meal.id}`, meal.eaten ? 'give-back' : 'take');
@@ -269,6 +273,8 @@ function DiaryContent() {
       setCopying(false);
       setNotice(t('copied', { count: result.copied }));
       planChanged(result);
+      // Entries copied write the day, and its reminder still unread is read: the bell says so at once.
+      if (result.copied > 0) void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await refresh();
     },
     onError: (e) => setError(errorText(e, t('errCopy'))),

@@ -6148,10 +6148,9 @@ describe('the plan page, on a meal marked eaten', () => {
     vi.restoreAllMocks();
   });
 
-  /** The plan open on its day, the API answering the meal's pantry with `pantry`. */
-  const open = async (pantry: object) => {
+  /** The plan (`plan`) open on its day, the API answering the meal's pantry with `pantry`. */
+  const open = async (pantry: object, plan: MealPlan = aPlan()) => {
     onTheDay('2026-01-05');
-    const plan = aPlan();
     await renderPage(aSupply(), [plan]);
     await userEvent.click(await screen.findByText('1-day plan · Vegan'));
     const path = `/meal-plans/${plan.id}/meals/${plan.days[0]!.meals[0]!.id}`;
@@ -6161,9 +6160,54 @@ describe('the plan page, on a meal marked eaten', () => {
     );
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({ plan, rebalance: null } as never);
     const post = vi.spyOn(api, 'post').mockResolvedValue({ offer: [], taken: [] } as never);
-    return { path, patch, post };
+    return { path, patch, post, plan };
   };
   const oats = { ingredientId: '55555555-5555-4555-8555-555555555555', name: 'Rolled oats' };
+
+  /** The reads of the bell asked of the page's client since `invalidated` began to listen. */
+  const bell = (invalidated: { mock: { calls: unknown[][] } }) =>
+    invalidated.mock.calls.filter(
+      ([filters]) =>
+        (filters as { queryKey?: unknown[] } | undefined)?.queryKey?.[0] === 'notifications-unread',
+    );
+  const box = () => screen.getByRole('checkbox', { name: ofAMeal(messages.mealPlans.markEaten) });
+
+  it("reads the bell again once a meal is marked eaten, the day's reminder read by the API", async () => {
+    const { patch } = await open({ offer: [], taken: [] });
+    const invalidated = vi.spyOn(shownWith, 'invalidateQueries');
+
+    await userEvent.click(box());
+
+    expect(patch).toHaveBeenLastCalledWith(expect.stringMatching(/\/eaten$/), { eaten: true });
+    await waitFor(() => expect(bell(invalidated)).toHaveLength(1));
+  });
+
+  it('reads no bell once a mark is taken back', async () => {
+    const plain = aPlan();
+    const eaten = {
+      ...plain,
+      days: plain.days.map((day, at) =>
+        at === 0
+          ? {
+              ...day,
+              meals: day.meals.map((meal, which) =>
+                which === 0 ? { ...meal, eatenAt: '2026-01-05T12:00:00.000Z' } : meal,
+              ),
+            }
+          : day,
+      ),
+    };
+    const { patch } = await open({ offer: [], taken: [] }, eaten);
+    const invalidated = vi.spyOn(shownWith, 'invalidateQueries');
+    expect(box()).toBeChecked();
+
+    await userEvent.click(box());
+
+    expect(patch).toHaveBeenLastCalledWith(expect.stringMatching(/\/eaten$/), { eaten: false });
+    // The answer is in once the plan is read again.
+    await waitFor(() => expect(invalidated).toHaveBeenCalled());
+    expect(bell(invalidated)).toHaveLength(0);
+  });
 
   it('offers to take what the meal ate off the pantry where the API offers it, and takes it only when told to', async () => {
     const { path, patch, post } = await open({

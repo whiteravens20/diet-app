@@ -616,6 +616,8 @@ function MealPlansContent() {
       }),
     onSuccess: (res, v) => {
       showRebalance(v.planId, res);
+      // A meal eaten writes the day (both days, eaten by both), and its reminder still unread is read: the bell says so.
+      if (v.eaten) void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       // On a day no list covers, what was eaten may come off the pantry, or what was taken go back: never by itself.
       // Eaten by both, both portions, worked out together; a mark is taken back for one person at a time.
       eatenPantry.ask(`/meal-plans/${v.planId}/meals/${v.mealId}`, v.eaten ? 'take' : 'give-back', {

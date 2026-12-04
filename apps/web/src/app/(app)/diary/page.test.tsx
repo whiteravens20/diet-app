@@ -620,6 +620,47 @@ describe('the diary', () => {
     });
   });
 
+  it("reads the bell again once the day is written, the day's reminder read by the API, and not once a mark is taken back", async () => {
+    const client = await renderPage();
+    const invalidated = vi.spyOn(client, 'invalidateQueries');
+    const bell = () =>
+      invalidated.mock.calls.filter(
+        ([filters]) => filters?.queryKey?.[0] === 'notifications-unread',
+      );
+    vi.spyOn(api, 'post').mockImplementation((path: string) =>
+      Promise.resolve((path === '/diary/copy' ? { copied: 2, day: aDay() } : anEntry()) as never),
+    );
+    vi.spyOn(api, 'patch').mockResolvedValue({ plan: {}, rebalance: null } as never);
+    const user = userEvent.setup();
+
+    // An entry written.
+    await user.click(screen.getByRole('button', { name: texts.addTitle }));
+    const window = within(screen.getByRole('dialog', { name: texts.addTitle }));
+    await user.click(window.getByRole('radio', { name: texts.kindMeal }));
+    await user.type(window.getByRole('textbox', { name: texts.mealName }), 'Cake at work');
+    await user.type(window.getByRole('spinbutton', { name: texts.calories }), '350');
+    await user.click(window.getByRole('button', { name: texts.submit }));
+    await waitFor(() => expect(bell()).toHaveLength(1));
+
+    // A meal of the plan eaten.
+    const dinner = within(screen.getByRole('region', { name: 'Dinner' }));
+    await user.click(dinner.getByRole('checkbox', { name: texts.eatenToggle }));
+    await waitFor(() => expect(bell()).toHaveLength(2));
+
+    // Another day copied into this one.
+    await user.click(screen.getByRole('button', { name: texts.copyTitle }));
+    const copying = screen.getByRole('dialog', { name: texts.copyTitle });
+    await user.click(within(copying).getByRole('button', { name: /^Copy into/ }));
+    await waitFor(() => expect(bell()).toHaveLength(3));
+
+    // A mark taken back writes nothing: the day is read again, the bell is not.
+    const before = invalidated.mock.calls.length;
+    const breakfast = within(screen.getByRole('region', { name: 'Breakfast' }));
+    await user.click(breakfast.getByRole('checkbox', { name: texts.eatenToggle }));
+    await waitFor(() => expect(invalidated.mock.calls.length).toBeGreaterThan(before));
+    expect(bell()).toHaveLength(3);
+  });
+
   it('lists under its time of day what another plan of the profile had eaten, linked to its plan, and takes its mark back there', async () => {
     const OLDER = '22222222-2222-4222-8222-222222222222';
     const EGGS = '33333333-3333-4333-8333-333333333333';

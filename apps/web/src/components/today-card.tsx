@@ -60,6 +60,8 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
     onSuccess: async (written) => {
       setAdding(null);
       setResized((written.planChange?.rebalance?.changes.length ?? 0) > 0);
+      // The API read the day's reminder to write it down, still unread: the bell says so at once.
+      void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['diary'] }),
         qc.invalidateQueries({ queryKey: ['plan-overview'] }),
