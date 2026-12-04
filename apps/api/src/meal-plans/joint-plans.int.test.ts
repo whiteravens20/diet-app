@@ -205,6 +205,14 @@ describe('a plan made together with another profile of the account', () => {
   it('marks a shared meal eaten for both, as "we ate", and lets each mark only their own', async () => {
     const adams = await together();
     const lunch = at(adams, 0, 'lunch')!;
+    // Each was reminded in the evening to write the day down: the meal eaten for both writes both days.
+    const reminded = async (profileId: string) =>
+      (
+        await t.prisma.notification.create({
+          data: { profileId, type: 'diary_reminder', payload: { day: '2026-01-05' } },
+        })
+      ).id;
+    const reminders = [await reminded(adam.id), await reminded(ewa.id)];
     const eat = (eaten: boolean, forAll: boolean) =>
       t
         .http()
@@ -218,6 +226,11 @@ describe('a plan made together with another profile of the account', () => {
     expect(at(await read(adams.id), 0, 'lunch')!.eatenAt).not.toBeNull();
     expect(at(ewas, 0, 'lunch')!.eatenAt).not.toBeNull();
     expect(at(await read(adams.id), 0, 'lunch')!.shared!.with.eaten).toBe(true);
+    const marked = await t.prisma.notification.findMany({
+      where: { id: { in: reminders } },
+      select: { readAt: true },
+    });
+    expect(marked.map((notification) => notification.readAt !== null)).toEqual([true, true]);
 
     await eat(false, false);
     expect(at(await read(adams.id), 0, 'lunch')!.eatenAt).toBeNull();

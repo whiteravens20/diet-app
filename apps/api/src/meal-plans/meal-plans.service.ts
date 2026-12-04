@@ -1144,6 +1144,8 @@ export class MealPlansService {
         // What a meal is eaten with is kept as the person saw it, before any day around it is sized again.
         if (other) {
           await tx.plannedMeal.update({ where: { id: other.id }, data: { eatenAt: at } });
+          // The other person's day is written with it: their reminder still unread is read as well.
+          if (eaten) await readDiaryReminder(tx, other.day.plan.profileId, isoDate(other.day.date));
           await keepPieces(tx, [other.id]);
           await this.sizeUnlessKept(other.dayId, tx, today);
         }
