@@ -20,6 +20,7 @@ const aProfile = (over: Partial<Profile> = {}): Profile =>
     name: 'Me',
     weightKg: 84.6,
     targetWeightKg: 85,
+    targetWeightBy: null,
     weeklyLossTarget: '0.5',
     targetWeightReached: true,
     targetReachedLaterUntil: null,

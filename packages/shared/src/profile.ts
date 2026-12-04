@@ -206,6 +206,11 @@ const profileFields = {
   weeklyLossTarget: WeeklyLossTarget.nullable(),
   /** The weight the profile is working towards, in kilograms; null when it has named none. The chart of its weights draws it as a line. */
   targetWeightKg: z.number().min(30).max(400).nullable(),
+  /**
+   * The day the profile wants to weigh `targetWeightKg` by; null where it names none. The clients advise from it the
+   * pace that gets there (the paces of `CaloriePreview`), and the week's summary says how far its trend lands from it.
+   */
+  targetWeightBy: CalendarDay.nullable(),
   /** How much water a day the profile aims to drink, in millilitres; null where it names no target. */
   waterTargetMl: z.number().int().min(MIN_WATER_TARGET_ML).max(MAX_WATER_TARGET_ML).nullable(),
   /** Whether the profile tracks water: off, the clients show none of its water and no reminder to drink comes; its entries stay. */
@@ -307,6 +312,7 @@ const newProfile = z.object({
   heightCm: profileFields.heightCm,
   weightKg: profileFields.weightKg,
   targetWeightKg: profileFields.targetWeightKg.default(null),
+  targetWeightBy: profileFields.targetWeightBy.default(null),
   waterTargetMl: profileFields.waterTargetMl.default(DEFAULT_WATER_TARGET_ML),
   waterTracking: profileFields.waterTracking.default(true),
   activityLevel: profileFields.activityLevel.default('moderate'),
@@ -359,6 +365,8 @@ export const ProfileUpdate = z
     macroKinds: profileFields.macroKinds.optional(),
     // And the profile's week, later still: left out, it stays as it is.
     weekKinds: profileFields.weekKinds.optional(),
+    // And the day of the target weight, later still: left out, it stays as it is.
+    targetWeightBy: profileFields.targetWeightBy.optional(),
     // Protein per kilogram came later still: left out, the split that is sent is the custom diet's way.
     customProteinPerKg: profileFields.customProteinPerKg.default(null),
     // The limits of a label came after the clients that send every other part: left out, they

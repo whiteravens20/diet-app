@@ -28,6 +28,13 @@ export const WeightTrend = z.object({
   targetKg: z.number().nullable(),
   /** The day the line reaches the target weight at this pace; null where the line is flat or leads away from it. */
   reachesTargetOn: CalendarDay.nullable(),
+  /** The day the profile wants to weigh its target weight by (`Profile.targetWeightBy`); null where it names none. */
+  targetBy: CalendarDay.nullable(),
+  /**
+   * How many weeks, rounded, before that day the line reaches the target weight: negative after it, 0 within half a
+   * week of it; null where either day is not known.
+   */
+  weeksBeforeTargetBy: z.number().int().nullable(),
 });
 export type WeightTrend = z.infer<typeof WeightTrend>;
 

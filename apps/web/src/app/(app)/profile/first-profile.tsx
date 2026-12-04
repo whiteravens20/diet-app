@@ -152,6 +152,8 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       heightCm: Number(f.get('heightCm')),
       weightKg: toKilograms(Number(f.get('weight')), unit),
       targetWeightKg: targetWeight === '' ? null : toKilograms(Number(targetWeight), unit),
+      // The day of the target weight is set in the profile.
+      targetWeightBy: null,
       // A new profile tracks water and drinks to the target every profile starts with; the profile's page changes both.
       waterTargetMl: DEFAULT_WATER_TARGET_ML,
       waterTracking: true,

@@ -103,6 +103,7 @@ export class AccountExportService {
           ...profile
         }) => ({
           ...profile,
+          targetWeightBy: profile.targetWeightBy ? isoDate(profile.targetWeightBy) : null,
           createdAt: profile.createdAt.toISOString(),
           updatedAt: profile.updatedAt.toISOString(),
           preferences: preferences

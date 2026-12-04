@@ -126,6 +126,29 @@ describe("what a profile's diary and weights come to", () => {
       expect(ahead).toBeLessThan(95);
     });
 
+    it('says how many weeks before or after the day of the target weight the line reaches it', async () => {
+      await t.prisma.profile.update({ where: { id: profile.id }, data: { targetWeightKg: 85 } });
+      for (const days of [27, 20, 13, 6]) await weigh(days, 91 + (days - 6) / 14 + 0.5);
+      const reaches = (await get<WeekSummary>(`/api/diary/week?profileId=${profile.id}`)).weight
+        .reachesTargetOn!;
+      const by = async (day: string | null) => {
+        await t.prisma.profile.update({
+          where: { id: profile.id },
+          data: { targetWeightBy: day === null ? null : new Date(day) },
+        });
+        return (await get<WeekSummary>(`/api/diary/week?profileId=${profile.id}`)).weight;
+      };
+
+      expect(await by(dayAfter(reaches, 21))).toMatchObject({
+        reachesTargetOn: reaches,
+        targetBy: dayAfter(reaches, 21),
+        weeksBeforeTargetBy: 3,
+      });
+      expect((await by(dayAfter(reaches, -15))).weeksBeforeTargetBy).toBe(-2);
+      expect((await by(dayAfter(reaches, 3))).weeksBeforeTargetBy).toBe(0);
+      expect(await by(null)).toMatchObject({ targetBy: null, weeksBeforeTargetBy: null });
+    });
+
     it('says what the week drank: the days that hold water, their average, and those that reached the target', async () => {
       const drink = (day: string, ml: number) =>
         t.prisma.waterEntry.create({ data: { profileId: profile.id, day: new Date(day), ml } });
@@ -147,6 +170,10 @@ describe("what a profile's diary and weights come to", () => {
     });
 
     it('draws no line from too few weights, and goes back a week when asked', async () => {
+      await t.prisma.profile.update({
+        where: { id: profile.id },
+        data: { targetWeightKg: 85, targetWeightBy: new Date('2027-06-30') },
+      });
       await weigh(3, 90.5);
       await weigh(1, 90.2);
       const week = await get<WeekSummary>(
@@ -154,7 +181,13 @@ describe("what a profile's diary and weights come to", () => {
       );
       expect(week).toMatchObject({ from: daysAgo(14), to: daysAgo(8), counted: 0, empty: 7 });
       expect(week.eaten).toBeNull();
-      expect(week.weight.kgPerWeek).toBeNull();
+      expect(week.weight).toEqual({
+        kgPerWeek: null,
+        targetKg: 85,
+        reachesTargetOn: null,
+        targetBy: '2027-06-30',
+        weeksBeforeTargetBy: null,
+      });
     });
   });
 

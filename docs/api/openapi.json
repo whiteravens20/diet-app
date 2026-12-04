@@ -25409,6 +25409,17 @@
               }
             ]
           },
+          "targetWeightBy": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waterTargetMl": {
             "default": 2000,
             "anyOf": [
@@ -25617,6 +25628,7 @@
           "heightCm",
           "weightKg",
           "targetWeightKg",
+          "targetWeightBy",
           "waterTargetMl",
           "waterTracking",
           "activityLevel",
@@ -25687,6 +25699,17 @@
                 "type": "number",
                 "minimum": 30,
                 "maximum": 400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetWeightBy": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDay"
               },
               {
                 "type": "null"
@@ -25917,6 +25940,16 @@
                 "type": "number",
                 "minimum": 30,
                 "maximum": 400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetWeightBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDay"
               },
               {
                 "type": "null"
@@ -26476,6 +26509,16 @@
                 "type": "number",
                 "minimum": 30,
                 "maximum": 400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetWeightBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDay"
               },
               {
                 "type": "null"
@@ -27121,6 +27164,9 @@
               },
               "diaryReminders": {
                 "type": "boolean"
+              },
+              "goalDate": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -27129,7 +27175,8 @@
               "macroKinds",
               "cuisines",
               "weekKinds",
-              "diaryReminders"
+              "diaryReminders",
+              "goalDate"
             ],
             "additionalProperties": false
           },
@@ -31530,12 +31577,34 @@
                 "type": "null"
               }
             ]
+          },
+          "targetBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weeksBeforeTargetBy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "kgPerWeek",
           "targetKg",
-          "reachesTargetOn"
+          "reachesTargetOn",
+          "targetBy",
+          "weeksBeforeTargetBy"
         ],
         "additionalProperties": false
       },

@@ -235,6 +235,8 @@ export const PublicConfig = z.object({
     weekKinds: z.boolean(),
     /** A profile may be reminded in the evening of a day with nothing in its diary (`Profile.diaryReminders`). */
     diaryReminders: z.boolean(),
+    /** A profile may name the day it wants to weigh its target weight by (`Profile.targetWeightBy`). */
+    goalDate: z.boolean(),
   }),
   /** The pantry may be cleared at once (`DELETE /inventory`). */
   pantry: z.object({ clear: z.boolean() }),

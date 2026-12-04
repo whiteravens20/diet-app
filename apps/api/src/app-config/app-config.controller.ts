@@ -120,6 +120,7 @@ export class AppConfigController {
         cuisines: [...CUISINES],
         weekKinds: true,
         diaryReminders: true,
+        goalDate: true,
       },
       pantry: { clear: true },
       diary: { recent: true },

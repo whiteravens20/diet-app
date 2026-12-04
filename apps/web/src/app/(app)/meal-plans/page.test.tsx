@@ -44,6 +44,7 @@ const profile: Profile = {
   heightCm: 180,
   weightKg: 80,
   targetWeightKg: null,
+  targetWeightBy: null,
   waterTargetMl: 2000,
   waterTracking: true,
   expenditureCorrectionKcal: null,

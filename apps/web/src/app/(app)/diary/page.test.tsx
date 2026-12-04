@@ -165,7 +165,13 @@ async function renderPage(
         target: null,
         withinTarget: 0,
         water: { counted: 0, averageMl: null, target: 1500, reached: 0 },
-        weight: { kgPerWeek: null, targetKg: null, reachesTargetOn: null },
+        weight: {
+          kgPerWeek: null,
+          targetKg: null,
+          reachesTargetOn: null,
+          targetBy: null,
+          weeksBeforeTargetBy: null,
+        },
       } as never);
     if (path.startsWith('/recipes?'))
       return Promise.resolve({

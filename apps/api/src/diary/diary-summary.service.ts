@@ -254,15 +254,23 @@ export class DiarySummaryService {
       this.weights(profileId, from, end),
       this.prisma.profile.findUnique({
         where: { id: profileId },
-        select: { targetWeightKg: true },
+        select: { targetWeightKg: true, targetWeightBy: true },
       }),
     ]);
     const targetKg = profile?.targetWeightKg ?? null;
+    const targetBy = profile?.targetWeightBy ? isoDate(profile.targetWeightBy) : null;
     const line =
       weights.length >= TREND_LEAST_WEIGHTS && spans(weights, TREND_LEAST_SPAN_DAYS)
         ? weightLine(weights)
         : null;
-    if (!line) return { kgPerWeek: null, targetKg, reachesTargetOn: null };
+    if (!line)
+      return {
+        kgPerWeek: null,
+        targetKg,
+        reachesTargetOn: null,
+        targetBy,
+        weeksBeforeTargetBy: null,
+      };
     const kgPerWeek = Math.round(line.perDay * 7 * 100) / 100;
     let reachesTargetOn: string | null = null;
     if (targetKg !== null && kgPerWeek !== 0) {
@@ -270,7 +278,11 @@ export class DiarySummaryService {
       if (ahead > 0 && ahead <= FURTHEST_DAYS_AHEAD)
         reachesTargetOn = dayAfter(end, Math.ceil(ahead));
     }
-    return { kgPerWeek, targetKg, reachesTargetOn };
+    const weeksBeforeTargetBy =
+      reachesTargetOn !== null && targetBy !== null
+        ? Math.round((dayNumber(targetBy) - dayNumber(reachesTargetOn)) / 7)
+        : null;
+    return { kgPerWeek, targetKg, reachesTargetOn, targetBy, weeksBeforeTargetBy };
   }
 
   /** The weights noted on the days from `from` to `end`, by their day. */

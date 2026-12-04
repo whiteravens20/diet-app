@@ -257,6 +257,7 @@ export default function ProfilePage() {
       heightCm: Number(f.get('heightCm')),
       weightKg: weightIn(f.get('weight'), editing?.weightKg, unit) ?? 0,
       targetWeightKg: weightIn(f.get('targetWeight'), editing?.targetWeightKg, unit),
+      targetWeightBy: null,
       // Left empty, the profile drinks to no target. While water is not tracked, the target and the
       // reminder to drink are out of sight and stay as the profile had them.
       waterTargetMl: tracking

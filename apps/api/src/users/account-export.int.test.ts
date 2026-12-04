@@ -100,6 +100,8 @@ describe('everything an account holds, as one file', () => {
   async function filled(of: TestUser = user): Promise<{ profile: Profile; plan: MealPlan }> {
     const profile = await aProfile(t, of, {
       name: 'Anna',
+      targetWeightKg: 74,
+      targetWeightBy: '2027-06-30',
       preferences: { allergens: ['peanuts'], preferredCuisines: ['asian'] } as never,
     });
     const plan = await aPlan(t, of, profile, { durationDays: 2 });
@@ -251,6 +253,9 @@ describe('everything an account holds, as one file', () => {
       age: 30,
       heightCm: 180,
       weightKg: 80,
+      targetWeightKg: 74,
+      // A day of the calendar, as the profile names it.
+      targetWeightBy: '2027-06-30',
       dietType: 'balanced',
     });
     expect(file.profiles[0]!.preferences).toMatchObject({

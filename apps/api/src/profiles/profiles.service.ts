@@ -215,6 +215,7 @@ export class ProfilesService {
           heightCm: input.heightCm,
           weightKg: input.weightKg,
           targetWeightKg: input.targetWeightKg,
+          targetWeightBy: input.targetWeightBy === null ? null : new Date(input.targetWeightBy),
           waterTargetMl: input.waterTargetMl,
           waterTracking: input.waterTracking,
           activityLevel: input.activityLevel,
@@ -318,6 +319,13 @@ export class ProfilesService {
           heightCm: input.heightCm,
           weightKg: input.weightKg,
           targetWeightKg: input.targetWeightKg,
+          // Left out by a client from before the day of the target weight, it stays as it is.
+          ...(input.targetWeightBy === undefined
+            ? {}
+            : {
+                targetWeightBy:
+                  input.targetWeightBy === null ? null : new Date(input.targetWeightBy),
+              }),
           // Left out by a client from before the target of water, it stays as it is.
           ...(input.waterTargetMl === undefined ? {} : { waterTargetMl: input.waterTargetMl }),
           ...(input.waterTracking === undefined ? {} : { waterTracking: input.waterTracking }),
@@ -433,7 +441,7 @@ export class ProfilesService {
     );
     // The kinds of the macros and the week change no figure of the base: each goes to its JSON column alone, whose null
     // is written as such.
-    const { customMacroSplit, macroKinds, weekKinds, ...parts } = patch;
+    const { customMacroSplit, macroKinds, weekKinds, targetWeightBy, ...parts } = patch;
     // A client of before may still send its word about the risk of losing weight: it is no part of the profile.
     delete parts.acknowledgeRisk;
     // Grams that stand are written as worked out above, with what the split named does to them.
@@ -484,6 +492,10 @@ export class ProfilesService {
           macroGrams: macroGrams ?? Prisma.JsonNull,
           ...(macroKinds === undefined ? {} : { macroKinds: macroKinds ?? Prisma.JsonNull }),
           ...(weekKinds === undefined ? {} : { weekKinds: weekKinds ?? Prisma.JsonNull }),
+          // The day of the target weight is written as a day of the calendar.
+          ...(targetWeightBy === undefined
+            ? {}
+            : { targetWeightBy: targetWeightBy === null ? null : new Date(targetWeightBy) }),
           ...(Object.keys(switched).length > 0
             ? {
                 preferences: {
@@ -621,6 +633,7 @@ export class ProfilesService {
     heightCm: number;
     weightKg: number;
     targetWeightKg: number | null;
+    targetWeightBy: Date | null;
     waterTargetMl: number | null;
     waterTracking: boolean;
     expenditureCorrectionKcal: number | null;
@@ -671,6 +684,7 @@ export class ProfilesService {
       heightCm: row.heightCm,
       weightKg: row.weightKg,
       targetWeightKg: row.targetWeightKg,
+      targetWeightBy: row.targetWeightBy ? row.targetWeightBy.toISOString().slice(0, 10) : null,
       waterTargetMl: row.waterTargetMl,
       waterTracking: row.waterTracking,
       expenditureCorrectionKcal: row.expenditureCorrectionKcal,

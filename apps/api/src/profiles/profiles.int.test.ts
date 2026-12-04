@@ -151,6 +151,7 @@ describe('changing a profile', () => {
         weightReminderCadence: 'weekly',
         waterTargetMl: 2000,
         waterTracking: true,
+        targetWeightBy: null,
       });
       expect(made.preferences).toMatchObject({
         allergens: [],
@@ -188,6 +189,59 @@ describe('changing a profile', () => {
 
       expect(refused.body.issues[0].path).toBe('targetWeightKg');
       expect((await stored()).targetWeightKg).toBeNull();
+    });
+
+    it('keeps the day it is to be weighed by, leaves it to a client that sends none and gives it up again', async () => {
+      const set: Profile = (
+        await put({ ...whole(), targetWeightKg: 62.5, targetWeightBy: '2027-03-01' }).expect(200)
+      ).body;
+      // A client from before the day sends every other part, and nothing of it.
+      const left: Profile = (
+        await put(without(set, 'id', 'userId', 'createdAt', 'updatedAt', 'targetWeightBy')).expect(
+          200,
+        )
+      ).body;
+      const cleared: Profile = (await put({ ...whole(), targetWeightBy: null }).expect(200)).body;
+
+      expect(set.targetWeightBy).toBe('2027-03-01');
+      expect(left.targetWeightBy).toBe('2027-03-01');
+      expect(cleared.targetWeightBy).toBeNull();
+    });
+
+    it.each(['2027-02-30', '1999-12-31', '2027-3-1'])(
+      'refuses %s, which is no day the application is for',
+      async (day) => {
+        const refused = await put({ ...whole(), targetWeightBy: day }).expect(400);
+
+        expect(refused.body.issues[0].path).toBe('targetWeightBy');
+        expect((await stored()).targetWeightBy).toBeNull();
+      },
+    );
+
+    it('is made with the day it is to be weighed by', async () => {
+      await t.prisma.profile.delete({ where: { id: profile.id } });
+
+      const made: Profile = (
+        await t
+          .http()
+          .post('/api/profiles')
+          .set(as(user))
+          .send({
+            name: 'New',
+            age: 30,
+            heightCm: 180,
+            weightKg: 80,
+            targetWeightKg: 74,
+            targetWeightBy: '2027-06-30',
+          })
+          .expect(201)
+      ).body;
+
+      expect(made).toMatchObject({ targetWeightKg: 74, targetWeightBy: '2027-06-30' });
+      expect(
+        (await t.http().get(`/api/profiles/${made.id}`).set(as(user)).expect(200)).body
+          .targetWeightBy,
+      ).toBe('2027-06-30');
     });
   });
 
@@ -381,6 +435,20 @@ describe('changing a profile', () => {
         updatedAt: null,
       });
       expect(await stored()).toEqual(changed);
+    });
+
+    it('keeps the day the target weight is to be weighed by alone, and gives it up again', async () => {
+      const set: Profile = (await change({ targetWeightBy: '2027-03-01' }).expect(200)).body;
+
+      expect(set.targetWeightBy).toBe('2027-03-01');
+      expect({ ...set, targetWeightBy: null, updatedAt: null }).toEqual({
+        ...profile,
+        updatedAt: null,
+      });
+      expect(await stored()).toEqual(set);
+      const cleared: Profile = (await change({ targetWeightBy: null }).expect(200)).body;
+      expect(cleared.targetWeightBy).toBeNull();
+      expect((await stored()).targetWeightBy).toBeNull();
     });
 
     it('takes back no preference changed while it was on its way, as a form that keeps each change sends them', async () => {
