@@ -353,6 +353,13 @@ describe('a product in the window that adds to a diary', () => {
       expect(row(texts.labelSalt)).toHaveTextContent('0.1 g');
       // No fibre on the label is no fibre known, not none.
       expect(row(texts.labelFiber)).toHaveTextContent(texts.labelUnknown);
+      // Nor is alcohol said of a label that says none.
+      expect(window.queryByText(texts.labelAlcohol)).not.toBeInTheDocument();
+    });
+
+    it('says the alcohol its label gives, in % vol', async () => {
+      const { window } = await picked({ ...MILK, name: 'Piwo jasne', alcoholByVolume: 4.5 });
+      expect(window.getByText(texts.labelAlcohol).closest('div')).toHaveTextContent('4.5% vol');
     });
 
     it('says where its figures come from, under which licence, with both links', async () => {

@@ -1273,6 +1273,20 @@ describe('the diary', () => {
     });
   });
 
+  it('says the alcohol of what was eaten under its calories, and how it counts', async () => {
+    await renderPage(aDay({ eatenAlcohol: { grams: 19.7, calories: 138 } }));
+
+    expect(screen.getByText(spaced('Of which alcohol: 19.7 g, 138 kcal'))).toBeInTheDocument();
+    expect(screen.getByText(spaced(plain(texts.alcoholNote)))).toBeInTheDocument();
+  });
+
+  it('says nothing of alcohol on a day none of what was eaten holds', async () => {
+    await renderPage(aDay());
+
+    expect(screen.queryByText(spaced('Of which alcohol', { start: true }))).not.toBeInTheDocument();
+    expect(screen.queryByText(spaced(plain(texts.alcoholNote)))).not.toBeInTheDocument();
+  });
+
   it('says that a day holds nothing yet where neither a plan nor an entry is there', async () => {
     await renderPage(
       aDay({

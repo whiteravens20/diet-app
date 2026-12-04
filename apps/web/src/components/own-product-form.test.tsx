@@ -73,6 +73,8 @@ function shown(
 const field = (name: string): HTMLElement =>
   screen.getByRole('textbox', { name: (said) => said.startsWith(name) });
 const save = (): Promise<void> => userEvent.click(screen.getByRole('button', { name: t.save }));
+/** The alcohol field, by the part of its label before its unit. */
+const ALCOHOL = t.alcohol.split(' (')[0]!;
 
 describe("the form a product of one's own is written in", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -83,7 +85,7 @@ describe("the form a product of one's own is written in", () => {
     const optional = (name: string) => field(name).closest('[data-optional]') !== null;
     expect(optional(t.name)).toBe(false);
     expect(optional(t.calories)).toBe(false);
-    for (const name of [t.code, t.brand, t.pack, t.protein, t.fat, t.carbs, t.salt])
+    for (const name of [t.code, t.brand, t.pack, t.protein, t.fat, t.carbs, t.salt, ALCOHOL])
       expect(optional(name)).toBe(true);
   });
 
@@ -117,6 +119,35 @@ describe("the form a product of one's own is written in", () => {
       alcoholByVolume: null,
     });
     expect(onSaved).toHaveBeenCalledWith(MINE);
+  });
+
+  it('sends the alcohol typed in % vol, and refuses one over the whole of it', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue(MINE);
+    shown();
+
+    await userEvent.type(field(t.name), 'Piwo jasne');
+    await userEvent.type(field(t.calories), '43');
+    await userEvent.type(field(ALCOHOL), '140');
+    await save();
+
+    expect(field(ALCOHOL)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(plain(t.errFigure))).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+
+    await userEvent.clear(field(ALCOHOL));
+    await userEvent.type(field(ALCOHOL), '4,5');
+    await save();
+
+    expect(post).toHaveBeenCalledWith(
+      '/products/own',
+      expect.objectContaining({ alcoholByVolume: 4.5 }),
+    );
+  });
+
+  it('starts from the alcohol of the product it changes', () => {
+    shown({ product: { ...MINE, alcoholByVolume: 40 } });
+
+    expect(field(ALCOHOL)).toHaveValue('40');
   });
 
   it('starts with the code it was opened for, and sends it as it was read', async () => {

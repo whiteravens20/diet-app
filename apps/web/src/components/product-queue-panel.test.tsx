@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductUnderReview } from '@diet-app/shared';
 import { ApiClientError } from '@/lib/http';
+import { plain, spaced } from '@/testing/spaces';
 import en from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import { ProductQueuePanel, type ProductQueueApi } from './product-queue-panel';
@@ -75,6 +76,20 @@ describe('what accounts sent to the base, for whoever reviews it', () => {
     expect(screen.getByText('2.5')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.queryByText(t.doubtful)).not.toBeInTheDocument();
+  });
+
+  it('shows the alcohol its author gave, and nothing of it where none was given', async () => {
+    shown(
+      aSource([
+        { ...WAITING, name: 'Nalewka babci', unit: 'ml', alcoholByVolume: 30 },
+        { ...WAITING, id: '99999999-9999-4999-8999-999999999998' },
+      ]),
+    );
+
+    expect(await screen.findByText('Nalewka babci')).toBeInTheDocument();
+    const said = screen.getAllByText(spaced(plain(en.products.alcohol)));
+    expect(said).toHaveLength(1);
+    expect(said[0]!.closest('div')).toHaveTextContent('30');
   });
 
   it('says in Polish how many wait, of any number', async () => {

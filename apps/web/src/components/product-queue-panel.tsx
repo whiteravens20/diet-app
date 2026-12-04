@@ -130,6 +130,10 @@ function ProductToReview({
     [tFigure('sugars'), per100.sugars],
     [tFigure('fiber'), per100.fiber],
     [tFigure('salt'), per100.salt],
+    // Only where its author gave it: what is accepted goes into the base with it.
+    ...(product.alcoholByVolume === null
+      ? []
+      : [[tFigure('alcohol'), product.alcoholByVolume] as [string, number]]),
   ];
   return (
     <li className="space-y-2 rounded-md border border-border p-3 text-sm">

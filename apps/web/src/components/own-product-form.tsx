@@ -29,6 +29,8 @@ interface Draft {
   servingAmount: string;
   calories: string;
   figures: Record<Figure, string>;
+  /** Its alcohol in % vol, as the pack says it. */
+  alcohol: string;
 }
 
 const typed = (value: number | null): string => (value === null ? '' : String(value));
@@ -45,6 +47,7 @@ const draftOf = (product: Product | OwnProduct | null, code: string): Draft => (
   figures: Object.fromEntries(
     FIGURES.map((figure) => [figure, typed(product?.per100[figure] ?? null)]),
   ) as Record<Figure, string>,
+  alcohol: typed(product?.alcoholByVolume ?? null),
 });
 
 /** A number as a person types it, with a point or a comma; null for an empty field, NaN for what is no number. */
@@ -102,6 +105,7 @@ export function OwnProductForm({
       calories: numberOf(draft.calories),
       ...Object.fromEntries(FIGURES.map((figure) => [figure, numberOf(draft.figures[figure])])),
     },
+    alcoholByVolume: numberOf(draft.alcohol),
   });
   /** What is wrong with a field, once the form was sent; undefined where nothing is. */
   const problem = (...path: string[]): string | undefined => {
@@ -225,6 +229,9 @@ export function OwnProductForm({
             field(t(figure), ['per100', figure], draft.figures[figure], (typed) =>
               change({ figures: { ...draft.figures, [figure]: typed } }),
             ),
+          )}
+          {field(t('alcohol'), ['alcoholByVolume'], draft.alcohol, (typed) =>
+            change({ alcohol: typed }),
           )}
         </div>
       </fieldset>

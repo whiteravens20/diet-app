@@ -259,6 +259,14 @@ export function PickedProduct({
             {row(t('labelSugars'), per100.sugars, true)}
             {row(t('labelFiber'), per100.fiber)}
             {row(t('labelSalt'), per100.salt)}
+            {product.alcoholByVolume !== null && (
+              <div className="flex justify-between gap-3">
+                <dt>{t('labelAlcohol')}</dt>
+                <dd className="tabular-nums">
+                  {t('labelByVolume', { share: product.alcoholByVolume })}
+                </dd>
+              </div>
+            )}
           </dl>
         </div>
       ) : (

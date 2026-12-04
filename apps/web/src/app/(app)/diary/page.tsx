@@ -720,6 +720,14 @@ function DaySummary({
         <div aria-hidden className="h-2 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
         </div>
+        {day.eatenAlcohol && (
+          <p className="text-sm text-muted-foreground">
+            {t('eatenAlcohol', {
+              grams: day.eatenAlcohol.grams,
+              kcal: day.eatenAlcohol.calories,
+            })}
+          </p>
+        )}
         {/* Each macronutrient as a figure against what the day aims at: on low-carb and keto carbohydrate
             against the diet's band. The name is read before the figure, the figure is seen first. */}
         <dl className="grid grid-cols-3 gap-2 text-center">
@@ -858,6 +866,7 @@ function DaySummary({
               )}
             </p>
             {day.estimated && <p>{t('estimatedNote')}</p>}
+            {day.eatenAlcohol && <p>{t('alcoholNote')}</p>}
             <LabelLegend totals={day.eatenLabel} />
           </div>
         </details>
