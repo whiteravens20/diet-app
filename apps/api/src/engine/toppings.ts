@@ -17,6 +17,7 @@
  * Pure: the same day and options give the same choice.
  */
 import {
+  MEAL_SLOTS_BY_COUNT,
   RECIPE_DIET_TAGS,
   type DishTraits,
   type Macros,
@@ -25,6 +26,7 @@ import {
   type StarchBase,
 } from '@diet-app/shared';
 import {
+  carbFloor,
   countedMacros,
   countedShares,
   distanceOnDiet,
@@ -278,13 +280,17 @@ export type ToppingRefusal =
 
 const DIETS_BY_INGREDIENT: ReadonlySet<string> = new Set(RECIPE_DIET_TAGS);
 
-/** The one check: why `topping` may not go beside `dish` on `eater`'s plate, or null where it may. */
+/**
+ * The one check: why `topping` may not go beside `dish` on `eater`'s plate, or null where it may. `byDietTag: false`
+ * leaves out the rule of the diet's own tag alone, every other rule standing (`bestCarbTopping`).
+ */
 export function toppingRefusal(
   topping: Topping,
   food: ToppingFood,
   dish: ToppingDish,
   meal: MealType,
   eater: ToppingEater,
+  { byDietTag = true }: { byDietTag?: boolean } = {},
 ): ToppingRefusal | null {
   if (topping.starch !== null && dish.starchBase !== 'none') return 'second_starch';
   if (topping.taste !== 'both' && topping.taste !== dish.taste) return 'taste';
@@ -292,7 +298,11 @@ export function toppingRefusal(
   if (!topping.meals.includes(meal)) return 'meal';
   if (dish.meatStandIn && !food.dietCompatibility.includes('vegan')) return 'plant_dish';
   // A diet that holds recipes to their ingredients holds a topping to its own; the others take any.
-  if (DIETS_BY_INGREDIENT.has(eater.diet) && !food.dietCompatibility.includes(eater.diet))
+  if (
+    byDietTag &&
+    DIETS_BY_INGREDIENT.has(eater.diet) &&
+    !food.dietCompatibility.includes(eater.diet)
+  )
     return 'diet';
   if (food.allergens.some((allergen) => eater.allergens.includes(allergen))) return 'allergen';
   if (eater.excluded.has(food.id)) return 'excluded';
@@ -327,6 +337,8 @@ export interface ToppingOption {
   per100: Figures;
   /** The pack it comes in, where an opened one does not keep; left out where it keeps. */
   pack?: Pack;
+  /** Of 100 of its canonical unit, the sugars and salt its food gives, null where it gives none. */
+  label?: { sugars: number | null; salt: number | null };
 }
 
 export interface ToppingChoice {
@@ -445,4 +457,150 @@ export function bestTopping(
     }
   }
   return back?.choice ?? best;
+}
+
+/**
+ * The toppings a low-carb day under its band's floor may be given, by key: carbohydrate of good quality, whole grain,
+ * whole fruit and legumes, never white rice or potatoes. None carries the catalogue's low-carb tag, which keeps them out
+ * of the diet's recipes; a measured portion that brings the day to the floor the band itself asks for is no recipe.
+ */
+export const BAND_CARB_TOPPINGS: ReadonlySet<string> = new Set([
+  'rye_bread',
+  'buckwheat',
+  'blueberries',
+  'banana',
+  'chickpeas',
+]);
+
+/** The times of day in the order a day eats them, breakfast first. */
+const DAY_ORDER: readonly MealType[] = MEAL_SLOTS_BY_COUNT[5]!;
+
+/**
+ * What the profile's limits of a label leave the day of sugars and salt, in grams, below nothing where the day is over
+ * one already; a limit not set leaves it out.
+ */
+export interface LabelRoom {
+  sugars?: number;
+  salt?: number;
+}
+
+/**
+ * Whether `amount` of a topping keeps within `room`: it adds no more than is left, nothing at all where the day is over
+ * the limit already; a figure its food does not give is no figure to keep a limit by.
+ */
+function withinRoom(option: ToppingOption, amount: number, room: LabelRoom): boolean {
+  for (const figure of ['sugars', 'salt'] as const) {
+    const left = room[figure];
+    if (left === undefined) continue;
+    const per100 = option.label?.[figure] ?? null;
+    if (per100 === null || (per100 * amount) / 100 > Math.max(0, left)) return false;
+  }
+  return true;
+}
+
+/**
+ * Whether `amount` of a topping may go on `place` as the topping of carbohydrate of a day (`bestCarbTopping`): one of
+ * good carbohydrate, at an amount of its own, the one the place names if it names one, past the check (`toppingRefusal`,
+ * the diet's own tag left aside) and within what the limits leave the day (`room`).
+ */
+export function carbToppingFits(
+  option: ToppingOption,
+  amount: number,
+  place: ToppingPlace,
+  eater: ToppingEater,
+  room: LabelRoom,
+): boolean {
+  return (
+    BAND_CARB_TOPPINGS.has(option.topping.key) &&
+    option.topping.amounts.includes(amount) &&
+    (place.only === undefined || option.topping.key === place.only) &&
+    toppingRefusal(option.topping, option.food, place.dish, place.meal, eater, {
+      byDietTag: false,
+    }) === null &&
+    withinRoom(option, amount, room)
+  );
+}
+
+/**
+ * The carbohydrate topping, its place and its amount, for a day of a diet whose carbohydrate is a band with a floor
+ * above nothing (low-carb; keto's floor is none) whose carbohydrate, as the diet counts it, is under that floor. Of the
+ * toppings that may go on a place (`carbToppingFits`), the rest of the day taken as sized again around each to the
+ * calorie target, those that bring its carbohydrate nearer the floor and leave the day no further off its split than
+ * it is, nor off it where it is on it: the one that brings it to the floor, of those the one at the day's earliest
+ * meal (breakfast first: carbohydrate is borne best in the morning), then the one the person had least of late
+ * (`used`), then the nearest the split; where none brings it there, the one that brings it nearest. A choice `passed`
+ * names is left out. Null where the day keeps to the band, or nothing brings it nearer.
+ */
+export function bestCarbTopping(
+  day: Figures,
+  target: number,
+  aim: Macros,
+  places: readonly ToppingPlace[],
+  options: readonly ToppingOption[],
+  eater: ToppingEater,
+  used: ReadonlyMap<string, number> = new Map(),
+  room: LabelRoom = {},
+  passed: (choice: ToppingChoice) => boolean = () => false,
+): ToppingChoice | null {
+  const floor = carbFloor(eater.diet);
+  const aimed = energyShares(aim);
+  if (floor === null || floor <= 0 || aimed === null || target <= 0 || day.calories <= 0)
+    return null;
+  const sharesOf = (held: Macros & { fiber: number }) =>
+    countedShares(countedMacros(eater.diet, held, held.fiber));
+  const before = sharesOf(day);
+  if (before === null || before.carbs >= floor) return null;
+  // Never off the split where the day is on it, nor further off where it is off.
+  const offAt = Math.max(MACROS_OFF, distanceOnDiet(before, aimed, eater.diet));
+
+  let best: {
+    choice: ToppingChoice;
+    reaches: boolean;
+    carbs: number;
+    early: number;
+    times: number;
+    score: number;
+  } | null = null;
+  for (const place of places) {
+    for (const option of options) {
+      for (const amount of option.topping.amounts) {
+        if (!carbToppingFits(option, amount, place, eater, room)) continue;
+        if (passed({ mealId: place.mealId, key: option.topping.key, amount })) continue;
+        const added = scaled(option.per100, amount);
+        // The rest of the day sized around the topping to the target.
+        const rest = Math.max(0, (target - added.calories) / day.calories);
+        const after = sharesOf({
+          protein: day.protein * rest + added.protein,
+          fat: day.fat * rest + added.fat,
+          carbs: day.carbs * rest + added.carbs,
+          fiber: day.fiber * rest + added.fiber,
+        });
+        if (after === null || after.carbs <= before.carbs) continue;
+        const score = distanceOnDiet(after, aimed, eater.diet);
+        if (score > offAt) continue;
+        const reaches = after.carbs >= floor;
+        const early = DAY_ORDER.indexOf(place.meal);
+        const times = used.get(option.topping.key) ?? 0;
+        const better =
+          best === null ||
+          (reaches && !best.reaches) ||
+          (reaches === best.reaches &&
+            (reaches
+              ? early < best.early ||
+                (early === best.early &&
+                  (times < best.times || (times === best.times && score < best.score)))
+              : after.carbs > best.carbs));
+        if (better)
+          best = {
+            choice: { mealId: place.mealId, key: option.topping.key, amount },
+            reaches,
+            carbs: after.carbs,
+            early,
+            times,
+            score,
+          };
+      }
+    }
+  }
+  return best?.choice ?? null;
 }

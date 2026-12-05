@@ -556,11 +556,13 @@ export const PlannedMeal = z.object({
     })
     .nullable(),
   /**
-   * What is put on this meal's plate alone beside a dish both people of a joint
-   * plan eat, where this person's day would otherwise stay off its split or
-   * its calorie target: the food in the amount of this plate, and what it
-   * holds. Not in `nutrition`, which is the dish's; the day's figures count it,
-   * and so does the diary once the meal is eaten. Null where there is none.
+   * What is put beside the dish, outside its recipe: on this meal's plate alone
+   * beside a dish both people of a joint plan eat, where this person's day would
+   * otherwise stay off its split or its calorie target; and on a low-carb day
+   * that stays under the floor of its band, in a plan of one as in a joint plan,
+   * a food of good carbohydrate. The food in the amount of this plate, and what
+   * it holds. Not in `nutrition`, which is the dish's; the day's figures count
+   * it, and so does the diary once the meal is eaten. Null where there is none.
    */
   topping: z
     .object({

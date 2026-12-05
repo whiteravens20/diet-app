@@ -27,6 +27,7 @@ import {
   type RerollPreview,
   type GeneratePlanRequest,
   type Locale,
+  type MacroKinds,
   type Macros,
   KCAL_PER_GRAM,
   type ChangedPlan,
@@ -76,6 +77,9 @@ import {
   packagesTaken,
   isDueSoon,
   topAssignments,
+  bandTopAssignments,
+  banded,
+  type BandLimits,
   type Held,
   type Pack,
   type ToppedAssignment,
@@ -2113,6 +2117,15 @@ export class PlanGenerationService {
         );
       }
       const topped = opts.topped;
+      // A day of a diet whose carbohydrate is a band, with a floor above nothing, is given its topping of carbohydrate
+      // within the profile's limits of sugars and salt where it stays under the floor; not in a plan made for grams
+      // that stand, which aims at them as they are.
+      const limits = labelLimitsOf(profile.preferences);
+      const band: BandLimits | undefined =
+        standing === null ? { sugars: limits.sugarsAtMost, salt: limits.saltAtMost } : undefined;
+      // In a plan of one, the toppings of carbohydrate alone.
+      const bandOptions =
+        !topped && band && banded(opts.dietType) ? await toppingOptionsOf(this.prisma) : null;
       return {
         closing: {
           recipes: optimizerRecipes,
@@ -2135,7 +2148,7 @@ export class PlanGenerationService {
         packs: drawnPacks,
         pantry: pantryStock,
         held,
-        toppingOptions: opts.topped?.options ?? [],
+        toppingOptions: opts.topped?.options ?? bandOptions ?? [],
         level: level ?? LESS_WASTE,
         shared: [...sharedSlots],
         finish: async (closed, kitchen, thawed) => {
@@ -2154,10 +2167,28 @@ export class PlanGenerationService {
                     preferences: profile.preferences,
                     perKind,
                     respectExclusions: opts.respectExclusions !== false,
+                    band,
                   },
                   kitchen,
                 )
-              : [...closed],
+              : bandOptions
+                ? await this.bandTopped(
+                    days,
+                    optimizerRecipes,
+                    closed,
+                    split,
+                    {
+                      options: bandOptions,
+                      diet: opts.dietType,
+                      kinds: kindsOfSizing,
+                      preferences: profile.preferences,
+                      perKind,
+                      respectExclusions: opts.respectExclusions !== false,
+                      band: band!,
+                    },
+                    kitchen,
+                  )
+                : [...closed],
             ingredientReuseScore: finished.ingredientReuseScore,
             report: reportOf(
               finished,
@@ -2279,6 +2310,8 @@ export class PlanGenerationService {
       } | null;
       perKind: ReadonlyMap<string, { perDay?: number; perWeek?: number }>;
       respectExclusions: boolean;
+      /** The limits of sugars and salt a day of a banded diet keeps to with its topping of carbohydrate; none: no such. */
+      band?: BandLimits;
     },
     /** In a plan that wastes less, the packs of its kitchen, which the plates and toppings take from. */
     kitchen?: PackKitchen,
@@ -2309,6 +2342,7 @@ export class PlanGenerationService {
         ),
       kitchen,
       (meal) => (ask.slots.includes(meal.slot) ? (plates.get(meal.recipeId) ?? null) : null),
+      ask.band,
     );
     return topped.map(({ plate, ...meal }) => {
       const dish = plate ? plates.get(meal.recipeId) : undefined;
@@ -2316,6 +2350,58 @@ export class PlanGenerationService {
         ? { ...meal, plate: storedPlateOf(dish, plate), shares: plateSharesOf(dish, plate) }
         : meal;
     });
+  }
+
+  /**
+   * The sized meals of a plan of one on a diet whose carbohydrate is a band, each day that stays under its floor given
+   * its topping of carbohydrate on one of its meals (`bandTopAssignments`), sized as the plan sizes its days; the
+   * person is the profile, held to its diet, allergens, rules and the kinds of protein each day has no more meals of.
+   */
+  private async bandTopped(
+    days: readonly OptimizerDay[],
+    recipes: readonly OptimizerRecipe[],
+    sized: readonly SizedAssignment[],
+    split: Macros,
+    ask: {
+      options: readonly ToppingOption[];
+      diet: string;
+      kinds: MacroKinds | null;
+      preferences: {
+        allergens: string[];
+        excludedIngredientIds: string[];
+        dislikedIngredientIds: string[];
+      } | null;
+      perKind: ReadonlyMap<string, { perDay?: number; perWeek?: number }>;
+      respectExclusions: boolean;
+      band: BandLimits;
+    },
+    /** In a plan that wastes less, the packs of its kitchen, which the toppings take from. */
+    kitchen?: PackKitchen,
+  ): Promise<PlacedMeal[]> {
+    const traits = await dishTraitsOf(
+      this.prisma,
+      sized.map((meal) => meal.recipeId),
+    );
+    const kindsOf = new Map(recipes.map((recipe) => [recipe.id, recipe.proteinKinds ?? []]));
+    return bandTopAssignments(
+      days,
+      recipes,
+      sized,
+      split,
+      ask.diet,
+      ask.kinds,
+      (meal) => traits.get(meal.recipeId) ?? null,
+      ask.options,
+      (dayIndex) =>
+        eaterOf(
+          ask.diet,
+          ask.preferences,
+          fullKindsOn(dayIndex, sized, (recipeId) => kindsOf.get(recipeId) ?? [], ask.perKind),
+          ask.respectExclusions,
+        ),
+      ask.band,
+      kitchen,
+    );
   }
 
   /**

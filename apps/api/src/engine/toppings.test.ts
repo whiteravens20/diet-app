@@ -4,8 +4,16 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { RECIPE_FORMS, type Macros } from '@diet-app/shared';
 import { describe, expect, it } from 'vitest';
-import { energyShares, MACROS_OFF, splitDistance } from './nutrition.js';
 import {
+  countedMacros,
+  countedShares,
+  energyShares,
+  MACROS_OFF,
+  splitDistance,
+} from './nutrition.js';
+import {
+  BAND_CARB_TOPPINGS,
+  bestCarbTopping,
   bestTopping,
   holdsAMeatStandIn,
   LEAST_GAIN,
@@ -31,6 +39,8 @@ interface CatalogueFood {
   dietCompatibility: string[];
   proteinKind?: string;
   fiberPer100?: number | null;
+  sugarsPer100?: number | null;
+  saltPer100?: number | null;
 }
 const catalogue = new Map(
   (
@@ -507,5 +517,144 @@ describe('the topping a day is given', () => {
       short.calories + 0.01 * 1900,
     );
     expect(shares(held, balanced)).toBeLessThanOrEqual(MACROS_OFF);
+  });
+});
+
+describe('the carbohydrate a low-carb day under its floor is given', () => {
+  // A low-carb day of 2,280 kcal aims at 30 % of its energy from protein, 50 % from fat and 20 % from carbohydrate:
+  // its band runs from 10 % to 20 %.
+  const aim: Macros = { protein: 171, fat: 126.7, carbs: 114 };
+  const lowCarb: ToppingEater = { ...anyone, diet: 'low_carb' };
+  // What its dishes give: 2,320 kcal, 40 g of it carbohydrate, under 7 %.
+  const under: Figures = { calories: 2320, protein: 180, fat: 160, carbs: 40, fiber: 0 };
+  const LUNCH: ToppingPlace = { mealId: 'lunch', meal: 'lunch', dish: PLATE };
+  const BREAKFAST: ToppingPlace = { mealId: 'breakfast', meal: 'breakfast', dish: PORRIDGE };
+  /** The topping with the sugars and salt of its food, as the catalogue gives them. */
+  const labelled = (key: string): ToppingOption => {
+    const one = option(key);
+    const of = catalogue.get(one.topping.slug)!;
+    return { ...one, label: { sugars: of.sugarsPer100 ?? null, salt: of.saltPer100 ?? null } };
+  };
+  const LABELLED = TOPPINGS.map((topping) => labelled(topping.key));
+  /** The share of the day's energy its carbohydrate is, as low-carb counts it, with the topping and the rest sized around it. */
+  const carbsAfter = (
+    day: Figures,
+    target: number,
+    picked: { key: string; amount: number },
+  ): number => {
+    const per100 = option(picked.key).per100;
+    const part = picked.amount / 100;
+    const rest = (target - per100.calories * part) / day.calories;
+    const held = {
+      protein: day.protein * rest + per100.protein * part,
+      fat: day.fat * rest + per100.fat * part,
+      carbs: day.carbs * rest + per100.carbs * part,
+    };
+    return countedShares(countedMacros('low_carb', held, day.fiber * rest + per100.fiber * part))!
+      .carbs;
+  };
+
+  it('brings it to the floor with good carbohydrate, though the catalogue does not tag it low-carb, never protein or fat', () => {
+    const picked = bestCarbTopping(under, 2280, aim, [LUNCH], LABELLED, lowCarb)!;
+
+    expect(BAND_CARB_TOPPINGS.has(picked.key)).toBe(true);
+    expect(catalogue.get(option(picked.key).topping.slug)!.dietCompatibility).not.toContain(
+      'low_carb',
+    );
+    expect(carbsAfter(under, 2280, picked)).toBeGreaterThanOrEqual(0.1);
+  });
+
+  it('never gives white rice or potatoes, even where nothing else may be given', () => {
+    // Bread, groats and chickpeas ruled out: of the savoury plate's starches only rice and potatoes are left.
+    const noGood: ToppingEater = {
+      ...lowCarb,
+      excluded: new Set(['rye-bread', 'buckwheat-groats', 'chickpeas']),
+    };
+
+    expect(bestCarbTopping(under, 2280, aim, [LUNCH], LABELLED, noGood)).toBeNull();
+    expect([...BAND_CARB_TOPPINGS]).not.toContain('rice');
+    expect([...BAND_CARB_TOPPINGS]).not.toContain('potatoes');
+  });
+
+  it('gives nothing to a day on the band, nor on keto, whose floor is none, nor where carbohydrate is an aim', () => {
+    const onTheBand: Figures = { calories: 2280, protein: 171, fat: 140, carbs: 80, fiber: 0 };
+    expect(bestCarbTopping(onTheBand, 2280, aim, [LUNCH], LABELLED, lowCarb)).toBeNull();
+    expect(
+      bestCarbTopping(under, 2280, aim, [LUNCH], LABELLED, { ...lowCarb, diet: 'keto' }),
+    ).toBeNull();
+    expect(
+      bestCarbTopping(under, 2280, aim, [LUNCH], LABELLED, { ...lowCarb, diet: 'balanced' }),
+    ).toBeNull();
+  });
+
+  it('keeps within the sugars and salt the limits leave the day, and gives no food that does not say a figure of a limit set', () => {
+    // Fruit at breakfast: 120 g of banana hold 14.6 g of sugars, 50 g of blueberries 5 g.
+    expect(
+      bestCarbTopping(under, 2280, aim, [BREAKFAST], LABELLED, lowCarb, new Map(), { sugars: 3 }),
+    ).toBeNull();
+    expect(
+      bestCarbTopping(under, 2280, aim, [BREAKFAST], LABELLED, lowCarb, new Map(), { sugars: 20 }),
+    ).not.toBeNull();
+    // Bread's salt: 32 g of rye bread hold 0.48 g, more than 0.3 g left; potatoes, rice and groats hold next to none.
+    const lunch = bestCarbTopping(under, 2280, aim, [LUNCH], LABELLED, lowCarb, new Map(), {
+      salt: 0.3,
+    })!;
+    expect(lunch.key).not.toBe('rye_bread');
+    // A food that gives no figure of sugars is no food to keep a limit of sugars by.
+    const unsaid = LABELLED.map((one) => ({
+      ...one,
+      label: { sugars: null, salt: one.label!.salt },
+    }));
+    expect(
+      bestCarbTopping(under, 2280, aim, [LUNCH], unsaid, lowCarb, new Map(), { sugars: 50 }),
+    ).toBeNull();
+  });
+
+  it('gives nothing the person rules out or dislikes', () => {
+    const picky: ToppingEater = {
+      ...lowCarb,
+      excluded: new Set(['rye-bread']),
+      disliked: new Set(['buckwheat-groats']),
+    };
+    const picked = bestCarbTopping(under, 2280, aim, [LUNCH], LABELLED, picky)!;
+
+    expect(picked.key).toBe('chickpeas');
+  });
+
+  it('takes, of those that bring the day to the floor, the one at its earliest meal, breakfast before one had less of late', () => {
+    // 120 g of banana bring the day to its floor at a sweet breakfast, as the bread and groats do at lunch.
+    const banana = bestCarbTopping(
+      under,
+      2280,
+      aim,
+      [LUNCH, BREAKFAST],
+      LABELLED,
+      lowCarb,
+      new Map([['banana', 3]]),
+    )!;
+    expect(banana).toEqual({ mealId: 'breakfast', key: 'banana', amount: 120 });
+    expect(carbsAfter(under, 2280, banana)).toBeGreaterThanOrEqual(0.1);
+
+    // Fruit ruled out, nothing goes with that breakfast: lunch takes the topping.
+    const noFruit: ToppingEater = { ...lowCarb, excluded: new Set(['banana', 'blueberries']) };
+    const lunch = bestCarbTopping(under, 2280, aim, [LUNCH, BREAKFAST], LABELLED, noFruit)!;
+    expect(lunch.mealId).toBe('lunch');
+    expect(carbsAfter(under, 2280, lunch)).toBeGreaterThanOrEqual(0.1);
+  });
+
+  it('takes, of those that bring the day to the floor, the one the person had least of late', () => {
+    const first = bestCarbTopping(under, 2280, aim, [LUNCH], LABELLED, lowCarb)!;
+    const next = bestCarbTopping(
+      under,
+      2280,
+      aim,
+      [LUNCH],
+      LABELLED,
+      lowCarb,
+      new Map([[first.key, 3]]),
+    )!;
+
+    expect(next.key).not.toBe(first.key);
+    expect(carbsAfter(under, 2280, next)).toBeGreaterThanOrEqual(0.1);
   });
 });

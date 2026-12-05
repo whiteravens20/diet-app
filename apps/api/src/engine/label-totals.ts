@@ -132,6 +132,14 @@ export function labelFiber(totals: LabelTotals): number {
   return totals.fiber?.grams ?? 0;
 }
 
+/** The sugars and salt that are known of totals, in grams: none where nothing is, nor where there are no totals. */
+export function sugarsAndSalt(totals: LabelTotals | null | undefined): {
+  sugars: number;
+  salt: number;
+} {
+  return { sugars: totals?.sugars?.grams ?? 0, salt: totals?.salt?.grams ?? 0 };
+}
+
 /**
  * The fibre of a stored label of a recipe, in grams: what is known of it, none where nothing is. What a diet whose
  * carbohydrate is a ceiling takes off a recipe's carbohydrate (`countedMacros`): a recipe is made of the catalogue's

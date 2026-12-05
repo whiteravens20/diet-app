@@ -58,6 +58,11 @@ export interface RebalanceMeal {
    * topping). Left out for what stays on the day by itself, such as its diary.
    */
   slot?: MealType;
+  /**
+   * The sugars and salt a baseline serving holds, in grams, as far as its foods say them: what a day's limits of a
+   * label are kept by where it is given a topping (`bandTopAndSize`). The sizing reads nothing of it. Left out: none.
+   */
+  label?: { sugars: number; salt: number };
 }
 
 type Feasibility = 'in-window' | 'best-effort';
@@ -413,6 +418,10 @@ export function assignedDayMeals(
       locked: true,
       ...(meal.macros ? { macros: meal.macros } : {}),
       fiber: meal.fiber,
+      label: {
+        sugars: (meal.label?.sugars?.grams ?? 0) + (meal.apart?.grams.sugars ?? 0),
+        salt: (meal.label?.salt?.grams ?? 0) + (meal.apart?.grams.salt ?? 0),
+      },
     })),
     ...placed.map((meal) => {
       const recipe = recipeOf.get(meal.recipeId)!;
@@ -429,6 +438,10 @@ export function assignedDayMeals(
           carbs: recipe.carbsPerServing,
         },
         fiber: recipe.fiberPerServing,
+        label: {
+          sugars: recipe.nutrients?.sugars.grams ?? 0,
+          salt: recipe.nutrients?.salt.grams ?? 0,
+        },
       };
     }),
   ];

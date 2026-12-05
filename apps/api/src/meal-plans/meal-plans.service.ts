@@ -60,7 +60,13 @@ import {
   topAndSizeDay,
   plateDay,
   withPlates,
+  BAND_CARB_TOPPINGS,
+  bandTopAndSize,
+  banded,
+  type BandLimits,
   type RebalanceMeal,
+  type ToppingChoice,
+  type ToppingOption,
 } from '../engine/index.js';
 import { portionsOf, portionsUpTo } from '@diet-app/shared/portions';
 import { kindsOfDays } from '../profiles/profile-targets.js';
@@ -129,6 +135,8 @@ import {
   labelFiber,
   labelNotes,
   roundLabel,
+  storedTotals,
+  sugarsAndSalt,
   sumLabels,
 } from '../engine/label-totals.js';
 import { countedCarbsOf, countedMacros, energyShares } from '../engine/nutrition.js';
@@ -1828,7 +1836,12 @@ export class MealPlansService {
             calorieTarget: true,
             jointPlanId: true,
             options: true,
-            profile: { select: { macroKinds: true } },
+            profile: {
+              select: {
+                macroKinds: true,
+                preferences: { select: { sugarsAtMost: true, saltAtMost: true } },
+              },
+            },
           },
         },
         meals: { include: { recipe: { select: REBALANCE_MACRO_SELECT } } },
@@ -1845,9 +1858,124 @@ export class MealPlansService {
       ...restRebalanceRows(day.meals),
       ...diaryRows(diary.get(isoDate(day.date))),
     ];
+    // A day of a diet whose carbohydrate is a band with a floor above nothing (low-carb) that stays under the floor is
+    // given a topping of carbohydrate as it is sized (`bandTopAndSize`), within the profile's limits of sugars and salt;
+    // not a day of a plan made for grams that stand, which aims at them as they are.
+    const dayPlan = planOfDay(day, day.plan);
+    const preferences = day.plan.profile?.preferences;
+    const band: BandLimits | null =
+      banded(dayPlan.dietType) && storedPlanGrams(dayPlan.macroSplit) === null
+        ? { sugars: preferences?.sugarsAtMost ?? null, salt: preferences?.saltAtMost ?? null }
+        : null;
+    // A topping of carbohydrate eaten with its meal is the day's one.
+    const eatenCarbs = day.meals.some(
+      (m) => m.eatenAt !== null && m.toppingKey !== null && BAND_CARB_TOPPINGS.has(m.toppingKey),
+    );
+    /** Of the meals given, the topping of carbohydrate one has already, as a choice the band's sizing tries first. */
+    const carbsNow = (meals: readonly (typeof day.meals)[number][]): ToppingChoice | undefined => {
+      const meal = meals.find(
+        (m) =>
+          m.toppingKey !== null && m.toppingAmount !== null && BAND_CARB_TOPPINGS.has(m.toppingKey),
+      );
+      return meal
+        ? { mealId: meal.id, key: meal.toppingKey!, amount: meal.toppingAmount! }
+        : undefined;
+    };
+    if (day.plan.jointPlanId === null && band) {
+      // A day of one person's plan of a banded diet: one of its meals not eaten yet may be given the topping, as a run
+      // of the planner gives it (`bandTopAssignments`). A topping eaten with its meal counts and stays; one on a meal
+      // that is no longer a place for it goes.
+      const open = day.meals
+        .filter(
+          (m) =>
+            m.eatenAt === null &&
+            m.leftoverFromDate === null &&
+            m.source === 'CATALOGUE' &&
+            m.recipeId !== null,
+        )
+        .sort((a, b) => mealRank(a.mealType) - mealRank(b.mealType));
+      const ask = await toppingAskOfDay(
+        tx,
+        { id: day.planId, profileId: day.plan.profileId, dietType: dayPlan.dietType },
+        day.date,
+        open.map((m) => m.recipeId!),
+      );
+      const mealTypeOf = new Map(day.meals.map((m) => [m.id, m.mealType]));
+      const stored = (m: (typeof day.meals)[number]) => ({
+        mealId: m.id,
+        key: m.toppingKey,
+        amount: m.toppingAmount,
+      });
+      const stays = toppingRowsOf(
+        day.meals.filter((m) => m.eatenAt !== null).map(stored),
+        ask.options,
+        mealTypeOf,
+      );
+      const macrosBefore = rowsMacros(
+        [...counted, ...toppingRowsOf(day.meals.map(stored), ask.options, mealTypeOf)],
+        (r) => r.quantityScale,
+      );
+      const sizing = sizingOfDay(day, day.plan);
+      const keep = keepsOnTarget(day.plan);
+      // A plan that wastes less keeps a day on its target as it is, its topping with it, as a joint plan does: not where
+      // a topping stands on a meal that is no longer a place for one.
+      if (
+        keep &&
+        day.meals.every((m) => m.eatenAt !== null || m.toppingKey === null || open.includes(m)) &&
+        onTarget(macrosBefore.calories, day.calorieTarget)
+      )
+        return { feasibility: 'in-window', changes: [], macrosBefore, macrosAfter: macrosBefore };
+      const size = (of: RebalanceMeal[]) =>
+        sizeDay(of, day.calorieTarget, sizing.aim, sizing.dietType, sizing.kinds, keep);
+      const places = eatenCarbs
+        ? []
+        : open.flatMap((m) => {
+            const dish = ask.traits.get(m.recipeId!);
+            return dish ? [{ mealId: m.id, meal: m.mealType as MealType, dish }] : [];
+          });
+      const { sized, topping } = bandTopAndSize(
+        [...counted, ...stays].map(toEngineMeal),
+        day.calorieTarget,
+        sizing.aim,
+        places,
+        ask.options,
+        ask.eater,
+        band,
+        size,
+        ask.usedBefore,
+        carbsNow(open),
+      );
+      const { scales, feasibility } = sized;
+      const changes = await this.persistScales(rows, scales, tx);
+      const given = topping ? toppingRowsOf([topping], ask.options, mealTypeOf) : [];
+      // A meal its pot holds says so where the day would have given it more.
+      await keepHeld(
+        tx,
+        heldAtPots(
+          rows,
+          scales,
+          () => size([...freeOfPots(counted), ...stays, ...given].map(toEngineMeal)).scales,
+        ),
+      );
+      for (const m of day.meals) {
+        if (m.eatenAt !== null) continue;
+        const mine = topping?.mealId === m.id ? topping : null;
+        if ((mine?.key ?? null) === m.toppingKey && (mine?.amount ?? null) === m.toppingAmount)
+          continue;
+        await tx.plannedMeal.update({
+          where: { id: m.id },
+          data: { toppingKey: mine?.key ?? null, toppingAmount: mine?.amount ?? null },
+        });
+      }
+      const macrosAfter = rowsMacros(
+        [...counted, ...stays, ...given],
+        (r) => scales.get(r.id) ?? r.quantityScale,
+      );
+      return { feasibility, changes, macrosBefore, macrosAfter };
+    }
     if (day.plan.jointPlanId === null) {
-      // A plan of one gives no toppings: one left from a plan made together comes off the meals not eaten, which are
-      // sized without it. An eaten meal keeps its topping.
+      // A plan of one of any other diet gives no toppings: one left from a plan made together comes off the meals not
+      // eaten, which are sized without it. An eaten meal keeps its topping.
       const topped = day.meals.filter((m) => m.eatenAt === null && m.toppingKey !== null);
       if (topped.length > 0)
         await tx.plannedMeal.updateMany({
@@ -1944,17 +2072,10 @@ export class MealPlansService {
       ...restRebalanceRows(day.meals),
       ...diaryRows(diary.get(isoDate(day.date))),
     ];
-    const per100Of = new Map(ask.options.map((option) => [option.topping.key, option.per100]));
     const mealTypeOf = new Map(day.meals.map((m) => [m.id, m.mealType]));
     const toppingRows = (
       of: readonly { mealId: string; key: string | null; amount: number | null }[],
-    ) =>
-      of.flatMap(({ mealId, key, amount }) => {
-        const per100 = key !== null && amount !== null ? per100Of.get(key) : undefined;
-        return per100
-          ? [toppingRebalanceRow(mealId, mealTypeOf.get(mealId)!, per100, amount!)]
-          : [];
-      });
+    ) => toppingRowsOf(of, ask.options, mealTypeOf);
     const stays = toppingRows(
       day.meals
         .filter((m) => m.eatenAt !== null)
@@ -2004,6 +2125,9 @@ export class MealPlansService {
         ask.options,
         ask.eater,
         ask.used,
+        undefined,
+        // Last, the topping of carbohydrate of a banded diet's day, on a place still without a topping.
+        band && !eatenCarbs ? { limits: band, now: carbsNow(places) } : undefined,
       );
     const { scales, toppings } = topAndSize(bare);
     const changes = await this.persistScales(rows, scales, tx);
@@ -3797,6 +3921,8 @@ interface RebalanceRow {
   mostScale?: number;
   /** Of a dish the change of its day may not shrink, the least its scale may come to (`RebalanceMeal.leastScale`). */
   leastScale?: number;
+  /** The sugars and salt a baseline serving holds, as far as its foods say them (`RebalanceMeal.label`). */
+  label?: { sugars: number; salt: number };
 }
 
 /** The rows of `rows` held at the least scales of `least`, by the id of their meal (`RebalanceRow.leastScale`). */
@@ -4022,11 +4148,16 @@ function toRebalanceRow(m: RebalanceMealRow): RebalanceRow {
         fat: m.recipe!.fatPerServing + (plate?.perServing.fat ?? 0),
         carbs: m.recipe!.carbsPerServing + (plate?.perServing.carbs ?? 0),
       };
+  const label = sugarsAndSalt(custom ? null : storedTotals(m.recipe!.labelPerServing));
   return {
     id: m.id,
     per,
     // What its plate changes of a serving's fibre moves with it, as its figures do.
     fiber: custom ? 0 : knownFiber(m.recipe!.labelPerServing) + (plate?.labelPerServing.fiber ?? 0),
+    label: {
+      sugars: label.sugars + (plate?.labelPerServing.sugars ?? 0),
+      salt: label.salt + (plate?.labelPerServing.salt ?? 0),
+    },
     servings: m.servings,
     quantityScale: m.quantityScale,
     // Pinned out of the rebalance set: user-owned custom macros, already eaten, or a leftover, which is food there is.
@@ -4041,7 +4172,10 @@ function toRebalanceRow(m: RebalanceMealRow): RebalanceRow {
  * the day. Its id is no meal's.
  */
 function diaryRows(
-  diary: Pick<DiaryOnDay, 'nutrition' | 'fiber'> | null | undefined,
+  diary:
+    | (Pick<DiaryOnDay, 'nutrition' | 'fiber'> & Partial<Pick<DiaryOnDay, 'label'>>)
+    | null
+    | undefined,
   id = 'diary',
 ): RebalanceRow[] {
   return diary
@@ -4050,6 +4184,7 @@ function diaryRows(
           id,
           per: diary.nutrition,
           fiber: diary.fiber,
+          label: sugarsAndSalt(diary.label),
           servings: 1,
           quantityScale: 1,
           locked: true,
@@ -4067,6 +4202,7 @@ function restRebalanceRows(
       id: `rest:${meal.id}:${index}`,
       per: rest.figures,
       fiber: labelFiber(rest.label),
+      label: sugarsAndSalt(rest.label),
       servings: 1,
       quantityScale: 1,
       locked: true,
@@ -4079,10 +4215,11 @@ function restRebalanceRows(
 function toppingRebalanceRow(
   mealId: string,
   mealType: string,
-  per100: MacroQuad & { fiber: number },
+  option: Pick<ToppingOption, 'per100' | 'label'>,
   amount: number,
 ): RebalanceRow {
   const part = amount / 100;
+  const { per100 } = option;
   return {
     id: `topping:${mealId}`,
     slot: mealType as MealType,
@@ -4093,10 +4230,27 @@ function toppingRebalanceRow(
       carbs: per100.carbs * part,
     },
     fiber: per100.fiber * part,
+    label: {
+      sugars: (option.label?.sugars ?? 0) * part,
+      salt: (option.label?.salt ?? 0) * part,
+    },
     servings: 1,
     quantityScale: 1,
     locked: true,
   };
+}
+
+/** The toppings given, as rows the sizing of their day counts and never moves: none whose food this instance lacks. */
+function toppingRowsOf(
+  of: readonly { mealId: string; key: string | null; amount: number | null }[],
+  options: readonly ToppingOption[],
+  mealTypeOf: ReadonlyMap<string, string>,
+): RebalanceRow[] {
+  const optionOf = new Map(options.map((option) => [option.topping.key, option]));
+  return of.flatMap(({ mealId, key, amount }) => {
+    const option = key !== null && amount !== null ? optionOf.get(key) : undefined;
+    return option ? [toppingRebalanceRow(mealId, mealTypeOf.get(mealId)!, option, amount!)] : [];
+  });
 }
 
 const toEngineMeal = (r: RebalanceRow): RebalanceMeal => ({
@@ -4107,6 +4261,7 @@ const toEngineMeal = (r: RebalanceRow): RebalanceMeal => ({
   locked: r.locked,
   macros: { protein: r.per.protein, fat: r.per.fat, carbs: r.per.carbs },
   fiber: r.fiber,
+  ...(r.label ? { label: r.label } : {}),
   ...(r.slot ? { slot: r.slot } : {}),
   ...(r.mostScale !== undefined ? { mostScale: r.mostScale } : {}),
   ...(r.leastScale !== undefined ? { leastScale: r.leastScale } : {}),

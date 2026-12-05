@@ -282,6 +282,14 @@ export function withPlates(
       ...meal,
       calories: meal.calories + change.calories,
       fiber: meal.fiber + labelPerServing.fiber,
+      ...(meal.label
+        ? {
+            label: {
+              sugars: meal.label.sugars + labelPerServing.sugars,
+              salt: meal.label.salt + labelPerServing.salt,
+            },
+          }
+        : {}),
       ...(meal.macros
         ? {
             macros: {

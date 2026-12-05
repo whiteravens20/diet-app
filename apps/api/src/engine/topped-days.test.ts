@@ -2,7 +2,13 @@
 
 import type { Macros } from '@diet-app/shared';
 import { describe, expect, it } from 'vitest';
-import { energyShares, MACROS_OFF, splitDistance } from './nutrition.js';
+import {
+  countedMacros,
+  countedShares,
+  energyShares,
+  MACROS_OFF,
+  splitDistance,
+} from './nutrition.js';
 import type { OptimizerDay, OptimizerRecipe } from './optimizer.js';
 import {
   REBALANCE_TOLERANCE,
@@ -11,9 +17,17 @@ import {
   type SizedAssignment,
 } from './rebalance.js';
 import { packKitchen } from './close-packs.js';
-import { fullKindsOn, topAndSizeDay, topAssignments } from './topped-days.js';
+import {
+  bandTopAndSize,
+  bandTopAssignments,
+  fullKindsOn,
+  topAndSizeDay,
+  topAssignments,
+  type BandLimits,
+} from './topped-days.js';
 import { plateChange, type PlateDish } from './plates.js';
 import {
+  BAND_CARB_TOPPINGS,
   TOPPING_BY_KEY,
   type ToppingDish,
   type ToppingEater,
@@ -436,6 +450,338 @@ describe('the toppings of a run, day after day', () => {
       'turkey',
       'tofu',
     ]);
+  });
+});
+
+describe('a low-carb day under the floor of its band', () => {
+  // A low-carb day of 2,030 kcal aims at 30 % of its energy from protein, 50 % from fat and 20 % from carbohydrate:
+  // its band runs from 10 % to 20 %, of carbohydrate less fibre.
+  const AIM: Macros = { protein: 152, fat: 113, carbs: 101 };
+  const lowCarb: ToppingEater = { ...anyone, diet: 'low_carb' };
+  const NO_LIMITS: BandLimits = { sugars: null, salt: null };
+  // Two dishes of meat and fat, 10 g of carbohydrate each: the day holds 4 % of its energy from carbohydrate.
+  const dish = (id: string, label = { sugars: 2, salt: 1 }): RebalanceMeal => ({
+    ...meal(id, 1015, { protein: 75, fat: 75, carbs: 10 }),
+    slot: id === 'lunch' ? 'lunch' : 'dinner',
+    label,
+  });
+  const MEALS = [dish('lunch'), dish('dinner')];
+  /** The five toppings of good carbohydrate, and white rice, as the catalogue has them. */
+  const food = (
+    key: string,
+    per100: ToppingOption['per100'],
+    label: { sugars: number; salt: number },
+  ): ToppingOption => ({
+    topping: TOPPING_BY_KEY.get(key)!,
+    food: { id: key, allergens: [], dietCompatibility: ['balanced'], proteinKind: null },
+    per100,
+    label,
+  });
+  const CARBS: ToppingOption[] = [
+    food(
+      'rye_bread',
+      { calories: 259, protein: 8.5, fat: 3.3, carbs: 48.3, fiber: 5.8 },
+      { sugars: 3.9, salt: 1.51 },
+    ),
+    food(
+      'buckwheat',
+      { calories: 346, protein: 11.7, fat: 2.7, carbs: 75, fiber: 10.3 },
+      { sugars: 2.8, salt: 0.03 },
+    ),
+    food(
+      'chickpeas',
+      { calories: 139, protein: 7.1, fat: 2.8, carbs: 22.5, fiber: 6.4 },
+      { sugars: 4, salt: 0.61 },
+    ),
+    food(
+      'banana',
+      { calories: 89, protein: 1.1, fat: 0.3, carbs: 23, fiber: 2.6 },
+      { sugars: 12.2, salt: 0 },
+    ),
+    food(
+      'blueberries',
+      { calories: 57, protein: 0.7, fat: 0.3, carbs: 14, fiber: 2.4 },
+      { sugars: 10, salt: 0 },
+    ),
+    food(
+      'rice',
+      { calories: 365, protein: 7.1, fat: 0.7, carbs: 80, fiber: 1.3 },
+      { sugars: 0.1, salt: 0.01 },
+    ),
+  ];
+  const LUNCH_PLACE = { mealId: 'lunch', meal: 'lunch' as const, dish: PLATE };
+  const DINNER_PLACE = { mealId: 'dinner', meal: 'dinner' as const, dish: PLATE };
+  const size = (rows: RebalanceMeal[]) => sizeDay(rows, 2030, AIM, 'low_carb');
+  const optionOf = (key: string) => CARBS.find((one) => one.topping.key === key)!;
+  /** The day at its portions with its topping: what it holds, its share of carbohydrate less fibre, sugars and salt. */
+  const dayOf = (
+    rows: readonly RebalanceMeal[],
+    scales: ReadonlyMap<string, number>,
+    topping: { key: string; amount: number } | null,
+  ) => {
+    const part = (topping?.amount ?? 0) / 100;
+    const per100 = topping ? optionOf(topping.key).per100 : null;
+    const label = topping ? optionOf(topping.key).label! : null;
+    const meals = held(rows, scales);
+    const figures = {
+      calories: meals.calories + (per100?.calories ?? 0) * part,
+      protein: meals.protein + (per100?.protein ?? 0) * part,
+      fat: meals.fat + (per100?.fat ?? 0) * part,
+      carbs: meals.carbs + (per100?.carbs ?? 0) * part,
+    };
+    const fiber = (per100?.fiber ?? 0) * part;
+    const amount = (one: RebalanceMeal) => one.servings * (scales.get(one.id) ?? one.quantityScale);
+    return {
+      ...figures,
+      carbsShare: countedShares(countedMacros('low_carb', figures, fiber))!.carbs,
+      sugars:
+        rows.reduce((sum, one) => sum + (one.label?.sugars ?? 0) * amount(one), 0) +
+        (label?.sugars ?? 0) * part,
+      salt:
+        rows.reduce((sum, one) => sum + (one.label?.salt ?? 0) * amount(one), 0) +
+        (label?.salt ?? 0) * part,
+    };
+  };
+
+  it('is given one topping of good carbohydrate, never rice, and sized again around it to its target', () => {
+    const before = dayOf(MEALS, size(MEALS).scales, null);
+    expect(before.carbsShare).toBeLessThan(0.1);
+
+    const { sized, topping } = bandTopAndSize(
+      MEALS,
+      2030,
+      AIM,
+      [LUNCH_PLACE, DINNER_PLACE],
+      CARBS,
+      lowCarb,
+      NO_LIMITS,
+      size,
+    );
+
+    expect(BAND_CARB_TOPPINGS.has(topping!.key)).toBe(true);
+    expect([...sized.scales.keys()].sort()).toEqual(['dinner', 'lunch']);
+    const after = dayOf(MEALS, sized.scales, topping);
+    expect(after.carbsShare).toBeGreaterThan(before.carbsShare);
+    expect(Math.abs(after.calories - 2030)).toBeLessThanOrEqual(REBALANCE_TOLERANCE * 2030);
+  });
+
+  it('is given none on any other diet, nor on keto, nor where it keeps to its band: sized as by its own sizing', () => {
+    for (const diet of ['balanced', 'keto', 'high_protein']) {
+      const sizing = (rows: RebalanceMeal[]) => sizeDay(rows, 2030, AIM, diet);
+      const { sized, topping } = bandTopAndSize(
+        MEALS,
+        2030,
+        AIM,
+        [LUNCH_PLACE],
+        CARBS,
+        { ...lowCarb, diet },
+        NO_LIMITS,
+        sizing,
+      );
+      expect(topping).toBeNull();
+      expect(sized.scales).toEqual(sizing([...MEALS]).scales);
+    }
+    const onBand = [
+      { ...dish('lunch'), macros: { protein: 75, fat: 60, carbs: 45 } },
+      { ...dish('dinner'), macros: { protein: 75, fat: 60, carbs: 45 } },
+    ];
+    expect(
+      bandTopAndSize(onBand, 2030, AIM, [LUNCH_PLACE], CARBS, lowCarb, NO_LIMITS, size).topping,
+    ).toBeNull();
+  });
+
+  it('keeps a topping only where the day its own sizing gives holds to its target, and else tries the next', () => {
+    let sizings = 0;
+    // A sizing that moves nothing: with any topping on it the day goes over its target.
+    const still = (rows: RebalanceMeal[]) => {
+      sizings += 1;
+      const scales = new Map(rows.map((one) => [one.id, one.locked ? 1 : 1.1]));
+      return { scales };
+    };
+    const { sized, topping } = bandTopAndSize(
+      MEALS,
+      2030,
+      AIM,
+      [LUNCH_PLACE, DINNER_PLACE],
+      CARBS,
+      lowCarb,
+      NO_LIMITS,
+      still,
+    );
+
+    expect(topping).toBeNull();
+    expect(sized.scales).toEqual(
+      new Map([
+        ['lunch', 1.1],
+        ['dinner', 1.1],
+      ]),
+    );
+    // The day without a topping, then five toppings in turn.
+    expect(sizings).toBe(6);
+  });
+
+  it('keeps within the limits of sugars and salt, and on a day over a limit gives only a food that adds none of it', () => {
+    // The dishes hold 4 g of sugars and 2 g of salt at their portions: 2 g of sugars left under a limit of 6 g.
+    const sweet = bandTopAndSize(
+      MEALS,
+      2030,
+      AIM,
+      [LUNCH_PLACE, DINNER_PLACE],
+      CARBS,
+      lowCarb,
+      { sugars: 6, salt: null },
+      size,
+    );
+    const withIt = dayOf(MEALS, sweet.sized.scales, sweet.topping);
+    expect(sweet.topping).not.toBeNull();
+    expect(withIt.sugars).toBeLessThanOrEqual(6);
+
+    // Over a limit of salt of 1 g already: at a sweet breakfast only fruit, which holds no salt, may be given.
+    const breakfast = [{ ...dish('breakfast'), slot: 'breakfast' as const }, dish('dinner')];
+    const porridge = {
+      mealId: 'breakfast',
+      meal: 'breakfast' as const,
+      dish: { ...PLATE, taste: 'sweet' as const, form: 'porridge_dessert' as const },
+    };
+    const fruit = bandTopAndSize(
+      breakfast,
+      2030,
+      AIM,
+      [porridge],
+      CARBS,
+      lowCarb,
+      { sugars: null, salt: 1 },
+      size,
+    );
+    expect(['banana', 'blueberries']).toContain(fruit.topping!.key);
+    expect(dayOf(breakfast, fruit.sized.scales, fruit.topping).salt).toBeLessThanOrEqual(
+      dayOf(breakfast, size([...breakfast]).scales, null).salt + 1e-9,
+    );
+  });
+
+  it('keeps the topping a meal has already where it may still go there, and gives another where it may not', () => {
+    const now = { mealId: 'lunch', key: 'buckwheat', amount: 75 };
+    // Had of late more than any other: a day given its topping afresh would take another.
+    const used = new Map([['buckwheat', 5]]);
+    const afresh = bandTopAndSize(
+      MEALS,
+      2030,
+      AIM,
+      [LUNCH_PLACE, DINNER_PLACE],
+      CARBS,
+      lowCarb,
+      NO_LIMITS,
+      size,
+      used,
+    );
+    expect(afresh.topping!.key).not.toBe('buckwheat');
+
+    const kept = bandTopAndSize(
+      MEALS,
+      2030,
+      AIM,
+      [LUNCH_PLACE, DINNER_PLACE],
+      CARBS,
+      lowCarb,
+      NO_LIMITS,
+      size,
+      used,
+      now,
+    );
+    expect(kept.topping).toEqual(now);
+
+    // The lunch's dish has a starch of its own now: no groats beside it.
+    const withRice = { ...LUNCH_PLACE, dish: { ...PLATE, starchBase: 'rice' as const } };
+    const moved = bandTopAndSize(
+      MEALS,
+      2030,
+      AIM,
+      [withRice, DINNER_PLACE],
+      CARBS,
+      lowCarb,
+      NO_LIMITS,
+      size,
+      used,
+      now,
+    );
+    expect(moved.topping).not.toEqual(now);
+    expect(moved.topping).not.toBeNull();
+  });
+
+  it('of a joint plan, is given last, on a shared meal still without a topping, and only where its limits are given', () => {
+    const places = [LUNCH_PLACE, DINNER_PLACE];
+    const plain = topAndSizeDay(MEALS, 2030, AIM, places, [...OPTIONS, ...CARBS], lowCarb);
+    expect(plain.toppings).toEqual([]);
+
+    const banded = topAndSizeDay(
+      MEALS,
+      2030,
+      AIM,
+      places,
+      [...OPTIONS, ...CARBS],
+      lowCarb,
+      new Map(),
+      undefined,
+      { limits: NO_LIMITS },
+    );
+    expect(banded.toppings).toHaveLength(1);
+    expect(BAND_CARB_TOPPINGS.has(banded.toppings[0]!.key)).toBe(true);
+    expect([...banded.scales.keys()].sort()).toEqual(['dinner', 'lunch']);
+  });
+
+  describe('in a plan of one', () => {
+    const recipes: OptimizerRecipe[] = [
+      { id: 'steak', caloriesPerServing: 1015, proteinPerServing: 75, fatPerServing: 75 },
+      { id: 'salmon', caloriesPerServing: 1015, proteinPerServing: 75, fatPerServing: 75 },
+    ].map((recipe) => ({
+      ...recipe,
+      carbsPerServing: 10,
+      fiberPerServing: 0,
+      mealTypes: ['lunch', 'dinner'],
+      dietTags: ['low_carb'],
+      ingredientIds: [],
+      difficulty: 'easy',
+      isFavorite: false,
+      totalMinutes: 30,
+    }));
+    const day: OptimizerDay = {
+      mealSlots: ['lunch', 'dinner'],
+      dailyCalorieTarget: 2030,
+      macroAim: AIM,
+    };
+    const sized: SizedAssignment[] = [0, 1, 2].flatMap((dayIndex) => [
+      { dayIndex, slot: 'lunch' as const, recipeId: 'steak', servings: 1, quantityScale: 1 },
+      { dayIndex, slot: 'dinner' as const, recipeId: 'salmon', servings: 1, quantityScale: 1 },
+    ]);
+    const run = (diet: string) =>
+      bandTopAssignments(
+        [day, day, day],
+        recipes,
+        sized,
+        energyShares(AIM)!,
+        diet,
+        null,
+        () => PLATE,
+        CARBS,
+        () => ({ ...lowCarb, diet }),
+        NO_LIMITS,
+      );
+
+    it('gives each day under the floor one topping of good carbohydrate, the one had least of late first', () => {
+      const topped = run('low_carb');
+      const given = topped.flatMap((one) => (one.topping ? [one.topping.key] : []));
+
+      expect(given).toHaveLength(3);
+      expect(given.every((key) => BAND_CARB_TOPPINGS.has(key))).toBe(true);
+      expect(given[1]).not.toBe(given[0]);
+      for (const dayIndex of [0, 1, 2])
+        expect(topped.filter((one) => one.dayIndex === dayIndex && one.topping)).toHaveLength(1);
+    });
+
+    it('leaves a plan of any other diet as it was given', () => {
+      for (const diet of ['balanced', 'keto', 'mediterranean'])
+        expect(run(diet)).toEqual(sized.map((one) => ({ ...one, topping: null })));
+    });
   });
 });
 

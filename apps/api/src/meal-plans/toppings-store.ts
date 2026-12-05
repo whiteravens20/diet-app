@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 /**
- * What the toppings of a joint plan are read from: the foods of the list this
+ * What the toppings of a plan are read from: the foods of the list this
  * instance has, and the traits of the dishes they would go beside.
  */
 import type { Prisma } from '@prisma/client';
@@ -37,6 +37,8 @@ export async function toppingOptionsOf(
       fatPer100: true,
       carbsPer100: true,
       fiberPer100: true,
+      sugarsPer100: true,
+      saltPer100: true,
       category: true,
       packSize: true,
       perishable: true,
@@ -63,6 +65,7 @@ export async function toppingOptionsOf(
           carbs: food.carbsPer100,
           fiber: food.fiberPer100 ?? 0,
         },
+        label: { sugars: food.sugarsPer100, salt: food.saltPer100 },
         ...(food.perishable && food.packSize
           ? { pack: { size: food.packSize, keepDays: keepDaysOf(food) } }
           : {}),
@@ -194,10 +197,12 @@ export type ToppingFoods = Awaited<ReturnType<typeof toppingFoodsOf>>;
 const DAY_MS = 86_400_000;
 
 /**
- * What the toppings of a day of a joint plan are decided from: the foods of
- * the list, the traits of the dishes at its places, the person, held to the
- * kinds of protein the day, and the seven days it is one of, have no more
- * meals of, and the toppings the person has on the other days of those weeks.
+ * What the toppings of a day are decided from: the foods of the list, the
+ * traits of the dishes at its places, the person, held to the kinds of protein
+ * the day, and the seven days it is one of, have no more meals of, the
+ * toppings the person has on the other days of those weeks (`used`), and on
+ * the six days before it alone (`usedBefore`), as a run of the planner counts
+ * them for a topping of carbohydrate.
  */
 export async function toppingAskOfDay(
   db: Pick<Prisma.TransactionClient, 'ingredient' | 'recipe' | 'profile' | 'plannedMeal'>,
@@ -209,6 +214,7 @@ export async function toppingAskOfDay(
   traits: Map<string, ToppingDish>;
   eater: ToppingEater;
   used: Map<string, number>;
+  usedBefore: Map<string, number>;
 }> {
   const from = new Date(date.getTime() - 6 * DAY_MS);
   const to = new Date(date.getTime() + 6 * DAY_MS);
@@ -285,15 +291,19 @@ export async function toppingAskOfDay(
     mealsPerKind(profile?.preferences ?? null),
   );
   const used = new Map<string, number>();
+  const usedBefore = new Map<string, number>();
   for (const meal of around) {
     if (meal.toppingKey === null || meal.day.date.getTime() === date.getTime()) continue;
     used.set(meal.toppingKey, (used.get(meal.toppingKey) ?? 0) + 1);
+    if (meal.day.date.getTime() < date.getTime())
+      usedBefore.set(meal.toppingKey, (usedBefore.get(meal.toppingKey) ?? 0) + 1);
   }
   return {
     options,
     traits,
     eater: eaterOf(plan.dietType, profile?.preferences ?? null, fullKinds),
     used,
+    usedBefore,
   };
 }
 
