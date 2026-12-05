@@ -1623,7 +1623,7 @@
     "sharedChip": "Shared",
     "sharedApartChip": "Shared · apart",
     "onlyChip": "Only {name}",
-    "toppingLine": "A topping on your plate: {name}, {amount}, {kcal, number, ::group-off}\u00a0kcal",
+    "toppingLine": "{plan, select, joint {A topping on your plate} other {On the side}}: {name}, {amount}, {kcal, number, ::group-off}\u00a0kcal",
     "offerTopping": "The model also picked a topping for your plate: {name}. The plan sets its amount, so that the day keeps its target.",
     "cookApart": "Cook apart",
     "eatenTogether": "Eaten by both",
@@ -2939,7 +2939,7 @@
   },
   "recipeModal": {
     "portionPot": "Below are the amounts for the whole pot: {all, plural, one {{all, number, ::group-off}\u00a0serving} other {{all, number, ::group-off}\u00a0servings}}, of which you {mine, number, ::group-off}, {name} {theirs, number, ::group-off}. The original recipe makes {recipe, plural, one {{recipe, number, ::group-off}\u00a0serving} other {{recipe, number, ::group-off}\u00a0servings}}{same, select, yes { too} other {}}.",
-    "toppingNote": "A topping on your plate alone, not in the pot: {name}, {amount}, {kcal, number, ::group-off}\u00a0kcal.",
+    "toppingNote": "{plan, select, joint {A topping on your plate alone, not in the pot} other {On the side}}: {name}, {amount}, {kcal, number, ::group-off}\u00a0kcal.",
     "title": "Recipe details",
     "close": "Close",
     "openPage": "Open original recipe",

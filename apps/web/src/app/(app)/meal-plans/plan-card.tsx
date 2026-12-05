@@ -355,7 +355,8 @@ export function PlanCard({
     /** Of a meal two people share: the other person's portion and what each plate holds otherwise than the recipe. */
     shared?: SharedPortion;
     pot?: PotPortions;
-    topping: { name: string; amount: string; kcal: number } | null;
+    /** The topping beside the meal, and whether it goes on one plate of a dish two people share (`joint`). */
+    topping: { name: string; amount: string; kcal: number; joint: boolean } | null;
     /** Opened for the diary: closing the window goes back to it. */
     back?: boolean;
   } | null>(null);
@@ -386,6 +387,7 @@ export function PlanCard({
       name: m.topping.ingredient.name,
       amount: shownAmount(m.topping.ingredient.display),
       kcal: m.topping.nutrition.calories,
+      joint: Boolean(plan.joint),
     },
   });
   const amount = useAmount();
@@ -1646,6 +1648,7 @@ export function PlanCard({
                       {m.topping && (
                         <p className="ml-6 text-xs">
                           {t('toppingLine', {
+                            plan: plan.joint ? 'joint' : 'own',
                             name: fmt.text(m.topping.ingredient.name),
                             amount: shownAmount(m.topping.ingredient.display),
                             kcal: m.topping.nutrition.calories,

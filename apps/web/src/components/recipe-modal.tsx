@@ -98,8 +98,11 @@ export function RecipeModal({
   scale?: number;
   /** Of a meal two people share: the other person's portion and plates; a pot says the portions in its own line. */
   shared?: SharedPortion;
-  /** What is put on this meal's plate alone, beside the dish and outside its pot. */
-  topping?: { name: string; amount: string; kcal: number } | null;
+  /**
+   * What is put beside the dish, outside its recipe: of a joint plan (`joint`), on this meal's plate alone and outside
+   * its pot.
+   */
+  topping?: { name: string; amount: string; kcal: number; joint: boolean } | null;
   onClose: () => void;
 }) {
   const t = useTranslations('recipeModal');
@@ -209,6 +212,7 @@ export function RecipeModal({
         {recipe.data && topping && (
           <p className="mb-4 text-sm">
             {t('toppingNote', {
+              plan: topping.joint ? 'joint' : 'own',
               name: fmt.text(topping.name),
               amount: topping.amount,
               kcal: topping.kcal,

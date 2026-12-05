@@ -2353,6 +2353,63 @@ describe('the plan page, on how a day stands against its target', () => {
     });
   });
 
+  it("names the topping beside a meal of one person's plan as a side, and of a joint plan as on the person's plate alone", async () => {
+    const plan = aPlan();
+    const meal = plan.days[0]!.meals[0]!;
+    const topped = (joint: MealPlan['joint']): MealPlan => ({
+      ...plan,
+      joint,
+      days: [
+        {
+          ...plan.days[0]!,
+          meals: [
+            {
+              ...meal,
+              topping: {
+                key: 'rye_bread',
+                ingredient: {
+                  ingredientId: '11111111-1111-4111-8111-111111111111',
+                  name: 'Rye bread',
+                  quantity: 64,
+                  unit: 'g',
+                  display: { quantity: 64, unit: 'g' },
+                  note: null,
+                },
+                nutrition: { calories: 166, protein: 5, fat: 1, carbs: 31 },
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    await opened(topped(null));
+    expect(screen.getByText(plain('On the side: Rye bread, 64 g, 166 kcal'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Oat porridge' }));
+    const own = within(await screen.findByRole('dialog', { name: messages.recipeModal.title }));
+    expect(await own.findByText(plain('On the side: Rye bread, 64 g, 166 kcal.'))).toBeVisible();
+    cleanup();
+
+    await opened(
+      topped({
+        planId: '99999999-9999-4999-8999-999999999999',
+        profileId: '99999999-9999-4999-8999-999999999998',
+        profileName: 'Ewa',
+        cookApart: false,
+      }),
+    );
+    expect(
+      screen.getByText(plain('A topping on your plate: Rye bread, 64 g, 166 kcal')),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Oat porridge' }));
+    const joint = within(await screen.findByRole('dialog', { name: messages.recipeModal.title }));
+    expect(
+      await joint.findByText(
+        plain('A topping on your plate alone, not in the pot: Rye bread, 64 g, 166 kcal.'),
+      ),
+    ).toBeVisible();
+  });
+
   it('says what a day of the plan holds on average of fibre and saturated fat, at least so much where a day gives none', async () => {
     await opened(aPlan());
 

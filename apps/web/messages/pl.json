@@ -1623,7 +1623,7 @@
     "sharedChip": "Wspólne",
     "sharedApartChip": "Wspólne · osobno",
     "onlyChip": "Tylko {name}",
-    "toppingLine": "Dodatek na Twój talerz: {name}, {amount}, {kcal, number, ::group-off}\u00a0kcal",
+    "toppingLine": "{plan, select, joint {Dodatek na Twój talerz} other {Dodatek}}: {name}, {amount}, {kcal, number, ::group-off}\u00a0kcal",
     "offerTopping": "Model wybrał też dodatek na Twój talerz: {name}. Ilość dobierze plan, tak by dzień trzymał cel.",
     "cookApart": "Gotuj osobno",
     "eatenTogether": "Zjedzone u\u00a0obu osób",
@@ -2939,7 +2939,7 @@
   },
   "recipeModal": {
     "portionPot": "Poniżej podane są ilości na cały garnek: {all, plural, one {{all, number, ::group-off}\u00a0porcja} few {{all, number, ::group-off}\u00a0porcje} many {{all, number, ::group-off}\u00a0porcji} other {{all, number, ::group-off}\u00a0porcji}}, z\u00a0tego Ty {mine, number, ::group-off}, {name} {theirs, number, ::group-off}. Oryginalny przepis {same, select, yes {też } other {}}jest na {recipe, plural, one {{recipe, number, ::group-off}\u00a0porcję} few {{recipe, number, ::group-off}\u00a0porcje} many {{recipe, number, ::group-off}\u00a0porcji} other {{recipe, number, ::group-off}\u00a0porcji}}.",
-    "toppingNote": "Dodatek tylko na Twój talerz, poza garnkiem: {name}, {amount}, {kcal, number, ::group-off}\u00a0kcal.",
+    "toppingNote": "{plan, select, joint {Dodatek tylko na Twój talerz, poza garnkiem} other {Dodatek}}: {name}, {amount}, {kcal, number, ::group-off}\u00a0kcal.",
     "title": "Szczegóły przepisu",
     "close": "Zamknij",
     "openPage": "Otwórz oryginalny przepis",
