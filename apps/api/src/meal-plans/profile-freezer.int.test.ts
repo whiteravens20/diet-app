@@ -256,4 +256,57 @@ describe('the freezer under the plans of a profile', () => {
       expect.objectContaining({ amount: 150, date: plan.days[2]!.date }),
     ]);
   });
+
+  /** A meal of one's own written into a day of `plan`: a write of it, after which every plan of the profile chooses its packages again. */
+  const writeInto = (plan: MealPlan) =>
+    t
+      .http()
+      .post(`/api/meal-plans/${plan.id}/days/${plan.days[1]!.date}/custom-meal`)
+      .set(as(user))
+      .set('X-Client-Date', today)
+      .send({ name: 'Baton', mealType: 'snack', nutrition: { calories: 300 } })
+      .expect(201);
+
+  it('moves no revision of a plan whose packages another plan’s write chooses again for the same days', async () => {
+    const packages = [await aPackage(), await aPackage()];
+    // Made first: a plan made later chooses the freezer of the older ones again as it is made.
+    const other = await aPlanTaking(dayAfter(today, 5), [], []);
+    // From today: the package of tomorrow's lunch comes out by today, the other is chosen again from tomorrow on.
+    const plan = await aPlanTaking(today, [1, 2], packages);
+    const before = await read(plan.id);
+
+    await writeInto(other);
+
+    const after = await read(plan.id);
+    expect(after.revision).toBe(before.revision);
+    expect(after.packs.fromFreezer.map((one) => one.date)).toEqual([
+      plan.days[1]!.date,
+      plan.days[2]!.date,
+    ]);
+    // The choice was made again and kept: the package of the third day now comes out from tomorrow on.
+    const kept = freezerOf(
+      (await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } })).report,
+    );
+    expect(kept?.stock.get(packages[0]!.ingredientId)).toEqual([
+      expect.objectContaining({ parcel: packages[0]!.parcel, from: undefined }),
+      expect.objectContaining({ parcel: packages[1]!.parcel, from: plan.days[1]!.date }),
+    ]);
+  });
+
+  it('moves the revision of a plan whose packages another plan’s write chooses anew, for a client holding it to read it again', async () => {
+    await aPackage();
+    const other = await aPlanTaking(dayAfter(today, 5), [], []);
+    // The lunch of its third day eats a package whole, which it does not take yet.
+    const plan = await aPlanTaking(today, [2], []);
+    const before = await read(plan.id);
+    expect(before.packs.fromFreezer).toEqual([]);
+
+    await writeInto(other);
+
+    const after = await read(plan.id);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after.packs.fromFreezer).toEqual([
+      expect.objectContaining({ amount: 150, date: plan.days[2]!.date }),
+    ]);
+  });
 });

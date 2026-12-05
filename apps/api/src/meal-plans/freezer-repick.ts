@@ -11,9 +11,9 @@ import type { Prisma } from '@prisma/client';
 import { PlanOptions } from '@diet-app/shared';
 import { isDueSoon, packagesTaken, thawAll } from '../engine/packs.js';
 import { frozenPackages, goingOffFirst, readMoves } from '../inventory/pantry-store.js';
-import { freezerOf, StoredReport, type Freezer } from './generation-report.js';
+import { freezerOf, oneFreezer, StoredReport, type Freezer } from './generation-report.js';
 import { isoDate } from './plan-days.js';
-import { menuNeeds, onDaysOf } from './plan-menu.js';
+import { menuNeeds, onDaysOf, thawedFromFreezer } from './plan-menu.js';
 import { MEAL_ROW, packedOfDays } from './plan-packs-store.js';
 
 type Tx = Prisma.TransactionClient;
@@ -355,8 +355,12 @@ export async function repickFreezer(
   today: string,
   said: ReadonlySet<string>,
 ): Promise<{ kitchen: string[]; changed: string[]; frozen: boolean }> {
-  const { ids, kitchen, chosen, frozen } = await choiceOf(tx, planId, today, said);
-  return { kitchen: ids, changed: kitchen ? await keepChoice(tx, kitchen, chosen) : [], frozen };
+  const { ids, kitchen, chosen, frozen, needs } = await choiceOf(tx, planId, today, said);
+  return {
+    kitchen: ids,
+    changed: kitchen ? await keepChoice(tx, kitchen, chosen, needs) : [],
+    frozen,
+  };
 }
 
 /** A kitchen's packages chosen again, not kept yet (`choiceOf`). */
@@ -392,14 +396,21 @@ async function choiceOf(
   return { ids: light.ids, kitchen, needs, chosen, frozen: light.frozen };
 }
 
-/** Keep with each plan of `kitchen` that counts the pantry the packages of `chosen` that are its: the plans changed. */
+/**
+ * Keep with each plan of `kitchen` that counts the pantry the packages of `chosen` that are its, the menu being `needs`:
+ * the plans changed as their readers see them. A choice that takes the same packages out on the same days for the same
+ * meals (`thawedFromFreezer` of the kitchen's freezer, as a plan says it) is kept and changes none of them: a package
+ * chosen again from tomorrow on that no day before it ate, or two equal packages taken for each other's days.
+ */
 async function keepChoice(
   tx: Tx,
   kitchen: Kitchen,
   chosen: readonly KitchenPackage[],
+  needs: ReadonlyMap<string, readonly number[]>,
 ): Promise<string[]> {
   const { counting, dates, tomorrow, kept } = kitchen;
   const changed: string[] = [];
+  const after = new Map<string, Freezer | null>(kept);
   for (const plan of counting) {
     const before = kept.get(plan.id) ?? null;
     const from = before?.from ?? dates[Math.max(0, tomorrow)]!;
@@ -423,9 +434,27 @@ async function keepChoice(
       where: { id: plan.id },
       data: { report: { ...report.data, freezer: stock.length > 0 ? { from, stock } : null } },
     });
+    after.set(
+      plan.id,
+      stock.length > 0 ? freezerOf({ ...report.data, freezer: { from, stock } }) : null,
+    );
     changed.push(plan.id);
   }
-  return changed;
+  if (changed.length === 0) return changed;
+  // What the plans of the kitchen say of the freezer, as `packsOfPlan` says it: the kitchen's freezers as one.
+  const said = (freezers: ReadonlyMap<string, Freezer | null>): string =>
+    thawedFromFreezer(
+      new Map([...needs].map(([ingredientId, row]) => [ingredientId, [...row]])),
+      dates,
+      oneFreezer(
+        freezers.get(counting[0]!.id) ?? null,
+        freezers.get(counting[1]?.id ?? '') ?? null,
+      ),
+    )
+      .map((one) => `${one.ingredientId}:${one.day}:${one.amount}:${one.eaten}`)
+      .sort()
+      .join('|');
+  return said(kept) === said(after) ? [] : changed;
 }
 
 /**
@@ -475,7 +504,7 @@ function sameStock(
  * plan made first where they eat it on one day; the other chooses again without it, until no package is named twice.
  * `said` is what the plans a write changed said to take out by today before it (`packagesSaid`); the others' is read.
  * With `alone`, a profile with one such plan has its choice made again as well; without, it is left as it is. Kept
- * with every plan; answers the plans whose choice changed.
+ * with every plan; answers the plans whose choice changed as their readers see it (`keepChoice`).
  */
 export async function settleProfileFreezer(
   tx: Tx,
@@ -524,7 +553,8 @@ export async function settleProfileFreezer(
   }
   const changed: string[] = [];
   for (const choice of choices)
-    if (choice.kitchen) changed.push(...(await keepChoice(tx, choice.kitchen, choice.chosen)));
+    if (choice.kitchen)
+      changed.push(...(await keepChoice(tx, choice.kitchen, choice.chosen, choice.needs)));
   return [...new Set(changed)];
 }
 

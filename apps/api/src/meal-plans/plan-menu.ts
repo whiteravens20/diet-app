@@ -120,6 +120,57 @@ export interface LooseBuy {
   toDate: string;
 }
 
+/** A package of a plan's freezer as the menu takes it out (`thawedFromFreezer`): the day it is thawed for, by its place. */
+export interface ThawedPackage {
+  ingredientId: string;
+  day: number;
+  /** What the package holds, and what of it the days eat, to the unit. */
+  amount: number;
+  eaten: number;
+}
+
+/**
+ * What the packages of the freezer the plan takes out (`freezer`) give the menu `needs` of the days of `dates`: each
+ * thawed whole for its meal, in turn, and eaten within the days it keeps thawed (`thawAll`); `needs` is left with what
+ * they do not give. A package taken out after a change of the plan is eaten from its own first day on; one past the
+ * plan, not at all. What a plan says of its freezer (`PlanPacks.fromFreezer`), and what tells whether a choice of its
+ * packages changed what it says (`keepChoice`).
+ */
+export function thawedFromFreezer(
+  needs: Map<string, number[]>,
+  dates: readonly string[],
+  freezer: Freezer | null | undefined,
+): ThawedPackage[] {
+  const taken: ThawedPackage[] = [];
+  const from = freezer ? dates.findIndex((date) => date >= freezer.from) : -1;
+  for (const [ingredientId, packages] of from < 0 ? [] : freezer!.stock) {
+    const row = needs.get(ingredientId);
+    const firstOf = (one: (typeof packages)[number]): number =>
+      one.from ? dates.findIndex((date) => date >= one.from!) : from;
+    const whole = packages.filter((one) => Math.round(one.amount) >= 1 && firstOf(one) >= 0);
+    if (!row || whole.length === 0) continue;
+    const { thawed, rest } = thawAll(
+      row,
+      whole.map((one) => ({
+        amount: one.amount,
+        from: Math.max(from, firstOf(one)),
+        due: isDueSoon(one.bestBefore, dates.at(-1)!),
+      })),
+    );
+    needs.set(ingredientId, rest);
+    thawed.forEach((one, at) => {
+      if (one)
+        taken.push({
+          ingredientId,
+          day: one.day,
+          amount: Math.round(whole[at]!.amount),
+          eaten: Math.round(one.eaten),
+        });
+    });
+  }
+  return taken;
+}
+
 /**
  * What a menu comes to in packs that do not keep once they are opened, counted day by day (see `engine/packs.ts`), as
  * a plan says it: on the days of `dates`, in order. The packages of the freezer the plan takes out (`freezer`) are
@@ -156,39 +207,20 @@ export function planPacks(
           meal.lines.some((line) => line.ingredientId === ingredientId),
       )
       .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))[0]?.mealId ?? null;
-  const fromFreezer: PlanPacks['fromFreezer'] = [];
-  const from = freezer ? dates.findIndex((date) => date >= freezer.from) : -1;
-  for (const [ingredientId, packages] of from < 0 ? [] : freezer!.stock) {
-    const row = needs.get(ingredientId);
-    const ingredient = known.get(ingredientId);
-    // A package taken out after a change of the plan is eaten from its own first day on; one past the plan, not at all.
-    const firstOf = (one: (typeof packages)[number]): number =>
-      one.from ? dates.findIndex((date) => date >= one.from!) : from;
-    const whole = packages.filter((one) => Math.round(one.amount) >= 1 && firstOf(one) >= 0);
-    if (!row || !ingredient || whole.length === 0) continue;
-    // Each package thawed whole for its meal, in turn, and eaten within the days it keeps thawed.
-    const { thawed, rest } = thawAll(
-      row,
-      whole.map((one) => ({
-        amount: one.amount,
-        from: Math.max(from, firstOf(one)),
-        due: isDueSoon(one.bestBefore, dates.at(-1)!),
-      })),
-    );
-    needs.set(ingredientId, rest);
-    thawed.forEach((one, at) => {
-      if (!one) return;
-      fromFreezer.push({
-        ingredientId,
+  const fromFreezer: PlanPacks['fromFreezer'] = thawedFromFreezer(needs, dates, freezer).map(
+    (one) => {
+      const ingredient = known.get(one.ingredientId)!;
+      return {
+        ingredientId: one.ingredientId,
         name: pickIngredient(locale, ingredient.translations, ingredient.name),
         unit: ingredient.canonicalUnit,
         date: dates[one.day]!,
-        mealId: mealOf(ingredientId, one.day),
-        amount: Math.round(whole[at]!.amount),
-        eaten: Math.round(one.eaten),
-      });
-    });
-  }
+        mealId: mealOf(one.ingredientId, one.day),
+        amount: one.amount,
+        eaten: one.eaten,
+      };
+    },
+  );
   const bought = looseBought(needs, packs, known, dates, loose);
   const use = packUse(needs, packs);
   const frozen = [...use.frozen.map((rest) => ({ ...rest, loose: false })), ...bought.frozen].sort(
