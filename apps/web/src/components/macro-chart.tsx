@@ -34,7 +34,11 @@ export function MacroChart({
   kcal,
   carbsLessFibre,
 }: {
-  grams: Macros;
+  /**
+   * The parts' grams; on a diet whose carbohydrate is a band, with its floor and the most fat it leaves
+   * (`CalorieTargetMacros`), which the legend says as ranges. The ring is drawn at the grams.
+   */
+  grams: Macros & { carbsFloor?: number | null; fatCeiling?: number | null };
   kcal: number;
   /** The diet holds carbohydrate less its fibre to its band, and its grams here are of that. */
   carbsLessFibre: boolean;
@@ -43,6 +47,18 @@ export function MacroChart({
   const tLine = useTranslations('macrosLine');
   const fmt = useFormat();
   const [wide, setWide] = useState(false);
+  // What the legend says of a part: carbohydrate as its band (a ceiling alone on keto), fat as the range the band leaves.
+  const amount = (key: string, of: number): string => {
+    const floor = grams.carbsFloor ?? null;
+    const ceiling = grams.fatCeiling ?? null;
+    if (key === 'carbs' && floor !== null)
+      return floor > 0
+        ? `${fmt.number(floor)}–\u2060${fmt.unit(of, 'gram')}`
+        : t('atMost', { amount: fmt.unit(of, 'gram') });
+    if (key === 'fat' && ceiling !== null && Math.round(ceiling) > Math.round(of))
+      return `${fmt.number(of)}–\u2060${fmt.unit(ceiling, 'gram')}`;
+    return fmt.unit(of, 'gram');
+  };
   const parts = (energySplit(grams) ?? []).map((part) => ({
     ...part,
     name: part.key === 'carbs' && carbsLessFibre ? tLine('carbsLessFibre') : t(part.key),
@@ -92,7 +108,7 @@ export function MacroChart({
               style={{ background: part.color }}
               aria-hidden="true"
             />
-            <span className="font-medium tabular-nums">{fmt.unit(part.grams, 'gram')}</span>
+            <span className="font-medium tabular-nums">{amount(part.key, part.grams)}</span>
             <span className="text-muted-foreground">
               {part.name}
               {DOT}

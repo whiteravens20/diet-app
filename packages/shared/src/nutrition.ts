@@ -29,6 +29,17 @@ export const TargetMacros = Macros.extend({ carbsFloor: z.number().min(0).nullab
 export const CountedCarbs = z.number().int().min(0).nullable();
 export type TargetMacros = z.infer<typeof TargetMacros>;
 
+/**
+ * A profile's target as its figures say it (`CalorieCalculation`): `TargetMacros`, and on a diet whose carbohydrate is
+ * a band the fat a day of the target holds with its carbohydrate at the floor (`fatCeiling`): what protein and the floor
+ * leave of the energy. With `fat`, which is what protein and the ceiling leave, it makes the range a day's fat moves in
+ * as its carbohydrate does. Null where carbohydrate is no band.
+ */
+export const CalorieTargetMacros = TargetMacros.extend({
+  fatCeiling: z.number().min(0).nullable(),
+});
+export type CalorieTargetMacros = z.infer<typeof CalorieTargetMacros>;
+
 /** How much the protein, fat and carbohydrate of something change, in grams: under nothing for less. */
 export const MacroChange = z.object({
   protein: z.number(),
@@ -356,7 +367,7 @@ export const CalorieCalculation = z.object({
    */
   weeklyLossKg: z.number().min(0),
   dailyTarget: z.number(), // final calorie target
-  targetMacros: TargetMacros,
+  targetMacros: CalorieTargetMacros,
   source: z.enum(['calculated', 'manual_override']),
   /** The lowest a calculated target goes for this profile. */
   safetyFloor: z.number(),

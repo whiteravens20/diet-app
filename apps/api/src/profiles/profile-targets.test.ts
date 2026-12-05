@@ -40,7 +40,11 @@ describe('what a profile aims at as it stands', () => {
     const target = targetOf(profile);
 
     expect(target.calories).toBe(calculation.dailyTarget);
-    expect(target).toMatchObject(calculation.targetMacros);
+    const { fatCeiling, ...macros } = calculation.targetMacros;
+    expect(target).toMatchObject(macros);
+    // The most fat a band leaves is said beside a target, never kept in the record.
+    expect(fatCeiling).toBeNull();
+    expect(target).not.toHaveProperty('fatCeiling');
     expect(target.split).toEqual(macroSplitOf('balanced'));
     expect(target.dietType).toBe('balanced');
   });

@@ -53,6 +53,7 @@ describe("the custom diet's protein per kilogram", () => {
       fat: 80,
       carbs: 292,
       carbsFloor: null,
+      fatCeiling: null,
     });
     expect(calculation.customSplitHeld).toBe(false);
     // A client that reads the split alone is told what the grams come to, in whole per cent.

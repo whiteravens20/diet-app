@@ -14,6 +14,7 @@ import {
   effectiveDayTarget,
   energyShares,
   estimatedMacros,
+  fatCeilingOf,
   heldProtein,
   keptProteinSplit,
   macroSplitOf,
@@ -236,6 +237,18 @@ describe('what a day aims at, as a person reads it', () => {
     expect(shownTarget(aim, 2170, 'keto', 20).carbsFloor).toBe(0);
     expect(shownTarget(aim, 2170, 'balanced', 59)).toEqual({ ...aim, carbsFloor: null });
   });
+
+  it('has as the most fat of the band the fat of a day whose carbohydrate is at the floor, and none without a band', () => {
+    // (2170 - 163 * 4 - 54 * 4) / 9 = 144.7: the 145 g of a day under the floor, against 121 g at the ceiling.
+    expect(fatCeilingOf(shownTarget(aim, 2170, 'low_carb'), 2170)).toBe(145);
+    expect(fatCeilingOf(shownTarget(aim, 2170, 'low_carb'), 2170)).toBe(
+      shownTarget(aim, 2170, 'low_carb', 40).fat,
+    );
+    expect(fatCeilingOf(shownTarget(aim, 2170, 'keto'), 2170)).toBe(
+      shownTarget(aim, 2170, 'keto', 0).fat,
+    );
+    expect(fatCeilingOf(shownTarget(aim, 2170, 'balanced'), 2170)).toBeNull();
+  });
 });
 
 describe('calculateBmr (Mifflin-St Jeor)', () => {
@@ -301,6 +314,39 @@ describe('macrosForCalories', () => {
   });
 });
 
+describe("a profile's target and the most fat of its band", () => {
+  const body = {
+    age: 40,
+    sex: 'male' as const,
+    heightCm: 180,
+    weightKg: 90,
+    activityLevel: 'light' as const,
+    weeklyLossTarget: '0.5' as const,
+    manualCalorieTarget: null,
+  };
+
+  it('is on low-carb and keto the fat of a day at the floor, at or above the fat at the ceiling', () => {
+    for (const dietType of ['low_carb', 'keto'] as const) {
+      const r = calculateCalories({ ...body, dietType });
+      const t = r.targetMacros;
+      expect(t.carbsFloor, dietType).not.toBeNull();
+      expect(t.fatCeiling, dietType).toBe(shownTarget(t, r.dailyTarget, dietType, 0).fat);
+      expect(t.fatCeiling!, dietType).toBeGreaterThanOrEqual(t.fat);
+    }
+  });
+
+  it('is none where carbohydrate is an aim, and for grams that stand', () => {
+    expect(calculateCalories({ ...body, dietType: 'balanced' }).targetMacros.fatCeiling).toBeNull();
+    expect(
+      calculateCalories({
+        ...body,
+        dietType: 'low_carb',
+        macroGrams: { protein: 160, fat: 100, carbs: 150 },
+      }).targetMacros.fatCeiling,
+    ).toBeNull();
+  });
+});
+
 describe('calculateCalories', () => {
   const person = (over: Partial<CalorieEngineInput> = {}): CalorieEngineInput => ({
     age: 30,
@@ -323,7 +369,7 @@ describe('calculateCalories', () => {
       calculateCalories(
         person({ dietType: 'custom', customMacroSplit: { protein: 0.3, fat: 0.4, carbs: 0.3 } }),
       ).targetMacros,
-    ).toEqual({ protein: 172, fat: 102, carbs: 172, carbsFloor: null });
+    ).toEqual({ protein: 172, fat: 102, carbs: 172, carbsFloor: null, fatCeiling: null });
     // The split is the custom diet's: it changes nothing for somebody on another.
     expect(
       calculateCalories(person({ customMacroSplit: { protein: 0.3, fat: 0.4, carbs: 0.3 } }))
@@ -854,7 +900,13 @@ describe('the protein of a named diet, held for the body', () => {
     // His 69.7 kg are under the 79.2 kg of a BMI of 25: counted on his own weight.
     expect(r.proteinHeld).toEqual({ held: 'cut', grams: 209, perKg: 3, onRealWeight: true });
     // 209.1 g are 25.1 % of the energy; fat and carbohydrate share the other 74.9 % thirty to thirty-five.
-    expect(r.targetMacros).toEqual({ protein: 209, fat: 128, carbs: 336, carbsFloor: null });
+    expect(r.targetMacros).toEqual({
+      protein: 209,
+      fat: 128,
+      carbs: 336,
+      carbsFloor: null,
+      fatCeiling: null,
+    });
   });
 
   it('lifts the protein of somebody losing weight to 1.2 g a kilogram of the weight at a body-mass index of 25', () => {
@@ -862,7 +914,13 @@ describe('the protein of a named diet, held for the body', () => {
     const r = calculateCalories(woman({ manualCalorieTarget: 1400 }));
     expect(r.proteinHeld).toEqual({ held: 'lifted', grams: 77, perKg: 1.2, onRealWeight: false });
     // 76.8 g are 21.9 % of the energy; fat and carbohydrate share the other 78.1 % twenty-eight to fifty-two.
-    expect(r.targetMacros).toEqual({ protein: 77, fat: 42, carbs: 178, carbsFloor: null });
+    expect(r.targetMacros).toEqual({
+      protein: 77,
+      fat: 42,
+      carbs: 178,
+      carbsFloor: null,
+      fatCeiling: null,
+    });
   });
 
   it("leaves the diet's share where it lies between the least and the most", () => {
@@ -872,6 +930,7 @@ describe('the protein of a named diet, held for the body', () => {
     expect(r.targetMacros).toEqual({
       ...macrosForCalories(2600, 'vegan'),
       carbsFloor: null,
+      fatCeiling: null,
     });
   });
 

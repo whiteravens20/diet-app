@@ -5,7 +5,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { bandValues } from '@/lib/carbs-band';
+import { bandValues, fatValues } from '@/lib/carbs-band';
 import { useId } from 'react';
 import type { CaloriePreview, CaloriePreviewRequest } from '@diet-app/shared';
 import { api } from '@/lib/api';
@@ -177,6 +177,8 @@ export function CaloriePreviewPanel({
                   fat: c.targetMacros.fat,
                   carbs: c.targetMacros.carbs,
                   ...bandValues(c.targetMacros),
+                  // Fat as the range a day's moves in as its carbohydrate does inside the band.
+                  ...fatValues(c.targetMacros),
                 })}
               </p>
               <TargetNotices calories={c} risk={false} />

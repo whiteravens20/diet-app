@@ -31,7 +31,7 @@ describe("a profile's grams that stand", () => {
 
       expect(at.dailyTarget).toBe(2070);
       expect(at.source).toBe('manual_override');
-      expect(at.targetMacros).toEqual({ ...GRAMS, carbsFloor: null });
+      expect(at.targetMacros).toEqual({ ...GRAMS, carbsFloor: null, fatCeiling: null });
       expect(at.grams).toEqual({
         calories: 2070,
         difference: 0,
@@ -45,7 +45,7 @@ describe("a profile's grams that stand", () => {
     const at = calculateCalories(person({ macroGrams: GRAMS, manualCalorieTarget: 1900 }));
 
     expect(at.dailyTarget).toBe(1900);
-    expect(at.targetMacros).toEqual({ ...GRAMS, carbsFloor: null });
+    expect(at.targetMacros).toEqual({ ...GRAMS, carbsFloor: null, fatCeiling: null });
     expect(at.grams?.difference).toBe(-170);
   });
 
@@ -55,6 +55,7 @@ describe("a profile's grams that stand", () => {
     expect(calculateCalories(person({ dietType: 'keto', macroGrams: keto })).targetMacros).toEqual({
       ...keto,
       carbsFloor: null,
+      fatCeiling: null,
     });
   });
 
@@ -82,6 +83,7 @@ describe("a profile's grams that stand", () => {
       fat: 70,
       carbs: Math.round(200 + (at.dailyTarget - 2070) / 4),
       carbsFloor: null,
+      fatCeiling: null,
     });
     expect(at.grams?.difference).toBe(at.dailyTarget - 2070);
   });
@@ -91,7 +93,7 @@ describe("a profile's grams that stand", () => {
     const lighter = calculateCalories(person({ heightCm: 160, weightKg: 50, macroGrams: GRAMS }));
     const heavier = calculateCalories(person({ weightKg: 210, macroGrams: GRAMS }));
 
-    expect(lighter.targetMacros).toEqual({ ...GRAMS, carbsFloor: null });
+    expect(lighter.targetMacros).toEqual({ ...GRAMS, carbsFloor: null, fatCeiling: null });
     expect(lighter.grams).toMatchObject({ proteinPerKg: 3.2, proteinOutside: 'over' });
     expect(heavier.grams).toMatchObject({ proteinPerKg: 0.76, proteinOutside: 'under' });
   });

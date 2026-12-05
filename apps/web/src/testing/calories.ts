@@ -13,7 +13,7 @@ function aCalculation(over: Partial<CalorieCalculation> = {}): CalorieCalculatio
     dailyDeficit: 550,
     weeklyLossKg: 0.5,
     dailyTarget: 2209,
-    targetMacros: { protein: 138, fat: 74, carbs: 249, carbsFloor: null },
+    targetMacros: { protein: 138, fat: 74, carbs: 249, carbsFloor: null, fatCeiling: null },
     source: 'calculated',
     safetyFloor: 1500,
     deficitCapped: false,

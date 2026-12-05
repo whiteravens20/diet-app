@@ -319,6 +319,7 @@ describe('changing a profile', () => {
         fat: 65,
         carbs: 273,
         carbsFloor: null,
+        fatCeiling: null,
       });
     });
 
@@ -656,7 +657,7 @@ describe('changing a profile', () => {
       // Anna types 2100 kcal: the grams stand beside it, 10 kcal over it.
       const typedBeside = await calories();
       expect(typedBeside.dailyTarget).toBe(2100);
-      expect(typedBeside.targetMacros).toEqual({ ...GRAMS, carbsFloor: null });
+      expect(typedBeside.targetMacros).toEqual({ ...GRAMS, carbsFloor: null, fatCeiling: null });
       expect(typedBeside.grams).toMatchObject({ calories: 2110, difference: -10 });
 
       await change({ manualCalorieTarget: null }).expect(200);
@@ -937,6 +938,7 @@ describe('the calorie target that figures somebody typed would come to', () => {
       fat: 77,
       carbs: 259,
       carbsFloor: null,
+      fatCeiling: null,
     });
     expect(await t.prisma.profile.count({ where: { userId: user.id } })).toBe(0);
 

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaloriePreviewRequest } from '@diet-app/shared';
@@ -206,6 +206,29 @@ describe('what the figures of a form come to', () => {
 
     expect(screen.getByText(/The target was raised to 1500 kcal/)).toBeInTheDocument();
     expect(screen.queryByText(messages.profileSummary.notices.underweight)).toBeNull();
+  });
+
+  it("says fat beside a band of carbohydrate as the range a day's moves in, and alone elsewhere", async () => {
+    const line = () =>
+      plain(
+        screen.getByText((_, element) =>
+          Boolean(element?.tagName === 'P' && element.textContent?.startsWith('Per day:')),
+        ).textContent,
+      );
+    vi.spyOn(api, 'post').mockResolvedValue(
+      aPreview({
+        targetMacros: { protein: 171, fat: 126, carbs: 114, carbsFloor: 57, fatCeiling: 152 },
+      }) as never,
+    );
+    show(figures({ dietType: 'low_carb' }));
+    await pass(500);
+    expect(line()).toBe('Per day: protein 171 g · fat 126–152 g · carbs less fibre 57–114 g.');
+    cleanup();
+
+    vi.spyOn(api, 'post').mockResolvedValue(aPreview() as never);
+    show(figures());
+    await pass(500);
+    expect(line()).toBe('Per day: protein 138 g · fat 74 g · carbs 249 g.');
   });
 
   it('says of a target over maintenance that it is over, and of one at maintenance that no loss is planned', async () => {

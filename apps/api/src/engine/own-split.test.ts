@@ -104,6 +104,7 @@ describe('the target of a profile on the custom diet with protein per kilogram',
       fat: 67,
       carbs: 238,
       carbsFloor: null,
+      fatCeiling: null,
     });
     expect(calculation.customSplitHeld).toBe(false);
   });
@@ -126,6 +127,7 @@ describe('the target of a profile on the custom diet with protein per kilogram',
       fat: 67,
       carbs: 225,
       carbsFloor: null,
+      fatCeiling: null,
     });
     expect(calculateCalories(input({ dietType: 'keto' })).customSplitHeld).toBe(false);
   });

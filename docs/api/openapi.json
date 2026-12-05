@@ -14840,7 +14840,7 @@
             "type": "number"
           },
           "targetMacros": {
-            "$ref": "#/components/schemas/TargetMacros"
+            "$ref": "#/components/schemas/CalorieTargetMacros"
           },
           "source": {
             "type": "string",
@@ -15112,6 +15112,53 @@
           "heightCm",
           "weightKg"
         ]
+      },
+      "CalorieTargetMacros": {
+        "type": "object",
+        "properties": {
+          "protein": {
+            "type": "number",
+            "minimum": 0
+          },
+          "fat": {
+            "type": "number",
+            "minimum": 0
+          },
+          "carbs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "carbsFloor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fatCeiling": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "protein",
+          "fat",
+          "carbs",
+          "carbsFloor",
+          "fatCeiling"
+        ],
+        "additionalProperties": false
       },
       "CalorieWarning": {
         "type": "string",

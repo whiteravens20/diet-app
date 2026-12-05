@@ -14,6 +14,21 @@ export function carbsBandOf(target: { carbsFloor: number | null }): CarbsBand {
   return target.carbsFloor > 0 ? 'range' : 'ceiling';
 }
 
+/**
+ * The values a message that says fat beside a band of carbohydrate takes (`CalorieTargetMacros.fatCeiling`): `range`
+ * from what protein and the band's ceiling leave up to what protein and its floor leave, where those differ in whole
+ * grams; `single` elsewhere, with the fat alone.
+ */
+export function fatValues(target: { fat: number; fatCeiling?: number | null }): {
+  fatBand: 'range' | 'single';
+  fatCeiling: number;
+} {
+  const ceiling = target.fatCeiling ?? null;
+  return ceiling !== null && Math.round(ceiling) > Math.round(target.fat)
+    ? { fatBand: 'range', fatCeiling: ceiling }
+    : { fatBand: 'single', fatCeiling: target.fat };
+}
+
 /** The values a message that says a day's carbohydrate against its target takes for its band. */
 export function bandValues(target: { carbsFloor: number | null }): {
   band: CarbsBand;

@@ -316,6 +316,9 @@ describe('a line of figures joined by dots', () => {
                   band,
                   standing,
                   counted: band === 'none' ? 'no' : 'yes',
+                  // Fat beside a band reads as the range it moves in (`fatValues`), at its widest.
+                  fatBand: band === 'none' ? 'single' : 'range',
+                  fatCeiling: 888,
                   ...(held === 'limits' ? limits(standing) : {}),
                 }),
               ),

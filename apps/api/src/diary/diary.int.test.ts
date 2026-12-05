@@ -21,6 +21,19 @@ import { aPlan, aPrivateRecipe, aProfile, aUser, as, type TestUser } from '../te
 import { plansTodayIs } from '../testing/plans-today.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 
+/** A profile's target as a day of the diary aims at it: its macros, the most fat of a band being said beside a target only. */
+const dayAims = (target: {
+  protein: number;
+  fat: number;
+  carbs: number;
+  carbsFloor: number | null;
+}) => ({
+  protein: target.protein,
+  fat: target.fat,
+  carbs: target.carbs,
+  carbsFloor: target.carbsFloor,
+});
+
 const DAY_MS = 86_400_000;
 /** The day `offset` days from today: the API takes a client's date only near its own. */
 const day = (offset: number): string =>
@@ -99,7 +112,12 @@ describe('the diary of a profile', () => {
       expect(shown).toEqual({
         profileId: profile.id,
         date: day(-3),
-        target: { calories: own.dailyTarget, ...own.targetMacros, from: 'profile', kinds: null },
+        target: {
+          calories: own.dailyTarget,
+          ...dayAims(own.targetMacros),
+          from: 'profile',
+          kinds: null,
+        },
         // A week of usual days, and no setting of the day's own.
         weekKind: 'normal',
         setting: null,
@@ -829,7 +847,7 @@ describe('the diary of a profile', () => {
       expect(shown.plan).toMatchObject({ id: high.id, skipped: true, offTarget: null });
       expect(shown.target).toEqual({
         calories: own.dailyTarget,
-        ...own.targetMacros,
+        ...dayAims(own.targetMacros),
         from: 'profile',
         kinds: null,
       });

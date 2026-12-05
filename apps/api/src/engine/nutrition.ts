@@ -22,6 +22,7 @@ import {
   SPLIT_SHARE_LIMITS,
   type ActivityLevel,
   type CalorieCalculation,
+  type CalorieTargetMacros,
   type DietType,
   type MacroKinds,
   type Macros,
@@ -592,6 +593,22 @@ export function shownTarget(
   };
 }
 
+/** `target` with the most fat its band leaves a day of `calories` (`fatCeilingOf`). */
+function withFatCeiling(target: TargetMacros, calories: number): CalorieTargetMacros {
+  return { ...target, fatCeiling: fatCeilingOf(target, calories) };
+}
+
+/**
+ * The fat a day of `calories` holds on `target`'s diet with its carbohydrate at the band's floor, as `shownTarget` works
+ * a day's fat out: what protein and the floor leave of the energy. Null where carbohydrate is no band.
+ */
+export function fatCeilingOf(target: TargetMacros, calories: number): number | null {
+  if (target.carbsFloor === null) return null;
+  const left =
+    calories - target.protein * KCAL_PER_GRAM.protein - target.carbsFloor * KCAL_PER_GRAM.carbs;
+  return round(Math.max(0, left) / KCAL_PER_GRAM.fat);
+}
+
 /** Split a calorie target into target macros (grams) for a diet type; `own` is the split of the custom diet. */
 export function macrosForCalories(
   calories: number,
@@ -765,9 +782,12 @@ export function calculateCalories(input: CalorieEngineInput): CalorieCalculation
     ),
     dailyTarget,
     // Grams that stand are no diet's band: they are the aim, carbohydrate with no least of the diet.
-    targetMacros: gramsAim
-      ? { ...gramsAim, carbsFloor: null }
-      : shownTarget(macrosOfShares(dailyTarget, shares), dailyTarget, input.dietType),
+    targetMacros: withFatCeiling(
+      gramsAim
+        ? { ...gramsAim, carbsFloor: null }
+        : shownTarget(macrosOfShares(dailyTarget, shares), dailyTarget, input.dietType),
+      dailyTarget,
+    ),
     customSplitHeld: own?.held ?? false,
     proteinHeld: named?.held
       ? {

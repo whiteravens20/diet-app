@@ -52,6 +52,55 @@ describe("the ring of a day's macronutrients", () => {
     expect(carbs()).toBe('25 gWęglowodany bez błonnika · 5%');
   });
 
+  it("says on low-carb carbohydrate as the diet's band and fat as the range the band leaves, the ring at the ceiling", () => {
+    const lowCarb = (locale: 'en' | 'pl') =>
+      render(
+        <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : pl}>
+          <MacroChart
+            grams={{ protein: 171, fat: 126, carbs: 114, carbsFloor: 57, fatCeiling: 152 }}
+            kcal={2280}
+            carbsLessFibre
+          />
+        </NextIntlClientProvider>,
+      );
+    const items = () =>
+      within(screen.getByRole('list'))
+        .getAllByRole('listitem')
+        .map((item) => plain(item.textContent));
+
+    lowCarb('en');
+    expect(items()).toEqual([
+      '171 gProtein · 30%',
+      '126–152 gFat · 50%',
+      '57–114 gCarbs less fibre · 20%',
+    ]);
+    cleanup();
+    lowCarb('pl');
+    expect(items()).toEqual([
+      '171 gBiałko · 30%',
+      '126–152 gTłuszcz · 50%',
+      '57–114 gWęglowodany bez błonnika · 20%',
+    ]);
+  });
+
+  it('says on keto carbohydrate as its ceiling, its floor being none, and fat as the range down to no carbohydrate', () => {
+    render(
+      <NextIntlClientProvider locale="pl" messages={pl}>
+        <MacroChart
+          grams={{ protein: 125, fat: 160, carbs: 25, carbsFloor: 0, fatCeiling: 171 }}
+          kcal={2000}
+          carbsLessFibre
+        />
+      </NextIntlClientProvider>,
+    );
+
+    const items = within(screen.getByRole('list'))
+      .getAllByRole('listitem')
+      .map((item) => plain(item.textContent));
+    expect(items[1]).toBe('160–171 gTłuszcz · 71%');
+    expect(items[2]).toBe('do 25 gWęglowodany bez błonnika · 5%');
+  });
+
   it('is said in the language of the page', () => {
     shown('pl');
 

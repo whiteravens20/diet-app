@@ -117,9 +117,14 @@ export function targetOf(profile: TargetProfile): HeldTarget {
   const input = calorieInputOf(profile);
   const calculation = calculateCalories(input);
   const kinds = storedMacroKinds(profile.macroKinds);
+  // The macros the record keeps: the most fat a band leaves is said beside a target, never kept with it.
+  const { protein, fat, carbs, carbsFloor } = calculation.targetMacros;
   return {
     calories: calculation.dailyTarget,
-    ...calculation.targetMacros,
+    protein,
+    fat,
+    carbs,
+    carbsFloor,
     // The split of the target, as the engine works it out: the custom diet's own, or a named diet's with its protein held.
     split: input.macroGrams
       ? energyShares(calculation.targetMacros)!
