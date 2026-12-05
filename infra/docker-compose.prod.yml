@@ -66,16 +66,16 @@ services:
 
   # ── One-shot: seed the `app-data` volume from the image ────────────────────
   # The image bakes `data/*.json` (curated ingredients, recipes,
-  # substitutions) into `/app/data`. Docker auto-populates a fresh named
-  # volume from the image's contents on first attach, but does NOT re-seed it
-  # on subsequent boots — so without this init, upgrading IMAGE_TAG would
-  # leave the running stack on the old curated data.
+  # substitutions) into `/app/data`. `api` and `worker` mount the volume
+  # there with `nocopy`, so Docker never fills it from the image: this init
+  # does, on every boot, so that upgrading IMAGE_TAG reaches the curated data.
   #
   # We mount the volume at `/target` (a non-/app/data path) so the image's
   # baked-in files are visible, then mirror the curated set in: the three
-  # seed files, the shipped recipe batches and the ingredient name overrides.
-  # They are image-owned, so they are always overwritten, and a batch or an
-  # overrides file the new image no longer carries is removed.
+  # seed files, the shipped recipe batches, the ingredient name overrides and
+  # the other names of ingredients that recipes taken in from elsewhere use.
+  # They are image-owned, so they are always overwritten, and a batch or a
+  # file the new image no longer carries is removed.
   # The user-owned `ingredients.generated.json` (USDA importer output) is
   # left alone. Final chown gives the `node` user (uid 1000) in api / worker
   # write access for the USDA importer.
@@ -92,10 +92,13 @@ services:
         cp -f /app/data/ingredients.json   /target/ingredients.json
         cp -f /app/data/recipes.json       /target/recipes.json
         cp -f /app/data/substitutions.json /target/substitutions.json
-        rm -rf /target/recipes /target/ingredient-overrides.json
+        rm -rf /target/recipes /target/ingredient-overrides.json /target/import-aliases.json
         if [ -d /app/data/recipes ]; then cp -r /app/data/recipes /target/recipes; fi
         if [ -f /app/data/ingredient-overrides.json ]; then
           cp -f /app/data/ingredient-overrides.json /target/ingredient-overrides.json
+        fi
+        if [ -f /app/data/import-aliases.json ]; then
+          cp -f /app/data/import-aliases.json /target/import-aliases.json
         fi
         chown -R 1000:1000 /target
     volumes:
@@ -155,8 +158,13 @@ services:
       # Named volume shared with `worker`. Curated `*.json` are seeded into
       # this volume by `data-init` on every boot (so image upgrades
       # propagate); the USDA importer writes `ingredients.generated.json`
-      # here at runtime and that file survives container recreates.
-      - app-data:/app/data
+      # here at runtime and that file survives container recreates. Not filled
+      # from the image (`nocopy`): two containers filling one new volume at
+      # once, as `api` and `worker` do on a fresh install, can fail.
+      - type: volume
+        source: app-data
+        target: /app/data
+        volume: { nocopy: true }
       # The instance's own files: its library of recipes, the names of
       # ingredients it gave and the version that wrote them, written from the
       # database after every ship, restore and update of the catalogue, and
@@ -215,7 +223,11 @@ services:
       db-init: { condition: service_completed_successfully }
       data-init: { condition: service_completed_successfully }
     volumes:
-      - app-data:/app/data
+      # Filled by `data-init`, not from the image (see `api`).
+      - type: volume
+        source: app-data
+        target: /app/data
+        volume: { nocopy: true }
 
   web:
     image: ghcr.io/whiteravens20/diet-app:${IMAGE_TAG:-latest}

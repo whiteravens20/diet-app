@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
@@ -110,6 +110,23 @@ describe('the Compose files', () => {
       expect(servicesOf(file).get('web')!.join('\n')).toContain(
         "'/web/apps/web/.next/cache:uid=1000,gid=1000,mode=0755'",
       );
+  });
+
+  it('leave the volume of the curated data to data-init, which brings every file of data/ the image carries', () => {
+    const services = servicesOf('docker-compose.prod.yml');
+    // Docker fills a new volume from the image for each container mounting it; two at once can fail.
+    for (const service of ['api', 'worker'])
+      expect(services.get(service)!.join('\n'), service).toMatch(
+        /- type: volume\n\s+source: app-data\n\s+target: \/app\/data\n\s+volume: \{ nocopy: true \}/,
+      );
+    const init = services.get('data-init')!.join('\n');
+    // The importer's own output stays local and in the volume; the README is for people.
+    const carried = readdirSync(resolve(__dirname, '../../../../data')).filter(
+      (name) => name !== 'README.md' && name !== 'ingredients.generated.json',
+    );
+    expect(carried.length).toBeGreaterThanOrEqual(6);
+    for (const name of carried)
+      expect(init, name).toMatch(new RegExp(`cp -[fr] /app/data/${name.replace('.', '\\.')}\\s`));
   });
 });
 
