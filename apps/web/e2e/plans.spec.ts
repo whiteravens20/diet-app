@@ -801,7 +801,9 @@ test.describe('a long plan', () => {
     // of the screen, makes the change (`change`), which is to leave `part` on the screen, and the page where it was.
     // The middle is clear of what stands over the bottom of the screen, such as the bar of an address not confirmed.
     // What a change takes away (`gone`) may take the page with it by its own height: Chromium keeps what is under
-    // it where it was on the screen, and the page above it comes down into its place.
+    // it where it was on the screen, and the page above it comes down into its place. What a change adds may move
+    // the page by what the page grew, for the same reason: where Chromium holds the screen by something under what
+    // was added, the page above it goes up by that much.
     const stays = async (
       part: Locator,
       open: () => Promise<unknown>,
@@ -815,16 +817,24 @@ test.describe('a long plan', () => {
       await open();
       await button.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       const scrolled = await page.evaluate(() => window.scrollY);
-      const room = gone ? (await gone.boundingBox())!.height : 0;
+      const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+      const taken = gone ? (await gone.boundingBox())!.height : 0;
       await change();
       await settled(page);
       await page.waitForTimeout(200);
       const after = await part.evaluate((element) => {
         const { top, bottom } = element.getBoundingClientRect();
-        return { top, bottom, screen: window.innerHeight, scrolled: window.scrollY };
+        return {
+          top,
+          bottom,
+          screen: window.innerHeight,
+          scrolled: window.scrollY,
+          tall: document.documentElement.scrollHeight,
+        };
       });
       expect(after.bottom).toBeGreaterThan(0);
       expect(after.top).toBeLessThan(after.screen);
+      const room = Math.max(taken, after.tall - tall);
       expect(Math.abs(after.scrolled - scrolled)).toBeLessThan(200 + room);
     };
     const row = rows.first();
