@@ -194,8 +194,10 @@ the instance's data directory. Back up both.
 
 ## Moving to a new server
 
-Moving the database (`pg_dump` on the old server, restore on the new one)
-carries everything, and is the way to move an instance that has users.
+Moving the database together with its `.env` (`pg_dump` on the old server,
+restore on the new one, see
+[deployment](deployment.md#backing-up-and-restoring)) carries everything, and
+is the way to move an instance that has users.
 
 To carry only what the instance added to its catalogue, without the old
 database:

@@ -608,6 +608,47 @@ what it holds is what the export holds, and how it is chosen is in this reposito
 download it from its page of products, five times a minute, and the `mirror` service copies it. That
 follows one reading of the licence, and is not legal advice.
 
+## Backing up and restoring
+
+A backup of an instance is two things kept together: a dump of its database and its `.env`.
+The database holds what every account wrote; `.env` holds the secrets that open what the
+database keeps sealed. `DATA_ENCRYPTION_SECRET` encrypts the stored e-mail addresses, which
+sign-in looks an account up by, peppers the password hashes and seals the secrets of
+two-step sign-in; `AI_KEY_ENCRYPTION_SECRET` seals the keys of AI providers that accounts
+added. A dump restored under another `.env` gives a database that nobody can sign in to.
+Keep the operator's terms (`terms/`) with them if you wrote your own.
+
+The commands below are those of the published images, run in the directory of
+`docker-compose.prod.yml` (see the README's production deploy). With the stack built from the
+source, put `--env-file .env -f infra/docker-compose.yml` in place of
+`-f docker-compose.prod.yml`.
+
+To back up:
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > diet-app-$(date +%F).dump
+cp -p .env .env.backup-$(date +%F)    # it holds the secrets: keep it as private as .env
+```
+
+To restore, into the same instance or into a fresh install that has the backed-up `.env` in
+place of a new one (in a fresh install, put the file there instead of writing new secrets):
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --wait postgres
+docker compose -f docker-compose.prod.yml stop api worker web
+docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < diet-app-YYYY-MM-DD.dump
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Start the version of the application the dump was made with, or a newer one, which moves the
+restored database forward as it starts (`db-init`). An older version was not written for a
+database that a newer one moved, so the way back from an upgrade whose migrations ran is the
+dump made before it, restored as above with the earlier `IMAGE_TAG`. The volume
+`instance-data` keeps the files it held until the instance next writes them from the database:
+at a ship, a decision on a product or an update of the catalogue (see
+[curation-shipping](curation-shipping.md#backing-up-what-the-instance-added)).
+
 ## A copy of the instance's own files
 
 What the instance added to its catalogue lives in its database, and in the files written
@@ -775,7 +816,7 @@ lets them be answered meanwhile.
 - Set strong `JWT_*` secrets and a 64-hex `AI_KEY_ENCRYPTION_SECRET` (`openssl rand`).
 - Persisted volumes: `postgres-data`, `ollama-models`.
 - PostgreSQL, the API and the web front-end have health checks; the API's fails when it cannot reach the database. The worker has none: Docker restarts it when its process exits.
-- Run `db:migrate` (not `migrate dev`) on deploy; back up the Postgres volume.
+- Run `db:migrate` (not `migrate dev`) on deploy; back up the database together with `.env` (see [Backing up and restoring](#backing-up-and-restoring)).
 - A database of your own in the place of the Compose one has to be a PostgreSQL that is built with ICU, as the official images are: lists of recipes and ingredients are sorted by the names they show, in the alphabet of the reader's language (`en-x-icu`, `pl-x-icu`).
 - The published ports are on the loopback (see [Compose files](#compose-files)); in a LAN-only
   deployment bind one to a private interface's address in an override, not to every interface.
