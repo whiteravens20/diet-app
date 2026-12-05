@@ -202,6 +202,17 @@ jobs:
           E2E_ADMIN_USER="$(sed -n 's/^ADMIN_USER=//p' ../../.env)" \
           E2E_ADMIN_PASSWORD="$(sed -n 's/^ADMIN_PASSWORD=//p' ../../.env)" \
             npx playwright test "${projects[@]}"
+      # A test that failed keeps its trace (`trace: 'retain-on-failure'`): its pages, requests and presses, which say why
+      # a failure seen once happened. Kept a week; the stack, its accounts and its administrator's password are this
+      # run's alone.
+      - name: Keep the traces of the browser tests that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-traces-${{ matrix.part }}
+          path: apps/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Check that the unedited template is refused
         if: matrix.template
         run: |
