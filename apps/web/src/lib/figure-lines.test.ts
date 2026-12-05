@@ -283,6 +283,11 @@ describe('a line of figures joined by dots', () => {
     target: 8888,
   };
   const LONGEST = 36;
+  /**
+   * The profile form's panel of what the figures come to on a 320 px screen, its narrowest box, holds about 30
+   * characters of its line (measured 2026-12-05: "węglowodany bez błonnika 54–10" fitted, "9 g." went to the next).
+   */
+  const NARROWEST: Readonly<Record<string, number>> = { 'caloriePreview.macros': 30 };
   const BANDED = [
     'mealPlans.dayMacros',
     'mealPlans.planMacros',
@@ -328,7 +333,9 @@ describe('a line of figures joined by dots', () => {
       );
       expect(
         said.flatMap(({ line, pieces }) =>
-          pieces.filter((piece) => piece.length > LONGEST).map((piece) => `${line}: ${piece}`),
+          pieces
+            .filter((piece) => piece.length > (NARROWEST[line.split(' ')[0]!] ?? LONGEST))
+            .map((piece) => `${line}: ${piece}`),
         ),
       ).toEqual([]);
       // A name of a macronutrient never ends a piece: it goes to a line with its figure.

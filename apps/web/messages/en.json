@@ -3250,7 +3250,7 @@
     "held": "The goal to lose weight is on hold: under 18\u00a0and when underweight the application plans no loss, so the target is your maintenance.",
     "under": "{kcal, number, ::group-off}\u00a0kcal a day under your maintenance.",
     "over": "{kcal, number, ::group-off}\u00a0kcal a day over your maintenance.",
-    "macros": "Per day: protein {protein, number, ::group-off} g · fat {fatBand, select, range {{fat, number, ::group-off}–⁠{fatCeiling, number, ::group-off}} other {{fat, number, ::group-off}}} g · {band, select, range {carbs less fibre {carbsFloor, number, ::group-off}–⁠{carbs, number, ::group-off} g} ceiling {carbs less fibre at most {carbs, number, ::group-off} g} other {carbs {carbs, number, ::group-off} g}}.",
+    "macros": "Per day: protein {protein, number, ::group-off} g · fat {fatBand, select, range {{fat, number, ::group-off}–⁠{fatCeiling, number, ::group-off}} other {{fat, number, ::group-off}}} g · {band, select, range {carbs less fibre {carbsFloor, number, ::group-off}–⁠{carbs, number, ::group-off} g} ceiling {carbs less fibre at most {carbs, number, ::group-off} g} other {carbs {carbs, number, ::group-off} g}}.",
     "said": "Daily target: {kcal, number, ::group-off}\u00a0kcal.",
     "gramsCome": "The grams that stand come to {kcal, number, ::group-off} kcal.",
     "gramsDifference": "The day's target is {kcal, number, ::group-off} kcal {side, select, over {more} other {less}} than that.",
