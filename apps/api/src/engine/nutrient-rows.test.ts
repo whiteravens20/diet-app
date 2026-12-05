@@ -404,6 +404,24 @@ describe('what a day holds of parts held apart', () => {
     ).toBeCloseTo(2.5);
   });
 
+  it('counts of a figure known only in part the energy its foods give none of as not known, never more than the part', () => {
+    const got = heldApart([
+      {
+        calories: 400,
+        label: {
+          fiber: { grams: 4, atLeast: true },
+          sugars: { grams: 6, atLeast: false },
+          salt: { grams: 1, atLeast: true },
+          saturatedFat: null,
+        },
+        unknownKcal: { fiber: 100, sugars: 50, salt: 900, saturatedFat: 30 },
+      },
+    ]);
+    expect(got.grams).toEqual({ fiber: 4, sugars: 6, salt: 1, saturatedFat: 0 });
+    // A figure known whole has no part not known, and one not known at all counts its whole part, whatever is said.
+    expect(got.unknownKcal).toEqual({ fiber: 100, sugars: 0, salt: 400, saturatedFat: 400 });
+  });
+
   it('is nothing of no parts', () => {
     expect(heldApart([])).toEqual({
       calories: 0,

@@ -120,11 +120,18 @@ export interface HeldApart {
 
 /**
  * `parts`, each its energy and its label, as a day holds them: a figure adds its grams, and one known only in part
- * what is known of it, as a kept meal whose recipe's own figures are not at hand (`keptNutrients`); a figure not known
- * at all counts the whole energy of its part as not known, which the rows take at the worse of the limit and the
- * diet's average (`dayRows`), never as nothing.
+ * what is known of it and the energy of the part whose foods give none (`unknownKcal`, where it is worked out; else
+ * none, as of a kept meal whose recipe's own figures are not at hand, `keptNutrients`); a figure not known at all
+ * counts the whole energy of its part as not known, which the rows take at the worse of the limit and the diet's
+ * average (`dayRows`), never as nothing.
  */
-export function heldApart(parts: readonly { calories: number; label: LabelTotals }[]): HeldApart {
+export function heldApart(
+  parts: readonly {
+    calories: number;
+    label: LabelTotals;
+    unknownKcal?: Readonly<Record<LabelNutrient, number>>;
+  }[],
+): HeldApart {
   const none = (): Record<LabelNutrient, number> => ({
     fiber: 0,
     sugars: 0,
@@ -137,7 +144,11 @@ export function heldApart(parts: readonly { calories: number; label: LabelTotals
     for (const nutrient of NUTRIENTS) {
       const figure = part.label[nutrient];
       if (figure === null) apart.unknownKcal[nutrient] += part.calories;
-      else apart.grams[nutrient] += figure.grams;
+      else {
+        apart.grams[nutrient] += figure.grams;
+        if (figure.atLeast)
+          apart.unknownKcal[nutrient] += Math.min(part.calories, part.unknownKcal?.[nutrient] ?? 0);
+      }
     }
   }
   return apart;

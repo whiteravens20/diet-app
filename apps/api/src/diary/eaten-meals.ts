@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import {
   EstimatedMacro,
   type DiaryPlanMeal,
+  type LabelNutrient,
   type LabelTotals,
   type Locale,
   type MealType,
@@ -15,6 +16,7 @@ import {
   mealLabel,
   mealNutrition,
   mealRank,
+  restsOf,
   sumNutrition,
 } from '../meal-plans/plan-days.js';
 import {
@@ -52,6 +54,13 @@ export interface EatenMeal {
   label: LabelTotals;
   /** What is put on its plate alone: the food, and how much of it, in the food's canonical unit. */
   topping: { amount: number; food: NonNullable<ReturnType<ToppingFoods['get']>> } | null;
+  /**
+   * Its recipe's part: the recipe, and the energy and label of the dish (its servings, plate and whole pieces), of whose
+   * energy the recipe's own lines say which share gives no figure. Null for a meal of one's own.
+   */
+  dish: { recipeId: string; calories: number; label: LabelTotals } | null;
+  /** Of each of the four figures, the energy of its rests and topping whose foods give none of it. */
+  aside: Record<LabelNutrient, number>;
   /** A portion of a dish of a joint plan cooked in one pot and split by weight. */
   fromPot: boolean;
   /** What eating it took off the pantry, as confirmed (`PlannedMeal.pantryMoves`): the entry that keeps it keeps that. */
@@ -161,6 +170,15 @@ export async function eatenMeals(
           topping && meal.toppingKey !== null && meal.toppingAmount !== null
             ? { amount: meal.toppingAmount, food: toppingFoods.get(meal.toppingKey)! }
             : null,
+        dish:
+          own || !meal.recipe
+            ? null
+            : {
+                recipeId: meal.recipe.id,
+                calories: mealNutrition({ ...meal, rests: null }).calories,
+                label: mealLabel({ ...meal, rests: null }),
+              },
+        aside: asideOf(restsOf(meal.rests), topping),
         fromPot: meal.shared !== null && !meal.shared.apart,
         pantryMoves: meal.pantryMoves,
       };
@@ -171,6 +189,25 @@ export async function eatenMeals(
         mealRank(a.mealType) - mealRank(b.mealType) ||
         a.id.localeCompare(b.id),
     );
+}
+
+/** Of each of the four figures, the energy of a meal's rests and topping whose foods give none of it. */
+function asideOf(
+  rests: readonly { figures: { calories: number }; label: LabelTotals }[],
+  topping: { nutrition: { calories: number }; label: LabelTotals } | null,
+): Record<LabelNutrient, number> {
+  const parts = [
+    ...rests.map((rest) => ({ calories: rest.figures.calories, label: rest.label })),
+    ...(topping ? [{ calories: topping.nutrition.calories, label: topping.label }] : []),
+  ];
+  const unknown = (nutrient: LabelNutrient) =>
+    parts.reduce((sum, part) => sum + (part.label[nutrient] === null ? part.calories : 0), 0);
+  return {
+    fiber: unknown('fiber'),
+    sugars: unknown('sugars'),
+    salt: unknown('salt'),
+    saturatedFat: unknown('saturatedFat'),
+  };
 }
 
 /** A meal eaten as a day of the diary lists it, in a reader's language. */

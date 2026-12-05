@@ -10,6 +10,7 @@ import {
 } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { optimisePlan, type OptimizerInput } from '../engine/optimizer.js';
+import { toCanonical } from '../engine/units.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aPlan, aProfile, as, aUser, type TestUser } from '../testing/factories.js';
@@ -51,6 +52,34 @@ describe('what the planner is handed of fibre, sugars, salt and saturated fat', 
 
   const handed = (): OptimizerInput[] => vi.mocked(optimisePlan).mock.calls.map((call) => call[0]);
   const dayOf = (of: MealPlan): MealPlanDay => of.days.find((d) => d.date === DATE)!;
+  const NUTRIENTS = ['fiber', 'sugars', 'salt', 'saturatedFat'] as const;
+  /** Of each figure, the share of a recipe's energy whose foods give none of it, from its lines. */
+  const unknownShares = async (
+    recipeId: string,
+  ): Promise<Record<(typeof NUTRIENTS)[number], number>> => {
+    const lines = await t.prisma.recipeIngredient.findMany({
+      where: { recipeId },
+      select: { quantity: true, unit: true, ingredient: true },
+    });
+    let energy = 0;
+    const unknown = { fiber: 0, sugars: 0, salt: 0, saturatedFat: 0 };
+    for (const line of lines) {
+      const kcal =
+        (line.ingredient.caloriesPer100 * toCanonical(line.quantity, line.unit, line.ingredient)) /
+        100;
+      energy += kcal;
+      if (line.ingredient.fiberPer100 === null) unknown.fiber += kcal;
+      if (line.ingredient.sugarsPer100 === null) unknown.sugars += kcal;
+      if (line.ingredient.saltPer100 === null) unknown.salt += kcal;
+      if (line.ingredient.saturatedFatPer100 === null) unknown.saturatedFat += kcal;
+    }
+    return {
+      fiber: unknown.fiber / energy,
+      sugars: unknown.sugars / energy,
+      salt: unknown.salt / energy,
+      saturatedFat: unknown.saturatedFat / energy,
+    };
+  };
   /** Gives the plan's day one meal more, and returns the plan as it was before and the meals the planner kept. */
   const oneMealMore = async (planId: string) => {
     const before = (await t.http().get(`/api/meal-plans/${planId}`).set(as(user)).expect(200))
@@ -192,13 +221,100 @@ describe('what the planner is handed of fibre, sugars, salt and saturated fat', 
     expect(diary?.label).toBeUndefined();
     expect(diary?.apart?.calories).toBe(eaten!.nutrition.calories);
     expect(diary?.calories).toBe(eaten!.nutrition.calories);
-    for (const nutrient of ['fiber', 'sugars', 'salt', 'saturatedFat'] as const) {
+    // A figure its recipe knows whole has nothing not known, one it does not know at all the whole meal, and one it knows
+    // in part the share of the meal's energy its foods give none of.
+    const share = await unknownShares(breakfast.recipe!.id);
+    for (const nutrient of NUTRIENTS) {
       const figure = eaten!.label[nutrient];
       expect(diary?.apart?.grams[nutrient], nutrient).toBeCloseTo(figure?.grams ?? 0);
-      expect(diary?.apart?.unknownKcal[nutrient], nutrient).toBe(
-        figure === null ? eaten!.nutrition.calories : 0,
+      expect(diary?.apart?.unknownKcal[nutrient], nutrient).toBeCloseTo(
+        share[nutrient] * eaten!.nutrition.calories,
+        6,
       );
     }
+  });
+
+  it('counts of an entry whose recipe knows a figure only in part the energy its foods give none of as not known', async () => {
+    const plan = await aPlan(t, user, profile, { startDate: day(-2) });
+    // Its oats give all four figures, its oat drink and banana none of them.
+    const porridge = await t.prisma.recipe.findFirstOrThrow({
+      where: { slug: 'oat-porridge-with-banana' },
+    });
+    const written = (
+      await t
+        .http()
+        .post('/api/diary/entries')
+        .set(as(user))
+        .set('X-Client-Date', DATE)
+        .send({
+          profileId: profile.id,
+          date: DATE,
+          mealType: 'snack',
+          kind: 'recipe',
+          recipeId: porridge.id,
+          servings: 2,
+        })
+        .expect(201)
+    ).body as DiaryEntry;
+    const entry = await t.prisma.diaryEntry.findUniqueOrThrow({ where: { id: written.id } });
+    expect(entry.labelAtLeast.length).toBeGreaterThan(0);
+
+    const { kept } = await oneMealMore(plan.id);
+
+    const diary = kept.find((one) => one.recipeId === undefined);
+    const share = await unknownShares(porridge.id);
+    expect(diary?.apart?.calories).toBeCloseTo(entry.calories, 6);
+    for (const nutrient of NUTRIENTS) {
+      expect(share[nutrient], nutrient).toBeLessThan(1);
+      expect(diary?.apart?.unknownKcal[nutrient], nutrient).toBeCloseTo(
+        share[nutrient] * entry.calories,
+        6,
+      );
+    }
+    expect(NUTRIENTS.some((nutrient) => share[nutrient] > 0)).toBe(true);
+  });
+
+  it('counts the energy of a meal eaten from another plan whose topping gives no figure as not known, beside its recipe', async () => {
+    const older = await aPlan(t, user, profile, { startDate: day(-2) });
+    const breakfast = dayOf(older).meals.find((meal) => meal.mealType === 'breakfast')!;
+    await t
+      .http()
+      .patch(`/api/meal-plans/${older.id}/meals/${breakfast.id}/eaten`)
+      .set(as(user))
+      .set('X-Client-Date', DATE)
+      .send({ eaten: true })
+      .expect(200);
+    const porridge = await t.prisma.recipe.findFirstOrThrow({
+      where: { slug: 'oat-porridge-with-banana' },
+    });
+    // Eaten with 150 g of Greek yogurt, a food that gives none of the four.
+    await t.prisma.plannedMeal.update({
+      where: { id: breakfast.id },
+      data: {
+        toppingKey: 'greek_yogurt',
+        toppingAmount: 150,
+        // A recipe that knows the four figures only in part: its oats give them, its oat drink and banana do not.
+        recipeId: porridge.id,
+      },
+    });
+    const yogurt = await t.prisma.ingredient.findFirstOrThrow({ where: { slug: 'greek-yogurt' } });
+    expect(yogurt.saltPer100).toBeNull();
+    const toppingKcal = Math.round(yogurt.caloriesPer100 * 1.5);
+    const newer = await aPlan(t, user, profile, { startDate: day(-2) });
+
+    const { before, kept } = await oneMealMore(newer.id);
+
+    const [eaten] = dayOf(before).diary!.otherPlans;
+    expect(eaten?.id).toBe(breakfast.id);
+    const diary = kept.find((one) => one.recipeId === undefined);
+    const share = await unknownShares(porridge.id);
+    expect(NUTRIENTS.some((nutrient) => share[nutrient] > 0 && share[nutrient] < 1)).toBe(true);
+    const dishKcal = eaten!.nutrition.calories - toppingKcal;
+    for (const nutrient of NUTRIENTS)
+      expect(diary?.apart?.unknownKcal[nutrient], nutrient).toBeCloseTo(
+        Math.min(eaten!.nutrition.calories, toppingKcal + share[nutrient] * dishKcal),
+        6,
+      );
   });
 
   it("is what the dishes that stay hold, when the days from today take the profile's new number of meals", async () => {

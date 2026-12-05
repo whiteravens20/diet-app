@@ -1,9 +1,19 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { Prisma, type DiaryEntryKind } from '@prisma/client';
-import { DayKind, type DiaryDaySetting, type LabelTotals } from '@diet-app/shared';
+import {
+  DayKind,
+  type DiaryDaySetting,
+  type LabelNutrient,
+  type LabelTotals,
+} from '@diet-app/shared';
 import { fromStoredLabel, roundLabel, sumLabels } from '../engine/label-totals.js';
-import { heldApart, type HeldApart } from '../engine/nutrient-rows.js';
+import {
+  heldApart,
+  recipeNutrients,
+  type HeldApart,
+  type NutrientFigures,
+} from '../engine/nutrient-rows.js';
 import { isoDate } from '../meal-plans/plan-days.js';
 import { eatenMeals, type EatenMeal } from './eaten-meals.js';
 
@@ -33,15 +43,31 @@ export interface DiaryOnDay {
   otherPlans: EatenMeal[];
   /**
    * Its entries and the meals of the other plans as a day of a plan's planner holds them, each part saying what it knows
-   * of the four figures (`heldApart`): a figure an entry does not know never counts as none.
+   * of the four figures (`heldApart`): a figure an entry does not know never counts as none, and of one it knows only in
+   * part the energy whose foods give none counts as not known (`unknownKcal`).
    */
   apart: HeldApart;
 }
 
 type Db = Pick<
   Prisma.TransactionClient,
-  'plannedMeal' | 'mealPlanDay' | 'ingredient' | '$queryRaw'
+  'plannedMeal' | 'mealPlanDay' | 'ingredient' | 'recipe' | '$queryRaw'
 >;
+
+const NUTRIENTS = [
+  'fiber',
+  'sugars',
+  'salt',
+  'saturatedFat',
+] as const satisfies readonly LabelNutrient[];
+
+/** Of each nutrient, the value `of` gives for it. */
+const perNutrient = (of: (nutrient: LabelNutrient) => number): Record<LabelNutrient, number> => ({
+  fiber: of('fiber'),
+  sugars: of('sugars'),
+  salt: of('salt'),
+  saturatedFat: of('saturatedFat'),
+});
 
 /** Figures as a person reads them: whole kilocalories and grams. */
 export function wholeFigures(figures: Amounts): Amounts {
@@ -74,16 +100,19 @@ export async function diaryDays(
 ): Promise<Map<string, DiaryOnDay>> {
   const besides = planId === null ? {} : { except: planId };
   const read = await readDiary(db, profileId, from, to, besides);
+  const eaten = read.eaten ? await eatenMeals(db, profileId, from, to, besides) : [];
   return besidePlan(
     read.entries,
-    read.eaten ? await eatenMeals(db, profileId, from, to, besides) : [],
+    eaten,
+    await labelShares(db, partialRecipes(read.entries, eaten)),
   );
 }
 
-/** An entry of the diary as `readDiary` reads it: its day, its figures and its label. */
+/** An entry of the diary as `readDiary` reads it: its day, its recipe where it is one, its figures and its label. */
 interface EntryRow {
   date: string;
   kind: DiaryEntryKind;
+  recipeId: string | null;
   calories: number;
   protein: number;
   fat: number;
@@ -120,7 +149,8 @@ async function readDiary(
     SELECT
       COALESCE((
         SELECT json_agg(json_build_object(
-          'date', e."date", 'kind', e."kind", 'calories', e."calories", 'protein', e."protein", 'fat', e."fat",
+          'date', e."date", 'kind', e."kind", 'recipeId', e."recipeId", 'calories', e."calories",
+          'protein', e."protein", 'fat', e."fat",
           'carbs', e."carbs", 'fiber', e."fiber", 'sugars', e."sugars", 'salt', e."salt",
           'saturatedFat', e."saturatedFat", 'labelAtLeast', e."labelAtLeast"))
         FROM "DiaryEntry" e
@@ -150,10 +180,80 @@ export function eatenFiber(meal: Pick<EatenMeal, 'own' | 'label'>): number {
   return meal.own === null ? (meal.label.fiber?.grams ?? 0) : 0;
 }
 
+/** The recipes whose own lines a day's parts need: those of an entry or a meal eaten that know a figure only in part. */
+function partialRecipes(written: readonly EntryRow[], eaten: readonly EatenMeal[]): Set<string> {
+  const ids = new Set<string>();
+  for (const entry of written)
+    if (entry.recipeId !== null && entry.labelAtLeast.length > 0) ids.add(entry.recipeId);
+  for (const meal of eaten)
+    if (meal.dish && NUTRIENTS.some((nutrient) => meal.dish!.label[nutrient]?.atLeast))
+      ids.add(meal.dish.recipeId);
+  return ids;
+}
+
+/**
+ * Of each recipe of `ids`, what its own lines say of its figures (`recipeNutrients`): of one known only in part, the
+ * share of the recipe's energy whose foods give none. One statement, none where no recipe is asked for.
+ */
+async function labelShares(
+  db: Pick<Prisma.TransactionClient, 'recipe'>,
+  ids: ReadonlySet<string>,
+): Promise<ReadonlyMap<string, NutrientFigures>> {
+  if (ids.size === 0) return new Map();
+  const recipes = await db.recipe.findMany({
+    where: { id: { in: [...ids] } },
+    select: {
+      id: true,
+      labelPerServing: true,
+      ingredients: {
+        select: {
+          quantity: true,
+          unit: true,
+          ingredient: {
+            select: {
+              canonicalUnit: true,
+              gramsPerPiece: true,
+              density: true,
+              caloriesPer100: true,
+              fiberPer100: true,
+              sugarsPer100: true,
+              saltPer100: true,
+              saturatedFatPer100: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  const shares = new Map<string, NutrientFigures>();
+  for (const recipe of recipes) {
+    const figures = recipeNutrients(recipe.labelPerServing, recipe.ingredients);
+    if (figures) shares.set(recipe.id, figures);
+  }
+  return shares;
+}
+
+/**
+ * The energy of a meal's dish whose foods give no figure of `nutrient`: all of it where its label gives none, the share
+ * its recipe's lines leave unknown where the label knows it only in part, none where its recipe's lines are not at hand.
+ */
+function dishUnknown(
+  dish: EatenMeal['dish'],
+  nutrient: LabelNutrient,
+  shares: ReadonlyMap<string, NutrientFigures>,
+): number {
+  if (!dish) return 0;
+  const figure = dish.label[nutrient];
+  if (figure === null) return dish.calories;
+  if (!figure.atLeast) return 0;
+  return (shares.get(dish.recipeId)?.[nutrient].unknown ?? 0) * dish.calories;
+}
+
 /** What the entries and the meals eaten elsewhere come to on each day that holds any of them. */
 function besidePlan(
   written: readonly EntryRow[],
   eaten: readonly EatenMeal[],
+  shares: ReadonlyMap<string, NutrientFigures>,
 ): Map<string, DiaryOnDay> {
   const days = new Map<
     string,
@@ -161,7 +261,11 @@ function besidePlan(
       entries: number;
       nutrition: Amounts;
       labels: LabelTotals[];
-      parts: { calories: number; label: LabelTotals }[];
+      parts: {
+        calories: number;
+        label: LabelTotals;
+        unknownKcal?: Record<LabelNutrient, number>;
+      }[];
       fiber: number;
       otherPlans: EatenMeal[];
     }
@@ -186,7 +290,15 @@ function besidePlan(
     day.nutrition.fat += entry.fat;
     day.nutrition.carbs += entry.carbs;
     day.labels.push(fromStoredLabel(entry));
-    day.parts.push({ calories: entry.calories, label: fromStoredLabel(entry) });
+    // An entry of a recipe knows a figure in part as its recipe does: the share its lines leave unknown is not known.
+    const share = entry.recipeId !== null ? shares.get(entry.recipeId) : undefined;
+    day.parts.push({
+      calories: entry.calories,
+      label: fromStoredLabel(entry),
+      ...(share
+        ? { unknownKcal: perNutrient((nutrient) => share[nutrient].unknown * entry.calories) }
+        : {}),
+    });
     day.fiber += entryFiber(entry);
   }
   // The entries are summed before they are rounded, as a day of the diary sums them; a meal is whole figures already.
@@ -197,7 +309,13 @@ function besidePlan(
     const day = dayOf(meal.date);
     day.otherPlans.push(meal);
     day.labels.push(meal.label);
-    day.parts.push({ calories: meal.nutrition.calories, label: meal.label });
+    day.parts.push({
+      calories: meal.nutrition.calories,
+      label: meal.label,
+      unknownKcal: perNutrient(
+        (nutrient) => meal.aside[nutrient] + dishUnknown(meal.dish, nutrient, shares),
+      ),
+    });
     day.fiber += eatenFiber(meal);
   }
   return new Map(
@@ -277,12 +395,14 @@ export async function diaryOfPlans(
   const to = new Date(Math.max(...dates));
   const read = await readDiary(db, profileId, from, to, { overlapping: true });
   const eaten = read.eaten ? await eatenMeals(db, profileId, from, to, { overlapping: true }) : [];
+  const shares = await labelShares(db, partialRecipes(read.entries, eaten));
   return new Map(
     plans.map((plan) => [
       plan.id,
       besidePlan(
         read.entries,
         eaten.filter((meal) => meal.planId !== plan.id),
+        shares,
       ),
     ]),
   );
