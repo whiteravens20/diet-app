@@ -309,4 +309,23 @@ describe('the freezer under the plans of a profile', () => {
       expect.objectContaining({ amount: 150, date: plan.days[2]!.date }),
     ]);
   });
+
+  it('moves the revision of a plan that lets go of a package its days do not eat, which it then says stays frozen', async () => {
+    const packages = [await aPackage(), await aPackage()];
+    const other = await aPlanTaking(dayAfter(today, 5), [], []);
+    // Both packages kept, and the lunch of its third day the only one with chicken: one of them is eaten.
+    const plan = await aPlanTaking(today, [2], packages);
+    const before = await read(plan.id);
+    expect(before.packs.fromFreezer.map((one) => one.date)).toEqual([plan.days[2]!.date]);
+    expect(before.packs.staysFrozen).toEqual([]);
+
+    await writeInto(other);
+
+    const after = await read(plan.id);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after.packs.fromFreezer.map((one) => one.date)).toEqual([plan.days[2]!.date]);
+    expect(after.packs.staysFrozen).toEqual([
+      expect.objectContaining({ amount: 150, packages: 1, why: 'whole' }),
+    ]);
+  });
 });

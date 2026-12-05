@@ -398,9 +398,11 @@ async function choiceOf(
 
 /**
  * Keep with each plan of `kitchen` that counts the pantry the packages of `chosen` that are its, the menu being `needs`:
- * the plans changed as their readers see them. A choice that takes the same packages out on the same days for the same
- * meals (`thawedFromFreezer` of the kitchen's freezer, as a plan says it) is kept and changes none of them: a package
- * chosen again from tomorrow on that no day before it ate, or two equal packages taken for each other's days.
+ * the plans changed as their readers see them. What a plan's freezer says is the packages each of its plans takes, by
+ * number (what it leaves in the freezer, `FreezerNow.taken`, and what its lists count on are read by them), and the
+ * days the kitchen's freezer gives them on (`thawedFromFreezer`, as a plan says it). A choice that says the same is
+ * kept and changes none of them: a package chosen again from tomorrow on that no day before it ate, or two equal
+ * packages taken for each other's days.
  */
 async function keepChoice(
   tx: Tx,
@@ -441,9 +443,17 @@ async function keepChoice(
     changed.push(plan.id);
   }
   if (changed.length === 0) return changed;
-  // What the plans of the kitchen say of the freezer, as `packsOfPlan` says it: the kitchen's freezers as one.
-  const said = (freezers: ReadonlyMap<string, Freezer | null>): string =>
-    thawedFromFreezer(
+  const said = (freezers: ReadonlyMap<string, Freezer | null>): string => {
+    // The packages of each plan by number, and the days the kitchen's freezers as one give them on (`packsOfPlan`).
+    const taken = counting.map((plan) =>
+      [...(freezers.get(plan.id)?.stock ?? [])]
+        .map(([ingredientId, list]) =>
+          [ingredientId, ...list.map((one) => one.parcel).sort((a, b) => a - b)].join(','),
+        )
+        .sort()
+        .join(';'),
+    );
+    const days = thawedFromFreezer(
       new Map([...needs].map(([ingredientId, row]) => [ingredientId, [...row]])),
       dates,
       oneFreezer(
@@ -452,8 +462,9 @@ async function keepChoice(
       ),
     )
       .map((one) => `${one.ingredientId}:${one.day}:${one.amount}:${one.eaten}`)
-      .sort()
-      .join('|');
+      .sort();
+    return [...taken, ...days].join('|');
+  };
   return said(kept) === said(after) ? [] : changed;
 }
 
