@@ -194,9 +194,9 @@ jobs:
   # left behind for later steps, an expression pasted into a script, a condition
   # a bot can be passed off by, a cache a release could be fed from. Findings go
   # to the Security tab beside CodeQL's. Offline: the two jobs above already hold
-  # every pin to its tag and to the advisory database. zizmor's own version is
-  # named here because the action would otherwise fetch the newest, unsettled;
-  # it is moved by hand, with the action.
+  # every pin to its tag and to the advisory database. With no `version:`, the
+  # action runs the zizmor release its own tree locks by hash, so its pin holds
+  # zizmor as well, and each bump of the action moves both.
   zizmor:
     name: Workflow audit
     runs-on: ubuntu-latest
@@ -213,5 +213,4 @@ jobs:
       - name: Audit the workflows with zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
-          version: 1.32.0
           online-audits: false
