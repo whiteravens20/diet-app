@@ -347,10 +347,10 @@ export class DiarySummaryService {
   }
 
   /**
-   * One working out over the 21 days before `now`: the average eaten on the
-   * days that count, each with at least half its target (a day written in
-   * half would make the body seem to use less than it does), less the change
-   * of the fitted weight in energy, 7700 kcal a kilogram.
+   * One working out over the 28 days before `now`: the average eaten on the
+   * days that count, each with at least four fifths of its target (a day
+   * written in part would make the body seem to use less than it does), less
+   * the change of the fitted weight in energy, 7700 kcal a kilogram.
    */
   private async workOut(userId: string, profileId: string, now: string): Promise<Check> {
     const end = dayAfter(now, -1);

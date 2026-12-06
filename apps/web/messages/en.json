@@ -2927,7 +2927,7 @@
   },
   "expenditure": {
     "title": "Real expenditure",
-    "proposed": "Your diary and weights of the last 3\u00a0weeks come to about {estimate, number, ::group-off}\u00a0kcal a day, {difference, number, ::group-off}\u00a0kcal {more, select, true {more} other {less}} than the formula says. The daily target would be {corrected, number, ::group-off}\u00a0kcal instead of {target, number, ::group-off}.",
+    "proposed": "Your diary and weights of the last 4\u00a0weeks come to about {estimate, number, ::group-off}\u00a0kcal a day, {difference, number, ::group-off}\u00a0kcal {more, select, true {more} other {less}} than the formula says. The daily target would be {corrected, number, ::group-off}\u00a0kcal instead of {target, number, ::group-off}.",
     "note": "Only a proposal. Plans already made keep their target.",
     "caution": "A diary with days written in part gives a figure too low. Before you accept, check that you write down everything you eat.",
     "held": "The application goes no lower: the target stops at {corrected, number, ::group-off}\u00a0kcal.",

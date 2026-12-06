@@ -89,11 +89,13 @@ describe("what a profile's diary and weights come to", () => {
       where: { id: profile.id },
       data: { expenditureCheckedOn: new Date(daysAgo(8)) },
     });
-  /** Three weeks eaten at 2400 kcal a day, weights falling half a kilogram a week to 91 kg. */
-  const threeWeeksAt2400 = async (halfWritten = 0) => {
-    for (let days = 1; days <= 15; days++)
-      await eat(daysAgo(days), days <= halfWritten ? 900 : 2400);
-    for (const days of [20, 13, 6, 1]) await weigh(days, 91 + days / 14);
+  /**
+   * Fifteen days eaten at 2400 kcal a day, the last `inPart` of them written at 1600 (three quarters of the target),
+   * and four weeks of weights falling half a kilogram a week to 91 kg.
+   */
+  const weeksAt2400 = async (inPart = 0) => {
+    for (let days = 1; days <= 15; days++) await eat(daysAgo(days), days <= inPart ? 1600 : 2400);
+    for (const days of [27, 20, 13, 6, 1]) await weigh(days, 91 + days / 14);
   };
 
   describe('the week in sum', () => {
@@ -368,7 +370,7 @@ describe("what a profile's diary and weights come to", () => {
     });
 
     it('proposes a corrected target, which counts once accepted and leaves once taken away', async () => {
-      await threeWeeksAt2400();
+      await weeksAt2400();
       await outOfDate();
 
       // 2400 eaten a day while the body lost half a kilogram a week: about 2950 used, 265 over the formula.
@@ -378,7 +380,7 @@ describe("what a profile's diary and weights come to", () => {
         estimate: 2950,
         correction: 270,
         days: 15,
-        weights: 4,
+        weights: 5,
         held: false,
       });
       expect(proposed.targetCorrected).toBe(2135 + 270);
@@ -404,9 +406,9 @@ describe("what a profile's diary and weights come to", () => {
     });
 
     it('proposes no target under what the body uses at rest, and says that it stopped there', async () => {
-      // 1500 a day written at a steady weight: a diary kept in part, which the formula's 2685 cannot be.
-      for (let days = 1; days <= 15; days++) await eat(daysAgo(days), 1500);
-      for (const days of [20, 13, 6, 1]) await weigh(days, 91);
+      // 1800 a day written at a steady weight: a diary kept in part, which the formula's 2685 cannot be.
+      for (let days = 1; days <= 15; days++) await eat(daysAgo(days), 1800);
+      for (const days of [27, 20, 13, 6, 1]) await weigh(days, 91);
       await outOfDate();
 
       const { bmr } = await get<{ bmr: number }>(`/api/profiles/${profile.id}/calories`);
@@ -422,7 +424,7 @@ describe("what a profile's diary and weights come to", () => {
     });
 
     it('puts a proposal off for two weeks', async () => {
-      await threeWeeksAt2400();
+      await weeksAt2400();
       await outOfDate();
       expect((await expenditure()).state).toBe('proposed');
 
@@ -433,16 +435,34 @@ describe("what a profile's diary and weights come to", () => {
       expect((await expenditure()).state).toBe('later');
     });
 
-    it('counts no day written at less than half its target', async () => {
-      await threeWeeksAt2400(3);
+    it('counts no day written at less than four fifths of its target', async () => {
+      await weeksAt2400(3);
       await outOfDate();
 
       expect(await expenditure()).toMatchObject({ state: 'too_little', days: 12 });
     });
 
+    it('counts the four weeks before the day, with weights over three of them', async () => {
+      for (let days = 1; days <= 30; days++) await eat(daysAgo(days), 2400);
+      for (const days of [27, 20, 13, 6, 1]) await weigh(days, 91 + days / 14);
+      await outOfDate();
+      expect(await expenditure()).toMatchObject({ state: 'proposed', days: 28, weights: 5 });
+
+      // Weights over 19 days: too short a stretch to fit.
+      await t.prisma.weightEntry.deleteMany({ where: { profileId: profile.id } });
+      for (const days of [20, 13, 6, 1]) await weigh(days, 91 + days / 14);
+      await outOfDate();
+      expect(await expenditure()).toMatchObject({
+        state: 'too_little',
+        estimate: null,
+        days: 28,
+        weights: 4,
+      });
+    });
+
     it('is worked out once a week, not on every asking', async () => {
       expect((await expenditure()).state).toBe('too_little');
-      await threeWeeksAt2400();
+      await weeksAt2400();
 
       expect(await expenditure()).toMatchObject({ state: 'too_little', days: 0, checkedOn: today });
       await outOfDate();

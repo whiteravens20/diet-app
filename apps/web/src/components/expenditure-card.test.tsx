@@ -21,7 +21,7 @@ const PROFILE = {
 const anExpenditure = (over: Partial<Expenditure> = {}): Expenditure => ({
   state: 'proposed',
   days: 15,
-  weights: 4,
+  weights: 5,
   estimate: 2950,
   maintenance: 2685,
   correction: 270,
@@ -54,7 +54,7 @@ describe('a corrected target the real expenditure proposes', () => {
 
     expect(
       await screen.findByText(
-        'Your diary and weights of the last 3 weeks come to about 2950 kcal a day, 270 kcal more than the formula says. The daily target would be 2405 kcal instead of 2135.',
+        'Your diary and weights of the last 4 weeks come to about 2950 kcal a day, 270 kcal more than the formula says. The daily target would be 2405 kcal instead of 2135.',
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: texts.accept }));

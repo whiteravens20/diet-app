@@ -124,12 +124,12 @@ export const WeekSummary = z.object({
 export type WeekSummary = z.infer<typeof WeekSummary>;
 
 /** The days the real expenditure is worked out from, the least of them that count, and what a day needs of its target to count. */
-export const EXPENDITURE_DAYS = 21;
+export const EXPENDITURE_DAYS = 28;
 export const EXPENDITURE_LEAST_DAYS = 14;
-export const EXPENDITURE_LEAST_SHARE_OF_TARGET = 0.5;
+export const EXPENDITURE_LEAST_SHARE_OF_TARGET = 0.8;
 /** The least weights over those days, and the least days they span. */
 export const EXPENDITURE_LEAST_WEIGHTS = 4;
-export const EXPENDITURE_LEAST_SPAN_DAYS = 14;
+export const EXPENDITURE_LEAST_SPAN_DAYS = 21;
 /** The least difference from the formula a proposal is made for, in kcal a day, and the most a correction is, as a share of the formula's maintenance. */
 export const EXPENDITURE_LEAST_DIFFERENCE = 100;
 export const EXPENDITURE_MOST_SHARE = 0.25;
