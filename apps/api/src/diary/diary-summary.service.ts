@@ -11,6 +11,7 @@ import {
   dayAfter,
   DIARY_DAYS_BACK,
   MEAL_SLOTS_BY_COUNT,
+  EXPENDITURE_AFTER_DIET_DAYS,
   EXPENDITURE_DAYS,
   EXPENDITURE_EVERY_DAYS,
   EXPENDITURE_LATER_DAYS,
@@ -49,7 +50,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { calorieInputOf } from '../profiles/calorie-input.js';
 import { DiaryService, type DayFigures } from './diary.service.js';
 import { weightLine, type WeightPoint } from './weight-line.js';
-import { kindsOn, noteTarget } from '../profiles/profile-targets.js';
+import { HeldTarget, kindsOn, noteTarget } from '../profiles/profile-targets.js';
 
 const DAY_MS = 86_400_000;
 
@@ -350,11 +351,16 @@ export class DiarySummaryService {
    * One working out over the 28 days before `now`: the average eaten on the
    * days that count, each with at least four fifths of its target (a day
    * written in part would make the body seem to use less than it does), less
-   * the change of the fitted weight in energy, 7700 kcal a kilogram.
+   * the change of the fitted weight in energy, 7700 kcal a kilogram. Of a diet
+   * changed, or a profile begun, within them only the days from two weeks after
+   * count, and only the weights of those days.
    */
   private async workOut(userId: string, profileId: string, now: string): Promise<Check> {
     const end = dayAfter(now, -1);
-    const from = dayAfter(end, -(EXPENDITURE_DAYS - 1));
+    const settled = dayAfter(await this.dietSince(profileId, end), EXPENDITURE_AFTER_DIET_DAYS);
+    const earliest = dayAfter(end, -(EXPENDITURE_DAYS - 1));
+    const from = settled > earliest ? settled : earliest;
+    // From after `end` where the diet is younger than two weeks: no day and no weight.
     const [days, weights] = await Promise.all([
       this.diary.figuresOfDays(userId, profileId, from, end, now),
       this.weights(profileId, from, end),
@@ -374,6 +380,30 @@ export class DiarySummaryService {
       weights: weights.length,
       checkedOn: now,
     };
+  }
+
+  /**
+   * The day the profile's diet of `end` began: the first of the days its target has held that diet since the target
+   * last held another, or the profile's start where it has held no other since the target began to be written down.
+   */
+  private async dietSince(profileId: string, end: string): Promise<string> {
+    const [rows, profile] = await Promise.all([
+      this.prisma.profileTarget.findMany({
+        where: { profileId, from: { lte: new Date(end) } },
+        orderBy: { from: 'desc' },
+        select: { from: true, target: true },
+      }),
+      this.prisma.profile.findUniqueOrThrow({
+        where: { id: profileId },
+        select: { createdAt: true },
+      }),
+    ]);
+    const diets = rows.flatMap((row) => {
+      const held = HeldTarget.safeParse(row.target);
+      return held.success ? [{ from: isoDate(row.from), diet: held.data.dietType }] : [];
+    });
+    const changed = diets.findIndex((row) => row.diet !== diets[0]!.diet);
+    return changed > 0 ? diets[changed - 1]!.from : isoDate(profile.createdAt);
   }
 
   /** Where a profile's weights of the 28 days that end with `end` lead. */

@@ -44,7 +44,21 @@ describe("what a profile's diary and weights come to", () => {
       activityLevel: 'sedentary',
       weeklyLossTarget: '0.5',
     });
+    // Set up two months ago, on the diet it has now.
+    await begunAgo(60);
   });
+
+  /** As if the profile had been set up so many days ago, its target written down from then. */
+  const begunAgo = async (days: number) => {
+    await t.prisma.profile.update({
+      where: { id: profile.id },
+      data: { createdAt: new Date(daysAgo(days)) },
+    });
+    await t.prisma.profileTarget.updateMany({
+      where: { profileId: profile.id },
+      data: { from: new Date(daysAgo(days)) },
+    });
+  };
 
   const eat = (date: string, calories: number) =>
     t
@@ -96,6 +110,17 @@ describe("what a profile's diary and weights come to", () => {
   const weeksAt2400 = async (inPart = 0) => {
     for (let days = 1; days <= 15; days++) await eat(daysAgo(days), days <= inPart ? 1600 : 2400);
     for (const days of [27, 20, 13, 6, 1]) await weigh(days, 91 + days / 14);
+  };
+  /** The profile's diet changed so many days ago, to low-carb: its target written down from then. */
+  const dietChangedAgo = async (days: number) => {
+    const row = await t.prisma.profileTarget.findFirstOrThrow({ where: { profileId: profile.id } });
+    await t.prisma.profileTarget.create({
+      data: {
+        profileId: profile.id,
+        from: new Date(daysAgo(days)),
+        target: { ...(row.target as object), dietType: 'low_carb' },
+      },
+    });
   };
 
   describe('the week in sum', () => {
@@ -458,6 +483,37 @@ describe("what a profile's diary and weights come to", () => {
         days: 28,
         weights: 4,
       });
+    });
+
+    it('counts nothing of the two weeks after a change of diet, nor of the days before it', async () => {
+      await weeksAt2400();
+      await dietChangedAgo(10);
+      await outOfDate();
+      expect(await expenditure()).toMatchObject({ state: 'too_little', days: 0, weights: 0 });
+
+      // Changed 20 days ago: the six days from two weeks after count, and their two weights.
+      await t.prisma.profileTarget.deleteMany({
+        where: { profileId: profile.id, from: new Date(daysAgo(10)) },
+      });
+      await dietChangedAgo(20);
+      await outOfDate();
+      expect(await expenditure()).toMatchObject({ state: 'too_little', days: 6, weights: 2 });
+
+      // Changed long before the four weeks: every day counts.
+      await t.prisma.profileTarget.deleteMany({
+        where: { profileId: profile.id, from: new Date(daysAgo(20)) },
+      });
+      await dietChangedAgo(45);
+      await outOfDate();
+      expect(await expenditure()).toMatchObject({ state: 'proposed', days: 15, weights: 5 });
+    });
+
+    it("counts a profile's start as a change of diet", async () => {
+      await weeksAt2400();
+      await begunAgo(20);
+      await outOfDate();
+
+      expect(await expenditure()).toMatchObject({ state: 'too_little', days: 6, weights: 2 });
     });
 
     it('is worked out once a week, not on every asking', async () => {
