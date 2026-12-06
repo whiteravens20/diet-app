@@ -23,6 +23,7 @@ const anExpenditure = (over: Partial<Expenditure> = {}): Expenditure => ({
   days: 15,
   weights: 5,
   estimate: 2950,
+  kgPerWeek: -0.5,
   maintenance: 2685,
   correction: 270,
   target: 2135,

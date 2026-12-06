@@ -516,6 +516,32 @@ describe("what a profile's diary and weights come to", () => {
       expect(await expenditure()).toMatchObject({ state: 'too_little', days: 6, weights: 2 });
     });
 
+    it('proposes nothing while the weight changes faster than a hundredth of the body a week, either way', async () => {
+      for (let days = 1; days <= 15; days++) await eat(daysAgo(days), 2400);
+      // Falling 1.4 kg a week to 91 kg, over the 0.91 kg a hundredth of it is.
+      for (const days of [27, 20, 13, 6, 1]) await weigh(days, 91 + (1.4 * days) / 7);
+      await outOfDate();
+      expect(await expenditure()).toMatchObject({
+        state: 'too_fast',
+        kgPerWeek: -1.4,
+        correction: null,
+        targetCorrected: null,
+      });
+      expect((await act('accept', 409)).body.error).toBe('EXPENDITURE_NOTHING_PROPOSED');
+
+      // Rising a kilogram a week.
+      await t.prisma.weightEntry.deleteMany({ where: { profileId: profile.id } });
+      for (const days of [27, 20, 13, 6, 1]) await weigh(days, 91 - days / 7);
+      await outOfDate();
+      expect(await expenditure()).toMatchObject({ state: 'too_fast', kgPerWeek: 1 });
+
+      // Falling 0.84 kg a week, within a hundredth: proposed.
+      await t.prisma.weightEntry.deleteMany({ where: { profileId: profile.id } });
+      for (const days of [27, 20, 13, 6, 1]) await weigh(days, 91 + (0.84 * days) / 7);
+      await outOfDate();
+      expect(await expenditure()).toMatchObject({ state: 'proposed', kgPerWeek: -0.84 });
+    });
+
     it('is worked out once a week, not on every asking', async () => {
       expect((await expenditure()).state).toBe('too_little');
       await weeksAt2400();

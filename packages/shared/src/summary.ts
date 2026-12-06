@@ -135,6 +135,8 @@ export const EXPENDITURE_LEAST_SPAN_DAYS = 21;
  * body gains or loses water then, which the weights would take for fat.
  */
 export const EXPENDITURE_AFTER_DIET_DAYS = 14;
+/** The most the fitted weight may change in a week, as a share of the body's weight, for the expenditure to be judged. */
+export const EXPENDITURE_MOST_WEEKLY_CHANGE = 0.01;
 /** The least difference from the formula a proposal is made for, in kcal a day, and the most a correction is, as a share of the formula's maintenance. */
 export const EXPENDITURE_LEAST_DIFFERENCE = 100;
 export const EXPENDITURE_MOST_SHARE = 0.25;
@@ -149,16 +151,22 @@ export type ExpenditureRequest = z.infer<typeof ExpenditureRequest>;
 /**
  * What the diary and the weights say of what a profile really uses
  * (`GET /diary/expenditure`), worked out once a week: too little of them yet,
- * an expenditure near the formula's, a correction proposed, a proposal put off,
- * or a correction kept. A correction is only ever kept when it is accepted.
+ * a weight changing too fast to go by, an expenditure near the formula's, a
+ * correction proposed, a proposal put off, or a correction kept. A correction
+ * is only ever kept when it is accepted.
  */
 export const Expenditure = z.object({
-  state: z.enum(['too_little', 'near', 'proposed', 'later', 'kept']),
+  state: z.enum(['too_little', 'too_fast', 'near', 'proposed', 'later', 'kept']),
   /** What the last working out counted: the days that count and the weights. */
   days: z.number().int().min(0),
   weights: z.number().int().min(0),
   /** The expenditure worked out, in kcal a day; null with too little to go by. */
   estimate: z.number().int().nullable(),
+  /**
+   * How much the fitted weight changed a week, in kilograms, falling below zero; null where too few weights were
+   * fitted. Past `EXPENDITURE_MOST_WEEKLY_CHANGE` of the body's weight either way nothing is proposed (`too_fast`).
+   */
+  kgPerWeek: z.number().nullable(),
   /** The formula's maintenance, with no correction. */
   maintenance: z.number().int(),
   /** The correction proposed or kept, in kcal a day against the formula; null where there is none. */

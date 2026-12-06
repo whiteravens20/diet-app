@@ -21,6 +21,7 @@ import {
   EXPENDITURE_LEAST_SPAN_DAYS,
   EXPENDITURE_LEAST_WEIGHTS,
   EXPENDITURE_MOST_SHARE,
+  EXPENDITURE_MOST_WEEKLY_CHANGE,
   TREND_DAYS,
   TREND_LEAST_SPAN_DAYS,
   TREND_LEAST_WEIGHTS,
@@ -68,6 +69,7 @@ interface Check {
   estimate: number | null;
   days: number;
   weights: number;
+  kgPerWeek: number | null;
   checkedOn: string;
 }
 
@@ -287,6 +289,7 @@ export class DiarySummaryService {
           expenditureEstimateKcal: check.estimate,
           expenditureDays: check.days,
           expenditureWeights: check.weights,
+          expenditureKgPerWeek: check.kgPerWeek,
           expenditureCheckedOn: new Date(check.checkedOn),
         },
       });
@@ -378,6 +381,7 @@ export class DiarySummaryService {
       estimate: enough && line ? tens(eaten - line.perDay * KCAL_PER_KG_FAT) : null,
       days: counted.length,
       weights: weights.length,
+      kgPerWeek: line ? Math.round(line.perDay * 7 * 100) / 100 : null,
       checkedOn: now,
     };
   }
@@ -520,6 +524,7 @@ function said(profile: Profile, now: string): Expenditure {
     days: profile.expenditureDays ?? 0,
     weights: profile.expenditureWeights ?? 0,
     estimate: profile.expenditureEstimateKcal,
+    kgPerWeek: profile.expenditureKgPerWeek,
     maintenance,
     target,
     checkedOn: profile.expenditureCheckedOn ? isoDate(profile.expenditureCheckedOn) : null,
@@ -537,6 +542,13 @@ function said(profile: Profile, now: string): Expenditure {
   }
   if (profile.expenditureEstimateKcal === null) {
     return { ...base, state: 'too_little', correction: null, targetCorrected: null };
+  }
+  // A weight that changes this fast is water as much as fat: what it says of the expenditure waits.
+  if (
+    profile.expenditureKgPerWeek !== null &&
+    Math.abs(profile.expenditureKgPerWeek) > EXPENDITURE_MOST_WEEKLY_CHANGE * input.weightKg
+  ) {
+    return { ...base, state: 'too_fast', correction: null, targetCorrected: null };
   }
   const most = maintenance * EXPENDITURE_MOST_SHARE;
   const correction = tens(

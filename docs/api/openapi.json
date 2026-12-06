@@ -18581,6 +18581,7 @@
             "type": "string",
             "enum": [
               "too_little",
+              "too_fast",
               "near",
               "proposed",
               "later",
@@ -18603,6 +18604,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "kgPerWeek": {
+            "type": [
+              "number",
+              "null"
             ]
           },
           "maintenance": {
@@ -18660,6 +18667,7 @@
           "days",
           "weights",
           "estimate",
+          "kgPerWeek",
           "maintenance",
           "correction",
           "target",

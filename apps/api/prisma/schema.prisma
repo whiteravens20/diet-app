@@ -284,13 +284,14 @@ model Profile {
   // The real expenditure worked out from the diary and the weights, once a
   // week: the correction of the formula's maintenance the profile accepted,
   // in kcal a day (null = none, never applied unasked), the last working out
-  // (its day, what it came to, the days and weights it counted), and the day
-  // a proposal put off comes back.
+  // (its day, what it came to, the days and weights it counted, the fitted
+  // weight's change a week in kg), and the day a proposal put off comes back.
   expenditureCorrectionKcal Int?
   expenditureEstimateKcal   Int?
   expenditureCheckedOn      DateTime? @db.Date
   expenditureDays           Int?
   expenditureWeights        Int?
+  expenditureKgPerWeek      Float?
   expenditureLaterUntil     DateTime? @db.Date
   // The day until which "Nie teraz" puts off the card that says the target weight is reached.
   targetReachedLaterUntil   DateTime? @db.Date
