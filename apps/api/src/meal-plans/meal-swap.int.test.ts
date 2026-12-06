@@ -369,6 +369,44 @@ describe('putting another recipe in the place of a planned meal', () => {
       );
     });
 
+    it("tells the model the figures of the label the profile limits, each candidate's and the rest of the day's, and none where it limits none", async () => {
+      const ask = async () => {
+        t.model.reply({
+          text: JSON.stringify({ recipeId: (await otherLunches())[0]!, reason: 'Lighter.' }),
+        });
+        await t
+          .http()
+          .post('/api/meal-plans/ai-swap-meal/preview')
+          .set(as(user))
+          .send({ planId: plan.id, plannedMealId: lunch.id })
+          .expect(201);
+        return t.model.requests.at(-1)!.prompt;
+      };
+      const free = await ask();
+      expect(free).not.toContain('The person limits');
+      expect(free).not.toMatch(/ \| salt /);
+      expect(free).toContain('3. is meaningfully different from the currently planned meal.');
+
+      await t
+        .http()
+        .patch(`/api/profiles/${plan.profileId}/preferences`)
+        .set(as(user))
+        .send({ labelLimits: { saltAtMost: 5 } })
+        .expect(200);
+      const limited = await ask();
+      expect(limited).toMatch(
+        /The person limits their day's label: salt at most 5 g, of which the rest of the day holds \d+(\.\d)? g\. A candidate's figures are those of one serving\./,
+      );
+      expect(limited).toContain(
+        "3. keeps the day within the person's limits of its label, or nearest them where none does,",
+      );
+      expect(limited).toContain('4. is meaningfully different from the currently planned meal.');
+      const candidates = limited.split('\n').filter((line) => line.startsWith('- id='));
+      expect(candidates.length).toBeGreaterThan(0);
+      for (const line of candidates)
+        expect(line).toMatch(/ \| salt ((at least )?\d+(\.\d)? g|not known) \| /);
+    });
+
     describe('what the meal says of who chose its recipe', () => {
       const lunchNow = async (): Promise<PlannedMeal> =>
         (await now()).days[0]!.meals.find((meal) => meal.id === lunch.id)!;

@@ -14,6 +14,7 @@ import {
   type AiSwapMealRequest,
   type ApplyMealSwapRequest,
   type DietType,
+  type LabelLimits,
   type LabelNutrient,
   type Locale,
   type Macros,
@@ -43,7 +44,7 @@ import {
   slotBudgets,
   toppingRefusal,
 } from '../engine/index.js';
-import { knownFiber, labelFiber } from '../engine/label-totals.js';
+import { knownFiber, labelFiber, storedTotals } from '../engine/label-totals.js';
 import { holdNutrients, keptNutrients, noDayNutrients } from '../engine/nutrient-rows.js';
 import { rankForDay, type SwapCandidate, type SwapDay } from '../engine/swap-rank.js';
 import { labelLimitsOf } from '../common/label-limits.js';
@@ -258,6 +259,13 @@ export class MealSwapService {
       dayWithoutIt: slot.rest,
       dayAim: slot.aim,
       dietType: meal.day.plan.dietType,
+      restLabel: {
+        fiber: slot.nutrients.fiber.grams,
+        sugars: slot.nutrients.sugars.grams,
+        salt: slot.nutrients.salt.grams,
+        saturatedFat: slot.nutrients.saturatedFat.grams,
+      },
+      limits: slot.labelLimits,
       candidates: pool.map((candidate) => ({
         ...candidate,
         toppings: toppings.get(candidate.id) ?? [],
@@ -985,12 +993,27 @@ function buildSwapPrompt(input: {
   dayWithoutIt: Macros & { fiber: number };
   dayAim: Macros;
   dietType: string;
+  /** What the rest of the day holds of the four figures of a label, as far as its foods say them, in grams. */
+  restLabel: Record<LabelNutrient, number>;
+  /** The profile's limits of a label: the model is told those it sets, and only those. */
+  limits: LabelLimits;
   candidates: SwapPromptCandidate[];
   locale: Locale;
 }): { system: string; user: string } {
   // One carbohydrate in the prompt: as the diet counts it, which the day's aim is held to.
   const carbsOf = (held: Macros, fiber: number): number =>
     Math.round(countedMacros(input.dietType, held, fiber).carbs);
+  // The figures of a label the profile limits, with what the rest of the day holds of each and the limit.
+  const limited = (
+    [
+      ['salt', 'saltAtMost', 'salt', 'at most'],
+      ['saturatedFat', 'saturatedFatAtMost', 'saturated fat', 'at most'],
+      ['sugars', 'sugarsAtMost', 'sugars', 'at most'],
+      ['fiber', 'fiberAtLeast', 'fibre', 'at least'],
+    ] as const
+  ).filter(([, limit]) => input.limits[limit] !== null);
+  const grams = (value: number, nutrient: LabelNutrient) =>
+    nutrient === 'salt' ? Math.round(value * 10) / 10 : Math.round(value);
   const lines = input.candidates.map((c) => {
     const mains = c.ingredients
       .map((x) => x.ingredient.name)
@@ -1001,7 +1024,19 @@ function buildSwapPrompt(input: {
       { protein: c.proteinPerServing, fat: c.fatPerServing, carbs: c.carbsPerServing },
       knownFiber(c.labelPerServing),
     );
-    return `- id=${c.id} | ${c.title} | ${Math.round(c.caloriesPerServing)} kcal · ${Math.round(c.proteinPerServing)}P/${Math.round(c.fatPerServing)}F/${carbs}C | ${mains}${toppings}`;
+    const label = storedTotals(c.labelPerServing);
+    const figures =
+      limited.length > 0
+        ? ` | ${limited
+            .map(([nutrient, , name]) => {
+              const figure = label?.[nutrient] ?? null;
+              return figure === null
+                ? `${name} not known`
+                : `${name} ${figure.atLeast ? 'at least ' : ''}${grams(figure.grams, nutrient)} g`;
+            })
+            .join(' · ')}`
+        : '';
+    return `- id=${c.id} | ${c.title} | ${Math.round(c.caloriesPerServing)} kcal · ${Math.round(c.proteinPerServing)}P/${Math.round(c.fatPerServing)}F/${carbs}C${figures} | ${mains}${toppings}`;
   });
   const withToppings = input.candidates.some((c) => c.toppings.length > 0);
 
@@ -1026,18 +1061,35 @@ function buildSwapPrompt(input: {
       : [
           `On the ${input.dietType} diet C is carbohydrate less its fibre, which is what the day's aim holds it to.`,
         ]),
-    '',
-    'Pick the candidate that:',
-    '1. stays closest to the slot calorie budget at one serving,',
-    '2. brings the day nearest what it aims at; the candidates nearest it come first,',
-    '3. is meaningfully different from the currently planned meal.',
-    ...(withToppings
+    ...(limited.length > 0
       ? [
-          '4. Two people eat this meal together, and a dish that suits both leaves this person short of part of',
-          '   their split. A candidate that does lists the toppings that may go on their plate beside it; name the',
-          '   one that goes best with it as `topping`, or leave `topping` out. Never name one it does not list.',
+          `The person limits their day's label: ${limited
+            .map(
+              ([nutrient, limit, name, way]) =>
+                `${name} ${way} ${grams(input.limits[limit]!, nutrient)} g, of which the rest of the day holds ${grams(input.restLabel[nutrient], nutrient)} g`,
+            )
+            .join('; ')}. A candidate's figures are those of one serving.`,
         ]
       : []),
+    '',
+    'Pick the candidate that:',
+    ...[
+      'stays closest to the slot calorie budget at one serving,',
+      'brings the day nearest what it aims at; the candidates nearest it come first,',
+      ...(limited.length > 0
+        ? [
+            "keeps the day within the person's limits of its label, or nearest them where none does,",
+          ]
+        : []),
+      'is meaningfully different from the currently planned meal.',
+      ...(withToppings
+        ? [
+            'Two people eat this meal together, and a dish that suits both leaves this person short of part of\n' +
+              '   their split. A candidate that does lists the toppings that may go on their plate beside it; name the\n' +
+              '   one that goes best with it as `topping`, or leave `topping` out. Never name one it does not list.',
+          ]
+        : []),
+    ].map((rule, index) => `${index + 1}. ${rule}`),
     '',
     'Candidates:',
     ...lines,
