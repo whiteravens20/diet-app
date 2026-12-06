@@ -88,9 +88,10 @@ with what it is. It also refuses meat or fish sold in a pack that holds more tha
 
 ## What a model drafted
 
-109 of the recipes (the two files of `recipes/`: seventy of 2026-10-13, and
-thirty-nine vegan and keto dishes of 2026-10-14) and the Polish names of the
-imported foods (`ingredient-overrides.json`) were drafted by language models
+308 of the recipes (the five files of `recipes/`: seventy of 2026-10-13,
+thirty-nine vegan and keto dishes of 2026-10-14, fifty-two of 2026-10-29,
+fifty-five of 2026-12-01 and ninety-two of 2026-12-06) and the Polish names of
+the imported foods (`ingredient-overrides.json`) were drafted by language models
 inside the application and shipped through its curation queue.
 
 - The recipes were written by `openai/gpt-6-luna`, in English and Polish, from
