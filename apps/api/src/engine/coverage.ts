@@ -9,6 +9,7 @@
  * Pure, and the same rule (`fitsDiet`) as the planner's own pool.
  */
 import {
+  ALLERGENS,
   DietType,
   MEAL_SLOTS_BY_COUNT,
   MealCountKey,
@@ -17,6 +18,7 @@ import {
   fitsDiet,
   fitsMeatless,
   type CatalogueSupply,
+  type LabelTotals,
   type Macros,
   type Supply,
 } from '@diet-app/shared';
@@ -73,6 +75,132 @@ export function meatlessBreakfastsPerDiet(
       ).length,
     ]),
   ) as Record<DietType, number>;
+}
+
+/**
+ * The fewest recipes a catalogue keeps for any diet and meal in each narrower case a profile's settings make of it: a
+ * day held to limits of salt and saturated fat, a day held to a floor of fibre, and a day without a food people often
+ * leave out. A week of such meals then takes a dish twice at most. The cases of salt and of fibre keep as many without
+ * the food most of their recipes are made with, so that leaving that food out does not empty them. The data lint fails
+ * below it.
+ */
+export const SCENARIO_FLOOR = 5;
+
+/**
+ * What a recipe may hold at most, or has to hold at least, in every 1000 kcal of it to serve each case, against a day
+ * of 2000 kcal: salt 5 g a day, saturated fat 10 % of the energy (keto's 15 %: its fat is about 70 % of the energy),
+ * fibre 25 g a day (keto's 8 g in every 1000 kcal: the foods that bring fibre bring carbohydrate with it).
+ */
+const SCENARIO_DENSITY = {
+  salt: 2.5,
+  saturatedFat: 100 / 9,
+  ketoSaturatedFat: 150 / 9,
+  fibre: 12.5,
+  ketoFibre: 8,
+} as const;
+
+/** What people most often leave out of their plans: every allergen a profile may rule out, legumes and mushrooms. */
+export const COMMON_EXCLUSIONS = [...ALLERGENS, 'legumes', 'mushrooms'] as const;
+export type CommonExclusion = (typeof COMMON_EXCLUSIONS)[number];
+
+/** A recipe as the narrower cases count it. */
+export interface ScenarioRecipe {
+  dietTags: readonly string[];
+  mealTypes: readonly string[];
+  /** Of a serving. */
+  calories: number;
+  /** Of a serving: what its foods give of fibre, salt and saturated fat. */
+  label: Pick<LabelTotals, 'fiber' | 'salt' | 'saturatedFat'>;
+  /** The common exclusions it holds a food of (`COMMON_EXCLUSIONS`). */
+  holds: ReadonlySet<CommonExclusion>;
+  /** The foods it is made of, oils and spices left out: among them a case's most frequent food is counted. */
+  foods: readonly string[];
+}
+
+/**
+ * The recipes of a case of salt or of fibre: how many there are, the food most of them are made with, and how many do
+ * without it. A case whose recipes all lean on one food serves no one who leaves that food out.
+ */
+export interface ScenarioCell {
+  count: number;
+  most: string | null;
+  withoutMost: number;
+}
+
+/** For each diet and meal, the recipes of each narrower case; of a food left out, how many do without it. */
+export type ScenarioMatrix = Record<
+  DietType,
+  Record<
+    MealType,
+    {
+      lowSaltAndSaturatedFat: ScenarioCell;
+      fibre: ScenarioCell;
+      without: Record<CommonExclusion, number>;
+    }
+  >
+>;
+
+/** A case's cell from its recipes: their count, their most frequent food (the first by name of the most), and the rest. */
+function cellOf(recipes: readonly ScenarioRecipe[]): ScenarioCell {
+  const times = new Map<string, number>();
+  for (const recipe of recipes)
+    for (const food of new Set(recipe.foods)) times.set(food, (times.get(food) ?? 0) + 1);
+  let most: string | null = null;
+  for (const [food, count] of [...times].sort(([a], [b]) => a.localeCompare(b)))
+    if (most === null || count > times.get(most)!) most = food;
+  return {
+    count: recipes.length,
+    most,
+    withoutMost: recipes.length - (most === null ? 0 : times.get(most)!),
+  };
+}
+
+/**
+ * For each diet and meal, the recipes that serve each narrower case (`SCENARIO_DENSITY`, `COMMON_EXCLUSIONS`), and of
+ * the cases of salt and of fibre how many do without their most frequent food. A figure held to a most counts only
+ * where the label knows it whole; one held to a least counts where what is known of it reaches it.
+ */
+export function recipesPerScenario(recipes: readonly ScenarioRecipe[]): ScenarioMatrix {
+  const per1000 = (grams: number, calories: number) => (1000 * grams) / calories;
+  const atMost = (figure: LabelTotals['salt'], calories: number, limit: number): boolean =>
+    figure !== null && !figure.atLeast && per1000(figure.grams, calories) <= limit;
+  const matrix = {} as ScenarioMatrix;
+  for (const diet of DietType.options) {
+    const satFat =
+      diet === 'keto' ? SCENARIO_DENSITY.ketoSaturatedFat : SCENARIO_DENSITY.saturatedFat;
+    const fibre = diet === 'keto' ? SCENARIO_DENSITY.ketoFibre : SCENARIO_DENSITY.fibre;
+    const row = {} as ScenarioMatrix[DietType];
+    for (const meal of MealType.options) {
+      const pool = recipes.filter(
+        (recipe) =>
+          recipe.calories > 0 && recipe.mealTypes.includes(meal) && fitsDiet(recipe.dietTags, diet),
+      );
+      row[meal] = {
+        lowSaltAndSaturatedFat: cellOf(
+          pool.filter(
+            (recipe) =>
+              atMost(recipe.label.salt, recipe.calories, SCENARIO_DENSITY.salt) &&
+              atMost(recipe.label.saturatedFat, recipe.calories, satFat),
+          ),
+        ),
+        fibre: cellOf(
+          pool.filter(
+            (recipe) =>
+              recipe.label.fiber !== null &&
+              per1000(recipe.label.fiber.grams, recipe.calories) >= fibre,
+          ),
+        ),
+        without: Object.fromEntries(
+          COMMON_EXCLUSIONS.map((left) => [
+            left,
+            pool.filter((recipe) => !recipe.holds.has(left)).length,
+          ]),
+        ) as Record<CommonExclusion, number>,
+      };
+    }
+    matrix[diet] = row;
+  }
+  return matrix;
 }
 
 /**

@@ -2,16 +2,20 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  COMMON_EXCLUSIONS,
   MACRO_OUT_OF_REACH,
   macroReachByDiet,
   meatlessBreakfastsPerDiet,
   recipesPerDietAndMeal,
+  recipesPerScenario,
   supplyByMealCount,
   thinnestCell,
+  type CommonExclusion,
   type CoverageMatrix,
+  type ScenarioRecipe,
 } from './coverage.js';
 import { macroSplitOf } from './nutrition.js';
-import { VARIETY_DEPTH, type MealType } from '@diet-app/shared';
+import { ALLERGENS, VARIETY_DEPTH, type MealType } from '@diet-app/shared';
 
 const recipe = (mealTypes: string[], dietTags: string[] = []) => ({ mealTypes, dietTags });
 
@@ -255,5 +259,121 @@ describe('the breakfasts without meat or fish of each diet', () => {
       low_carb: 1,
       mediterranean: 0,
     });
+  });
+});
+
+describe('the recipes of each narrower case a profile makes of a diet and meal', () => {
+  const whole = (grams: number) => ({ grams, atLeast: false });
+  const dish = (
+    calories: number,
+    figures: { salt?: number; saturatedFat?: number; fiber?: number },
+    more: Partial<ScenarioRecipe> = {},
+  ): ScenarioRecipe => ({
+    dietTags: [],
+    mealTypes: ['breakfast'],
+    calories,
+    label: {
+      salt: figures.salt === undefined ? null : whole(figures.salt),
+      saturatedFat: figures.saturatedFat === undefined ? null : whole(figures.saturatedFat),
+      fiber: figures.fiber === undefined ? null : whole(figures.fiber),
+    },
+    holds: new Set<CommonExclusion>(),
+    foods: [],
+    ...more,
+  });
+  const KETO = ['keto', 'low_carb'];
+
+  it('counts a dish low in salt and saturated fat by what it holds in every 1000 kcal, keto taking saturated fat to 15 % of the energy', () => {
+    const matrix = recipesPerScenario([
+      // 2.4 g of salt and 11 g of saturated fat in every 1000 kcal: within 2.5 g and a tenth of the energy.
+      dish(500, { salt: 1.2, saturatedFat: 5.5 }),
+      // 2.6 g of salt in every 1000 kcal.
+      dish(500, { salt: 1.3, saturatedFat: 2 }),
+      // 16 g of saturated fat in every 1000 kcal: within keto's 15 % of the energy, over low-carb's tenth.
+      dish(600, { salt: 1, saturatedFat: 9.6 }, { dietTags: KETO }),
+      // 17 g in every 1000 kcal: over keto's too.
+      dish(600, { salt: 1, saturatedFat: 10.2 }, { dietTags: KETO }),
+    ]);
+    // Balanced takes every dish, and holds the keto ones to a tenth of the energy.
+    expect(matrix.balanced.breakfast.lowSaltAndSaturatedFat.count).toBe(1);
+    expect(matrix.keto.breakfast.lowSaltAndSaturatedFat.count).toBe(1);
+    expect(matrix.low_carb.breakfast.lowSaltAndSaturatedFat.count).toBe(0);
+    expect(matrix.balanced.lunch.lowSaltAndSaturatedFat.count).toBe(0);
+  });
+
+  it('counts a figure held to a most only where the label knows it whole', () => {
+    const matrix = recipesPerScenario([
+      dish(
+        500,
+        { saturatedFat: 2 },
+        { label: { salt: { grams: 0.5, atLeast: true }, saturatedFat: whole(2), fiber: null } },
+      ),
+      // No saturated fat known.
+      dish(500, { salt: 0.5 }),
+      dish(500, { salt: 0.5, saturatedFat: 2 }),
+    ]);
+    expect(matrix.balanced.breakfast.lowSaltAndSaturatedFat.count).toBe(1);
+  });
+
+  it('counts a dish rich in fibre from 12.5 g in every 1000 kcal, a keto one from 8 g, and where what is known of it reaches that', () => {
+    const matrix = recipesPerScenario([
+      // 9 g in every 1000 kcal: keto's floor, not low-carb's.
+      dish(500, { fiber: 4.5 }, { dietTags: KETO }),
+      // 7.6 g: under keto's floor.
+      dish(500, { fiber: 3.8 }, { dietTags: KETO }),
+      // At least 13 g in every 1000 kcal.
+      dish(
+        400,
+        {},
+        { label: { salt: null, saturatedFat: null, fiber: { grams: 5.2, atLeast: true } } },
+      ),
+    ]);
+    expect(matrix.keto.breakfast.fibre.count).toBe(1);
+    expect(matrix.low_carb.breakfast.fibre.count).toBe(0);
+    expect(matrix.balanced.breakfast.fibre.count).toBe(1);
+  });
+
+  it("names the food most of a case's dishes are made with, the first by name of two as frequent, and how many do without it", () => {
+    const matrix = recipesPerScenario([
+      dish(500, { salt: 0.5, saturatedFat: 1, fiber: 8 }, { foods: ['oats', 'avocado'] }),
+      dish(
+        500,
+        { salt: 0.5, saturatedFat: 1, fiber: 8 },
+        { foods: ['eggs', 'avocado', 'avocado'] },
+      ),
+      dish(500, { salt: 0.5, saturatedFat: 1 }, { foods: ['oats', 'blueberries'] }),
+      dish(500, { salt: 0.5, saturatedFat: 1 }, { foods: ['eggs', 'oats'] }),
+      dish(500, { fiber: 8 }, { mealTypes: ['dinner'], foods: ['walnuts', 'chia-seeds'] }),
+      dish(500, { fiber: 8 }, { mealTypes: ['dinner'], foods: ['chia-seeds', 'walnuts', 'kale'] }),
+    ]);
+    expect(matrix.balanced.breakfast.lowSaltAndSaturatedFat).toEqual({
+      count: 4,
+      most: 'oats',
+      withoutMost: 1,
+    });
+    expect(matrix.balanced.breakfast.fibre).toEqual({ count: 2, most: 'avocado', withoutMost: 0 });
+    expect(matrix.balanced.dinner.fibre).toEqual({ count: 2, most: 'chia-seeds', withoutMost: 0 });
+    expect(matrix.balanced.lunch.fibre).toEqual({ count: 0, most: null, withoutMost: 0 });
+  });
+
+  it('counts the dishes without each allergen a profile may rule out, legumes and mushrooms', () => {
+    expect(COMMON_EXCLUSIONS).toEqual([...ALLERGENS, 'legumes', 'mushrooms']);
+    const matrix = recipesPerScenario([
+      dish(500, {}, { holds: new Set<CommonExclusion>(['eggs', 'dairy']) }),
+      dish(500, {}, { holds: new Set<CommonExclusion>(['legumes']) }),
+      dish(
+        500,
+        {},
+        { holds: new Set<CommonExclusion>(['mushrooms', 'eggs']), dietTags: ['vegetarian'] },
+      ),
+    ]);
+    expect(matrix.balanced.breakfast.without).toMatchObject({
+      eggs: 1,
+      dairy: 2,
+      legumes: 2,
+      mushrooms: 2,
+      sesame: 3,
+    });
+    expect(matrix.vegetarian.breakfast.without).toMatchObject({ eggs: 0, mushrooms: 0, sesame: 1 });
   });
 });

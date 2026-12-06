@@ -8,7 +8,7 @@
  * the script exits non-zero.
  */
 import { join } from 'node:path';
-import { DietType, MealType } from '@diet-app/shared';
+import { ALLERGENS, DietType, MealType } from '@diet-app/shared';
 import {
   IMPORT_ALIASES_FILE,
   readImportAliases,
@@ -17,11 +17,16 @@ import { en, readCatalogue } from '../src/admin/seed/catalogue.js';
 import { givenAsCooked, LEAST_ENERGY_OF_A_DRY_STAPLE } from '../src/admin/seed/dry-staples.js';
 import { givenAsCookedMeat, MOST_PROTEIN_OF_RAW_MEAT } from '../src/admin/seed/raw-meat.js';
 import {
+  COMMON_EXCLUSIONS,
   COVERAGE_FLOOR,
   MACRO_OUT_OF_REACH,
   macroReachByDiet,
   meatlessBreakfastsPerDiet,
   recipesPerDietAndMeal,
+  recipesPerScenario,
+  SCENARIO_FLOOR,
+  type CommonExclusion,
+  type ScenarioCell,
 } from '../src/engine/coverage.js';
 import { macroSplitOf } from '../src/engine/nutrition.js';
 import {
@@ -159,6 +164,72 @@ if (fewMeatless.length > 0) {
   );
   process.exit(1);
 }
+
+// The narrower cases a profile's settings make of a diet and meal: limits of salt and saturated fat, a floor of fibre, a
+// food people often leave out. Each keeps the few recipes a week of such meals needs.
+const categoryOf = new Map(
+  catalogue.ingredients.map((ingredient) => [ingredient.slug, ingredient.category]),
+);
+const scenarios = recipesPerScenario(
+  catalogue.recipes.map((recipe) => {
+    const holds = new Set<CommonExclusion>(
+      ALLERGENS.filter((allergen) => recipe.allergens.includes(allergen)),
+    );
+    if (recipe.lines.some((line) => categoryOf.get(line.slug) === 'legumes')) holds.add('legumes');
+    if (recipe.lines.some((line) => line.slug.includes('mushroom'))) holds.add('mushrooms');
+    return {
+      dietTags: recipe.dietTags,
+      mealTypes: recipe.seed.mealTypes,
+      calories: recipe.nutrition.calories,
+      label: recipe.labelPerServing,
+      holds,
+      // Oils and spices go in nearly every dish: a case leaning on them leans on nothing anyone leaves out.
+      foods: recipe.lines
+        .map((line) => line.slug)
+        .filter((slug) => !['fats_oils', 'spices'].includes(categoryOf.get(slug) ?? '')),
+    };
+  }),
+);
+console.log(
+  `\n  recipes per diet and meal in the narrower cases: low in salt and saturated fat / rich in fibre / without the food left out most\n  ${''.padEnd(14)}${slots.map((slot) => slot.padStart(17)).join('')}`,
+);
+const scarce: string[] = [];
+for (const diet of diets) {
+  const cells = slots.map((slot) => {
+    const cell = scenarios[diet][slot];
+    const worst = COMMON_EXCLUSIONS.reduce((low, left) =>
+      cell.without[left] < cell.without[low] ? left : low,
+    );
+    const dense: [string, ScenarioCell][] = [
+      ['low in salt and saturated fat', cell.lowSaltAndSaturatedFat],
+      ['rich in fibre', cell.fibre],
+    ];
+    for (const [name, one] of dense) {
+      if (one.count < SCENARIO_FLOOR) scarce.push(`${diet} ${slot}: ${one.count} ${name}`);
+      else if (one.withoutMost < SCENARIO_FLOOR)
+        scarce.push(
+          `${diet} ${slot}: ${one.withoutMost} ${name} without ${one.most}, its most frequent food`,
+        );
+    }
+    for (const left of COMMON_EXCLUSIONS)
+      if (cell.without[left] < SCENARIO_FLOOR)
+        scarce.push(`${diet} ${slot}: ${cell.without[left]} without ${left}`);
+    return `${cell.lowSaltAndSaturatedFat.count}/${cell.fibre.count}/${cell.without[worst]} ${worst}`.padStart(
+      17,
+    );
+  });
+  console.log(`  ${diet.padEnd(14)}${cells.join('')}`);
+}
+if (scarce.length > 0) {
+  console.error(
+    `\n✗ ${scarce.length} narrower case(s) of a diet and meal have fewer than the ${SCENARIO_FLOOR} recipes a week of them needs, or lean on one food:`,
+  );
+  for (const cell of scarce) console.error(`  ${cell}`);
+  process.exit(1);
+}
+console.log(
+  `\n  every narrower case has the ${SCENARIO_FLOOR} recipes a week of them needs, or more`,
+);
 
 // What a week's plan for each diet holds of protein, fat and carbohydrate,
 // against what the diet aims at. Where the two are far apart no setting will
