@@ -26,7 +26,22 @@ export interface OfferedIngredient {
   carbsPer100: number;
   /** Null where its fibre is not known. */
   fiberPer100: number | null;
+  /** Null where the food gives none: what a profile's limits of a label hold a day to. */
+  sugarsPer100: number | null;
+  saltPer100: number | null;
+  saturatedFatPer100: number | null;
   gramsPerPiece: number | null;
+}
+
+/**
+ * The limits the profile sets on a day's label, as every 1000 kcal of a dish keeps to them (the day's limit over the
+ * day's energy); a figure the profile sets no limit of is left out.
+ */
+export interface DraftLabelLimits {
+  saltAtMost?: number;
+  saturatedFatAtMost?: number;
+  sugarsAtMost?: number;
+  fiberAtLeast?: number;
 }
 
 export interface DraftPromptInput {
@@ -54,6 +69,8 @@ export interface DraftPromptInput {
    * model that is not told reaches for them all the same.
    */
   rested: readonly string[];
+  /** The profile's limits of a label, in every 1000 kcal of the dish; none where it sets none. */
+  limits?: DraftLabelLimits;
 }
 
 /** How many ingredients and steps a draft has when no complexity was asked for. */
@@ -62,6 +79,9 @@ const DEFAULT_SIZE = { minIngredients: 3, maxIngredients: 12, maxSteps: 12 } as 
 /** A figure as the catalogue's line gives it: tenths below a hundred, whole numbers above. */
 const figure = (value: number): string =>
   value < 100 ? String(Math.round(value * 10) / 10) : String(Math.round(value));
+
+/** Salt as the catalogue's line gives it: hundredths, as a food holds little of it. */
+const saltFigure = (value: number): string => String(Math.round(value * 100) / 100);
 
 const percent = (share: number): number => Math.round(share * 100);
 
@@ -80,6 +100,7 @@ function catalogueLine(
   locales: readonly Locale[],
   favouriteIds: ReadonlySet<string>,
   carbs: boolean,
+  limits: DraftLabelLimits = {},
 ): string {
   const names = locales.map((locale) => ingredient.names[locale] ?? ingredient.names.en);
   const per = ingredient.canonicalUnit === 'ml' ? 'ml' : 'g';
@@ -92,10 +113,26 @@ function catalogueLine(
         ? 'fibre not known'
         : `${figure(ingredient.fiberPer100)} g fibre`)
     : '';
+  // Where the profile limits a figure of the label, what each food gives of it.
+  const labelled = (
+    [
+      ['fiberAtLeast', ingredient.fiberPer100, 'fibre'],
+      ['saltAtMost', ingredient.saltPer100, 'salt'],
+      ['saturatedFatAtMost', ingredient.saturatedFatPer100, 'saturated fat'],
+      ['sugarsAtMost', ingredient.sugarsPer100, 'sugars'],
+    ] as const
+  )
+    .filter(([limit]) => limits[limit] !== undefined && !(carbs && limit === 'fiberAtLeast'))
+    .map(([, value, name]) =>
+      value === null
+        ? `, ${name} not known`
+        : `, ${name === 'salt' ? saltFigure(value) : figure(value)} g ${name}`,
+    )
+    .join('');
   return (
     `- ${ingredient.slug}: ${names.join(' / ')} (${ingredient.category}; per 100 ${per}: ` +
     `${Math.round(ingredient.caloriesPer100)} kcal, ${figure(ingredient.proteinPer100)} g protein` +
-    `${carbohydrate}${piece})${star}`
+    `${carbohydrate}${labelled}${piece})${star}`
   );
 }
 
@@ -193,6 +230,21 @@ export function buildDraftPrompt(input: DraftPromptInput): { system: string; use
         "the catalogue's figures so that the serving lands within a tenth of it.",
     );
   }
+  const limits = input.limits ?? {};
+  const kept = [
+    limits.saltAtMost !== undefined ? `at most ${figure(limits.saltAtMost)} g of salt` : null,
+    limits.saturatedFatAtMost !== undefined
+      ? `at most ${figure(limits.saturatedFatAtMost)} g of saturated fat`
+      : null,
+    limits.sugarsAtMost !== undefined ? `at most ${figure(limits.sugarsAtMost)} g of sugars` : null,
+    limits.fiberAtLeast !== undefined ? `at least ${figure(limits.fiberAtLeast)} g of fibre` : null,
+  ].filter((one): one is string => one !== null);
+  if (kept.length > 0) {
+    asks.push(
+      `- Limits of the person's day: in every 1000 kcal of the dish ${kept.join(', ')}. ` +
+        "Work the amounts out from the catalogue's figures of each food.",
+    );
+  }
   if (input.prepTimeMaxMinutes) {
     asks.push(
       `- Time: preparing and cooking together take at most ${input.prepTimeMaxMinutes} minutes.`,
@@ -267,7 +319,7 @@ export function buildDraftPrompt(input: DraftPromptInput): { system: string; use
     '',
     `Ingredient catalogue (slug: ${locales.map((locale) => `${languageName(locale)} name`).join(' / ')}):`,
     ...input.catalogue.map((ingredient) =>
-      catalogueLine(ingredient, locales, input.favouriteIds, carbs !== null),
+      catalogueLine(ingredient, locales, input.favouriteIds, carbs !== null, limits),
     ),
     '',
     'Respond with the JSON object only.',

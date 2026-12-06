@@ -19,6 +19,9 @@ const CHICKEN: OfferedIngredient = {
   proteinPer100: 22.54,
   carbsPer100: 0,
   fiberPer100: 0,
+  sugarsPer100: 0,
+  saltPer100: 0.15,
+  saturatedFatPer100: 0.6,
   gramsPerPiece: null,
 };
 const EGG: OfferedIngredient = {
@@ -31,6 +34,9 @@ const EGG: OfferedIngredient = {
   proteinPer100: 12.6,
   carbsPer100: 0.7,
   fiberPer100: null,
+  sugarsPer100: 0.4,
+  saltPer100: 0.36,
+  saturatedFatPer100: 3.1,
   gramsPerPiece: 50,
 };
 const OIL: OfferedIngredient = {
@@ -43,6 +49,9 @@ const OIL: OfferedIngredient = {
   proteinPer100: 0,
   carbsPer100: 0,
   fiberPer100: 0,
+  sugarsPer100: 0,
+  saltPer100: null,
+  saturatedFatPer100: 14,
   gramsPerPiece: null,
 };
 
@@ -83,6 +92,35 @@ describe('the prompt of a recipe a user asks a model for', () => {
       '- olive-oil: Olive oil / Oliwa z oliwek (fats_oils; per 100 ml: 804 kcal, 0 g protein, 0 g carbohydrate, 0 g fibre)',
     );
     expect(prompt({ dietType: 'balanced' }).user).not.toContain('carbohydrate, ');
+  });
+
+  it('gives the figures of the label the profile limits, and the limits in every 1000 kcal of the dish, only where it sets them', () => {
+    const limited = prompt({ limits: { saltAtMost: 2.2, saturatedFatAtMost: 8.8 } }).user;
+    expect(limited).toContain(
+      "- Limits of the person's day: in every 1000 kcal of the dish at most 2.2 g of salt, at most 8.8 g of saturated fat. Work the amounts out from the catalogue's figures of each food.",
+    );
+    expect(limited).toContain(
+      '- large-egg: Large egg / Large egg (dairy; per 100 g: 143 kcal, 12.6 g protein, 0.36 g salt, 3.1 g saturated fat, a piece 50 g)',
+    );
+    // A food that gives no figure of a limited one says so.
+    expect(limited).toContain(
+      '- olive-oil: Olive oil / Oliwa z oliwek (fats_oils; per 100 ml: 804 kcal, 0 g protein, salt not known, 14 g saturated fat)',
+    );
+    expect(limited).not.toContain('g sugars');
+
+    // Fibre where a floor of it is set, beside the carbohydrate a banded diet counts it from, not twice.
+    const fibre = prompt({
+      dietType: 'low_carb',
+      limits: { fiberAtLeast: 12.5, sugarsAtMost: 20 },
+    }).user;
+    expect(fibre).toContain('at most 20 g of sugars, at least 12.5 g of fibre');
+    expect(fibre).toContain(
+      '- large-egg: Large egg / Large egg (dairy; per 100 g: 143 kcal, 12.6 g protein, 0.7 g carbohydrate, fibre not known, 0.4 g sugars, a piece 50 g)',
+    );
+
+    const free = prompt().user;
+    expect(free).not.toContain('Limits of the');
+    expect(free).not.toContain('g salt');
   });
 
   it('asks for the cuisine as a dish of that kitchen, and says nothing of one when none is asked for', () => {

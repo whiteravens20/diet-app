@@ -19,6 +19,7 @@ import {
   type Cuisine,
   type AiDraftRecipeResponse,
   type AiFallbackReason,
+  type LabelLimits,
   type Locale,
 } from '@diet-app/shared';
 import {
@@ -32,7 +33,9 @@ import { cuisineNamed } from '../common/cuisine-named.js';
 import { readModelObject } from '../ai/model-json.js';
 import { recipeDraft } from '../ai/operations.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { buildDraftPrompt } from './ai-recipe-draft.prompt.js';
+import { buildDraftPrompt, type DraftLabelLimits } from './ai-recipe-draft.prompt.js';
+import { labelLimitsOf } from '../common/label-limits.js';
+import { targetOf } from '../profiles/profile-targets.js';
 import { ingredientsForDiet } from './diet-where.js';
 import { draftCatalogue } from './draft-catalogue.js';
 import {
@@ -134,6 +137,9 @@ export class AiRecipeDraftService {
         proteinPer100: true,
         carbsPer100: true,
         fiberPer100: true,
+        sugarsPer100: true,
+        saltPer100: true,
+        saturatedFatPer100: true,
         gramsPerPiece: true,
         perTeaspoon: true,
         translations: {
@@ -178,6 +184,9 @@ export class AiRecipeDraftService {
           proteinPer100: row.proteinPer100,
           carbsPer100: row.carbsPer100,
           fiberPer100: row.fiberPer100,
+          sugarsPer100: row.sugarsPer100,
+          saltPer100: row.saltPer100,
+          saturatedFatPer100: row.saturatedFatPer100,
           gramsPerPiece: row.gramsPerPiece,
         })),
       favouriteIds,
@@ -199,6 +208,7 @@ export class AiRecipeDraftService {
       targetLocales,
       existing: [...already.own, ...already.library],
       rested: eligible.filter(rested).map((row) => row.name),
+      limits: draftLimitsOf(labelLimitsOf(profile.preferences), targetOf(profile).calories),
     });
     const { text, meta, owner } = await this.ai.chat(
       userId,
@@ -669,3 +679,23 @@ function readDraft(
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The profile's limits of a label as every 1000 kcal of a dish keeps to them: the day's limit over the day's energy.
+ * A limit not set is left out, and none where the day's energy is not known.
+ */
+function draftLimitsOf(limits: LabelLimits, dailyCalories: number): DraftLabelLimits | undefined {
+  if (!(dailyCalories > 0)) return undefined;
+  const per1000 = (grams: number | null) =>
+    grams === null ? undefined : Math.round(((grams * 1000) / dailyCalories) * 10) / 10;
+  const kept: DraftLabelLimits = {
+    saltAtMost: per1000(limits.saltAtMost),
+    saturatedFatAtMost: per1000(limits.saturatedFatAtMost),
+    sugarsAtMost: per1000(limits.sugarsAtMost),
+    fiberAtLeast: per1000(limits.fiberAtLeast),
+  };
+  const set = Object.fromEntries(
+    Object.entries(kept).filter(([, value]) => value !== undefined),
+  ) as DraftLabelLimits;
+  return Object.keys(set).length > 0 ? set : undefined;
+}
