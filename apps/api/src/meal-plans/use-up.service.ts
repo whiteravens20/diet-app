@@ -4,6 +4,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   PlanOptions,
+  type LabelTotals,
   type Locale,
   type MealType,
   type Nutrition,
@@ -32,6 +33,8 @@ import { cookingsOf, menuNeeds } from './plan-menu.js';
 import { partnerPacked } from './plan-packs-store.js';
 import { readPlanLimits } from './plan-limits.js';
 import { LANGUAGE } from './swap-shared.js';
+import { scaleLabel, storedTotals, UNKNOWN_LABEL } from '../engine/label-totals.js';
+import { labelLimitsOf } from '../common/label-limits.js';
 import { toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
 import { piecesOfOffer, pieceUsesOf, WHOLE_LINES } from './whole-pieces-store.js';
 
@@ -46,6 +49,7 @@ const RECIPE = {
   proteinPerServing: true,
   fatPerServing: true,
   carbsPerServing: true,
+  labelPerServing: true,
   ingredients: {
     orderBy: { position: 'asc' },
     select: {
@@ -193,7 +197,7 @@ export class UseUpService {
     const open: UseUpMeal[] = [];
     const about = new Map<
       string,
-      { date: string; mealType: MealType; recipe: Row; before: Nutrition }
+      { date: string; mealType: MealType; recipe: Row; before: Nutrition; factor: number }
     >();
     const limits = await readPlanLimits(
       this.prisma,
@@ -263,6 +267,7 @@ export class UseUpService {
           date,
           mealType: meal.mealType as MealType,
           recipe: meal.recipe,
+          factor,
           before: {
             calories: Math.round(meal.recipe.caloriesPerServing * factor + whole('calories')),
             protein: Math.round(meal.recipe.proteinPerServing * factor + whole('protein')),
@@ -297,6 +302,8 @@ export class UseUpService {
         })
       ).map((recipe) => [recipe.id, recipe]),
     );
+    /** What a swap's meal holds of the four figures of a label before it and after: what the weighing is told. */
+    const labelsOf = new WeakMap<object, { before: LabelTotals; after: LabelTotals }>();
     let suggestions: UseUpSuggestion[] = swaps.map((swap) => {
       const meal = about.get(swap.mealId)!;
       const to = recipeOf.get(swap.recipeId)!;
@@ -304,7 +311,7 @@ export class UseUpService {
         wholeOf.get(swap.recipeId) ?? { servings: 1, ingredients: [] },
         swap.servings,
       );
-      return {
+      const suggestion: UseUpSuggestion = {
         plannedMealId: swap.mealId,
         date: meal.date,
         mealType: meal.mealType,
@@ -338,9 +345,39 @@ export class UseUpService {
         reason: null,
         pick: null,
       };
+      labelsOf.set(suggestion, {
+        before: scaleLabel(storedTotals(meal.recipe.labelPerServing) ?? UNKNOWN_LABEL, meal.factor),
+        after: scaleLabel(storedTotals(to.labelPerServing) ?? UNKNOWN_LABEL, swap.servings),
+      });
+      return suggestion;
     });
     if (!req.weigh || suggestions.length === 0)
       return { revision: plan.revision, suggestions, aiMeta: null };
+
+    // The figures of a label the profile limits: the weighing is told how a swap changes each, and only those.
+    const labelLimits = labelLimitsOf(plan.profile?.preferences ?? null);
+    const limited = (
+      [
+        ['salt', 'saltAtMost', 'salt', 'at most'],
+        ['saturatedFat', 'saturatedFatAtMost', 'saturated fat', 'at most'],
+        ['sugars', 'sugarsAtMost', 'sugars', 'at most'],
+        ['fiber', 'fiberAtLeast', 'fibre', 'at least'],
+      ] as const
+    ).filter(([, limit]) => labelLimits[limit] !== null);
+    const said = (figure: LabelTotals[keyof LabelTotals], nutrient: keyof LabelTotals): string =>
+      figure === null
+        ? 'not known'
+        : `${figure.atLeast ? 'at least ' : ''}${nutrient === 'salt' ? Math.round(figure.grams * 10) / 10 : Math.round(figure.grams)}`;
+    const labelFacts = (suggestion: UseUpSuggestion): string => {
+      const labels = labelsOf.get(suggestion);
+      if (limited.length === 0 || !labels) return '';
+      return ` | ${limited
+        .map(
+          ([nutrient, , name]) =>
+            `${name} ${said(labels.before[nutrient], nutrient)} -> ${said(labels.after[nutrient], nutrient)} g`,
+        )
+        .join(', ')}`;
+    };
 
     // The model sees each swap under a letter, with what the engine counted: it writes no figure of its own.
     const letter = (index: number): string => String.fromCharCode(97 + index);
@@ -349,6 +386,13 @@ export class UseUpService {
       matters: [
         'How much less of the opened packs is left to go to waste.',
         'How little the meal changes in energy and in protein.',
+        ...(limited.length > 0
+          ? [
+              `How the meal's figures of its label change against the person's limits of a day (${limited
+                .map(([, limit, name, way]) => `${name} ${way} ${labelLimits[limit]} g`)
+                .join(', ')}): less of what is held to a most, more of what is held to a least.`,
+            ]
+          : []),
         'How different the dish is from what was planned: say so plainly.',
       ],
       options: suggestions.map((suggestion, index) => ({
@@ -357,7 +401,8 @@ export class UseUpService {
           `${suggestion.date} ${suggestion.mealType.replace('_', ' ')}: "${suggestion.to.title}" in place of "${suggestion.from.title}" | ` +
           `meal ${suggestion.before.calories} -> ${suggestion.after.calories} kcal, protein ${suggestion.before.protein} -> ${suggestion.after.protein} g | ` +
           `takes ${suggestion.takes.map((taken) => `${taken.amount} ${taken.unit} more of ${taken.name}, leaving ${taken.left} ${taken.unit} of its pack`).join(', ')} | ` +
-          `packs left more than a fifth full: ${suggestion.packs.before.wasted} -> ${suggestion.packs.after.wasted}`,
+          `packs left more than a fifth full: ${suggestion.packs.before.wasted} -> ${suggestion.packs.after.wasted}` +
+          labelFacts(suggestion),
       })),
       language: LANGUAGE[locale],
     });

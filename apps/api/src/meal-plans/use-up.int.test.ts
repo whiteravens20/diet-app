@@ -268,6 +268,28 @@ describe('the swaps that would use up what a plan opens', () => {
       expect(maxTokens).toBe(700);
     });
 
+    it('say to the model how each swap changes the figures of the label the profile limits, only where it limits them', async () => {
+      await t
+        .http()
+        .patch(`/api/profiles/${profile.id}/preferences`)
+        .set(as(user))
+        .send({ labelLimits: { saturatedFatAtMost: 20 } })
+        .expect(200);
+      t.model.reply({ text: JSON.stringify({ order: ['a', 'b'] }) });
+
+      await suggestions(true);
+
+      const { prompt } = t.model.requests[0]!;
+      expect(prompt).toContain(
+        "3. How the meal's figures of its label change against the person's limits of a day (saturated fat at most 20 g): less of what is held to a most, more of what is held to a least.",
+      );
+      for (const line of prompt.split('\n').filter((one) => one.startsWith('- id=')))
+        expect(line).toMatch(
+          / \| saturated fat ((at least )?\d+|not known) -> ((at least )?\d+|not known) g$/,
+        );
+      expect(prompt).not.toMatch(/ \| salt /);
+    });
+
     it("come back in the model's order with its sentence on each, and what it put first is its pick", async () => {
       t.model.reply({
         text: JSON.stringify({

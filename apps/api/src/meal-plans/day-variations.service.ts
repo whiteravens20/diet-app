@@ -13,6 +13,7 @@ import {
   type DayVariation,
   type DayVariationMeal,
   type DayVariations,
+  type LabelTotals,
   type Locale,
   type MealType,
   type Nutrition,
@@ -23,7 +24,8 @@ import { ModelPickService, type DayOffer } from '../ai/model-pick.service.js';
 import { DAY_VARIATIONS } from '../ai/operations.js';
 import { WeighService } from '../ai/weigh.service.js';
 import { packUse, tallyOf } from '../engine/index.js';
-import { labelFiber } from '../engine/label-totals.js';
+import { labelFiber, sumLabels } from '../engine/label-totals.js';
+import { labelLimitsOf } from '../common/label-limits.js';
 import { countedCarbsOf, countedMacros } from '../engine/nutrition.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertMayEnter, CANDIDATE, pickIndex, restrictionsFor } from './eligibility.js';
@@ -315,6 +317,17 @@ export class DayVariationsService {
           (toppingFiguresOf(meal, toppingFoods)?.label.fiber?.grams ?? 0)
         );
       });
+    // What the meals that stay hold of the four figures of a label, and the diary: each way's label adds its own dishes.
+    const stayingLabels = day.meals
+      .filter((meal) => stays.has(meal.id))
+      .map((row) => {
+        const meal = pieced(row, pieces);
+        const topping = toppingFiguresOf(meal, toppingFoods)?.label;
+        return topping ? sumLabels([mealLabel(meal), topping]) : mealLabel(meal);
+      });
+    const enteredLabel = prepared.diary.get(date)?.label;
+    /** Each way's label, as its day would hold it: what the weighing tells a model beside the profile's limits. */
+    const labelOfWay = new WeakMap<object, LabelTotals>();
     const stayingMeals: DayVariationMeal[] = day.meals
       .filter((meal) => stays.has(meal.id))
       .map((meal) => ({
@@ -354,11 +367,16 @@ export class DayVariationsService {
             nutrition: mealNutrition(served),
             stays: false,
           };
-          return { placed, fiber: labelFiber(mealLabel(served)) };
+          return { placed, fiber: labelFiber(mealLabel(served)), label: mealLabel(served) };
         });
         const meals = inOrder([...stayingMeals, ...offered.map(({ placed }) => placed)]);
         const dayNutrition = withDiary(meals.map((meal) => meal.nutrition));
-        return {
+        const label = sumLabels([
+          ...stayingLabels,
+          ...offered.map((one) => one.label),
+          ...(enteredLabel ? [enteredLabel] : []),
+        ]);
+        const variation = {
           meals,
           dayNutrition,
           countedCarbs: countedOf(dayNutrition, [
@@ -403,6 +421,8 @@ export class DayVariationsService {
           reason: null,
           way,
         };
+        labelOfWay.set(variation, label);
+        return variation;
       },
     );
     // The ways offered: on keto and low-carb those nearest the day's band, among every way the draws found.
@@ -423,6 +443,23 @@ export class DayVariationsService {
     let picked = false;
     if (req.weigh && variations.length > 0) {
       const letter = (index: number): string => String.fromCharCode(97 + index);
+      // The figures of a label the profile limits: the weighing is told each way's and the limits, and only those.
+      const limits = labelLimitsOf(prepared.profile.preferences);
+      const limited = LIMITED.filter(([, limit]) => limits[limit] !== null);
+      const labelFacts = (label: LabelTotals | undefined): string =>
+        limited.length === 0
+          ? ''
+          : ` | ${limited
+              .map(([nutrient, , name]) => {
+                const figure = label?.[nutrient] ?? null;
+                if (figure === null) return `${name} not known`;
+                const grams =
+                  nutrient === 'salt'
+                    ? Math.round(figure.grams * 10) / 10
+                    : Math.round(figure.grams);
+                return `${name} ${figure.atLeast ? 'at least ' : ''}${grams} g`;
+              })
+              .join(', ')}`;
       const weighed = await this.weigher.weigh(userId, DAY_VARIATIONS, {
         choice:
           `Ways to fill ${date} of a ${dietType.replace('_', ' ')} meal plan. The day aims at ${Math.round(day.calorieTarget)} kcal, ` +
@@ -443,6 +480,15 @@ export class DayVariationsService {
                 "How near the day's carbohydrate comes to its band: a way inside it before one outside it, and of those outside it the fewer grams off the better.",
               ]),
           'How near the day comes to what it aims at, energy first, then protein.',
+          ...(limited.length > 0
+            ? [
+                `How well the day keeps to the person's limits of its label (${limited
+                  .map(([, limit, name, way]) => `${name} ${way} ${limits[limit]} g`)
+                  .join(
+                    ', ',
+                  )}): a way within them before one outside them, and of those outside them the nearer the better.`,
+              ]
+            : []),
           'How few opened packs the plan would leave more than a fifth full.',
           'How well the meals of the day go together, and how much there is to cook.',
         ],
@@ -451,7 +497,8 @@ export class DayVariationsService {
           facts:
             `${variation.meals.map((meal) => `${meal.mealType.replace('_', ' ')}: ${meal.title}${meal.stays ? ' (stays)' : ''}`).join('; ')} | ` +
             `${variation.dayNutrition.calories} kcal, protein ${variation.dayNutrition.protein} g, fat ${variation.dayNutrition.fat} g, carbohydrate ${variation.countedCarbs ?? variation.dayNutrition.carbs} g | ` +
-            `opened packs left more than a fifth full: ${variation.packs.wasted}`,
+            `opened packs left more than a fifth full: ${variation.packs.wasted}` +
+            labelFacts(labelOfWay.get(variation)),
         })),
         language: LANGUAGE[locale],
       });
@@ -621,3 +668,11 @@ export class DayVariationsService {
     return isoDate(day.date);
   }
 }
+
+/** The four figures of a label, each with the profile's limit of it, its name and which way the limit holds. */
+const LIMITED = [
+  ['salt', 'saltAtMost', 'salt', 'at most'],
+  ['saturatedFat', 'saturatedFatAtMost', 'saturated fat', 'at most'],
+  ['sugars', 'sugarsAtMost', 'sugars', 'at most'],
+  ['fiber', 'fiberAtLeast', 'fibre', 'at least'],
+] as const;
