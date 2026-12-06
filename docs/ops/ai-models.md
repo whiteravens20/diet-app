@@ -198,6 +198,16 @@ engine's offers and their figures. On keto and low-carb days the way it put
 first kept the day inside its band of carbohydrate on all four days asked.
 The 108 calls cost $0.018.
 
+On 2026-12-06, the same model and way, for a low-carb eater whose profile
+limits a day to 5 g of salt beside the limits of fibre and saturated fat a
+profile starts with: told each candidate's salt, saturated fat and fibre and
+what the rest of the day holds of them, the swap picked dishes with a median
+0.8 and 0.9 g of salt in every 1000 kcal in two runs of 14 swaps, against
+2.3 g in both runs before. The weighing of the day's other ways put one
+within the salt limit first in 8 of 14, against 7 of 14 before. Its reasons
+named the limits without figures of their own, and one of 42 took fibre above
+its floor for too much. $0.03 in all.
+
 #### Measured for a recipe a user drafts
 
 On 2026-11-06, through OpenRouter, for one profile of a live instance
@@ -278,6 +288,17 @@ came back malformed), none with an allergen of the eater, off the diet or for
 another meal; a keto draft held a median 3.1 % of its energy in carbohydrate
 less fibre. $0.06 in all.
 
+On 2026-12-06, the same model and way, for eaters of five diets whose
+profiles limit a day to 5 g of salt and 20 g of saturated fat and ask for at
+least 25 g of fibre, a breakfast and a dinner each in two runs: told each
+food's salt, saturated fat and fibre and the limits in every 1000 kcal of the
+dish, every one of the 18 drafts the app kept stayed within the salt
+and the saturated fat its kilocalories allow and reached its share of the
+fibre; before, 13 of 20 kept to the salt, 8 to the saturated fat and 3
+reached the fibre. Two of the 20 were refused by the app's rules, none
+before: a keto dinner whose carbohydrate made it low-carb only, and a dinner
+whose method named ginger its list did not hold. $0.02 in all.
+
 #### Measured for the admin recipe batch
 
 The same run on 2026-10-13, through OpenRouter: twelve recipes in English and
@@ -326,6 +347,15 @@ and meal: 99 drafts, the engine's energy equal to the draft's in every one.
 Told the band of a low-carb dish (10 to 25 % of its energy from carbohydrate
 less fibre), it kept to it in 20 low-carb drafts of 20; before the prompt
 named that band, in 5 of 20. The runs cost $0.17.
+
+On 2026-12-06, the same model, in two runs asked for keto and low-carb
+breakfasts and snacks with little salt and saturated fat (at most 2.5 g of
+salt and a tenth of the energy from saturated fat in every 1000 kcal, keto
+15 %) and for vegan dishes without legumes: with each food's sugars, salt and
+saturated fat per 100 in the table beside its fibre, 75 drafts of 94 kept to
+what they were asked, against 69 of 93 when the table gave fibre alone. Keto
+drafts asked to be rich in fibre reached 12.5 g in every 1000 kcal no more
+often: 24 of 45, against 25 of 45. A run cost about $0.10, as before.
 
 ### Tier 2 — Self-hosted Ollama on a real GPU
 
