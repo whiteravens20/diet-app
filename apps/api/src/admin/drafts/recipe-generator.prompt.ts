@@ -58,6 +58,10 @@ export interface CatalogueRow {
   carbsPer100: number;
   /** Fibre in 100 g or ml where known: what keto and low-carb take off the carbohydrate. */
   fiberPer100: number | null;
+  /** Sugars, salt and saturated fat in 100 g or ml where known: what a profile's limits of a label hold a day to. */
+  sugarsPer100: number | null;
+  saltPer100: number | null;
+  saturatedFatPer100: number | null;
   allergens: string[];
   dietCompatibility: string[];
 }
@@ -176,6 +180,9 @@ function renderCatalogue(catalogue: CatalogueRow[], targetLocales: readonly stri
     'F/100',
     'C/100',
     'Fib/100',
+    'Sug/100',
+    'Salt/100',
+    'SatF/100',
     'allergens',
     'diets',
   ].join('\t');
@@ -194,6 +201,9 @@ function renderCatalogue(catalogue: CatalogueRow[], targetLocales: readonly stri
       row.fatPer100,
       row.carbsPer100,
       row.fiberPer100 ?? '-',
+      row.sugarsPer100 ?? '-',
+      row.saltPer100 ?? '-',
+      row.saturatedFatPer100 ?? '-',
       allergens,
       diets,
     ].join('\t');
@@ -449,7 +459,10 @@ ${localeStepsHints}
 
 ${existingBlock}${fewShot}Ingredient catalogue (slugs you MUST pick from). In the text of each
 language call an ingredient by the name its row has for that language, in
-whatever form the sentence needs:
+whatever form the sentence needs. Fib, Sug, Salt and SatF are the fibre, sugars,
+salt and saturated fat in 100 of the unit, - where the food gives none: a
+direction that asks for little salt, sugar or saturated fat, or for much fibre,
+is met by the foods and amounts these columns show:
 ${renderCatalogue(input.catalogue, targetLocales)}
 
 Now write ${count} recipe(s).`;

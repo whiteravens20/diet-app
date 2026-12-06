@@ -195,6 +195,20 @@ describe('a prompt for a diet', () => {
     ).toContain('C/100\tFib/100');
   });
 
+  it('gives the sugars, salt and saturated fat of every food beside its fibre, and says what the columns are for', () => {
+    const lines = asked().split('\n');
+    expect(lines.find((line) => line.startsWith('slug\t'))).toContain(
+      'Fib/100\tSug/100\tSalt/100\tSatF/100\tallergens',
+    );
+    const rye = bySlug.get('rye-bread')!;
+    expect(lines.find((line) => line.startsWith('rye-bread\t'))).toContain(
+      `\t${rye.fiberPer100}\t${rye.sugarsPer100}\t${rye.saltPer100}\t${rye.saturatedFatPer100}\t`,
+    );
+    expect(asked()).toContain(
+      'Fib, Sug, Salt and SatF are the fibre, sugars,\nsalt and saturated fat in 100 of the unit',
+    );
+  });
+
   it('says nothing of a split when no diet is asked for, or the one a profile sets for itself', () => {
     expect(asked()).not.toContain('aims at about');
     expect(asked(['custom'])).not.toContain('aims at about');

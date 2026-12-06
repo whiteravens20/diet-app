@@ -495,6 +495,9 @@ export class RecipeGeneratorRunner {
         fatPer100: true,
         carbsPer100: true,
         fiberPer100: true,
+        sugarsPer100: true,
+        saltPer100: true,
+        saturatedFatPer100: true,
         gramsPerPiece: true,
         density: true,
         allergens: true,
@@ -520,6 +523,9 @@ export class RecipeGeneratorRunner {
         fatPer100: i.fatPer100,
         carbsPer100: i.carbsPer100,
         fiberPer100: i.fiberPer100,
+        sugarsPer100: i.sugarsPer100,
+        saltPer100: i.saltPer100,
+        saturatedFatPer100: i.saturatedFatPer100,
         gramsPerPiece: i.gramsPerPiece,
         density: i.density,
         allergens: i.allergens,
@@ -616,7 +622,7 @@ export class RecipeGeneratorRunner {
     return emptiest;
   }
 
-  /** Trim per-100 macros to one decimal to keep the prompt compact. */
+  /** Trim per-100 figures to one decimal (salt to two) to keep the prompt compact. */
   private catalogueForPrompt(catalogue: CatalogueRow[]): CatalogueRow[] {
     return catalogue.map((c) => ({
       ...c,
@@ -625,6 +631,10 @@ export class RecipeGeneratorRunner {
       fatPer100: Math.round(c.fatPer100 * 10) / 10,
       carbsPer100: Math.round(c.carbsPer100 * 10) / 10,
       fiberPer100: c.fiberPer100 === null ? null : Math.round(c.fiberPer100 * 10) / 10,
+      sugarsPer100: c.sugarsPer100 === null ? null : Math.round(c.sugarsPer100 * 10) / 10,
+      saltPer100: c.saltPer100 === null ? null : Math.round(c.saltPer100 * 100) / 100,
+      saturatedFatPer100:
+        c.saturatedFatPer100 === null ? null : Math.round(c.saturatedFatPer100 * 10) / 10,
     }));
   }
 
