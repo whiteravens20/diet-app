@@ -2928,6 +2928,7 @@
   "expenditure": {
     "title": "Real expenditure",
     "proposed": "Your diary and weights of the last 4\u00a0weeks come to about {estimate, number, ::group-off}\u00a0kcal a day, {difference, number, ::group-off}\u00a0kcal {more, select, true {more} other {less}} than the formula says. The daily target would be {corrected, number, ::group-off}\u00a0kcal instead of {target, number, ::group-off}.",
+    "tooFast": "Your weight is {down, select, true {falling} other {rising}} by {change} a week, faster than 1% of your body weight. With a change this fast much of it may be water, so your real expenditure cannot be judged yet. The app looks again in a week.",
     "note": "Only a proposal. Plans already made keep their target.",
     "caution": "A diary with days written in part gives a figure too low. Before you accept, check that you write down everything you eat.",
     "held": "The application goes no lower: the target stops at {corrected, number, ::group-off}\u00a0kcal.",

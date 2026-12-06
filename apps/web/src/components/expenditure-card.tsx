@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
+import { useFormat } from '@/lib/use-format';
+import { shownWeight, useWeightUnit } from '@/lib/weight-unit';
 
 const expenditureKey = (profileId: string) => ['expenditure', profileId] as const;
 
@@ -37,18 +39,42 @@ function useDecision(profile: Profile) {
 /**
  * A corrected target the diary and the weights propose, on the dashboard:
  * what the body seems to use against what the formula says, and the target
- * that would come of it, to accept or put off. Nothing where nothing is
- * proposed: too little to go by, an expenditure near the formula's, a
- * proposal put off, or a correction already kept (the profile's page says that).
+ * that would come of it, to accept or put off. A weight changing too fast to
+ * go by says so, with nothing to decide. Nothing in the other states: too
+ * little to go by, an expenditure near the formula's, a proposal put off, or a
+ * correction already kept (the profile's page says that).
  */
 export function ExpenditureCard({ profile }: { profile: Profile }) {
   const t = useTranslations('expenditure');
+  const fmt = useFormat();
+  const unit = useWeightUnit();
   const { decide, error } = useDecision(profile);
   const asked = useQuery({
     queryKey: expenditureKey(profile.id),
     queryFn: () => api.get<Expenditure>(`/diary/expenditure?profileId=${profile.id}`),
   });
   const shown = asked.data;
+  if (shown?.state === 'too_fast' && shown.kgPerWeek !== null)
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('title')}</CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm">
+          <p>
+            {t('tooFast', {
+              down: String(shown.kgPerWeek < 0),
+              // In the account's unit, as the week in sum says the weight's pace.
+              change: fmt.unit(
+                shownWeight(Math.abs(shown.kgPerWeek), unit),
+                unit === 'lb' ? 'pound' : 'kilogram',
+                1,
+              ),
+            })}
+          </p>
+        </CardContent>
+      </Card>
+    );
   if (!shown || shown.state !== 'proposed' || shown.estimate === null || shown.correction === null)
     return null;
   return (

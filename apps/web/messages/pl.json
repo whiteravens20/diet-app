@@ -2928,6 +2928,7 @@
   "expenditure": {
     "title": "Rzeczywisty wydatek",
     "proposed": "Z dziennika i wag z ostatnich 4\u00a0tygodni wychodzi około {estimate, number, ::group-off}\u00a0kcal dziennie, o {difference, number, ::group-off}\u00a0kcal {more, select, true {więcej} other {mniej}} niż liczy wzór. Cel dzienny byłby {corrected, number, ::group-off}\u00a0kcal zamiast {target, number, ::group-off}.",
+    "tooFast": "Waga {down, select, true {spada} other {rośnie}} o {change} na tydzień, szybciej niż o 1% masy ciała. Przy tak szybkiej zmianie dużą jej część może stanowić woda, więc rzeczywistego wydatku nie da się jeszcze ocenić. Aplikacja sprawdzi to znowu za tydzień.",
     "note": "To tylko propozycja. Plany już ułożone zostają przy swoim celu.",
     "caution": "Dziennik z\u00a0dniami zapisanymi tylko w\u00a0części daje za niską liczbę. Zanim przyjmiesz, sprawdź, czy zapisujesz wszystko, co jesz.",
     "held": "Niżej aplikacja nie zejdzie: cel zatrzymuje się na {corrected, number, ::group-off}\u00a0kcal.",

@@ -99,6 +99,36 @@ describe('a corrected target the real expenditure proposes', () => {
     expect(post).toHaveBeenCalledWith('/diary/expenditure/later', { profileId: PROFILE.id });
   });
 
+  it.each([
+    [-1.41, 'kg', 'falling by 1.4 kg a week'],
+    [1.06, 'kg', 'rising by 1.1 kg a week'],
+    [-1.41, 'lb', 'falling by 3.1 lb a week'],
+  ] as const)(
+    'says a weight changing %s kg a week is too fast to go by, in %s, with nothing to decide',
+    async (kgPerWeek, weightUnit, change) => {
+      vi.spyOn(api, 'get').mockImplementation((path: string) =>
+        Promise.resolve(
+          (path === '/users/me'
+            ? { weightUnit }
+            : anExpenditure({
+                state: 'too_fast',
+                kgPerWeek,
+                correction: null,
+                targetCorrected: null,
+              })) as never,
+        ),
+      );
+      within(<ExpenditureCard profile={PROFILE} />);
+
+      expect(
+        await screen.findByText(
+          `Your weight is ${change}, faster than 1% of your body weight. With a change this fast much of it may be water, so your real expenditure cannot be judged yet. The app looks again in a week.`,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button')).toBeNull();
+    },
+  );
+
   it.each(['too_little', 'near', 'later', 'kept'] as const)(
     'says nothing while %s',
     async (state) => {
