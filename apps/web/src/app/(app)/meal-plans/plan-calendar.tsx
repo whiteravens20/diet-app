@@ -163,11 +163,13 @@ export function PlanCalendar({
         </div>
       </div>
 
+      {/* Under 360 px the grid takes most of its card's margin and closes up the days, so that a day of four-figure
+          kilocalories stays inside its frame. */}
       <table
         role="grid"
         aria-labelledby={title}
         aria-busy={calendar.isFetching}
-        className="w-full table-fixed border-separate border-spacing-1"
+        className="w-full table-fixed border-separate border-spacing-1 max-[360px]:-mx-4 max-[360px]:w-[calc(100%+2rem)] max-[360px]:border-spacing-x-0.5"
       >
         <thead>
           <tr>
