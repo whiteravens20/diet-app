@@ -32,6 +32,7 @@ export function CurationCard({
   onKindChange,
   overview,
   onQueueChanged,
+  onOpenRecipe,
 }: {
   kind: Kind;
   onKindChange: (kind: Kind) => void;
@@ -39,6 +40,8 @@ export function CurationCard({
   overview: AdminOverview | null;
   /** A list was read: what it shows may have changed the counts. */
   onQueueChanged: () => void | Promise<void>;
+  /** Open the recipe of the instance's library a shipped draft became. */
+  onOpenRecipe?: (id: string) => void;
 }) {
   const t = useTranslations('admin.curation');
   // Both stay rendered once opened: a list's filters and page, and a run it follows, are there on coming back.
@@ -74,7 +77,9 @@ export function CurationCard({
             )}
           </div>
           <div hidden={kind !== 'recipes'} className="space-y-4">
-            {opened.has('recipes') && <RecipePanel onQueueChanged={onQueueChanged} />}
+            {opened.has('recipes') && (
+              <RecipePanel onQueueChanged={onQueueChanged} onOpenRecipe={onOpenRecipe} />
+            )}
           </div>
         </CardContent>
       </Card>

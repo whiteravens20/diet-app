@@ -20,6 +20,7 @@ import { CoverageCard } from './coverage-card';
 import { CurationCard } from './curation-card';
 import type { Kind } from './curation/shared';
 import { InstanceFilesCard, mirrorNeedsAttention } from './instance-files-card';
+import { LibraryRecipesCard } from './library-recipes-card';
 import { OperatorAiCard } from './operator-ai-card';
 import { OverviewTab } from './overview-tab';
 import { ProductsCard, productImportNeedsAttention } from './products-card';
@@ -283,6 +284,8 @@ function ReadyPanel({
   const [products, setProducts] = useState<AdminProducts | null>(null);
   const [health, setHealth] = useState<AdminHealth | null>(null);
   const [healthFailed, setHealthFailed] = useState(false);
+  // A recipe of the library a shipped draft of the queue asked to open, on the catalogue's tab.
+  const [libraryRecipe, setLibraryRecipe] = useState<string | null>(null);
 
   const go = (next: { tab: TabId; kind?: Kind }): void => {
     const place = { tab: next.tab, kind: next.kind ?? kind };
@@ -375,6 +378,10 @@ function ReadyPanel({
           onKindChange={(next) => go({ tab: 'queue', kind: next })}
           overview={overview}
           onQueueChanged={loadOverview}
+          onOpenRecipe={(id) => {
+            setLibraryRecipe(id);
+            go({ tab: 'catalogue' });
+          }}
         />
       ),
     },
@@ -390,6 +397,7 @@ function ReadyPanel({
             readAgain={overview}
             onRestored={reload}
           />
+          <LibraryRecipesCard opened={libraryRecipe} onClosed={() => setLibraryRecipe(null)} />
           <UsdaImportCard onFinished={onReload} />
           <ProductsCard products={products} onChanged={setProducts} />
           <RetiredIngredientsCard onChanged={loadOverview} />

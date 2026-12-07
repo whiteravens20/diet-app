@@ -60,6 +60,8 @@ describe('dates, numbers and units, as the language of the application writes th
     expect(shown((f) => f.weekday('2026-01-05'), 'pl')).toBe('pon.');
     expect(shown((f) => f.weekday('2026-01-05', 'long'))).toBe('Monday');
     expect(shown((f) => f.weekday('2026-01-05', 'long'), 'pl')).toBe('poniedziałek');
+    expect(shown((f) => f.weekday('2026-01-05', 'narrow'))).toBe('M');
+    expect(shown((f) => f.weekday('2026-01-11', 'narrow'), 'pl')).toBe('N');
   });
 
   it("writes a moment by the clock of the reader, not by the server's", () => {

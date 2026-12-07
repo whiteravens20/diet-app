@@ -142,6 +142,34 @@ and ships like any other.
 - The recipes are not in this instance until the repository you committed the
   file to is the one this instance is built from, and its database is updated.
 
+## Changing a recipe the instance has shipped
+
+The Catalogue tab's card **This instance's recipes** lists every recipe of the
+instance's own library: shipped here from the queue, promoted from recipes users
+made, or restored from the instance's files. A recipe is found by a word of a
+title in any language or of its slug, and changed there: the text of every
+language, the ingredients and their amounts, the servings, the times, the cuisine
+and the traits of the dish. A shipped draft in the queue opens its recipe from its
+row; the draft itself stays as it shipped.
+
+- A change is written at once, into the same recipe, and held to what every ship
+  holds a draft to: the rules for recipes, ingredients the catalogue has now, and
+  no other recipe's slug, English title or making. The engine works out the
+  figures, the allergens and the diets; a request cannot set them.
+- Before a change that moves the energy of a serving, the allergens or the diets
+  is written, the panel says what it moves and how many plans hold the recipe.
+- The recipe keeps its id. Every plan, favourite and set that holds it holds it
+  changed, and a plan's meals count the new figures from then on, those already
+  eaten too, as after an update of the catalogue. A day under way comes right at
+  its next change; a shopping list already made and a diary entry keep what they
+  were written with.
+- No review is asked again: the administrator's save is the approval. The slug
+  stays: the instance's files know the recipe by it.
+- The instance's files are written again after every change. A change is refused
+  while an update of the catalogue runs; make it once the update is done.
+- A recipe of the catalogue's data is not changed here: every update writes it
+  again from `data/`. It is changed in the repository.
+
 ## Writing names of ingredients
 
 The model proposes a name for each imported ingredient, and people decide. One ingredient
@@ -172,8 +200,8 @@ Two places hold what the instance added to its catalogue: the database, and
 the instance's data directory. Back up both.
 
 - The directory holds the instance's files, written from the database after
-  every ship into the instance, every restore and every update of the
-  database: `recipes/library.json` (every recipe of the instance's own
+  every ship into the instance, every change of one of its recipes, every
+  restore and every update of the database: `recipes/library.json` (every recipe of the instance's own
   library, by slug, its lines in their order), `ingredient-overrides.json`
   (the names of ingredients the instance gave, without those the catalogue's
   data gives as they are), `products.json` (the products the instance accepted
@@ -273,4 +301,5 @@ from what a model may choose, and what uses it keeps working with its figures.
   and keeps its id and its approved text; a different one keeps its place in
   the library and gives the slug up.
 - **Nothing ships twice.** A shipped draft is closed, and a draft whose recipe
-  the library already has is held back.
+  the library already has is held back. The recipe a draft became is changed in
+  the library, not through its draft.

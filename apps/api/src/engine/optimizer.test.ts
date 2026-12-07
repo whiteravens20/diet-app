@@ -8,6 +8,7 @@ import {
   OptimizerError,
   SCORE_WEIGHTS,
   fitServings,
+  kindPace,
   optimisePlan,
   proteinKindsOf,
   recipeCoverage,
@@ -964,6 +965,48 @@ describe('the kinds of protein a recipe counts as', () => {
     expect(
       proteinKindsOf({ ingredients: [{ quantity: 10, unit: 'g', ingredient: food(0, 'dairy') }] }),
     ).toEqual([]);
+  });
+});
+
+describe('the pace of a kind of protein limited in seven days', () => {
+  /** A plan of `days` days, all of them filled by the run but those listed. */
+  const filling = (days: number, ...notFilled: number[]): boolean[] =>
+    Array.from({ length: days }, (_, day) => !notFilled.includes(day));
+
+  it("holds a day's second meal of the kind to what the limit leaves for each day still to be filled", () => {
+    // Ten in seven days: a meal and three sevenths for each of them. A first meal keeps to it, a second does in part.
+    expect(kindPace([], 0, 10, filling(7))).toBe(1);
+    expect(kindPace([0], 0, 10, filling(7))).toBeCloseTo(10 / 7 / 2);
+    // Fourteen leave two for each day: a second meal keeps to it, a third does not.
+    expect(kindPace([0], 0, 14, filling(7))).toBe(1);
+    expect(kindPace([0, 0], 0, 14, filling(7))).toBeCloseTo(2 / 3);
+  });
+
+  it('lets every day have its first meal of the kind, though the limit leaves less than one for each', () => {
+    expect(kindPace([], 0, 5, filling(7))).toBe(1);
+    expect(kindPace([0], 0, 5, filling(7))).toBe(0.5);
+  });
+
+  it('shares what the meals of the days before left among the days still to come', () => {
+    // Six of ten on the first three days: four for the last four, one for each.
+    expect(kindPace([0, 0, 1, 1, 2, 2], 3, 10, filling(7))).toBe(1);
+    expect(kindPace([0, 0, 1, 1, 2, 2, 3], 3, 10, filling(7))).toBe(0.5);
+    // Two on the first day only: eight for six days.
+    expect(kindPace([0, 0, 1], 1, 10, filling(7))).toBeCloseTo(8 / 6 / 2);
+  });
+
+  it('shares nothing with a day the run does not fill, and counts the meals that stay on one', () => {
+    // Six for the three days filled: two for each.
+    expect(kindPace([0], 0, 6, filling(7, 3, 4, 5, 6))).toBe(1);
+    expect(kindPace([0], 0, 6, filling(7))).toBe(0.5);
+    // Two meals that stay on the last two days, which the run does not fill: eight for the other five.
+    expect(kindPace([5, 6, 0], 0, 10, filling(7, 5, 6))).toBeCloseTo(8 / 5 / 2);
+  });
+
+  it('is the tightest of the seven days that hold the day', () => {
+    // A meal of the kind on each of the six days before the eighth: in the seven days that end on it four are left for
+    // that day alone, in those that begin on it ten for seven days.
+    expect(kindPace([1, 2, 3, 4, 5, 6, 7], 7, 10, filling(14))).toBeCloseTo(10 / 7 / 2);
   });
 });
 

@@ -105,6 +105,7 @@ export function KindLimitFields({
         <p>{t('sameKindHint')}</p>
         <p>{t('sameKindBlocksHint')}</p>
         {diet === 'vegan' && <p>{t('sameKindVeganHint')}</p>}
+        {diet === 'vegetarian' && <p>{t('sameKindVegetarianHint')}</p>}
       </div>
       <fieldset className="space-y-2 sm:col-span-2">
         <legend className="text-sm font-medium">{t('kindLimits')}</legend>
