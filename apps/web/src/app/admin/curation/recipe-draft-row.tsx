@@ -18,9 +18,12 @@ import { DOT } from '@/lib/figure-line';
 export function RecipeDraftRow({
   draft,
   onChanged,
+  onOpenRecipe,
 }: {
   draft: RecipeDraft;
   onChanged: () => void;
+  /** Open the recipe of the instance's library a shipped draft became, where it is changed. */
+  onOpenRecipe?: (id: string) => void;
 }) {
   const t = useTranslations('admin.curation');
   const errorText = useDraftErrorText();
@@ -263,6 +266,11 @@ export function RecipeDraftRow({
             status={draft.status}
           />
 
+          {/* A shipped draft shows the recipe as it shipped; the recipe itself is changed in the library. */}
+          {draft.status === 'SHIPPED' && draft.promotedRecipeId && onOpenRecipe && (
+            <p className="text-xs text-muted-foreground">{t('shippedHint')}</p>
+          )}
+
           {!editing && draft.status !== 'SHIPPED' && draft.status !== 'REJECTED' && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <label htmlFor={reasonId} className="text-muted-foreground">
@@ -292,6 +300,15 @@ export function RecipeDraftRow({
               </>
             ) : (
               <>
+                {draft.status === 'SHIPPED' && draft.promotedRecipeId && onOpenRecipe && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onOpenRecipe(draft.promotedRecipeId!)}
+                  >
+                    {t('openRecipe')}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"

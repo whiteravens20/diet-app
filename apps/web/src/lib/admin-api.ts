@@ -29,6 +29,9 @@ import type {
   InstanceDataState,
   InstanceMirror,
   InstanceSettingsDto,
+  LibraryRecipe,
+  LibraryRecipePage,
+  LibraryRecipeSaved,
   LocaleReview,
   Macros,
   MealType,
@@ -65,6 +68,8 @@ export type {
   InstanceDataState,
   InstanceMirror,
   InstanceSettingsDto,
+  LibraryRecipe,
+  LibraryRecipeSaved,
   RecipeDraft,
   RecipeDraftIngredientLine,
   ShipKind,
@@ -152,6 +157,9 @@ export interface RecipeDraftPatch {
   traits?: Partial<DishTraits>;
   ingredients?: RecipeDraftIngredientLine[];
 }
+
+/** A change of a recipe of the instance's own library: what a draft's edit takes, the slug left out. */
+export type LibraryRecipePatch = Omit<RecipeDraftPatch, 'slug'>;
 
 /** A page of drafts. */
 export interface PagedDrafts<T> {
@@ -371,6 +379,23 @@ export const adminApi = {
     return adminFetch<PagedDrafts<RecipeDraft>>(`/drafts/recipes${qs ? `?${qs}` : ''}`);
   },
   getRecipeDraft: (id: string) => adminFetch<RecipeDraft>(`/drafts/recipes/${id}`),
+
+  // The instance's own recipes
+  listLibraryRecipes: (params: { q?: string; page?: number; pageSize?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (params.q) q.set('q', params.q);
+    if (params.page) q.set('page', String(params.page));
+    if (params.pageSize) q.set('pageSize', String(params.pageSize));
+    const qs = q.toString();
+    return adminFetch<LibraryRecipePage>(`/library/recipes${qs ? `?${qs}` : ''}`);
+  },
+  getLibraryRecipe: (id: string) => adminFetch<LibraryRecipe>(`/library/recipes/${id}`),
+  /** Change a recipe of the library at once; with `dryRun` it is answered as it would be, and nothing is stored. */
+  patchLibraryRecipe: (id: string, patch: LibraryRecipePatch, dryRun = false) =>
+    adminFetch<LibraryRecipeSaved>(`/library/recipes/${id}${dryRun ? '?dryRun=true' : ''}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
   patchRecipeDraft: (id: string, patch: RecipeDraftPatch, dryRun = false) =>
     adminFetch<RecipeDraft>(`/drafts/recipes/${id}${dryRun ? '?dryRun=true' : ''}`, {
       method: 'PATCH',

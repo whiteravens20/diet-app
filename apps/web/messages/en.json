@@ -909,6 +909,23 @@
       "replaceFailed": "The ingredient was not replaced.",
       "textNote": "The text of recipes and drafts stays as it was written: where it names the old food, correct it by hand."
     },
+    "library": {
+      "title": "This instance's recipes",
+      "explain": "The recipes shipped into this instance: from the queue, promoted from users' recipes, or restored from the instance's files. A change is saved at once into the same recipe: plans, favourites and sets that hold it get it changed and count the new figures, their eaten meals too. Days under way come right at their next change. Calories, macronutrients, allergens and diets are worked out by the engine from the ingredients, and the instance's files are written after every change. The base recipes, from the catalogue's data, are not edited here: every update writes them again.",
+      "search": "Search titles, descriptions and slugs",
+      "none": "This instance has no recipes of its own yet. They appear here after the first ship from the queue.",
+      "noneFound": "No recipe matches “{query}”.",
+      "loadFailed": "This instance's recipes could not be read.",
+      "allRecipes": "All recipes",
+      "plansStrip": "In plans: {count, number, ::group-off}",
+      "saved": "Saved.",
+      "filesNotRestored": "Saved, but the instance's files were not written: files of the earlier layout hold recipes the library does not have. Restore from them first.",
+      "filesWarning": "Saved, but the instance's files could not be written ({error}).",
+      "movedKcal": "{from, number, ::group-off} → {to, number, ::group-off}\u00a0kcal a serving",
+      "movedAllergens": "allergens {change}",
+      "movedDiets": "diets {change}",
+      "confirmMoves": "Saving changes the recipe's figures: {moves}. {plans, plural, =0 {No plan holds it.} one {{plans, number, ::group-off}\u00a0plan holds it and counts the new figures at once, its eaten meals too.} other {{plans, number, ::group-off}\u00a0plans hold it and count the new figures at once, their eaten meals too.}} Save?"
+    },
     "usda": {
       "title": "USDA importer",
       "explain": "Pulls public-domain food data from the USDA FoodData Central API into data/ingredients.generated.json. Click \"Update database\" afterwards to load the new rows.",
@@ -1086,6 +1103,8 @@
       },
       "importedFrom": "Taken in from {source} · licence: {licence}",
       "importedLicence": "Taken in from elsewhere · licence: {licence}",
+      "openRecipe": "Open the recipe",
+      "shippedHint": "A shipped draft shows the recipe as it shipped. The recipe itself is changed on the Catalogue tab, in “This instance's recipes”.",
       "rejectReasonLabel": "Last batch rejected: {reason} ({key})",
       "rejectReasonHint": "The validator rejected the model's output on every retry. Common causes: unknown-slug (model invented a slug), invalid-unit (used tbsp/cup), missing-field (skipped difficulty). Try a different model, or fewer recipes per batch.",
       "shipHeader": "Ship approved",
