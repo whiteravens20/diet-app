@@ -716,7 +716,8 @@ function DaySummary({
             ? t('daySetting.normalLine')
             : null;
   return (
-    <Card>
+    // What the day has eaten, tinted apart from the plan's meals below.
+    <Card className="border-eaten-line bg-eaten-soft">
       <CardHeader>
         <h2 className="text-base font-semibold tracking-tight">{t('eatenTitle')}</h2>
       </CardHeader>
@@ -726,8 +727,8 @@ function DaySummary({
           {t('eatenLine', { eaten: day.eaten.calories, target: day.target.calories })}
         </p>
         {/* The line above says it in figures. */}
-        <div aria-hidden className="h-2 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
+        <div aria-hidden className="h-2 overflow-hidden rounded-full bg-eaten-line/50">
+          <div className="h-full rounded-full bg-eaten" style={{ width: `${share * 100}%` }} />
         </div>
         {day.eatenAlcohol && (
           <p className="text-sm text-muted-foreground">
@@ -999,7 +1000,7 @@ function MealSection({
                 <label className="flex min-h-6 items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    className="h-4 w-4"
+                    className="h-4 w-4 accent-eaten"
                     checked={meal.eaten}
                     disabled={busy || !canEat}
                     aria-describedby={`${id}-${meal.id}`}
@@ -1040,7 +1041,7 @@ function MealSection({
                 <label className="flex min-h-6 items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    className="h-4 w-4"
+                    className="h-4 w-4 accent-eaten"
                     checked={meal.eaten}
                     disabled={busy}
                     aria-describedby={`${id}-${meal.id}`}

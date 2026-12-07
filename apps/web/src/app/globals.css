@@ -18,6 +18,11 @@
  *   --warning, --success, --destructive
  *              text and icons of a notice, readable on a surface and on a
  *              tint of their own colour (`bg-warning/10`)
+ *   --eaten, --eaten-soft, --eaten-line
+ *              what the day has eaten, set apart from the plan: the card of
+ *              the day tinted (`bg-eaten-soft`, `border-eaten-line`), its bar
+ *              and its marks in the colour itself; a hue far from the
+ *              palette's own and from the warning's
  */
 :root {
   --background: oklch(0.99 0.005 120);
@@ -37,6 +42,9 @@
   --success: oklch(0.465 0.13 155);
   --ring: oklch(0.515 0.15 155);
   --radius: 0.85rem;
+  --eaten: oklch(0.5 0.16 268);
+  --eaten-soft: oklch(0.975 0.016 268);
+  --eaten-line: oklch(0.86 0.05 268);
 }
 
 .dark {
@@ -56,6 +64,9 @@
   --warning: oklch(0.8 0.13 80);
   --success: oklch(0.78 0.14 155);
   --ring: oklch(0.7 0.15 155);
+  --eaten: oklch(0.77 0.12 268);
+  --eaten-soft: oklch(0.245 0.03 268);
+  --eaten-line: oklch(0.38 0.06 268);
 }
 
 /*
@@ -78,6 +89,9 @@
   --primary-foreground: oklch(0.99 0.01 240);
   --accent: oklch(0.72 0.12 200);
   --ring: oklch(0.525 0.15 240);
+  --eaten: oklch(0.5 0.16 310);
+  --eaten-soft: oklch(0.975 0.016 310);
+  --eaten-line: oklch(0.86 0.05 310);
 }
 .dark[data-palette='ocean'] {
   --background: oklch(0.19 0.02 240);
@@ -90,6 +104,9 @@
   --primary-foreground: oklch(0.18 0.02 240);
   --accent: oklch(0.74 0.12 200);
   --ring: oklch(0.7 0.15 240);
+  --eaten: oklch(0.77 0.12 310);
+  --eaten-soft: oklch(0.245 0.03 310);
+  --eaten-line: oklch(0.38 0.06 310);
 }
 
 /* Forest — deeper green, earthy */
@@ -102,6 +119,9 @@
   --primary-foreground: oklch(0.99 0.01 140);
   --accent: oklch(0.65 0.13 95);
   --ring: oklch(0.51 0.13 145);
+  --eaten: oklch(0.5 0.16 268);
+  --eaten-soft: oklch(0.975 0.016 268);
+  --eaten-line: oklch(0.86 0.05 268);
 }
 .dark[data-palette='forest'] {
   --background: oklch(0.17 0.02 145);
@@ -114,6 +134,9 @@
   --primary-foreground: oklch(0.17 0.02 145);
   --accent: oklch(0.7 0.13 95);
   --ring: oklch(0.66 0.14 145);
+  --eaten: oklch(0.77 0.12 268);
+  --eaten-soft: oklch(0.245 0.03 268);
+  --eaten-line: oklch(0.38 0.06 268);
 }
 
 /* Sunset — warm amber/orange */
@@ -126,6 +149,9 @@
   --primary-foreground: oklch(0.99 0.01 60);
   --accent: oklch(0.7 0.15 25);
   --ring: oklch(0.55 0.16 50);
+  --eaten: oklch(0.5 0.16 260);
+  --eaten-soft: oklch(0.975 0.016 260);
+  --eaten-line: oklch(0.86 0.05 260);
 }
 .dark[data-palette='sunset'] {
   --background: oklch(0.19 0.02 50);
@@ -138,6 +164,9 @@
   --primary-foreground: oklch(0.19 0.02 50);
   --accent: oklch(0.76 0.14 25);
   --ring: oklch(0.74 0.15 55);
+  --eaten: oklch(0.77 0.12 260);
+  --eaten-soft: oklch(0.245 0.03 260);
+  --eaten-line: oklch(0.38 0.06 260);
 }
 
 /* Mono — neutral grayscale */
@@ -154,6 +183,9 @@
   --primary-foreground: oklch(0.99 0 0);
   --accent: oklch(0.55 0 0);
   --ring: oklch(0.3 0 0);
+  --eaten: oklch(0.42 0 0);
+  --eaten-soft: oklch(0.955 0 0);
+  --eaten-line: oklch(0.84 0 0);
 }
 .dark[data-palette='mono'] {
   --background: oklch(0.17 0 0);
@@ -168,6 +200,9 @@
   --primary-foreground: oklch(0.17 0 0);
   --accent: oklch(0.65 0 0);
   --ring: oklch(0.85 0 0);
+  --eaten: oklch(0.8 0 0);
+  --eaten-soft: oklch(0.26 0 0);
+  --eaten-line: oklch(0.42 0 0);
 }
 
 /* Rose — pink/rose, slightly warm */
@@ -180,6 +215,9 @@
   --primary-foreground: oklch(0.99 0.01 10);
   --accent: oklch(0.72 0.13 330);
   --ring: oklch(0.55 0.17 5);
+  --eaten: oklch(0.5 0.16 200);
+  --eaten-soft: oklch(0.975 0.016 200);
+  --eaten-line: oklch(0.86 0.05 200);
 }
 .dark[data-palette='rose'] {
   --background: oklch(0.19 0.015 10);
@@ -192,6 +230,9 @@
   --primary-foreground: oklch(0.19 0.015 10);
   --accent: oklch(0.76 0.13 330);
   --ring: oklch(0.72 0.16 5);
+  --eaten: oklch(0.77 0.12 200);
+  --eaten-soft: oklch(0.245 0.03 200);
+  --eaten-line: oklch(0.38 0.06 200);
 }
 
 @theme inline {
@@ -210,6 +251,9 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-eaten: var(--eaten);
+  --color-eaten-soft: var(--eaten-soft);
+  --color-eaten-line: var(--eaten-line);
   --color-ring: var(--ring);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 0.25rem);

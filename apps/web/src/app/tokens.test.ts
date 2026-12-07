@@ -118,6 +118,9 @@ describe('the colour tokens', () => {
         'warning',
         'success',
         'destructive',
+        'eaten',
+        'eaten-soft',
+        'eaten-line',
       ]),
     );
   });
@@ -164,6 +167,30 @@ describe('the colour tokens', () => {
             ]),
           ),
         4.5,
+      ),
+    ).toEqual([]);
+  });
+
+  it("keep the text and the controls of the day's eaten card readable on its tint, and its bar apart from its track", () => {
+    expect(
+      short(
+        (c) => [
+          ['foreground on eaten-soft', c.foreground!, c['eaten-soft']!],
+          ['muted-foreground on eaten-soft', c['muted-foreground']!, c['eaten-soft']!],
+        ],
+        4.5,
+      ),
+    ).toEqual([]);
+    expect(
+      short(
+        (c) => [
+          ['input on eaten-soft', c.input!, c['eaten-soft']!],
+          ['ring on eaten-soft', c.ring!, c['eaten-soft']!],
+          // The bar over its track, a line of the eaten colour at half over the tint.
+          ['eaten on its track', c.eaten!, over(c['eaten-line']!, c['eaten-soft']!, 0.5)],
+          ['eaten on eaten-soft', c.eaten!, c['eaten-soft']!],
+        ],
+        3,
       ),
     ).toEqual([]);
   });

@@ -78,7 +78,8 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
   const shown = day.data;
 
   return (
-    <Card>
+    // What the day has eaten, tinted apart from the plan's cards.
+    <Card className="border-eaten-line bg-eaten-soft">
       <CardHeader>
         <CardTitle>{t('today')}</CardTitle>
       </CardHeader>

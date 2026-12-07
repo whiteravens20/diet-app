@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { planDates } from '@/lib/plan-dates';
+import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -79,7 +80,7 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
   const days = planDates(plan.startDate, plan.durationDays);
   const share = (part: PlanOverview['eaten']): string =>
     fmt.percent(part.of === 0 ? 0 : part.meals / part.of);
-  const figures: { label: string; value: string; hint: string }[] = [
+  const figures: { label: string; value: string; hint: string; eaten?: boolean }[] = [
     {
       label: t('energy'),
       value: t('energyValue', { planned: energy.planned }),
@@ -90,6 +91,7 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
       label: t('eaten'),
       value: eaten.of === 0 ? t('eatenNotYet') : share(eaten),
       hint: eaten.of === 0 ? t('eatenNotYetHint') : t('eatenHint', eaten),
+      eaten: true,
     },
     {
       label: t('shopping'),
@@ -123,7 +125,14 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
       <CardContent className="space-y-6">
         <dl className="grid gap-4 sm:grid-cols-3">
           {figures.map((figure) => (
-            <div key={figure.label} className="rounded-lg border border-border p-4">
+            <div
+              key={figure.label}
+              className={cn(
+                'rounded-lg border p-4',
+                // What is eaten of the plan, in the tint of the day's eaten.
+                figure.eaten ? 'border-eaten-line bg-eaten-soft' : 'border-border',
+              )}
+            >
               <dt className="text-sm text-muted-foreground">{figure.label}</dt>
               <dd>
                 <span className="mt-1 block text-2xl font-semibold tracking-tight">
