@@ -3,6 +3,7 @@
 import type { readCatalogue } from '../src/admin/seed/catalogue.js';
 import {
   amountsPerServing,
+  proteinKindsOf,
   requirementsPerServing,
   type OptimizerRecipe,
 } from '../src/engine/optimizer.js';
@@ -13,7 +14,7 @@ type Catalogue = NonNullable<ReturnType<typeof readCatalogue>['catalogue']>;
 
 /**
  * A catalogue as the planner reads it, for the scripts that measure what its
- * plans come to: the recipes with what a serving takes of each ingredient,
+ * plans come to: the recipes with what a serving takes of each ingredient and the kinds of protein they count as,
  * and the pack of every ingredient whose opened pack does not keep, with the days an opened one keeps. An
  * ingredient is known by its slug here, as it is in the data.
  */
@@ -68,6 +69,22 @@ export function plannable(catalogue: Catalogue): {
       amounts: amountsPerServing(
         requirementsPerServing({ servings: recipe.seed.servings, ingredients: lines }),
       ),
+      proteinKinds: proteinKindsOf({
+        ingredients: recipe.lines.map((line) => {
+          const of = bySlug.get(line.slug)!;
+          return {
+            quantity: line.quantity,
+            unit: line.unit,
+            ingredient: {
+              canonicalUnit: of.canonicalUnit,
+              gramsPerPiece: of.gramsPerPiece ?? null,
+              density: of.density ?? null,
+              proteinPer100: of.proteinPer100,
+              proteinKind: of.proteinKind ?? null,
+            },
+          };
+        }),
+      }),
       difficulty: recipe.seed.difficulty,
       isFavorite: false,
       totalMinutes: recipe.seed.prepMinutes + recipe.seed.cookMinutes,

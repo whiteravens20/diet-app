@@ -357,6 +357,12 @@ export const SCORE_WEIGHTS = {
   // How well a day keeps to the least and the most its kinds set (`kindsHold`): 4 where 8 held all three kinds on 2
   // points more of the days and gave plans a tenth fewer dishes (kinds-tune, 2026-12-03).
   kindsHold: 4,
+  // How well a meal keeps each kind of protein limited in seven days to its pace (`kindsPace`). With every kind at two
+  // meals a day and ten in seven days, the vegan days short of their protein went from 26.7 to 5.5 % and the
+  // vegetarian ones from 6.1 to 2.6 %, the packs used of other diets by up to 3 points fewer and keto days off their
+  // split from 0.6 to 2.5 % (`scripts/tune-protein-weights.ts`); twice the weight held about as many to it. At one
+  // meal a day and five in seven days it changes nothing: a day's first meal of a kind is never held back.
+  kindsPace: 1,
 };
 export type ScoreWeights = Omit<typeof SCORE_WEIGHTS, 'nutrients'> & {
   nutrients: readonly NutrientRow[];
@@ -500,6 +506,35 @@ const NO_DAYS: readonly number[] = [];
 interface KindMeals {
   onTheDay: number;
   inSevenDays: number;
+}
+
+/**
+ * How far one more meal of a kind of protein on `day` keeps to the kind's pace: in each seven days that hold the day,
+ * what the limit leaves after the meals of the kind on their other days is shared evenly among the days still to be
+ * filled from this one on (`filled`), a meal at the least, and the meals of the kind on this day with this one are
+ * held to that share. 1 where they keep to it in all of them, else the part of them the tightest of them allows. A
+ * day's first meal of a kind always keeps to it: a second one keeps only where the limit leaves as many for each day
+ * to come. Filled day by day, a plan would otherwise take two meals of a kind on each of the first days of a week and
+ * leave its last days none, to be filled with dishes of no kind, which hold less protein.
+ */
+export function kindPace(
+  days: readonly number[],
+  day: number,
+  perWeek: number,
+  filled: readonly boolean[],
+): number {
+  let today = 0;
+  for (const d of days) if (d === day) today += 1;
+  let pace = 1;
+  for (let first = day - 6; first <= day; first += 1) {
+    let elsewhere = 0;
+    for (const d of days) if (d !== day && d >= first && d <= first + 6) elsewhere += 1;
+    let toFill = 0;
+    for (let d = day; d <= first + 6 && d < filled.length; d += 1) if (filled[d]) toFill += 1;
+    if (toFill > 0)
+      pace = Math.min(pace, Math.max(1, (perWeek - elsewhere) / toFill) / (today + 1));
+  }
+  return Math.max(0, pace);
 }
 
 /** `KindMeals` for `day`, from the day of each meal that holds the kind. */
@@ -689,6 +724,26 @@ function fill(
 
   // The days the run fills: a pack that a meal opens can be used on those that come after the meal's own.
   const filled = input.days.map((spec) => !spec.skip && spec.mealSlots.length > 0);
+
+  // The kinds of protein limited in seven days, each with its limit, kept to their pace (`kindsPace`).
+  const weekly = new Map<ProteinKind, number>();
+  for (const [kind, limit] of input.maxMealsPerKind ?? [])
+    if (limit.perWeek !== undefined) weekly.set(kind, limit.perWeek);
+  /** `PickContext.paceOf` for a meal of `day` as the plan stands: each kind counted once for all the recipes. */
+  const paceOn = (day: number): PickContext['paceOf'] => {
+    if (weekly.size === 0) return undefined;
+    const counted = new Map<ProteinKind, number>();
+    return (kind) => {
+      const perWeek = weekly.get(kind);
+      if (perWeek === undefined) return undefined;
+      let pace = counted.get(kind);
+      if (pace === undefined) {
+        pace = kindPace(kindDays.get(kind) ?? NO_DAYS, day, perWeek, filled);
+        counted.set(kind, pace);
+      }
+      return pace;
+    };
+  };
 
   // Cooking ahead: the days the run fills go in twos, meal by meal. A dish is
   // cooked on the first day of two, the same meal of the second is that dish
@@ -923,6 +978,7 @@ function fill(
             favoriteIngredientIds: input.favoriteIngredientIds,
             preferredCuisines: input.preferredCuisines,
             inventoryCoverage: coverage,
+            paceOf: paceOn(day),
             jitterOf,
           });
         if (repeated !== undefined) cookedOn = day - 1;
@@ -1127,6 +1183,8 @@ interface PickContext {
   favoriteIngredientIds?: ReadonlySet<string>;
   preferredCuisines?: ReadonlySet<string>;
   inventoryCoverage?: ReadonlyMap<string, number>;
+  /** How far a meal of a kind of protein limited in seven days keeps the kind to its pace (`kindPace`); absent where no kind is. */
+  paceOf?: (kind: ProteinKind) => number | undefined;
   /** What the draw of the run adds to a recipe's score, so that another draw gives another plan. */
   jitterOf: (recipe: OptimizerRecipe) => number;
 }
@@ -1260,6 +1318,7 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
     weights.proteinHold * proteinHold(recipe, servings, ctx) +
     weights.carbHold * carbHold(recipe, servings, ctx) +
     weights.kindsHold * kindsHold(recipe, servings, ctx) +
+    weights.kindsPace * kindsPace(recipe, ctx) +
     weights.reuse * reuse +
     weights.variety * variety +
     weights.favorite * favorite +
@@ -1327,6 +1386,21 @@ function proteinHold(
     (ctx.proteinAim * (ctx.proteinKcal + recipe.caloriesPerServing * servings)) / target;
   if (wanted <= 0) return 0;
   return Math.min(1, (ctx.dayMacros.protein + recipe.proteinPerServing * servings) / wanted);
+}
+
+/**
+ * How well the meal keeps the kinds of protein limited in seven days to their pace: 1 for a recipe of none of them,
+ * else the least of `kindPace` among its kinds that are. Nothing where no kind of protein is limited in seven days.
+ */
+function kindsPace(
+  recipe: Pick<OptimizerRecipe, 'proteinKinds'>,
+  ctx: Pick<PickContext, 'paceOf'>,
+): number {
+  const { paceOf } = ctx;
+  if (!paceOf) return 0;
+  let pace = 1;
+  for (const kind of recipe.proteinKinds ?? []) pace = Math.min(pace, paceOf(kind) ?? 1);
+  return pace;
 }
 
 /**

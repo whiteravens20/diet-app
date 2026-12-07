@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { energyShares, splitDistance } from './nutrition.js';
 import {
   OptimizerError,
+  SCORE_WEIGHTS,
   calorieFit,
   optimisePlan,
   reuseScore,
@@ -908,6 +909,51 @@ describe('the meals with one kind of protein', () => {
         { dayIndex: 2, slot: 'lunch', gaveWay: ['ingredient_cap'] },
       ]);
     }
+  });
+
+  it('leave a meal of the kind for each day of a week where they allow one a day', () => {
+    // Dishes of beans hold twice the protein of dishes of rice. Beans at two meals a day and seven in seven days: a
+    // week that took two on each of its first days would leave its last days only rice.
+    const recipes = [
+      ...[0, 1, 2].map((i) =>
+        dish(`beans-${i}`, meals, 640 + 10 * i, {
+          proteinKinds: ['legumes'],
+          proteinPerServing: 32,
+          carbsPerServing: 80,
+        }),
+      ),
+      ...[0, 1, 2].map((i) =>
+        dish(`rice-${i}`, meals, 640 + 10 * i, { proteinPerServing: 16, carbsPerServing: 100 }),
+      ),
+    ];
+    const week = (seed: number) =>
+      plan({
+        recipes,
+        days: uniformDays(7, meals, 1950),
+        macroSplit: { protein: 0.25, fat: 0.3, carbs: 0.45 },
+        maxMealsPerKind: new Map([['legumes', { perDay: 2, perWeek: 7 }]]),
+        maxConsecutiveDaysSameMeal: 7,
+        maxTimesPerWeekSameMeal: 7,
+        allowRelaxations: new Set(),
+        seed,
+      });
+    const beansByDay = (result: OptimizerResult): number[] =>
+      Array.from(
+        { length: 7 },
+        (_, day) =>
+          result.assignments.filter((a) => a.dayIndex === day && a.recipeId.startsWith('beans'))
+            .length,
+      );
+    let daysWithoutUnpaced = 0;
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const beans = beansByDay(optimisePlan(week(seed)));
+      expect(beans, `seed ${seed}`).toEqual([1, 1, 1, 1, 1, 1, 1]);
+      daysWithoutUnpaced += beansByDay(
+        optimisePlan(week(seed), { ...SCORE_WEIGHTS, kindsPace: 0 }),
+      ).filter((count) => count === 0).length;
+    }
+    // Without the pace the same weeks take two meals of beans on their first days and leave their last three none.
+    expect(daysWithoutUnpaced).toBe(60);
   });
 
   it('do not see a recipe whose kinds are not known', () => {
