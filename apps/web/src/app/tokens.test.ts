@@ -52,7 +52,7 @@ function contrast(one: Rgb, other: Rgb): number {
 const over = (top: Rgb, under: Rgb, alpha: number): Rgb =>
   top.map((v, i) => v * alpha + under[i]! * (1 - alpha)) as Rgb;
 
-const PALETTES = ['default', 'ocean', 'forest', 'sunset', 'mono', 'rose'] as const;
+const PALETTES = ['default', 'ocean', 'forest', 'sunset', 'mono', 'rose', 'lavender'] as const;
 const MODES = ['light', 'dark'] as const;
 
 /** The tokens of every block of the stylesheet, by palette and mode. */

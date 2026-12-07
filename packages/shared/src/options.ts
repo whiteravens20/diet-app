@@ -15,4 +15,12 @@
 export const LOCALES = ['en', 'pl'] as const;
 
 /** The colour palettes, each with its blocks in the web application's `globals.css`. */
-export const PALETTES = ['default', 'ocean', 'forest', 'sunset', 'mono', 'rose'] as const;
+export const PALETTES = [
+  'default',
+  'ocean',
+  'forest',
+  'sunset',
+  'mono',
+  'rose',
+  'lavender',
+] as const;

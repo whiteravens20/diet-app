@@ -2530,7 +2530,8 @@
       "forest": "Forest",
       "sunset": "Sunset",
       "mono": "Mono",
-      "rose": "Rose"
+      "rose": "Rose",
+      "lavender": "Lavender"
     },
     "aiAssistant": "AI assistant",
     "aiAssistantSubhead": "Pick how AI features behave for you. Calorie and macro values are always recomputed by the app's built-in engine — AI never invents nutrition.",

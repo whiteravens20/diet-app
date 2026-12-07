@@ -235,6 +235,36 @@
   --eaten-line: oklch(0.38 0.06 200);
 }
 
+/* Lavender — soft purple, calm */
+:root[data-palette='lavender'] {
+  --background: oklch(0.99 0.008 300);
+  --muted: oklch(0.96 0.015 300);
+  --border: oklch(0.91 0.015 300);
+  --input: oklch(0.62 0.015 300);
+  --primary: oklch(0.54 0.14 300);
+  --primary-foreground: oklch(0.99 0.01 300);
+  --accent: oklch(0.72 0.11 270);
+  --ring: oklch(0.54 0.14 300);
+  --eaten: oklch(0.5 0.16 190);
+  --eaten-soft: oklch(0.975 0.016 190);
+  --eaten-line: oklch(0.86 0.05 190);
+}
+.dark[data-palette='lavender'] {
+  --background: oklch(0.19 0.018 300);
+  --card: oklch(0.23 0.02 300);
+  --muted: oklch(0.28 0.02 300);
+  --muted-foreground: oklch(0.7 0.02 300);
+  --border: oklch(0.32 0.02 300);
+  --input: oklch(0.57 0.02 300);
+  --primary: oklch(0.74 0.13 300);
+  --primary-foreground: oklch(0.19 0.018 300);
+  --accent: oklch(0.76 0.11 270);
+  --ring: oklch(0.74 0.13 300);
+  --eaten: oklch(0.77 0.12 190);
+  --eaten-soft: oklch(0.245 0.03 190);
+  --eaten-line: oklch(0.38 0.06 190);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

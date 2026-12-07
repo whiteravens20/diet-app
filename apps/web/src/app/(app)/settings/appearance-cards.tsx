@@ -99,6 +99,7 @@ const PALETTE_SWATCHES: Record<Palette, string> = {
   sunset: 'oklch(0.65 0.16 50)',
   mono: 'oklch(0.3 0 0)',
   rose: 'oklch(0.6 0.17 5)',
+  lavender: 'oklch(0.62 0.13 300)',
 };
 
 /**
