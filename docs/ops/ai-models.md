@@ -205,8 +205,16 @@ what the rest of the day holds of them, the swap picked dishes with a median
 0.8 and 0.9 g of salt in every 1000 kcal in two runs of 14 swaps, against
 2.3 g in both runs before. The weighing of the day's other ways put one
 within the salt limit first in 8 of 14, against 7 of 14 before. Its reasons
-named the limits without figures of their own, and one of 42 took fibre above
+named the limits without figures of their own, and two of 42 took fibre above
 its floor for too much. $0.03 in all.
+
+On 2026-12-07, the same way, on the catalogue of 330 recipes: told where each
+figure of a way stands against its limit ("salt 6.1 g, over its limit of
+5 g", "fibre 32 g, reaching its least of 25 g") and that fibre beyond its
+least never counts against a way, the weighing put a way within the salt
+limit first in 14 of 14, and none of its 42 reasons counted fibre against a
+way. Without that last sentence it had put one first in 13 of 14, and one
+reason held 63 g of fibre against its way. $0.02 in all.
 
 #### Measured for a recipe a user drafts
 
