@@ -254,19 +254,18 @@ export class LibraryRecipesService {
   private async contentOf(tx: Tx, row: Row, patch: LibraryRecipePatch): Promise<ShippedRecipe> {
     const texts = textsOf(row);
     const lines = linesOf(row);
-    const traits = patch.traits
-      ? {
-          ...(await draftTraitsOf(tx, {
-            id: row.id,
-            titles: texts.titles,
-            ingredientsJson: lines,
-            taste: row.taste,
-            form: row.form,
-            starchBase: row.starchBase,
-          })),
-          ...patch.traits,
-        }
-      : { taste: row.taste, form: row.form, starchBase: row.starchBase };
+    // A trait set by the patch; the others as the recipe is read, as set or as its food suggests. Each is taken by its
+    // name: nothing of the request is spread into what the rules of a recipe read.
+    const read = patch.traits
+      ? await draftTraitsOf(tx, {
+          id: row.id,
+          titles: texts.titles,
+          ingredientsJson: lines,
+          taste: row.taste,
+          form: row.form,
+          starchBase: row.starchBase,
+        })
+      : null;
     const next: RecipeDraftContent = {
       slug: row.slug ?? '',
       titles: { ...texts.titles, ...patch.titles },
@@ -279,7 +278,9 @@ export class LibraryRecipesService {
       cookMinutes: patch.cookMinutes ?? row.cookMinutes,
       difficulty: patch.difficulty ?? row.difficulty,
       cuisine: patch.cuisine === undefined ? row.cuisine : patch.cuisine,
-      ...traits,
+      taste: patch.traits?.taste ?? read?.taste ?? row.taste,
+      form: patch.traits?.form ?? read?.form ?? row.form,
+      starchBase: patch.traits?.starchBase ?? read?.starchBase ?? row.starchBase,
       ingredientsJson: patch.ingredients ?? lines,
       provenanceUrl: row.sourceUrl,
       provenanceLicense: row.sourceLicense,
