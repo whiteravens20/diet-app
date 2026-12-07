@@ -66,6 +66,7 @@ const aRecipeDraft = (): RecipeDraft =>
     provenanceUrl: null,
     provenanceLicense: null,
     shippedAt: null,
+    promotedRecipeId: null,
     createdAt: '2026-10-26T09:00:00.000Z',
     updatedAt: '2026-10-26T10:05:00.000Z',
     localeReviews: DECIDED,

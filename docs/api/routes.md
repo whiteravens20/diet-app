@@ -2,7 +2,7 @@
 
 Written by `npm run contract` from the controllers; a test fails when this file is not what the command writes. The same routes with every schema in full are in [`openapi.json`](openapi.json).
 
-247 routes. Every request that is refused is answered with an `ApiError`: a status, a code and a sentence. A route that names no limit of its own is under the general one of the instance (`RATE_LIMIT_MAX` requests in `RATE_LIMIT_WINDOW` seconds for each sender).
+250 routes. Every request that is refused is answered with an `ApiError`: a status, a code and a sentence. A route that names no limit of its own is under the general one of the instance (`RATE_LIMIT_MAX` requests in `RATE_LIMIT_WINDOW` seconds for each sender).
 
 ## admin
 
@@ -23,6 +23,9 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | `GET /api/admin/ingredients/retired` | the administrator | The retired ingredients that something of the instance still uses, with what uses them. |  | 200 a list of `RetiredIngredient` |  |
 | `GET /api/admin/instance-settings` | the administrator | What an administrator sets for the instance in the panel: whether reviewers may sign in, and whether their password is set. |  | 200 `InstanceSettingsDto` |  |
 | `PATCH /api/admin/instance-settings` | the administrator | Change those settings. | `InstanceSettingsPatchBody` | 200 `InstanceSettingsDto` |  |
+| `GET /api/admin/library/recipes` | the administrator | The library's own recipes, newest first, narrowed by a word of a title or of the slug. | query `LibraryRecipeListQuery` | 200 `LibraryRecipePage` |  |
+| `GET /api/admin/library/recipes/:id` | the administrator | One recipe of the library's own. |  | 200 `LibraryRecipe` |  |
+| `PATCH /api/admin/library/recipes/:id` | the administrator | Change a recipe of the library's own, at once and in place, and write the instance's files again. With `?dryRun=true` the recipe is answered as the change would leave it, and nothing is stored. | `LibraryRecipePatch`, query `DryRunQuery` | 200 `LibraryRecipeSaved` |  |
 | `GET /api/admin/products` | the administrator | The settings of lookups and of the import, what the instance holds, and how the last import went. |  | 200 `AdminProducts` |  |
 | `GET /api/admin/products/accepted` | the administrator | What the instance accepted, the latest first. | query `AcceptedProductsQuery` | 200 `AcceptedProducts` |  |
 | `POST /api/admin/products/accepted/:id/withdraw` | the administrator | Withdraw an accepted product, with what its author is told. | `WithdrawProductRequest` | 204 | 60 in a minute |

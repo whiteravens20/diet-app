@@ -89,6 +89,7 @@ export function toRecipeDraftDto(row: RecipeDraftRow): RecipeDraft {
     provenanceUrl: row.provenanceUrl,
     provenanceLicense: row.provenanceLicense,
     shippedAt: row.shippedAt?.toISOString() ?? null,
+    promotedRecipeId: row.promotedRecipeId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     ...reviewsOf(row.localeReviews, row.locales),
