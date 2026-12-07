@@ -386,9 +386,19 @@ export const LESS_WASTE_WEIGHTS: ScoreWeights = {
  * The weights of a plan that wastes nothing (`GeneratePlanRequest.noWaste`):
  * those of `LESS_WASTE_WEIGHTS`, the packs five times as heavy, as the measures
  * behind the level were made with: a meal that takes from an open pack wins
- * over one that does not almost whatever else the two are.
+ * over one that does not almost whatever else the two are. So heavy, they
+ * leave a day to dishes that open no pack, which hold less protein than those
+ * that do: the hold of a day's protein (`proteinHold`) weighs twice as much as
+ * in a plan made as ever. On the catalogue of 330 recipes, at 1400 and 2000
+ * kcal, the days that held less than four fifths of their protein went from
+ * 27.7 to 5.7 % of the balanced ones, from 46.3 to 39.9 % of the high-protein
+ * ones, from 9.0 to 5.2 % of the low-carb ones and from 3.9 to 0.2 % of the
+ * Mediterranean ones, as many days or fewer off their split, the packs used
+ * within a point (`scripts/tune-protein-weights.ts`). Past it the packs used
+ * fall, by three points on keto at 1.5, and more balanced and vegetarian days
+ * come off their split.
  */
-export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3 };
+export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3, proteinHold: 1 };
 
 /**
  * What a plan that wastes less does against one that does not, on each diet
