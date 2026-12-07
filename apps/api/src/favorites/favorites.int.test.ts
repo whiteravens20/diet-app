@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { MarkedRecipe, Profile } from '@diet-app/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aProfile, aUser, as, type TestUser } from '../testing/factories.js';
@@ -81,6 +81,35 @@ describe('the recipes a profile marked', () => {
     ]);
     expect(titles(await list({ tag: 'work', search: 'stew' }))).toEqual(['Chickpea tomato stew']);
     expect(await list({ tag: 'holiday' })).toEqual([]);
+  });
+
+  it("are found by the words of a title in the reader's language, by their letters alone", async () => {
+    const stew = await idOf('chickpea-tomato-stew');
+    const where = { recipeId_locale: { recipeId: stew, locale: 'pl' } };
+    const before = await t.prisma.recipeTranslation.findUniqueOrThrow({ where });
+    await t.prisma.recipeTranslation.update({
+      where,
+      data: { title: 'Gulasz z ciecierzycą i pomidorami' },
+    });
+    onTestFinished(async () => {
+      await t.prisma.recipeTranslation.update({ where, data: { title: before.title } });
+    });
+    const inPolish = async (search: string): Promise<string[]> =>
+      (
+        (
+          await t
+            .http()
+            .get('/api/favorites')
+            .query({ profileId: profile.id, search })
+            .set(as(user))
+            .set('Accept-Language', 'pl')
+            .expect(200)
+        ).body as MarkedRecipe[]
+      ).map((marked) => marked.recipe.title);
+
+    expect(await inPolish('CIECIERZYCA')).toEqual(['Gulasz z ciecierzycą i pomidorami']);
+    expect(await inPolish('stew')).toEqual(['Gulasz z ciecierzycą i pomidorami']);
+    expect(await inPolish('%')).toEqual([]);
   });
 
   it('are put in the order asked for: by title, or the lightest serving first', async () => {

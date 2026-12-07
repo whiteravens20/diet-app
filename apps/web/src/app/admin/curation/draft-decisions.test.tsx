@@ -66,6 +66,7 @@ const aRecipeDraft = (): RecipeDraft =>
     provenanceUrl: null,
     provenanceLicense: null,
     shippedAt: null,
+    promotedRecipeId: null,
     createdAt: '2026-10-26T09:00:00.000Z',
     updatedAt: '2026-10-26T10:05:00.000Z',
     localeReviews: DECIDED,
@@ -673,5 +674,39 @@ describe('a recipe a user made, approved, in the administrator’s panel', () =>
 
     expect(screen.getByRole('button', { name: texts.promoteButton })).toBeEnabled();
     expect(screen.queryByText(texts.promoteBlockedHint)).toBeNull();
+  });
+});
+
+describe('a shipped draft in the administrator’s panel', () => {
+  const shipped = {
+    ...aRecipeDraft(),
+    status: 'SHIPPED',
+    shippedAt: '2026-12-07T09:00:00.000Z',
+    promotedRecipeId: '44444444-4444-4444-8444-444444444444',
+  } as RecipeDraft;
+
+  it('opens the recipe it became, where the recipe is changed, and edits nothing itself', async () => {
+    const open = vi.fn();
+    shown(<RecipeDraftRow draft={shipped} onChanged={() => undefined} onOpenRecipe={open} />);
+    await userEvent.click(screen.getByRole('button', { name: /Greek yogurt with almonds/ }));
+
+    expect(screen.getByText(texts.shippedHint)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: texts.edit })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: texts.openRecipe }));
+    expect(open).toHaveBeenCalledWith('44444444-4444-4444-8444-444444444444');
+  });
+
+  it('offers no recipe to open when it shipped as a file', async () => {
+    shown(
+      <RecipeDraftRow
+        draft={{ ...shipped, promotedRecipeId: null }}
+        onChanged={() => undefined}
+        onOpenRecipe={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Greek yogurt with almonds/ }));
+
+    expect(screen.queryByRole('button', { name: texts.openRecipe })).toBeNull();
+    expect(screen.queryByText(texts.shippedHint)).toBeNull();
   });
 });

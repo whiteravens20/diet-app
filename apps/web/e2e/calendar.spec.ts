@@ -94,6 +94,33 @@ test.describe('the calendar of plans', () => {
     expect(await outsideTheirCells(grid)).toEqual([]);
   });
 
+  test('keeps its head on one line and what a day says inside its cell on a screen of 320 px', async ({
+    session,
+  }) => {
+    const page = session.page;
+    await page.setViewportSize({ width: 320, height: 760 });
+    const grid = await theCalendar(page);
+
+    // Each weekday's head is one line: a name too long for its column would break, "niedz." into "niedz" and ".".
+    expect(
+      await grid
+        .getByRole('columnheader')
+        .evaluateAll((heads) =>
+          heads.map((head) => head.querySelector('abbr')!.getClientRects().length),
+        ),
+    ).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    // The account's plan began today: a day of four-figure kilocalories stays inside its frame.
+    await expect(grid.locator('button[aria-current="date"]').locator('xpath=..')).toContainText(
+      /\d{3}/,
+    );
+    expect(await outsideTheirCells(grid)).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+  });
+
   test('opens the plan of a day that is chosen, at that day', async ({
     session,
     messages,

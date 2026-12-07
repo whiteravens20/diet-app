@@ -403,6 +403,8 @@ export const RecipeDraft = z.object({
   provenanceUrl: z.string().nullable(),
   provenanceLicense: z.string().nullable(),
   shippedAt: z.string().nullable(),
+  /** The recipe of this instance's library the draft became when it shipped here; null otherwise. */
+  promotedRecipeId: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   localeReviews: z.array(LocaleReview),
@@ -858,3 +860,70 @@ export const RestoredFromInstanceData = z.object({
   unreadable: z.array(z.object({ file: z.string(), reason: z.string() })),
 });
 export type RestoredFromInstanceData = z.infer<typeof RestoredFromInstanceData>;
+
+// ── The instance's own recipes ────────────────────────────────────────────────
+
+/**
+ * The administrator's list of the recipes shipped into this instance's library: from the queue, promoted from users'
+ * recipes, or restored from the instance's files. `q` is found in a title of any language and in the slug.
+ */
+export const LibraryRecipeListQuery = z.object({
+  q: z.string().trim().max(200).optional(),
+  page,
+  pageSize,
+});
+export type LibraryRecipeListQuery = z.infer<typeof LibraryRecipeListQuery>;
+
+/** A recipe of the instance's own library, as the administrator reads and edits it. */
+export const LibraryRecipe = z.object({
+  id: z.string().uuid(),
+  /** What the recipe is known by in the instance's files; no edit changes it. */
+  slug: z.string(),
+  /** The languages the recipe has text in, English first. */
+  locales: z.array(Locale),
+  titles: LocaleStringMap,
+  descriptions: z.partialRecord(Locale, z.string().max(10_000)),
+  steps: LocaleStringsMap,
+  servings: z.number().int().min(1),
+  mealTypes: z.array(MealType),
+  prepMinutes: z.number().int().min(0),
+  cookMinutes: z.number().int().min(0),
+  difficulty: Difficulty,
+  cuisine: Cuisine.nullable(),
+  /** The dish's taste, form and starch base as set on it; null where none is, and it is read as its food suggests. */
+  traits: DishTraits.nullable(),
+  ingredients: z.array(RecipeDraftIngredientLine).min(1),
+  /** Worked out by the engine from the ingredients, as for every recipe. */
+  caloriesPerServing: z.number().nonnegative(),
+  proteinPerServing: z.number().nonnegative(),
+  fatPerServing: z.number().nonnegative(),
+  carbsPerServing: z.number().nonnegative(),
+  allergens: z.array(z.string()),
+  dietTags: z.array(DietType),
+  /** Where a recipe that was taken in from elsewhere is from, and its licence; null for one written here. */
+  source: z.object({ url: z.string().optional(), license: z.string() }).nullable(),
+  /** How many plans hold the recipe on any of their days. */
+  plans: z.number().int().min(0),
+  updatedAt: z.string(),
+});
+export type LibraryRecipe = z.infer<typeof LibraryRecipe>;
+
+export const LibraryRecipePage = pageOf(LibraryRecipe);
+export type LibraryRecipePage = z.infer<typeof LibraryRecipePage>;
+
+/**
+ * A change of a recipe of the instance's own library: what a draft's edit takes, the slug left out. The figures,
+ * allergens and diets are not sent: the engine works them out from what the recipe is made of.
+ */
+export const LibraryRecipePatch = RecipeDraftPatch.omit({ slug: true });
+export type LibraryRecipePatch = z.infer<typeof LibraryRecipePatch>;
+
+/**
+ * A recipe as an edit left it, or as it would leave it with `?dryRun=true`. `filesError` says why the instance's files
+ * could not be written after a saved edit (`files-not-restored`, or what the file system said); the edit stands.
+ */
+export const LibraryRecipeSaved = z.object({
+  recipe: LibraryRecipe,
+  filesError: z.string().nullable(),
+});
+export type LibraryRecipeSaved = z.infer<typeof LibraryRecipeSaved>;

@@ -2,7 +2,7 @@
 
 Written by `npm run contract` from the source of the API and from the message catalogue (`apps/web/messages/`); a test fails when this file is not what the command writes.
 
-A refusal is an `ApiError`: its `error` is one of the 217 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
+A refusal is an `ApiError`: its `error` is one of the 221 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
 
 The same list is in `errors.json`, for a client to copy: each code with its statuses and its sentence in each language.
 
@@ -107,6 +107,10 @@ The same list is in `errors.json`, for a client to copy: each code with its stat
 | `LEFTOVER_NO_DAY` | 409 | No plan of this person holds the next day. | Następnego dnia nie ma w żadnym planie tej osoby. |
 | `LEFTOVER_NO_PLACE` | 409 | The next day has no meal at that time a leftover can take the place of: it is eaten or a leftover itself. | Następny dzień nie ma o tej porze posiłku, który resztka może zastąpić: jest zjedzony albo sam jest resztką. |
 | `LEFTOVER_OWN_MEAL` | 400 | Only a dish made from a recipe gives a leftover. | Resztkę przeniesiesz tylko z dania z przepisu. |
+| `LIBRARY_RECIPE_FROM_DATA` | 409 | This recipe comes from the catalogue's data, which every update writes again. It is changed in the data. | Ten przepis pochodzi z danych katalogu, które każda aktualizacja zapisuje od nowa. Zmienia się go w danych. |
+| `LIBRARY_RECIPE_INVALID` | 400 | The recipe would break the rules for recipe text and quantities. Nothing was saved. | Przepis złamałby zasady dotyczące tekstu i ilości w przepisie. Nic nie zostało zapisane. |
+| `LIBRARY_RECIPE_NOT_FOUND` | 404 | This instance has no recipe of its own with this id. | Ta instancja nie ma własnego przepisu o tym identyfikatorze. |
+| `LIBRARY_RECIPE_REFUSED` | 409 | The recipe cannot stay in the library in this shape: | Przepis nie może w tej postaci zostać w bibliotece: |
 | `LIST_NOT_FOUND` | 404 | Shopping list not found. | Nie znaleziono listy zakupów. |
 | `LOCALE_NOT_IN_DRAFT` | 400 | This draft wasn't generated for that locale. | Ten szkic nie został przygotowany w wybranym języku. |
 | `LOCKED_RECIPE_INELIGIBLE` | 400 | A locked recipe can't go into this plan: it is unavailable, or the profile's diet, allergens, skipped ingredients or avoided recipes rule it out. | Przypiętego przepisu nie można dodać do tego planu: jest niedostępny albo wyklucza go dieta, alergeny, pomijane składniki lub oznaczenie do unikania. |

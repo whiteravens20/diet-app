@@ -19,8 +19,11 @@ export interface Format {
   dayMonth(day: string): string;
   /** The month a calendar day lies in, with its year: "January 2026", "styczeń 2026". */
   month(day: string): string;
-  /** The weekday of a calendar day: at its shortest ("Mon", "pon.") or in full ("Monday", "poniedziałek"). */
-  weekday(day: string, form?: 'short' | 'long'): string;
+  /**
+   * The weekday of a calendar day: short ("Mon", "pon."), in full ("Monday", "poniedziałek"), or its one letter
+   * ("M", "P"), which two days may share.
+   */
+  weekday(day: string, form?: 'short' | 'long' | 'narrow'): string;
   /** From one calendar day to another: "Jan 5 – 11, 2026", "5–11 sty 2026". */
   dates(from: string, to: string): string;
   /** A moment, by the reader's clock: "Jan 5, 2026, 2:03 PM", "5 sty 2026, 14:03". */

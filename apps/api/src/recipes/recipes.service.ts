@@ -12,6 +12,7 @@ import {
   type RecipeSearchQuery,
 } from '@diet-app/shared';
 import { collatedFor } from '../common/collation.js';
+import { searchWords } from '../common/search-text.js';
 import { proposeTraits, traitsOf } from '../engine/dish-traits.js';
 import { displayAmount, type DisplayedIngredient } from '../engine/display.js';
 import { convertUnit, UnitConversionError } from '../engine/units.js';
@@ -34,19 +35,15 @@ function translationsFor(locale: Locale) {
   } as const;
 }
 
-/** Locale-aware search predicate for recipe rows: matches the canonical
- *  English title/description OR the translated title/description for the
- *  request locale. Insensitive on both sides. Exported so other modules
- *  (favorites, future surfaces) can reuse the same rule. */
+/**
+ * Locale-aware search predicate for recipe rows: the words are found in the English title or description, or in the
+ * title or description in the request's language, by their letters alone (`common/search-text.ts`): "ryzem" finds
+ * "ryżem". Exported so other modules (favorites, future surfaces) can reuse the same rule.
+ */
 export function searchMatch(query: string, locale: Locale) {
-  const contains = { contains: query, mode: 'insensitive' as const };
+  const contains = { contains: searchWords(query) };
   return {
-    OR: [
-      { title: contains },
-      { description: contains },
-      { translations: { some: { locale, title: contains } } },
-      { translations: { some: { locale, description: contains } } },
-    ],
+    OR: [{ searchText: contains }, { translations: { some: { locale, searchText: contains } } }],
   };
 }
 

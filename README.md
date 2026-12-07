@@ -254,8 +254,9 @@ has the instance's model write recipes or takes them in from a document; its use
 recipes by hand or have a model write them, and send them in; a recipe the instance's model
 writes for a user goes in by itself. Each becomes a recipe of the instance's library only
 once people have approved it in the curation queue, and none of them comes back to this
-repository. [docs/ops/curation-shipping.md](docs/ops/curation-shipping.md) says how approved
-recipes ship and how to keep a copy of what an instance added.
+repository. The administrator can change such a recipe later in the panel, in place.
+[docs/ops/curation-shipping.md](docs/ops/curation-shipping.md) says how approved recipes ship,
+how a shipped recipe is changed and how to keep a copy of what an instance added.
 
 ## Documentation
 
@@ -263,7 +264,7 @@ recipes ship and how to keep a copy of what an instance added.
 - [docs/ops/env-reference.md](docs/ops/env-reference.md) — every environment variable
 - [docs/ops/ai-models.md](docs/ops/ai-models.md) — model recommendations by surface and hardware tier
 - [docs/api/](docs/api/README.md) — the contract of the API: an OpenAPI description, the list of routes, the codes a request is refused with
-- [docs/ops/curation-shipping.md](docs/ops/curation-shipping.md) — how approved drafts ship, taking recipes in from elsewhere, filling a language recipes lack, backing up what an instance added, moving to a new server
+- [docs/ops/curation-shipping.md](docs/ops/curation-shipping.md) — how approved drafts ship, changing a recipe the instance shipped, taking recipes in from elsewhere, filling a language recipes lack, backing up what an instance added, moving to a new server
 
 The product specification and the architecture and design documents are not
 published while the project is in development; they join the repository with
