@@ -1025,7 +1025,7 @@
       "complexity_medium": "Medium",
       "complexity_complex": "Complex",
       "nutritionStrip": "{kcal, number, ::group-off} kcal · P {protein, number, ::group-off}g · F {fat, number, ::group-off}g · C {carbs, number, ::group-off}g",
-      "servings": "{count} servings",
+      "servings": "{count, plural, one {{count, number, ::group-off} serving} other {{count, number, ::group-off} servings}}",
       "timeStrip": "Prep {prep}m · cook {cook}m",
       "allergensLabel": "Allergens: {list}",
       "prepMinutesLabel": "Prep min",
