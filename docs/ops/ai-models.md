@@ -211,10 +211,12 @@ its floor for too much. $0.03 in all.
 On 2026-12-07, the same way, on the catalogue of 330 recipes: told where each
 figure of a way stands against its limit ("salt 6.1 g, over its limit of
 5 g", "fibre 32 g, reaching its least of 25 g") and that fibre beyond its
-least never counts against a way, the weighing put a way within the salt
-limit first in 14 of 14, and none of its 42 reasons counted fibre against a
-way. Without that last sentence it had put one first in 13 of 14, and one
-reason held 63 g of fibre against its way. $0.02 in all.
+least never counts against a way, none of the weighing's 42 reasons counted
+fibre against a way; without that last sentence one reason held 63 g of
+fibre against its way. The larger catalogue left most days with every way
+within the salt limit, so how often the weighing put one within it first
+says little there: on the five days whose ways the limit split, it did so on
+four. $0.02 in all.
 
 #### Measured for a recipe a user drafts
 
