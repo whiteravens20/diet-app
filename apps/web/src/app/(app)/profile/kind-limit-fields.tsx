@@ -8,6 +8,7 @@ import {
   MAX_MEALS_PER_DAY_SAME_KIND,
   MAX_MEALS_PER_WEEK_SAME_KIND,
   ProteinKind,
+  type DietType,
   type KindLimit,
   type ProfilePreferences,
 } from '@diet-app/shared';
@@ -56,13 +57,16 @@ export function kindLimitsIn(fields: FormData): KindLimits {
 /**
  * The fields of the limits on meals with one kind of protein: two numbers for every kind, and
  * exceptions for some. `onRemoved` hears a row taken away, `error` says why a change was not kept.
+ * On the vegan diet, the `diet` chosen in the form, they say what a limit costs its protein.
  */
 export function KindLimitFields({
   initial,
+  diet,
   onRemoved,
   error,
 }: {
   initial: KindLimits;
+  diet: DietType;
   onRemoved?: () => void;
   error?: string | undefined;
 }) {
@@ -100,6 +104,7 @@ export function KindLimitFields({
       <div className="space-y-1 text-xs text-muted-foreground sm:col-span-2">
         <p>{t('sameKindHint')}</p>
         <p>{t('sameKindBlocksHint')}</p>
+        {diet === 'vegan' && <p>{t('sameKindVeganHint')}</p>}
       </div>
       <fieldset className="space-y-2 sm:col-span-2">
         <legend className="text-sm font-medium">{t('kindLimits')}</legend>

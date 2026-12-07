@@ -758,6 +758,7 @@ export default function ProfilePage() {
                   />
                 </Field>
                 <KindLimitFields
+                  diet={typed?.figures?.dietType ?? editing?.dietType ?? 'balanced'}
                   onRemoved={editing ? () => autosave.changed('kindLimits') : undefined}
                   error={errorOf?.('kindLimits')}
                   initial={

@@ -3146,6 +3146,7 @@
     "maxMealsPerWeekSameKind": "Most meals with the same kind of protein in seven days",
     "sameKindHint": "Kinds of protein: chicken, turkey, beef, pork (bacon included), fish, seafood, eggs, dairy and legumes (tofu included). A meal counts towards every kind that gives at least a fifth of its protein. An empty field means no limit.",
     "sameKindBlocksHint": "When the recipes of the diet cannot keep within a limit (most often on the vegan, vegetarian and keto diets), a plan is made only once you let it be exceeded.",
+    "sameKindVeganHint": "On the vegan diet most protein comes from legumes (tofu included). Dishes without them hold less, so with a limit a day may fall short of its protein target.",
     "noLimit": "no limit",
     "kindLimits": "Exceptions for kinds of protein",
     "kindLimitsHint": "Numbers of its own for one kind, such as fish at most once a day. An empty field in an exception means the number set above.",

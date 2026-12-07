@@ -3146,6 +3146,7 @@
     "maxMealsPerWeekSameKind": "Najwięcej posiłków z tym samym rodzajem białka w siedmiu dniach",
     "sameKindHint": "Rodzaje białka: kurczak, indyk, wołowina, wieprzowina (z boczkiem), ryby, owoce morza, jajka, nabiał i strączki (z tofu). Posiłek liczy się do każdego rodzaju, który daje co najmniej piątą część jego białka. Puste pole oznacza brak limitu.",
     "sameKindBlocksHint": "Gdy przepisy diety nie pozwolą zmieścić się w limicie (najczęściej na diecie wegańskiej, wegetariańskiej i keto), plan powstanie dopiero wtedy, gdy pozwolisz go przekroczyć.",
+    "sameKindVeganHint": "Na diecie wegańskiej większość białka dają strączki (z tofu). Dania bez nich mają mniej białka, więc z limitem dzień może wyjść poniżej celu białka.",
     "noLimit": "bez limitu",
     "kindLimits": "Wyjątki dla rodzajów białka",
     "kindLimitsHint": "Własne liczby dla jednego rodzaju, np. ryby najwyżej raz dziennie. Puste pole w wyjątku oznacza liczbę ustawioną wyżej.",
