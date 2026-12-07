@@ -446,20 +446,35 @@ export class DayVariationsService {
       // The figures of a label the profile limits: the weighing is told each way's and the limits, and only those.
       const limits = labelLimitsOf(prepared.profile.preferences);
       const limited = LIMITED.filter(([, limit]) => limits[limit] !== null);
+      // Each figure with where it stands against its limit, so that the model weighs the standing, not its own reading.
       const labelFacts = (label: LabelTotals | undefined): string =>
         limited.length === 0
           ? ''
           : ` | ${limited
-              .map(([nutrient, , name]) => {
+              .map(([nutrient, limit, name, way]) => {
+                const bound = limits[limit]!;
                 const figure = label?.[nutrient] ?? null;
-                if (figure === null) return `${name} not known`;
+                const ceiling = way === 'at most';
+                if (figure === null)
+                  return `${name} not known, its ${ceiling ? 'limit' : 'least'} ${bound} g`;
                 const grams =
                   nutrient === 'salt'
                     ? Math.round(figure.grams * 10) / 10
                     : Math.round(figure.grams);
-                return `${name} ${figure.atLeast ? 'at least ' : ''}${grams} g`;
+                const standing = ceiling
+                  ? grams > bound
+                    ? `over its limit of ${bound} g`
+                    : figure.atLeast
+                      ? `not known whole, its limit ${bound} g`
+                      : `within its limit of ${bound} g`
+                  : grams >= bound
+                    ? `reaching its least of ${bound} g`
+                    : figure.atLeast
+                      ? `not known whole, its least ${bound} g`
+                      : `short of its least of ${bound} g`;
+                return `${name} ${figure.atLeast ? 'at least ' : ''}${grams} g, ${standing}`;
               })
-              .join(', ')}`;
+              .join('; ')}`;
       const weighed = await this.weigher.weigh(userId, DAY_VARIATIONS, {
         choice:
           `Ways to fill ${date} of a ${dietType.replace('_', ' ')} meal plan. The day aims at ${Math.round(day.calorieTarget)} kcal, ` +
@@ -486,7 +501,11 @@ export class DayVariationsService {
                   .map(([, limit, name, way]) => `${name} ${way} ${limits[limit]} g`)
                   .join(
                     ', ',
-                  )}): a way within them before one outside them, and of those outside them the nearer the better.`,
+                  )}): a way within them before one outside them, and of those outside them the nearer the better.${
+                  limited.some(([nutrient]) => nutrient === 'fiber')
+                    ? ' Fibre beyond its least never counts against a way.'
+                    : ''
+                }`,
               ]
             : []),
           'How few opened packs the plan would leave more than a fifth full.',

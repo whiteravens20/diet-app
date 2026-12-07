@@ -4,6 +4,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   PlanOptions,
+  type LabelFigure,
   type LabelTotals,
   type Locale,
   type MealType,
@@ -368,15 +369,32 @@ export class UseUpService {
       figure === null
         ? 'not known'
         : `${figure.atLeast ? 'at least ' : ''}${nutrient === 'salt' ? Math.round(figure.grams * 10) / 10 : Math.round(figure.grams)}`;
+    // Each figure's change with which way it goes for the limit, so that the model weighs the way, not its own reading.
+    const wayOf = (
+      before: LabelFigure | null,
+      after: LabelFigure | null,
+      nutrient: (typeof limited)[number][0],
+      ceiling: boolean,
+    ): string => {
+      if (before === null || after === null) return '';
+      // As the figures are said: salt to a tenth of a gram, the others to a gram.
+      const shown = (figure: LabelFigure) =>
+        nutrient === 'salt' ? Math.round(figure.grams * 10) / 10 : Math.round(figure.grams);
+      if (shown(after) === shown(before)) return ', the same';
+      return shown(after) < shown(before) === ceiling
+        ? ', better for the limit'
+        : ', worse for the limit';
+    };
     const labelFacts = (suggestion: UseUpSuggestion): string => {
       const labels = labelsOf.get(suggestion);
       if (limited.length === 0 || !labels) return '';
       return ` | ${limited
         .map(
-          ([nutrient, , name]) =>
-            `${name} ${said(labels.before[nutrient], nutrient)} -> ${said(labels.after[nutrient], nutrient)} g`,
+          ([nutrient, , name, way]) =>
+            `${name} ${said(labels.before[nutrient], nutrient)} -> ${said(labels.after[nutrient], nutrient)} g` +
+            wayOf(labels.before[nutrient], labels.after[nutrient], nutrient, way === 'at most'),
         )
-        .join(', ')}`;
+        .join('; ')}`;
     };
 
     // The model sees each swap under a letter, with what the engine counted: it writes no figure of its own.

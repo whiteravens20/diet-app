@@ -593,17 +593,49 @@ describe('other ways to fill a day of a plan', () => {
 
       const { prompt } = t.model.requests[0]!;
       expect(prompt).toContain(
-        "2. How well the day keeps to the person's limits of its label (salt at most 5 g, fibre at least 25 g): a way within them before one outside them, and of those outside them the nearer the better.",
+        "2. How well the day keeps to the person's limits of its label (salt at most 5 g, fibre at least 25 g): a way within them before one outside them, and of those outside them the nearer the better. Fibre beyond its least never counts against a way.",
       );
       const options = prompt.split('\n').filter((line) => line.startsWith('- id='));
       expect(options).toHaveLength(ways.length);
-      for (const line of options)
-        expect(line).toMatch(
-          / \| salt ((at least )?\d+(\.\d)? g|not known), fibre ((at least )?\d+ g|not known)$/,
+      // Each figure with where it stands against its limit, as its grams say.
+      for (const line of options) {
+        const found = line.match(
+          / \| salt (?:(at least )?(\d+(?:\.\d)?) g, (over its limit of 5 g|within its limit of 5 g|not known whole, its limit 5 g)|not known, its limit 5 g); fibre (?:(at least )?(\d+) g, (reaching its least of 25 g|short of its least of 25 g|not known whole, its least 25 g)|not known, its least 25 g)$/,
         );
+        expect(found, line).not.toBeNull();
+        const [, saltSome, salt, saltStands, fibreSome, fibre, fibreStands] = found!;
+        if (salt !== undefined && Number(salt) > 5)
+          expect(saltStands).toBe('over its limit of 5 g');
+        if (salt !== undefined && Number(salt) <= 5)
+          expect(saltStands).toBe(
+            saltSome ? 'not known whole, its limit 5 g' : 'within its limit of 5 g',
+          );
+        if (fibre !== undefined && Number(fibre) >= 25)
+          expect(fibreStands).toBe('reaching its least of 25 g');
+        if (fibre !== undefined && Number(fibre) < 25)
+          expect(fibreStands).toBe(
+            fibreSome ? 'not known whole, its least 25 g' : 'short of its least of 25 g',
+          );
+      }
       // Each way's own figures, not a blank: a way whose dishes say their salt says it.
       expect(options.some((line) => / \| salt (at least )?\d/.test(line))).toBe(true);
       expect(prompt).not.toContain('saturated fat');
+
+      // Fibre no longer limited: nothing of it, nor of what lies beyond its least.
+      await t
+        .http()
+        .patch(`/api/profiles/${profile.id}/preferences`)
+        .set(as(user))
+        .send({ labelLimits: { saltAtMost: 5, fiberAtLeast: null } })
+        .expect(200);
+      t.model.reply({ text: JSON.stringify({ order: ['a'] }) });
+      await offered(true);
+      const { prompt: again } = t.model.requests[1]!;
+      expect(again).toContain(
+        '(salt at most 5 g): a way within them before one outside them, and of those outside them the nearer the better.\n',
+      );
+      expect(again).not.toContain('Fibre beyond');
+      expect(again).not.toMatch(/; fibre /);
     });
 
     it('say to the model the carbohydrate of a diet that counts it less its fibre as the diet counts it, and that it does', async () => {

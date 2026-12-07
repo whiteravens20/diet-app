@@ -275,6 +275,23 @@ describe('the swaps that would use up what a plan opens', () => {
         .set(as(user))
         .send({ labelLimits: { saturatedFatAtMost: 20 } })
         .expect(200);
+      // The dishes' saturated fat a serving: the chicken takes the stew's place with more, the tofu's with less.
+      for (const [slug, grams] of [
+        [CHICKEN_RICE, 2],
+        [STEW, 1],
+        [BAKED_TOFU, 4],
+      ] as const)
+        await t.prisma.recipe.update({
+          where: { slug },
+          data: {
+            labelPerServing: {
+              fiber: null,
+              sugars: null,
+              salt: null,
+              saturatedFat: { grams, atLeast: false },
+            },
+          },
+        });
       t.model.reply({ text: JSON.stringify({ order: ['a', 'b'] }) });
 
       await suggestions(true);
@@ -283,10 +300,29 @@ describe('the swaps that would use up what a plan opens', () => {
       expect(prompt).toContain(
         "3. How the meal's figures of its label change against the person's limits of a day (saturated fat at most 20 g): less of what is held to a most, more of what is held to a least.",
       );
-      for (const line of prompt.split('\n').filter((one) => one.startsWith('- id=')))
-        expect(line).toMatch(
-          / \| saturated fat ((at least )?\d+|not known) -> ((at least )?\d+|not known) g$/,
+      // Each change with which way it goes for a figure held to a most: less is better, as the grams said.
+      for (const line of prompt.split('\n').filter((one) => one.startsWith('- id='))) {
+        const found = line.match(
+          / \| saturated fat (?:at least )?(\d+|not known) -> (?:at least )?(\d+|not known) g(, the same|, better for the limit|, worse for the limit)?$/,
         );
+        expect(found, line).not.toBeNull();
+        const [, before, after, way] = found!;
+        if (before === 'not known' || after === 'not known') expect(way).toBeUndefined();
+        else
+          expect(way).toBe(
+            Number(after) === Number(before)
+              ? ', the same'
+              : Number(after) < Number(before)
+                ? ', better for the limit'
+                : ', worse for the limit',
+          );
+      }
+      expect(prompt).toMatch(
+        /"Chickpea tomato stew" \|.* \| saturated fat 1 -> 2 g, worse for the limit$/m,
+      );
+      expect(prompt).toMatch(
+        /"Baked tofu with broccoli" \|.* \| saturated fat 4 -> 2 g, better for the limit$/m,
+      );
       expect(prompt).not.toMatch(/ \| salt /);
     });
 
