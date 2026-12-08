@@ -79,13 +79,22 @@ export function useDraftErrorText(): (err: unknown, fallback: string) => string 
   return useCallback(
     (err, fallback) => {
       const refusal = err instanceof ApiClientError ? err : null;
-      if (refusal?.code === 'DRAFT_INVALID') {
+      // A recipe of the library is refused in the words of a draft: the same rules, the same reasons.
+      if (refusal?.code === 'DRAFT_INVALID' || refusal?.code === 'LIBRARY_RECIPE_INVALID') {
         const problems = draftProblemsOf(refusal.details);
         if (problems.length > 0) return `${t('intro')} ${problems.map(problemLine).join('; ')}`;
       }
-      const reasons = refusal?.code === 'DRAFT_NOT_SHIPPABLE' ? refusal.details?.reasons : null;
-      if (Array.isArray(reasons) && reasons.every((reason) => typeof reason === 'string')) {
-        return `${tErrors('DRAFT_NOT_SHIPPABLE')} ${skipReasons(reasons)}`;
+      const reasoned =
+        refusal?.code === 'DRAFT_NOT_SHIPPABLE' || refusal?.code === 'LIBRARY_RECIPE_REFUSED'
+          ? refusal.code
+          : null;
+      const reasons = reasoned ? refusal?.details?.reasons : null;
+      if (
+        reasoned &&
+        Array.isArray(reasons) &&
+        reasons.every((reason) => typeof reason === 'string')
+      ) {
+        return `${tErrors(reasoned)} ${skipReasons(reasons)}`;
       }
       // An error of the page's own says what it is; a failed request is worded as everywhere.
       return errorText(err, err instanceof Error && !refusal ? err.message : fallback);

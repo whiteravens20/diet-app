@@ -891,6 +891,42 @@
       "pl": "Resztkę przeniesiesz tylko z dania z przepisu."
     }
   },
+  "LIBRARY_RECIPE_FROM_DATA": {
+    "statuses": [
+      409
+    ],
+    "messages": {
+      "en": "This recipe comes from the catalogue's data, which every update writes again. It is changed in the data.",
+      "pl": "Ten przepis pochodzi z danych katalogu, które każda aktualizacja zapisuje od nowa. Zmienia się go w danych."
+    }
+  },
+  "LIBRARY_RECIPE_INVALID": {
+    "statuses": [
+      400
+    ],
+    "messages": {
+      "en": "The recipe would break the rules for recipe text and quantities. Nothing was saved.",
+      "pl": "Przepis złamałby zasady dotyczące tekstu i ilości w przepisie. Nic nie zostało zapisane."
+    }
+  },
+  "LIBRARY_RECIPE_NOT_FOUND": {
+    "statuses": [
+      404
+    ],
+    "messages": {
+      "en": "This instance has no recipe of its own with this id.",
+      "pl": "Ta instancja nie ma własnego przepisu o tym identyfikatorze."
+    }
+  },
+  "LIBRARY_RECIPE_REFUSED": {
+    "statuses": [
+      409
+    ],
+    "messages": {
+      "en": "The recipe cannot stay in the library in this shape:",
+      "pl": "Przepis nie może w tej postaci zostać w bibliotece:"
+    }
+  },
   "LIST_NOT_FOUND": {
     "statuses": [
       404

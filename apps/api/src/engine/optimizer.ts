@@ -357,6 +357,12 @@ export const SCORE_WEIGHTS = {
   // How well a day keeps to the least and the most its kinds set (`kindsHold`): 4 where 8 held all three kinds on 2
   // points more of the days and gave plans a tenth fewer dishes (kinds-tune, 2026-12-03).
   kindsHold: 4,
+  // How well a meal keeps each kind of protein limited in seven days to its pace (`kindsPace`). With every kind at two
+  // meals a day and ten in seven days, the vegan days short of their protein went from 26.7 to 5.5 % and the
+  // vegetarian ones from 6.1 to 2.6 %, the packs used of other diets by up to 3 points fewer and keto days off their
+  // split from 0.6 to 2.5 % (`scripts/tune-protein-weights.ts`); twice the weight held about as many to it. At one
+  // meal a day and five in seven days it changes nothing: a day's first meal of a kind is never held back.
+  kindsPace: 1,
 };
 export type ScoreWeights = Omit<typeof SCORE_WEIGHTS, 'nutrients'> & {
   nutrients: readonly NutrientRow[];
@@ -380,9 +386,19 @@ export const LESS_WASTE_WEIGHTS: ScoreWeights = {
  * The weights of a plan that wastes nothing (`GeneratePlanRequest.noWaste`):
  * those of `LESS_WASTE_WEIGHTS`, the packs five times as heavy, as the measures
  * behind the level were made with: a meal that takes from an open pack wins
- * over one that does not almost whatever else the two are.
+ * over one that does not almost whatever else the two are. So heavy, they
+ * leave a day to dishes that open no pack, which hold less protein than those
+ * that do: the hold of a day's protein (`proteinHold`) weighs twice as much as
+ * in a plan made as ever. On the catalogue of 330 recipes, at 1400 and 2000
+ * kcal, the days that held less than four fifths of their protein went from
+ * 27.7 to 5.7 % of the balanced ones, from 46.3 to 39.9 % of the high-protein
+ * ones, from 9.0 to 5.2 % of the low-carb ones and from 3.9 to 0.2 % of the
+ * Mediterranean ones, as many days or fewer off their split, the packs used
+ * within a point (`scripts/tune-protein-weights.ts`). Past it the packs used
+ * fall, by three points on keto at 1.5, and more balanced and vegetarian days
+ * come off their split.
  */
-export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3 };
+export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3, proteinHold: 1 };
 
 /**
  * What a plan that wastes less does against one that does not, on each diet
@@ -390,7 +406,7 @@ export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3 
  * packs closed after the planner (`closePacks`), the rests of packs put into
  * the meals that finish them (`packRests`) and what it freezes of meat and fish
  * and does not eat in the week counting as not used, as `scripts/tune-pantry-weight.ts`
- * measured them on the base catalogue (238 recipes, weeks of 2000 kcal at three
+ * measured them on the base catalogue (330 recipes, weeks of 2000 kcal at three
  * to five meals a day, a pantry of eight of the diet's ingredients): the rows
  * "now" and 0.60 of its table, the different recipes of a week as the share
  * they fall by. Measured again whenever the weights, the closing, the rests or
@@ -398,13 +414,13 @@ export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3 
  * client says what the option costs before it is chosen.
  */
 export const LESS_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
-  balanced: { pantry: { now: 28, less: 58 }, packs: { now: 76, less: 87 }, fewerRecipes: 21 },
-  high_protein: { pantry: { now: 37, less: 58 }, packs: { now: 77, less: 90 }, fewerRecipes: 13 },
-  low_carb: { pantry: { now: 48, less: 62 }, packs: { now: 71, less: 86 }, fewerRecipes: 21 },
-  vegetarian: { pantry: { now: 35, less: 62 }, packs: { now: 82, less: 89 }, fewerRecipes: 24 },
-  vegan: { pantry: { now: 54, less: 69 }, packs: { now: 80, less: 89 }, fewerRecipes: 26 },
-  keto: { pantry: { now: 52, less: 55 }, packs: { now: 62, less: 81 }, fewerRecipes: 30 },
-  mediterranean: { pantry: { now: 50, less: 64 }, packs: { now: 63, less: 84 }, fewerRecipes: 25 },
+  balanced: { pantry: { now: 31, less: 61 }, packs: { now: 76, less: 89 }, fewerRecipes: 20 },
+  high_protein: { pantry: { now: 44, less: 58 }, packs: { now: 79, less: 91 }, fewerRecipes: 16 },
+  low_carb: { pantry: { now: 60, less: 72 }, packs: { now: 74, less: 90 }, fewerRecipes: 23 },
+  vegetarian: { pantry: { now: 37, less: 64 }, packs: { now: 83, less: 90 }, fewerRecipes: 21 },
+  vegan: { pantry: { now: 52, less: 71 }, packs: { now: 82, less: 89 }, fewerRecipes: 25 },
+  keto: { pantry: { now: 54, less: 61 }, packs: { now: 67, less: 85 }, fewerRecipes: 19 },
+  mediterranean: { pantry: { now: 48, less: 65 }, packs: { now: 70, less: 87 }, fewerRecipes: 23 },
 };
 
 /**
@@ -415,13 +431,13 @@ export const LESS_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
  * in the week counting as not used). `less` is the level's own figure.
  */
 export const NO_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
-  balanced: { pantry: { now: 28, less: 39 }, packs: { now: 76, less: 92 }, fewerRecipes: 46 },
-  high_protein: { pantry: { now: 37, less: 45 }, packs: { now: 77, less: 94 }, fewerRecipes: 35 },
-  low_carb: { pantry: { now: 48, less: 45 }, packs: { now: 71, less: 93 }, fewerRecipes: 41 },
-  vegetarian: { pantry: { now: 35, less: 43 }, packs: { now: 82, less: 92 }, fewerRecipes: 49 },
-  vegan: { pantry: { now: 54, less: 47 }, packs: { now: 80, less: 96 }, fewerRecipes: 50 },
-  keto: { pantry: { now: 52, less: 41 }, packs: { now: 62, less: 88 }, fewerRecipes: 44 },
-  mediterranean: { pantry: { now: 50, less: 47 }, packs: { now: 63, less: 93 }, fewerRecipes: 46 },
+  balanced: { pantry: { now: 31, less: 45 }, packs: { now: 76, less: 93 }, fewerRecipes: 40 },
+  high_protein: { pantry: { now: 44, less: 50 }, packs: { now: 79, less: 95 }, fewerRecipes: 31 },
+  low_carb: { pantry: { now: 60, less: 53 }, packs: { now: 74, less: 94 }, fewerRecipes: 42 },
+  vegetarian: { pantry: { now: 37, less: 45 }, packs: { now: 83, less: 94 }, fewerRecipes: 45 },
+  vegan: { pantry: { now: 52, less: 43 }, packs: { now: 82, less: 95 }, fewerRecipes: 57 },
+  keto: { pantry: { now: 54, less: 42 }, packs: { now: 67, less: 89 }, fewerRecipes: 40 },
+  mediterranean: { pantry: { now: 48, less: 50 }, packs: { now: 70, less: 93 }, fewerRecipes: 36 },
 };
 
 /** A day that is this far from its split, or further, gets nothing for it. */
@@ -500,6 +516,35 @@ const NO_DAYS: readonly number[] = [];
 interface KindMeals {
   onTheDay: number;
   inSevenDays: number;
+}
+
+/**
+ * How far one more meal of a kind of protein on `day` keeps to the kind's pace: in each seven days that hold the day,
+ * what the limit leaves after the meals of the kind on their other days is shared evenly among the days still to be
+ * filled from this one on (`filled`), a meal at the least, and the meals of the kind on this day with this one are
+ * held to that share. 1 where they keep to it in all of them, else the part of them the tightest of them allows. A
+ * day's first meal of a kind always keeps to it: a second one keeps only where the limit leaves as many for each day
+ * to come. Filled day by day, a plan would otherwise take two meals of a kind on each of the first days of a week and
+ * leave its last days none, to be filled with dishes of no kind, which hold less protein.
+ */
+export function kindPace(
+  days: readonly number[],
+  day: number,
+  perWeek: number,
+  filled: readonly boolean[],
+): number {
+  let today = 0;
+  for (const d of days) if (d === day) today += 1;
+  let pace = 1;
+  for (let first = day - 6; first <= day; first += 1) {
+    let elsewhere = 0;
+    for (const d of days) if (d !== day && d >= first && d <= first + 6) elsewhere += 1;
+    let toFill = 0;
+    for (let d = day; d <= first + 6 && d < filled.length; d += 1) if (filled[d]) toFill += 1;
+    if (toFill > 0)
+      pace = Math.min(pace, Math.max(1, (perWeek - elsewhere) / toFill) / (today + 1));
+  }
+  return Math.max(0, pace);
 }
 
 /** `KindMeals` for `day`, from the day of each meal that holds the kind. */
@@ -689,6 +734,26 @@ function fill(
 
   // The days the run fills: a pack that a meal opens can be used on those that come after the meal's own.
   const filled = input.days.map((spec) => !spec.skip && spec.mealSlots.length > 0);
+
+  // The kinds of protein limited in seven days, each with its limit, kept to their pace (`kindsPace`).
+  const weekly = new Map<ProteinKind, number>();
+  for (const [kind, limit] of input.maxMealsPerKind ?? [])
+    if (limit.perWeek !== undefined) weekly.set(kind, limit.perWeek);
+  /** `PickContext.paceOf` for a meal of `day` as the plan stands: each kind counted once for all the recipes. */
+  const paceOn = (day: number): PickContext['paceOf'] => {
+    if (weekly.size === 0) return undefined;
+    const counted = new Map<ProteinKind, number>();
+    return (kind) => {
+      const perWeek = weekly.get(kind);
+      if (perWeek === undefined) return undefined;
+      let pace = counted.get(kind);
+      if (pace === undefined) {
+        pace = kindPace(kindDays.get(kind) ?? NO_DAYS, day, perWeek, filled);
+        counted.set(kind, pace);
+      }
+      return pace;
+    };
+  };
 
   // Cooking ahead: the days the run fills go in twos, meal by meal. A dish is
   // cooked on the first day of two, the same meal of the second is that dish
@@ -923,6 +988,7 @@ function fill(
             favoriteIngredientIds: input.favoriteIngredientIds,
             preferredCuisines: input.preferredCuisines,
             inventoryCoverage: coverage,
+            paceOf: paceOn(day),
             jitterOf,
           });
         if (repeated !== undefined) cookedOn = day - 1;
@@ -1127,6 +1193,8 @@ interface PickContext {
   favoriteIngredientIds?: ReadonlySet<string>;
   preferredCuisines?: ReadonlySet<string>;
   inventoryCoverage?: ReadonlyMap<string, number>;
+  /** How far a meal of a kind of protein limited in seven days keeps the kind to its pace (`kindPace`); absent where no kind is. */
+  paceOf?: (kind: ProteinKind) => number | undefined;
   /** What the draw of the run adds to a recipe's score, so that another draw gives another plan. */
   jitterOf: (recipe: OptimizerRecipe) => number;
 }
@@ -1260,6 +1328,7 @@ function scoreRecipe(recipe: OptimizerRecipe, ctx: PickContext): number {
     weights.proteinHold * proteinHold(recipe, servings, ctx) +
     weights.carbHold * carbHold(recipe, servings, ctx) +
     weights.kindsHold * kindsHold(recipe, servings, ctx) +
+    weights.kindsPace * kindsPace(recipe, ctx) +
     weights.reuse * reuse +
     weights.variety * variety +
     weights.favorite * favorite +
@@ -1327,6 +1396,21 @@ function proteinHold(
     (ctx.proteinAim * (ctx.proteinKcal + recipe.caloriesPerServing * servings)) / target;
   if (wanted <= 0) return 0;
   return Math.min(1, (ctx.dayMacros.protein + recipe.proteinPerServing * servings) / wanted);
+}
+
+/**
+ * How well the meal keeps the kinds of protein limited in seven days to their pace: 1 for a recipe of none of them,
+ * else the least of `kindPace` among its kinds that are. Nothing where no kind of protein is limited in seven days.
+ */
+function kindsPace(
+  recipe: Pick<OptimizerRecipe, 'proteinKinds'>,
+  ctx: Pick<PickContext, 'paceOf'>,
+): number {
+  const { paceOf } = ctx;
+  if (!paceOf) return 0;
+  let pace = 1;
+  for (const kind of recipe.proteinKinds ?? []) pace = Math.min(pace, paceOf(kind) ?? 1);
+  return pace;
 }
 
 /**

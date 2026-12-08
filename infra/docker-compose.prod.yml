@@ -282,7 +282,7 @@ services:
   # Set `AI_DEFAULT_PROVIDER=ollama` and `OLLAMA_BASE_URL=http://ollama:11434`
   # in .env.
   ollama:
-    image: ollama/ollama:0.40.17@sha256:ccc42bcd3d5fcf7ab0d532b300382154e1a4da56fc666bdb313b78ebdd912754
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
     container_name: diet-app-ollama
     profiles: ['ollama']
     restart: unless-stopped
@@ -302,7 +302,7 @@ services:
   # network of its own. See docs/ops/deployment.md, "A copy of the instance's
   # own files".
   mirror:
-    image: alpine/git:2.54.0@sha256:6a1fdb962814ca11508ca8d1bab94375b5b7ac4e4a9a40981c29fc32c02f095d
+    image: alpine/git:v2.54.1@sha256:27279f417b0d0f6267fe22468fb12ecc2dd84783e6b44a6642d1c31f61e174b7
     container_name: diet-app-mirror
     profiles: ['mirror']
     restart: unless-stopped

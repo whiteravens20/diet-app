@@ -122,6 +122,18 @@ describe('the recipe library, as a client pages through it', () => {
     expect((await page({ search: 'no recipe is called this' })).total).toBe(0);
   });
 
+  it('finds a title by its letters alone, as it is typed without its marks or in capitals, and reads % and _ as they stand', async () => {
+    const found = async (search: string): Promise<string[]> =>
+      (await page({ search }, 'pl')).items.map((recipe) => recipe.title);
+
+    expect(await found('zurek')).toEqual(['Żurek']);
+    expect(await found('LOSOS Z PIECA')).toEqual(['Łosoś z pieca']);
+    expect(await found('cwikla')).toEqual(['Ćwikła']);
+    expect(await found('akacz')).toEqual(['Ąkacz']);
+    expect((await page({ search: '%' }, 'pl')).total).toBe(0);
+    expect((await page({ search: '_' }, 'pl')).total).toBe(0);
+  });
+
   it.each([
     ['a difficulty there is not', { difficulty: 'extreme' }, 'difficulty'],
     ['a meal there is not', { mealType: 'brunch' }, 'mealType'],

@@ -74,11 +74,22 @@ describe("the calendar of a profile's plans", () => {
     const { asked } = await open();
 
     expect(screen.getByRole('heading', { name: 'January 2026' })).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('grid', { name: 'January 2026' }))
-        .getAllByRole('columnheader')
-        .map((day) => day.textContent),
-    ).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    const heads = within(screen.getByRole('grid', { name: 'January 2026' })).getAllByRole(
+      'columnheader',
+    );
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((name, at) =>
+      expect(heads[at]).toHaveAccessibleName(name),
+    );
+    // Its letter, for a column too narrow for the name, is not read.
+    expect(heads.map((head) => head.querySelector('[aria-hidden]')?.textContent)).toEqual([
+      'M',
+      'T',
+      'W',
+      'T',
+      'F',
+      'S',
+      'S',
+    ]);
     // January 2026 lies in five weeks: from the Monday before its first day to the Sunday after its last.
     expect(screen.getAllByRole('row')).toHaveLength(1 + 5);
     expect(asked()).toEqual([{ profileId: PROFILE, from: '2025-12-29', to: '2026-02-01' }]);

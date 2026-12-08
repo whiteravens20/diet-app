@@ -2026,6 +2026,173 @@
         }
       }
     },
+    "/api/admin/library/recipes": {
+      "get": {
+        "operationId": "LibraryRecipes_list",
+        "tags": [
+          "admin"
+        ],
+        "summary": "The library's own recipes, newest first, narrowed by a word of a title or of the slug.",
+        "description": "The library's own recipes, newest first, narrowed by a word of a title or of the slug.\n\nAsked by the administrator.",
+        "security": [
+          {
+            "administrator": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryRecipePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      }
+    },
+    "/api/admin/library/recipes/{id}": {
+      "get": {
+        "operationId": "LibraryRecipes_get",
+        "tags": [
+          "admin"
+        ],
+        "summary": "One recipe of the library's own.",
+        "description": "One recipe of the library's own.\n\nAsked by the administrator.",
+        "security": [
+          {
+            "administrator": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryRecipe"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "LibraryRecipes_edit",
+        "tags": [
+          "admin"
+        ],
+        "summary": "Change a recipe of the library's own, at once and in place, and write the instance's files again.",
+        "description": "Change a recipe of the library's own, at once and in place, and write the instance's files again. With `?dryRun=true` the recipe is answered as the change would leave it, and nothing is stored.\n\nAsked by the administrator.",
+        "security": [
+          {
+            "administrator": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryRecipePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryRecipeSaved"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      }
+    },
     "/api/admin/products": {
       "get": {
         "operationId": "AdminProducts_overview",
@@ -21039,6 +21206,302 @@
         ],
         "additionalProperties": false
       },
+      "LibraryRecipe": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Locale"
+            }
+          },
+          "titles": {
+            "$ref": "#/components/schemas/LocaleStringMap"
+          },
+          "descriptions": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/components/schemas/Locale"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 10000
+            }
+          },
+          "steps": {
+            "$ref": "#/components/schemas/LocaleStringsMap"
+          },
+          "servings": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mealTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealType"
+            }
+          },
+          "prepMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cookMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty"
+          },
+          "cuisine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cuisine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "traits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DishTraits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredients": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeDraftIngredientLine"
+            }
+          },
+          "caloriesPerServing": {
+            "type": "number",
+            "minimum": 0
+          },
+          "proteinPerServing": {
+            "type": "number",
+            "minimum": 0
+          },
+          "fatPerServing": {
+            "type": "number",
+            "minimum": 0
+          },
+          "carbsPerServing": {
+            "type": "number",
+            "minimum": 0
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dietTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietType"
+            }
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "license": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "license"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "locales",
+          "titles",
+          "descriptions",
+          "steps",
+          "servings",
+          "mealTypes",
+          "prepMinutes",
+          "cookMinutes",
+          "difficulty",
+          "cuisine",
+          "traits",
+          "ingredients",
+          "caloriesPerServing",
+          "proteinPerServing",
+          "fatPerServing",
+          "carbsPerServing",
+          "allergens",
+          "dietTags",
+          "source",
+          "plans",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "LibraryRecipePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecipe"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "additionalProperties": false
+      },
+      "LibraryRecipePatch": {
+        "type": "object",
+        "properties": {
+          "titles": {
+            "$ref": "#/components/schemas/LocaleStringMap"
+          },
+          "descriptions": {
+            "$ref": "#/components/schemas/LocaleStringMap"
+          },
+          "steps": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/components/schemas/Locale"
+            },
+            "additionalProperties": {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 5000
+              }
+            }
+          },
+          "servings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "mealTypes": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealType"
+            }
+          },
+          "prepMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "cookMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty"
+          },
+          "cuisine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cuisine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "traits": {
+            "type": "object",
+            "properties": {
+              "taste": {
+                "$ref": "#/components/schemas/RecipeTaste"
+              },
+              "form": {
+                "$ref": "#/components/schemas/RecipeForm"
+              },
+              "starchBase": {
+                "$ref": "#/components/schemas/StarchBase"
+              }
+            }
+          },
+          "ingredients": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeDraftIngredientLineInput"
+            }
+          }
+        }
+      },
+      "LibraryRecipeSaved": {
+        "type": "object",
+        "properties": {
+          "recipe": {
+            "$ref": "#/components/schemas/LibraryRecipe"
+          },
+          "filesError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "recipe",
+          "filesError"
+        ],
+        "additionalProperties": false
+      },
       "ListProposal": {
         "oneOf": [
           {
@@ -28092,6 +28555,12 @@
               "null"
             ]
           },
+          "promotedRecipeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string"
           },
@@ -28148,6 +28617,7 @@
           "provenanceUrl",
           "provenanceLicense",
           "shippedAt",
+          "promotedRecipeId",
           "createdAt",
           "updatedAt",
           "localeReviews",

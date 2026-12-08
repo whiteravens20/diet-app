@@ -946,6 +946,9 @@ model Recipe {
   // read. Both null for a recipe written here.
   sourceUrl          String?
   sourceLicense      String?
+  // The title and the description as a search reads them (`common/search-text.ts`): small letters without marks.
+  // Written by the database on every write of either, whichever path writes; never by the application.
+  searchText         String       @default("")
   // Per-serving nutrition — DERIVED from ingredients, recomputed on write.
   caloriesPerServing Float        @default(0)
   proteinPerServing  Float        @default(0)
@@ -995,6 +998,8 @@ model RecipeTranslation {
   locale      String
   title       String
   description String
+  // The title and the description as a search reads them, as the recipe's own (`Recipe.searchText`).
+  searchText  String            @default("")
   steps       String[]          @default([])
   source      TranslationSource @default(CURATED_JSON)
   updatedAt   DateTime          @updatedAt

@@ -200,7 +200,7 @@ services:
 
   # ── Optional: local self-hosted AI ──────────────────────────────────────────
   ollama:
-    image: ollama/ollama:0.40.17@sha256:ccc42bcd3d5fcf7ab0d532b300382154e1a4da56fc666bdb313b78ebdd912754
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
     profiles: ['ollama']
     restart: unless-stopped
     volumes:
@@ -218,7 +218,7 @@ services:
   # git ignores). See docs/ops/deployment.md, "A copy of the instance's own
   # files".
   mirror:
-    image: alpine/git:2.54.0@sha256:6a1fdb962814ca11508ca8d1bab94375b5b7ac4e4a9a40981c29fc32c02f095d
+    image: alpine/git:v2.54.1@sha256:27279f417b0d0f6267fe22468fb12ecc2dd84783e6b44a6642d1c31f61e174b7
     profiles: ['mirror']
     restart: unless-stopped
     networks: [mirror]
@@ -246,7 +246,7 @@ services:
 
   # ── Optional: reverse proxy ─────────────────────────────────────────────────
   traefik:
-    image: traefik:v3.7.19@sha256:a6c0194dda77bcb804824580f36fa7edc56e315b1acfe933366c8b52844a78a4
+    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
     profiles: ['proxy']
     restart: unless-stopped
     command:

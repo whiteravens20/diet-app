@@ -37,9 +37,12 @@ const MEALS = MEAL_SLOTS_BY_COUNT[5]!;
 
 export function RecipePanel({
   onQueueChanged,
+  onOpenRecipe,
 }: {
   /** The list was read: what it shows may have changed the counts. */
   onQueueChanged?: () => void | Promise<void>;
+  /** Open the recipe of the instance's library a shipped draft became. */
+  onOpenRecipe?: (id: string) => void;
 } = {}) {
   const t = useTranslations('admin.curation');
   const signature = useReviewSignature();
@@ -453,7 +456,12 @@ export function RecipePanel({
       ) : (
         <ul className="space-y-2">
           {data.items.map((d) => (
-            <RecipeDraftRow key={d.id} draft={d} onChanged={loadDrafts} />
+            <RecipeDraftRow
+              key={d.id}
+              draft={d}
+              onChanged={loadDrafts}
+              onOpenRecipe={onOpenRecipe}
+            />
           ))}
         </ul>
       )}
