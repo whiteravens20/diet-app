@@ -19,6 +19,8 @@ interface ModelReply {
   /** A status other than 200 makes the call fail like a provider error. */
   status?: number;
   delayMs?: number;
+  /** Answer only once this settles: a test holds the answer while it changes things under the call in flight. */
+  until?: Promise<void>;
   /** How many requests this reply serves before it is used up (default 1). */
   times?: number;
 }
@@ -37,6 +39,8 @@ export interface FakeModel {
   readonly url: string;
   /** Every chat request received, in order. */
   readonly requests: ModelRequest[];
+  /** Settles once `count` chat requests have come in since the last reset: from then on that call is in flight. */
+  received(count: number): Promise<void>;
   reply(rule: ModelReply): void;
   /** Drop scripted replies and the request log. */
   reset(): void;
@@ -53,6 +57,7 @@ const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(do
 export async function startFakeModel(): Promise<FakeModel> {
   let rules: QueuedReply[] = [];
   const requests: ModelRequest[] = [];
+  let waiting: { count: number; done: () => void }[] = [];
 
   const server = createServer((req, res) => {
     const send = (status: number, body: unknown): void => {
@@ -90,6 +95,8 @@ export async function startFakeModel(): Promise<FakeModel> {
           temperature: body.options?.temperature,
         };
         requests.push(received);
+        for (const waiter of waiting.filter((one) => requests.length >= one.count)) waiter.done();
+        waiting = waiting.filter((one) => requests.length < one.count);
 
         const haystack = `${body.model ?? ''}\n${prompt}`;
         const index = rules.findIndex((rule) => !rule.match || haystack.includes(rule.match));
@@ -98,6 +105,7 @@ export async function startFakeModel(): Promise<FakeModel> {
           rule.times -= 1;
           if (rule.times <= 0) rules.splice(index, 1);
           if (rule.delayMs) await sleep(rule.delayMs);
+          if (rule.until) await rule.until;
         }
         const text = typeof rule?.text === 'function' ? rule.text(received) : rule?.text;
         if (rule?.status && rule.status !== 200) {
@@ -122,6 +130,10 @@ export async function startFakeModel(): Promise<FakeModel> {
   return {
     url: `http://127.0.0.1:${port}`,
     requests,
+    received: (count) =>
+      requests.length >= count
+        ? Promise.resolve()
+        : new Promise<void>((done) => waiting.push({ count, done })),
     reply(rule) {
       rules.push({ ...rule, times: rule.times ?? 1 });
     },

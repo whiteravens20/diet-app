@@ -10,7 +10,6 @@ import { AiRouterService, type RoutedResult } from './ai-router.service.js';
 import { MEAL_SWAP } from './operations.js';
 
 const LIMIT = 3;
-const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 describe("a user's monthly allowance on the operator's provider", () => {
   let t: TestApp;
@@ -129,8 +128,10 @@ describe("a user's monthly allowance on the operator's provider", () => {
   it('holds a place for a call in flight and gives it back when the call fails', async () => {
     t.model.reply({ status: 500, text: 'out of memory', delayMs: 400 });
 
+    const asked = t.model.requests.length + 1;
     const inFlight = ask();
-    await sleep(150);
+    // The place is held before the model is asked: once the model has the call, the call is in flight.
+    await t.model.received(asked);
     expect((await quota()).used).toBe(1);
 
     await inFlight;

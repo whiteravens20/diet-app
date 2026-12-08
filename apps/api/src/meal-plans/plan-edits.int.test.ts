@@ -701,12 +701,16 @@ describe('editing a plan', () => {
 
     it('does not write a pick the model returned after the plan changed', async () => {
       const meal = plan.days[0]!.meals[0]!;
-      t.model.reply({ delayMs: 600, text: '{"recipeId":"too-late"}' });
+      let answer!: () => void;
+      const held = new Promise<void>((done) => (answer = done));
+      t.model.reply({ text: '{"recipeId":"too-late"}', until: held });
 
+      const asked = t.model.requests.length + 1;
       const pending = aiSwap(meal.id);
-      // The model is still "thinking": change the plan underneath it.
-      await new Promise((done) => setTimeout(done, 150));
+      // The model has the call and holds its answer: change the plan underneath it, then let it answer.
+      await t.model.received(asked);
       const regenerated = await t.app.get(PlanGenerationService).regenerate(user.id, 'en', plan.id);
+      answer();
 
       await expect(pending).rejects.toMatchObject({ response: { error: 'PLAN_CHANGED' } });
       const after = await plans.get(user.id, 'en', plan.id);
