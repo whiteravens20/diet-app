@@ -64,29 +64,47 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    env:
+      # The project is AGPL-3.0-only, so a dependency comes in only under a
+      # licence that can be combined with it. One under any other licence
+      # fails the review, and is let in by name below once it has been read.
+      ALLOWED_LICENSES: >-
+        0BSD, AGPL-3.0-only, AGPL-3.0-or-later, Apache-2.0, BlueOak-1.0.0,
+        BSD-2-Clause, BSD-3-Clause, BSL-1.0, CC-BY-4.0, CC0-1.0,
+        GPL-3.0-only, GPL-3.0-or-later, ISC, LGPL-2.1-or-later,
+        LGPL-3.0-only, LGPL-3.0-or-later, MIT, MIT-0, MPL-2.0, PSF-2.0,
+        Python-2.0, Unlicense, WTFPL, Zlib
+      # elkjs (EPL-2.0, which names no secondary licence) is part of Prisma
+      # Studio inside the Prisma CLI, a program the image runs for its
+      # migrations; nothing of the application is combined with it.
+      ALLOWED_BY_NAME: pkg:npm/elkjs
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+      # Fails on a high or critical advisory and on a licence not allowed; an advisory of
+      # lower severity waits for its seventh day, as Dependabot's cooldown has it.
+      - name: Review the dependencies the pull request brings in
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+          comment-summary-in-pr: never
+          allow-licenses: ${{ env.ALLOWED_LICENSES }}
+          allow-dependencies-licenses: ${{ env.ALLOWED_BY_NAME }}
+
+      # Never fails: says in the pull request every advisory it brings in, of any severity,
+      # so that one taken back to a vulnerable version is seen before the merge.
+      - name: Say every advisory the pull request brings in
+        if: always()
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+          warn-only: true
           comment-summary-in-pr: always
-          # The project is AGPL-3.0-only, so a dependency comes in only under a
-          # licence that can be combined with it. One under any other licence
-          # fails the review, and is let in by name below once it has been read.
-          allow-licenses: >-
-            0BSD, AGPL-3.0-only, AGPL-3.0-or-later, Apache-2.0, BlueOak-1.0.0,
-            BSD-2-Clause, BSD-3-Clause, BSL-1.0, CC-BY-4.0, CC0-1.0,
-            GPL-3.0-only, GPL-3.0-or-later, ISC, LGPL-2.1-or-later,
-            LGPL-3.0-only, LGPL-3.0-or-later, MIT, MIT-0, MPL-2.0, PSF-2.0,
-            Python-2.0, Unlicense, WTFPL, Zlib
-          # elkjs (EPL-2.0, which names no secondary licence) is part of Prisma
-          # Studio inside the Prisma CLI, a program the image runs for its
-          # migrations; nothing of the application is combined with it.
-          allow-dependencies-licenses: pkg:npm/elkjs
+          allow-licenses: ${{ env.ALLOWED_LICENSES }}
+          allow-dependencies-licenses: ${{ env.ALLOWED_BY_NAME }}
 
   trivy-fs:
     name: Trivy filesystem scan
