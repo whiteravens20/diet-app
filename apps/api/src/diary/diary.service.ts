@@ -373,7 +373,8 @@ export class DiaryService {
     );
     const eatenCounted = countedMacros(aim.dietType, eaten, eatenDayFiber);
     const standing = standingOf(planned.calories, planDay?.calorieTarget ?? 0, skipped);
-    // Offered where the day stands off its target, from today on, as the plan's view offers it.
+    // Offered where the day stands off its target, from today on, as the plan's view offers it: a day of a joint plan
+    // where its sizing would change it.
     const resizes =
       planDay !== null &&
       !skipped &&
@@ -385,7 +386,8 @@ export class DiaryService {
         besides,
         { ...planDay.plan, profile },
         await potsOfPlan(this.prisma, planDay.planId, asOf),
-      );
+      ) &&
+      (planDay.plan.jointPlanId === null || (await this.plans.resizesJoint(planDay.id, asOf)));
     return {
       profileId,
       date,

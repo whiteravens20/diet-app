@@ -845,25 +845,30 @@ export class MealPlansService {
       plan.days.map((day) => isoDate(day.date)),
       today,
     );
+    const dto = this.toDto(
+      plan,
+      locale,
+      restrictions,
+      diary,
+      written,
+      lists,
+      today,
+      nextDays,
+      potsOfMeals,
+      toppingFoods,
+      packed,
+      pieces,
+      freezerNow,
+      loose,
+      kinds,
+    );
+    // A day of a joint plan offered to be sized again is offered only where its sizing would change it.
+    if (plan.jointPlanId !== null)
+      for (const day of dto.days)
+        if (day.resizes) day.resizes = await this.resizesJoint(day.id, today);
     return {
       plan,
-      dto: this.toDto(
-        plan,
-        locale,
-        restrictions,
-        diary,
-        written,
-        lists,
-        today,
-        nextDays,
-        potsOfMeals,
-        toppingFoods,
-        packed,
-        pieces,
-        freezerNow,
-        loose,
-        kinds,
-      ),
+      dto,
       packed,
       pieces,
       freezerNow,
@@ -1817,40 +1822,20 @@ export class MealPlansService {
     return this.rebalanceDayInternal(dayId, tx, today);
   }
 
-  /** The sizing of a day `rebalanceDayInternal` makes, made and written. */
-  private async sizeDayOf(
+  /**
+   * What sizing a day starts from, read and not written: the day with its plan and meals, the pots its meals are eaten
+   * from, its rows (each held to what its pot holds and to the least scale given), what the diary counts on it, and the
+   * band of carbohydrate of its diet. None for a day skipped or gone.
+   */
+  private async dayToSize(
     dayId: string,
     tx: Prisma.TransactionClient,
     today: string,
-    named: ReadonlyMap<string, string>,
-    least: ReadonlyMap<string, number> = new Map(),
-  ): Promise<RebalanceSummary | null> {
-    const day = await tx.mealPlanDay.findUnique({
-      where: { id: dayId },
-      include: {
-        plan: {
-          select: {
-            profileId: true,
-            dietType: true,
-            macroSplit: true,
-            calorieTarget: true,
-            jointPlanId: true,
-            options: true,
-            profile: {
-              select: {
-                macroKinds: true,
-                preferences: { select: { sugarsAtMost: true, saltAtMost: true } },
-              },
-            },
-          },
-        },
-        meals: { include: { recipe: { select: REBALANCE_MACRO_SELECT } } },
-      },
-    });
+    least: ReadonlyMap<string, number>,
+  ): Promise<DayToSize | null> {
+    const day = await tx.mealPlanDay.findUnique({ where: { id: dayId }, include: SIZING_DAY });
     if (!day?.plan || isSkipped(day) || isoDate(day.date) < today) return null;
-    // A meal eaten from a pot cooked already is held to what the pot holds for it, which it keeps before it moves.
     const pots = await potsOfPlan(tx, day.planId, today);
-    await keepPots(tx, day.meals, pots);
     const rows = flooredAt(cappedBy(day.meals.map(toRebalanceRow), pots), least);
     const diary = await diaryDays(tx, day.plan.profileId, day.date, day.date, day.planId);
     const counted = [
@@ -1871,16 +1856,22 @@ export class MealPlansService {
     const eatenCarbs = day.meals.some(
       (m) => m.eatenAt !== null && m.toppingKey !== null && BAND_CARB_TOPPINGS.has(m.toppingKey),
     );
-    /** Of the meals given, the topping of carbohydrate one has already, as a choice the band's sizing tries first. */
-    const carbsNow = (meals: readonly (typeof day.meals)[number][]): ToppingChoice | undefined => {
-      const meal = meals.find(
-        (m) =>
-          m.toppingKey !== null && m.toppingAmount !== null && BAND_CARB_TOPPINGS.has(m.toppingKey),
-      );
-      return meal
-        ? { mealId: meal.id, key: meal.toppingKey!, amount: meal.toppingAmount! }
-        : undefined;
-    };
+    return { day, pots, rows, diary, counted, dayPlan, band, eatenCarbs };
+  }
+
+  /** The sizing of a day `rebalanceDayInternal` makes, made and written. */
+  private async sizeDayOf(
+    dayId: string,
+    tx: Prisma.TransactionClient,
+    today: string,
+    named: ReadonlyMap<string, string>,
+    least: ReadonlyMap<string, number> = new Map(),
+  ): Promise<RebalanceSummary | null> {
+    const start = await this.dayToSize(dayId, tx, today, least);
+    if (!start) return null;
+    const { day, pots, rows, counted, dayPlan, band, eatenCarbs } = start;
+    // A meal eaten from a pot cooked already is held to what the pot holds for it, which it keeps before it moves.
+    await keepPots(tx, day.meals, pots);
     if (day.plan.jointPlanId === null && band) {
       // A day of one person's plan of a banded diet: one of its meals not eaten yet may be given the topping, as a run
       // of the planner gives it (`bandTopAssignments`). A topping eaten with its meal counts and stays; one on a meal
@@ -1943,7 +1934,7 @@ export class MealPlansService {
         band,
         size,
         ask.usedBefore,
-        carbsNow(open),
+        carbsToppingOf(open),
       );
       const { scales, feasibility } = sized;
       const changes = await this.persistScales(rows, scales, tx);
@@ -2010,6 +2001,112 @@ export class MealPlansService {
     // and stays, and a leftover keeps the plate it was cooked on; one on a meal that is no longer a place for it
     // goes: a meal eaten apart, or one whose dish the other plan's meal no longer holds, which the end of the
     // write unlinks.
+    const joint = await this.jointSizing(start, tx, named, least);
+    if (joint.kept)
+      return {
+        feasibility: 'in-window',
+        changes: [],
+        macrosBefore: joint.macrosBefore,
+        macrosAfter: joint.macrosBefore,
+      };
+    const {
+      partners,
+      oneDish,
+      open,
+      rowsWith,
+      stays,
+      toppingRows,
+      macrosBefore,
+      bare,
+      topAndSize,
+      storedPlates,
+      scales,
+      toppings,
+    } = joint;
+    const changes = await this.persistScales(rows, scales, tx);
+    // A meal its pot holds says so where the day would have given it more.
+    await keepHeld(
+      tx,
+      heldAtPots(
+        rows,
+        scales,
+        () => topAndSize(bare.map((meal) => ({ ...meal, mostScale: undefined }))).scales,
+      ),
+    );
+    for (const m of day.meals) {
+      if (m.eatenAt !== null) continue;
+      const chosen = toppings.find((choice) => choice.mealId === m.id);
+      const key = chosen?.key ?? null;
+      const amount = chosen?.amount ?? null;
+      const plate = open.includes(m) ? (storedPlates.get(m.id) ?? null) : plateOfMeal(m.plate);
+      const samePlate = JSON.stringify(plate) === JSON.stringify(plateOfMeal(m.plate));
+      if (key === m.toppingKey && amount === m.toppingAmount && samePlate) continue;
+      await tx.plannedMeal.update({
+        where: { id: m.id },
+        data: {
+          toppingKey: key,
+          toppingAmount: amount,
+          ...(samePlate ? {} : { plate: plateAsJson(plate) }),
+        },
+      });
+    }
+    // A meal whose dish the other plan's meal no longer holds is that person's own now as well: a topping on
+    // their plate goes too, and their day is sized again. Done once this day's toppings are written, so that
+    // their day finds none here to send it back.
+    const diverged = partners
+      .filter((shared) => !oneDish.has(shared.id))
+      .map((shared) => shared.id);
+    if (diverged.length > 0) {
+      const theirs = await tx.plannedMeal.findMany({
+        where: {
+          sharedMealId: { in: diverged },
+          OR: [{ toppingKey: { not: null } }, { plate: { not: Prisma.DbNull } }],
+          eatenAt: null,
+          day: { planId: { not: day.planId } },
+        },
+        select: { dayId: true, day: { select: { planId: true } } },
+      });
+      for (const dayId of new Set(theirs.map((meal) => meal.dayId)))
+        await this.rebalanceDayInternal(dayId, tx, today);
+      // Their plan changed: a client that holds it reads it again.
+      for (const planId of new Set(theirs.map((meal) => meal.day.planId)))
+        await tx.mealPlan.update({ where: { id: planId }, data: { revision: { increment: 1 } } });
+    }
+    const after = [
+      ...rowsWith(storedPlates),
+      ...stays,
+      ...toppingRows(
+        toppings.map((choice) => ({
+          mealId: choice.mealId,
+          key: choice.key,
+          amount: choice.amount,
+        })),
+      ),
+    ];
+    const macrosAfter = rowsMacros(after, (r) => scales.get(r.id) ?? r.quantityScale);
+    return {
+      feasibility:
+        Math.abs(macrosAfter.calories - day.calorieTarget) <=
+        REBALANCE_TOLERANCE * day.calorieTarget
+          ? 'in-window'
+          : 'best-effort',
+      changes,
+      macrosBefore,
+      macrosAfter,
+    };
+  }
+
+  /**
+   * How a day of a joint plan is sized (`sizeDayOf`), worked out and not written: its plates and toppings chosen again
+   * and its meals sized, or that it is kept as it is (`kept`), as a plan that wastes less keeps a day on its target.
+   */
+  private async jointSizing(
+    start: DayToSize,
+    tx: Prisma.TransactionClient,
+    named: ReadonlyMap<string, string>,
+    least: ReadonlyMap<string, number>,
+  ) {
+    const { day, pots, diary, counted, band, eatenCarbs } = start;
     const linked = day.meals.filter((m) => m.sharedMealId !== null && m.recipeId !== null);
     const partners = linked.length
       ? await tx.sharedMeal.findMany({
@@ -2099,7 +2196,7 @@ export class MealPlansService {
       open.every((m) => (m.toppingKey === null && m.plate === null) || places.includes(m)) &&
       onTarget(macrosBefore.calories, day.calorieTarget)
     )
-      return { feasibility: 'in-window', changes: [], macrosBefore, macrosAfter: macrosBefore };
+      return { kept: true as const, macrosBefore };
     const aim = aimOfDay(day, day.plan);
     const bare = [...rowsWith(new Map()), ...stays].map(toEngineMeal);
     const plates = plateDay(bare, new Map(), plating, aim, planOfDay(day, day.plan).dietType);
@@ -2127,80 +2224,56 @@ export class MealPlansService {
         ask.used,
         undefined,
         // Last, the topping of carbohydrate of a banded diet's day, on a place still without a topping.
-        band && !eatenCarbs ? { limits: band, now: carbsNow(places) } : undefined,
+        band && !eatenCarbs ? { limits: band, now: carbsToppingOf(places) } : undefined,
       );
     const { scales, toppings } = topAndSize(bare);
-    const changes = await this.persistScales(rows, scales, tx);
-    // A meal its pot holds says so where the day would have given it more.
-    await keepHeld(
-      tx,
-      heldAtPots(
-        rows,
-        scales,
-        () => topAndSize(bare.map((meal) => ({ ...meal, mostScale: undefined }))).scales,
-      ),
-    );
-    for (const m of day.meals) {
-      if (m.eatenAt !== null) continue;
-      const chosen = toppings.find((choice) => choice.mealId === m.id);
-      const key = chosen?.key ?? null;
-      const amount = chosen?.amount ?? null;
-      const plate = open.includes(m) ? (storedPlates.get(m.id) ?? null) : plateOfMeal(m.plate);
-      const samePlate = JSON.stringify(plate) === JSON.stringify(plateOfMeal(m.plate));
-      if (key === m.toppingKey && amount === m.toppingAmount && samePlate) continue;
-      await tx.plannedMeal.update({
-        where: { id: m.id },
-        data: {
-          toppingKey: key,
-          toppingAmount: amount,
-          ...(samePlate ? {} : { plate: plateAsJson(plate) }),
-        },
-      });
-    }
-    // A meal whose dish the other plan's meal no longer holds is that person's own now as well: a topping on
-    // their plate goes too, and their day is sized again. Done once this day's toppings are written, so that
-    // their day finds none here to send it back.
-    const diverged = partners
-      .filter((shared) => !oneDish.has(shared.id))
-      .map((shared) => shared.id);
-    if (diverged.length > 0) {
-      const theirs = await tx.plannedMeal.findMany({
-        where: {
-          sharedMealId: { in: diverged },
-          OR: [{ toppingKey: { not: null } }, { plate: { not: Prisma.DbNull } }],
-          eatenAt: null,
-          day: { planId: { not: day.planId } },
-        },
-        select: { dayId: true, day: { select: { planId: true } } },
-      });
-      for (const dayId of new Set(theirs.map((meal) => meal.dayId)))
-        await this.rebalanceDayInternal(dayId, tx, today);
-      // Their plan changed: a client that holds it reads it again.
-      for (const planId of new Set(theirs.map((meal) => meal.day.planId)))
-        await tx.mealPlan.update({ where: { id: planId }, data: { revision: { increment: 1 } } });
-    }
-    const after = [
-      ...rowsWith(storedPlates),
-      ...stays,
-      ...toppingRows(
-        toppings.map((choice) => ({
-          mealId: choice.mealId,
-          key: choice.key,
-          amount: choice.amount,
-        })),
-      ),
-    ];
-    const macrosAfter = rowsMacros(after, (r) => scales.get(r.id) ?? r.quantityScale);
     return {
-      feasibility:
-        Math.abs(macrosAfter.calories - day.calorieTarget) <=
-        REBALANCE_TOLERANCE * day.calorieTarget
-          ? 'in-window'
-          : 'best-effort',
-      changes,
+      kept: false as const,
+      partners,
+      oneDish,
+      open,
+      rowsWith,
+      stays,
+      toppingRows,
       macrosBefore,
-      macrosAfter,
+      bare,
+      topAndSize,
+      storedPlates,
+      scales,
+      toppings,
     };
+  }
+
+  /**
+   * Whether sizing a day of a joint plan again would change it (`MealPlanDay.resizes`): a portion, a plate or a topping
+   * of a meal not eaten, or a meal whose dish the other plan's meal no longer holds. Worked out as `sizeDayOf` sizes it,
+   * and not written.
+   */
+  async resizesJoint(dayId: string, today: string): Promise<boolean> {
+    const start = await this.dayToSize(dayId, this.prisma, today, new Map());
+    if (!start) return false;
+    const joint = await this.jointSizing(start, this.prisma, new Map(), new Map());
+    if (joint.kept) return false;
+    if (joint.partners.some((shared) => !joint.oneDish.has(shared.id))) return true;
+    if (
+      start.rows.some(
+        (row) =>
+          Math.abs((joint.scales.get(row.id) ?? row.quantityScale) - row.quantityScale) >= 1e-9,
+      )
+    )
+      return true;
+    return start.day.meals.some((m) => {
+      if (m.eatenAt !== null) return false;
+      const chosen = joint.toppings.find((choice) => choice.mealId === m.id);
+      const plate = joint.open.includes(m)
+        ? (joint.storedPlates.get(m.id) ?? null)
+        : plateOfMeal(m.plate);
+      return (
+        (chosen?.key ?? null) !== m.toppingKey ||
+        (chosen?.amount ?? null) !== m.toppingAmount ||
+        JSON.stringify(plate) !== JSON.stringify(plateOfMeal(m.plate))
+      );
+    });
   }
 
   /**
@@ -2439,7 +2512,7 @@ export class MealPlansService {
   /**
    * Whether sizing a day again would give one of its meals another portion (`MealPlanDay.resizes`), worked out as
    * `rebalanceDayInternal` would size it and not written. A day of a joint plan chooses its plates and toppings again
-   * as well: it is offered wherever it has a meal of a recipe not eaten yet.
+   * as well: here it is so wherever it has a meal of a recipe not eaten yet, and `resizesJoint` works it out.
    */
   resizes(
     meals: RebalanceMealRow[],
@@ -4088,6 +4161,49 @@ const REBALANCE_MACRO_SELECT = {
   carbsPerServing: true,
   labelPerServing: true,
 } as const;
+
+/** What sizing a day reads of it: its plan, as much as sizing asks of it, and its meals with their recipes' figures. */
+const SIZING_DAY = {
+  plan: {
+    select: {
+      profileId: true,
+      dietType: true,
+      macroSplit: true,
+      calorieTarget: true,
+      jointPlanId: true,
+      options: true,
+      profile: {
+        select: {
+          macroKinds: true,
+          preferences: { select: { sugarsAtMost: true, saltAtMost: true } },
+        },
+      },
+    },
+  },
+  meals: { include: { recipe: { select: REBALANCE_MACRO_SELECT } } },
+} as const;
+type SizingDay = Prisma.MealPlanDayGetPayload<{ include: typeof SIZING_DAY }>;
+
+/** What sizing a day starts from, read and not written (`dayToSize`). */
+type DayToSize = {
+  day: SizingDay;
+  pots: Map<string, Pot>;
+  rows: RebalanceRow[];
+  diary: Map<string, DiaryOnDay>;
+  counted: RebalanceRow[];
+  dayPlan: SizingDay['plan'];
+  band: BandLimits | null;
+  eatenCarbs: boolean;
+};
+
+/** Of the meals given, the topping of carbohydrate one has already, as a choice the band's sizing tries first. */
+function carbsToppingOf(meals: readonly SizingDay['meals'][number][]): ToppingChoice | undefined {
+  const meal = meals.find(
+    (m) =>
+      m.toppingKey !== null && m.toppingAmount !== null && BAND_CARB_TOPPINGS.has(m.toppingKey),
+  );
+  return meal ? { mealId: meal.id, key: meal.toppingKey!, amount: meal.toppingAmount! } : undefined;
+}
 
 export type RebalanceMealRow = {
   id: string;

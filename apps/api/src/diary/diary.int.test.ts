@@ -1291,6 +1291,67 @@ describe('the diary of a profile', () => {
     });
   });
 
+  describe('a day of a plan made together', () => {
+    /** A plan of yesterday, today and tomorrow, made with another profile of the account. */
+    let plan: MealPlan;
+
+    beforeEach(async () => {
+      const other = await aProfile(t, user, {
+        name: 'Ewa',
+        sex: 'female',
+        heightCm: 165,
+        weightKg: 60,
+      });
+      plan = await aPlan(t, user, profile, {
+        startDate: day(-1),
+        durationDays: 3,
+        withProfileId: other.id,
+      });
+    });
+
+    const planDay = (of: MealPlan, date: string) => of.days.find((d) => d.date === date)!;
+    const meal = (calories: number) => ({
+      kind: 'meal',
+      name: 'Out',
+      nutrition: { calories, protein: 0, fat: 0, carbs: calories / 4 },
+    });
+
+    it('says, of a day its entries alone put past its target, that sizing it again changes nothing', async () => {
+      await write(meal(3000)).expect(201);
+      await write(meal(3000)).expect(201);
+
+      const today = planDay(await planOf(plan.id), day(0));
+      expect(today.offTarget).toBe('over');
+      expect(today.resizes).toBe(false);
+      expect((await dayOf(day(0))).plan).toMatchObject({ offTarget: 'over', resizes: false });
+    });
+
+    it('says, of a day put past its target whose sizing was taken back, that sizing it again changes it', async () => {
+      plansTodayIs(day(0));
+      const written = (await write(meal(900)).expect(201)).body as WrittenDiaryEntry;
+      await t
+        .http()
+        .post(`/api/meal-plans/${plan.id}/rebalance`)
+        .set(as(user))
+        .set('X-Client-Date', day(0))
+        .send({
+          scope: 'day',
+          date: day(0),
+          restore: written.planChange!.rebalance!.changes.map((change) => ({
+            mealId: change.mealId,
+            scale: change.before,
+          })),
+        })
+        .expect(201);
+
+      expect(planDay(await planOf(plan.id), day(0))).toMatchObject({
+        offTarget: 'over',
+        resizes: true,
+      });
+      expect((await dayOf(day(0))).plan).toMatchObject({ offTarget: 'over', resizes: true });
+    });
+  });
+
   describe('copying a day', () => {
     const copy = (body: object, { key, today = day(0) }: { key?: string; today?: string } = {}) => {
       const request = t.http().post('/api/diary/copy').set(as(user)).set('X-Client-Date', today);
