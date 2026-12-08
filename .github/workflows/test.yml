@@ -75,6 +75,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      # The lockfile as npm writes it for the manifests: a change of the dependencies, Dependabot's
+      # included, can leave entries behind that `npm ci` installs without a word.
+      - name: Check that npm would write the lockfile as it is
+        run: |
+          npm install --package-lock-only --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+          npm ls --all > /dev/null
       # One Prettier config at the root covers every file it reads: the code,
       # the docs, the workflows and the curated data.
       - name: Check formatting
