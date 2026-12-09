@@ -999,6 +999,8 @@ export class PlanGenerationService {
 
     /** The days that are filled again, by their place in the plan, with the meals that stay on them. */
     const filled: { dayIndex: number; dayId: string; staying: string[] }[] = [];
+    /** The meals of those days that give their place: what they hold now takes nothing of the pantry. */
+    const redrawn = new Set<string>();
     // A plan made again shares each week's base among its days as a new plan does.
     const scales = weekScales(plan.days.map(asWeekDay));
     // A topping a staying meal has counts with it, eaten or about to be.
@@ -1084,6 +1086,7 @@ export class PlanGenerationService {
       // A day made again by itself gets other dishes: what it holds now comes last, where the limits leave another.
       // A meal locked to its recipe gets it again, and one that stays is no choice of the run.
       const stays = new Set(reading.staying.map((meal) => meal.id));
+      for (const meal of day.meals) if (!stays.has(meal.id)) redrawn.add(meal.id);
       const avoid = whole
         ? undefined
         : new Set(
@@ -1199,6 +1202,7 @@ export class PlanGenerationService {
       macroSplit,
       dropIneligibleLocks: options.dropIneligibleLocks,
       fixed,
+      redrawn,
       today,
       planCount,
       keepDishes: options.keepDishes === true,
@@ -1267,6 +1271,9 @@ export class PlanGenerationService {
     clientToday: string | null,
   ): Promise<number> {
     const theirs = await this.prepare(userId, partnerId, range, options, clientToday);
+    // Made again together, what either gives of its place takes nothing of the pantry of their kitchen.
+    for (const id of theirs.redrawn) mine.redrawn.add(id);
+    for (const id of mine.redrawn) theirs.redrawn.add(id);
     const today = clientToday ?? this.today();
     // The times of day both fill again, by the date of the day.
     const theirIndex = new Map(
@@ -1434,7 +1441,12 @@ export class PlanGenerationService {
       allowRelaxations: prepared.allowRelaxations,
       dropIneligibleLocks: prepared.dropIneligibleLocks,
       fixed,
-      self: { planIds: [prepared.plan.id], jointPlanId: prepared.plan.jointPlanId ?? null },
+      // What stays in the plan takes of the pantry as another plan does: what it gives of its place, nothing.
+      self: {
+        planIds: [prepared.plan.id],
+        jointPlanId: prepared.plan.jointPlanId ?? null,
+        redrawn: prepared.redrawn,
+      },
       seed,
     };
   }

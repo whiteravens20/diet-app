@@ -904,6 +904,12 @@ async function openClaims(
 export interface OwnPlans {
   planIds: readonly string[];
   jointPlanId: string | null;
+  /**
+   * Of those plans, the meals drawn again, or swapped for another dish: they take nothing of the pantry. Their other
+   * meals take of it as another plan's do (`stayingTake`). None: the plans take nothing of it, as when every meal of
+   * them is drawn again.
+   */
+  redrawn?: ReadonlySet<string>;
 }
 
 /**
@@ -966,18 +972,177 @@ export async function othersTake(
     if (open.length === 0) continue;
     // A meal eaten from a pot cooked already takes nothing more: its food is in the pot.
     const pots = await potsOfPlan(db, plan.id, today);
-    for (const [from, to] of runsOf(open)) {
-      const lines = (
-        await planLines(db, plan.id, new Date(from), new Date(to), true, new Set(pots.keys()))
-      ).filter((line) => ingredients.has(line.ingredientId));
-      for (const item of aggregateShoppingList(lines, ingredients).flatMap((group) => group.items))
-        add(
-          item.ingredientId,
-          inCanonicalUnit(item.totalQuantity, item.unit, ingredients.get(item.ingredientId)!),
-        );
+    for (const [from, to] of runsOf(open))
+      for (const [ingredientId, amount] of await eatenOf(
+        db,
+        plan.id,
+        from,
+        to,
+        new Set(pots.keys()),
+        ingredients,
+      ))
+        add(ingredientId, amount);
+  }
+  if (self.redrawn)
+    for (const [ingredientId, amount] of await stayingTake(
+      db,
+      profileIds,
+      ingredients,
+      left,
+      today,
+      self.redrawn,
+    ))
+      add(ingredientId, amount);
+  return taken;
+}
+
+/**
+ * What the meals of `planId` on the days `from` to `to` that are not eaten yet, nor `without`, eat of the foods
+ * `ingredients`, by food in its canonical unit.
+ */
+async function eatenOf(
+  db: Tx,
+  planId: string,
+  from: string,
+  to: string,
+  without: ReadonlySet<string>,
+  ingredients: ReadonlyMap<string, IngredientRow>,
+): Promise<Map<string, number>> {
+  const eaten = new Map<string, number>();
+  const lines = (await planLines(db, planId, new Date(from), new Date(to), true, without)).filter(
+    (line) => ingredients.has(line.ingredientId),
+  );
+  for (const item of aggregateShoppingList(
+    lines,
+    ingredients as Map<string, IngredientRow>,
+  ).flatMap((group) => group.items)) {
+    const amount = inCanonicalUnit(
+      item.totalQuantity,
+      item.unit,
+      ingredients.get(item.ingredientId)!,
+    );
+    if (amount !== null && amount > 0)
+      eaten.set(item.ingredientId, (eaten.get(item.ingredientId) ?? 0) + amount);
+  }
+  return eaten;
+}
+
+/**
+ * What the meals of the plans `planIds` that are not drawn again (`redrawn`) still take of the pantries of
+ * `profileIds`, of the foods `ingredients`, from `today` on: on the days a list of a plan covers, what the list counts
+ * on at home and has not taken yet, as far as those meals eat it (the meals drawn again ate part of it); on the days no
+ * list covers, what they eat. Not what is eaten already, nor what is eaten from a pot cooked already. A plan made again
+ * in part, or a meal of it swapped, counts the pantry less it.
+ */
+async function stayingTake(
+  db: Tx,
+  profileIds: readonly string[],
+  ingredients: ReadonlyMap<string, IngredientRow>,
+  planIds: readonly string[],
+  today: string,
+  redrawn: ReadonlySet<string>,
+): Promise<Map<string, number>> {
+  const taken = new Map<string, number>();
+  const add = (ingredientId: string, amount: number): void => {
+    if (amount > 0) taken.set(ingredientId, (taken.get(ingredientId) ?? 0) + amount);
+  };
+  const plans = await db.mealPlan.findMany({
+    where: { id: { in: [...planIds] } },
+    select: {
+      id: true,
+      startDate: true,
+      durationDays: true,
+      shoppingLists: { select: { id: true, fromDate: true, toDate: true } },
+    },
+  });
+  for (const plan of plans) {
+    const first = isoDate(plan.startDate);
+    const last = dayAfter(first, plan.durationDays - 1);
+    const from = today > first ? today : first;
+    if (from > last) continue;
+    const pots = await potsOfPlan(db, plan.id, today);
+    const without = new Set([...redrawn, ...pots.keys()]);
+    const claims = await claimsOfLists(
+      db,
+      profileIds,
+      ingredients,
+      plan.shoppingLists.map((list) => list.id),
+    );
+    for (const list of plan.shoppingLists) {
+      const start = [isoDate(list.fromDate), from].sort()[1]!;
+      const end = [isoDate(list.toDate), last].sort()[0]!;
+      if (start > end) continue;
+      const counted = claims.get(list.id);
+      if (!counted) continue;
+      const eaten = await eatenOf(db, plan.id, start, end, without, ingredients);
+      for (const [ingredientId, amount] of counted)
+        add(ingredientId, Math.min(amount, eaten.get(ingredientId) ?? 0));
     }
+    const open: string[] = [];
+    for (let date = from; date <= last; date = dayAfter(date, 1))
+      if (
+        !plan.shoppingLists.some(
+          (list) => isoDate(list.fromDate) <= date && date <= isoDate(list.toDate),
+        )
+      )
+        open.push(date);
+    for (const [start, end] of runsOf(open))
+      for (const [ingredientId, amount] of await eatenOf(
+        db,
+        plan.id,
+        start,
+        end,
+        without,
+        ingredients,
+      ))
+        add(ingredientId, amount);
   }
   return taken;
+}
+
+/**
+ * Of the lists `listIds`, each list's open claims on the pantries of `profileIds` (`openClaims`): what it counts on at
+ * home and has not taken yet, by food in its canonical unit.
+ */
+async function claimsOfLists(
+  db: Tx,
+  profileIds: readonly string[],
+  ingredients: ReadonlyMap<string, ConvertibleIngredient>,
+  listIds: readonly string[],
+): Promise<Map<string, Map<string, number>>> {
+  const byList = new Map<string, Map<string, number>>();
+  const ingredientIds = [...ingredients.keys()];
+  if (listIds.length === 0 || ingredientIds.length === 0) return byList;
+  for (const profileId of new Set(profileIds)) {
+    const lentBy = JSON.stringify([{ profileId }]);
+    const rows = await db.$queryRaw<
+      {
+        listId: string;
+        ingredientId: string;
+        unit: Unit;
+        alreadyHaveQuantity: number;
+        borrowed: unknown;
+        owner: string;
+      }[]
+    >(
+      Prisma.sql`SELECT i."listId", i."ingredientId", i."unit"::text AS "unit", i."alreadyHaveQuantity", i."borrowed", p."profileId" AS "owner" FROM "ShoppingListItem" i JOIN "ShoppingList" l ON l."id" = i."listId" JOIN "MealPlan" p ON p."id" = l."planId" WHERE i."checked" = false AND i."listId" IN (${Prisma.join([...listIds])}) AND i."ingredientId" IN (${Prisma.join(ingredientIds)}) AND ((p."profileId" = ${profileId} AND i."alreadyHaveQuantity" > 0) OR i."borrowed" @> ${lentBy}::jsonb)`,
+    );
+    for (const row of rows) {
+      const borrowed = readBorrowed(row.borrowed);
+      const quantity =
+        row.owner === profileId
+          ? ownPart(row, borrowed)
+          : borrowed
+              .filter((one) => one.profileId === profileId)
+              .reduce((sum, one) => sum + one.quantity, 0);
+      const amount = inCanonicalUnit(quantity, row.unit, ingredients.get(row.ingredientId)!);
+      if (amount === null || amount <= 0) continue;
+      const list = byList.get(row.listId) ?? new Map<string, number>();
+      list.set(row.ingredientId, (list.get(row.ingredientId) ?? 0) + amount);
+      byList.set(row.listId, list);
+    }
+  }
+  return byList;
 }
 
 /** Days in order, as runs of days that follow each other: the first and the last of each. */
