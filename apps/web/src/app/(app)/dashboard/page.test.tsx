@@ -105,6 +105,45 @@ describe('the dashboard', () => {
     expect(screen.queryByRole('group', { name: messages.common.profileChoice })).toBeNull();
   });
 
+  it('shows two profiles side by side on a wide screen, with no chips to choose between them', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 1280px)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      shown(() => Promise.resolve(profiles));
+
+      expect(await screen.findByRole('heading', { name: 'Anna' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Adam' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: messages.common.profileChoice })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps one profile at a time on a wide screen for three profiles, chosen by their chips', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 1280px)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      shown(() =>
+        Promise.resolve([
+          ...profiles,
+          { id: '6f1c2b1e-7a52-4a3a-9d0e-000000000003', name: 'Ola' } as Profile,
+        ]),
+      );
+
+      expect(await screen.findByRole('heading', { name: 'Anna' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Adam' })).toBeNull();
+      expect(chip('Ola')).toHaveAttribute('aria-pressed', 'false');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('says why when the profiles cannot be read, in the place of the profiles', async () => {
     shown(() => Promise.reject(new ApiClientError(0, 'NETWORK', 'Failed to fetch')));
 

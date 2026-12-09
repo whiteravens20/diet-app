@@ -36,3 +36,16 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement): v
 // The DOM the tests run in lays nothing out, and so has nowhere to scroll to.
 Element.prototype.scrollIntoView ??= function scrollIntoView(): void {};
 window.scrollTo = (): void => {};
+
+// The DOM the tests run in answers no media query: every window is narrow, unless a test stubs `matchMedia` itself.
+window.matchMedia ??= (query: string): MediaQueryList =>
+  ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }) as MediaQueryList;

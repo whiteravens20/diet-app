@@ -18,8 +18,12 @@ import { ProfileSummary } from '@/components/profile-summary';
 import { PageBanner } from '@/components/page-banner';
 import { IMAGERY } from '@/lib/imagery';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
+import { SIDE_BY_SIDE, useMediaMatch } from '@/lib/media-match';
 
-/** Dashboard: a profile's day, target, plan, water and weight, one profile at a time, chosen by its chip. */
+/**
+ * Dashboard: a profile's day, target, plan, water and weight, one profile at a time, chosen by its chip; two profiles
+ * side by side on a wide screen.
+ */
 export default function DashboardPage() {
   return (
     <Suspense fallback={<DashboardLoading />}>
@@ -45,6 +49,7 @@ function Dashboard() {
     queryKey: ['profiles'],
     queryFn: () => api.get<Profile[]>('/profiles'),
   });
+  const wide = useMediaMatch(SIDE_BY_SIDE);
 
   if (profiles.isLoading) return <DashboardLoading />;
 
@@ -85,12 +90,23 @@ function Dashboard() {
         }
       />
       <ReadsFailed reads={[profiles]} />
-      <ProfileChips
-        profiles={list}
-        active={active.id}
-        onPick={(id) => router.replace(`/dashboard?profile=${id}`, { scroll: false })}
-      />
-      <ProfileSummary key={active.id} profile={active} />
+      {wide && list.length === 2 ? (
+        // Two profiles on a wide screen, each in a column of its own: nothing to choose between them.
+        <div className="grid grid-cols-2 items-start gap-8">
+          {list.map((profile) => (
+            <ProfileSummary key={profile.id} profile={profile} />
+          ))}
+        </div>
+      ) : (
+        <>
+          <ProfileChips
+            profiles={list}
+            active={active.id}
+            onPick={(id) => router.replace(`/dashboard?profile=${id}`, { scroll: false })}
+          />
+          <ProfileSummary key={active.id} profile={active} />
+        </>
+      )}
     </div>
   );
 }

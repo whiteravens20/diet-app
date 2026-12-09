@@ -122,8 +122,10 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
           {t('open')}
         </Link>
       </CardHeader>
-      <CardContent className="space-y-6">
-        <dl className="grid gap-4 sm:grid-cols-3">
+      {/* The three figures side by side where the card has room for them, which a column beside another profile's has
+       not on a laptop: by the card's own width, not the window's. */}
+      <CardContent className="@container space-y-6">
+        <dl className="grid gap-4 @xl:grid-cols-3">
           {figures.map((figure) => (
             <div
               key={figure.label}
