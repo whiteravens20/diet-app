@@ -142,7 +142,7 @@ const LIGHT_PLAN = {
  * The plans of the kitchen of the plan `planId`, read lightly, and whether any of them that counts the pantry takes
  * a package out (`taken`) or has one in its profile's freezer (`frozen`): a plan with neither has nothing to choose.
  */
-async function lightKitchen(
+export async function lightKitchen(
   tx: Tx,
   planId: string,
 ): Promise<{ ids: string[]; taken: boolean; frozen: boolean }> {

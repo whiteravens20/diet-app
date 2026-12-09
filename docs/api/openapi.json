@@ -14174,6 +14174,9 @@
               "$ref": "#/components/schemas/PlanRelaxation"
             }
           },
+          "packs": {
+            "$ref": "#/components/schemas/MealSwapPacks"
+          },
           "revision": {
             "type": "integer",
             "minimum": 0
@@ -22934,6 +22937,54 @@
         ],
         "additionalProperties": false
       },
+      "MealSwapPackFood": {
+        "type": "object",
+        "properties": {
+          "ingredientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ingredientId",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "MealSwapPacks": {
+        "type": "object",
+        "properties": {
+          "standing": {
+            "type": "string",
+            "enum": [
+              "closes",
+              "same",
+              "worsens"
+            ]
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealSwapPackFood"
+            }
+          },
+          "opened": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealSwapPackFood"
+            }
+          }
+        },
+        "required": [
+          "standing",
+          "closed",
+          "opened"
+        ],
+        "additionalProperties": false
+      },
       "MealSwapPreview": {
         "type": "object",
         "properties": {
@@ -22994,6 +23045,9 @@
             "items": {
               "$ref": "#/components/schemas/PlanRelaxation"
             }
+          },
+          "packs": {
+            "$ref": "#/components/schemas/MealSwapPacks"
           },
           "revision": {
             "type": "integer",

@@ -2231,6 +2231,52 @@ export class MealPlansService {
   }
 
   /**
+   * How the day `dayId` would be sized were some of its meals to hold another dish, as a swap leaves them before the
+   * day is sized again: a function of those meals, by id, giving what the sizing changes of each meal of the day (its
+   * scale, and the topping a meal not eaten no longer has), as `sizeDayOf` sizes a day of a plan of one person on a
+   * diet that is no band, by the same sizing (`aloneSizer`). `exact` says whether that is how the day is sized; a day
+   * of a joint plan, or of a banded diet, which a plate or a topping is chosen for as it is sized, is worked out near
+   * it, without them. Read once; null for a day that is not sized, skipped or before today.
+   */
+  async sizingWith(
+    dayId: string,
+    today: string,
+  ): Promise<{
+    exact: boolean;
+    size: (instead: ReadonlyMap<string, Partial<RebalanceMealRow>>) => Map<string, SizedMeal>;
+  } | null> {
+    const start = await this.dayToSize(dayId, this.prisma, today, new Map());
+    if (!start) return null;
+    const { day, pots, diary, band } = start;
+    const alone = day.plan.jointPlanId === null;
+    const size = aloneSizer(day);
+    const entered = diary.get(isoDate(day.date));
+    return {
+      exact: alone && band === null,
+      size: (instead) => {
+        const meals = day.meals.map(
+          (meal) => ({ ...meal, ...instead.get(meal.id) }) as RebalanceMealRow,
+        );
+        const { scales } = size(
+          countedRows(cappedBy(meals.map(toRebalanceRow), pots), meals, entered),
+        );
+        const sized = new Map<string, SizedMeal>();
+        for (const meal of day.meals) {
+          const scale = scales.get(meal.id);
+          // A plan of one of a diet that is no band gives no toppings: those on meals not eaten come off.
+          const bare = alone && band === null && meal.eatenAt === null && meal.toppingKey !== null;
+          if (scale === undefined && !bare) continue;
+          sized.set(meal.id, {
+            ...(scale === undefined ? {} : { quantityScale: scale }),
+            ...(bare ? { toppingKey: null, toppingAmount: null } : {}),
+          });
+        }
+        return sized;
+      },
+    };
+  }
+
+  /**
    * Whether sizing a day of a joint plan again would change it (`MealPlanDay.resizes`): a portion, a plate or a topping
    * of a meal not eaten, or a meal whose dish the other plan's meal no longer holds. Worked out as `sizeDayOf` sizes it,
    * and not written.
@@ -4191,7 +4237,10 @@ function countedRows(
   return [...rows, ...restRebalanceRows(meals), ...diaryRows(diary)];
 }
 
-/** How a day of a plan of one person on a diet that is no band is sized (`sizeDayOf`): its rows, to its target and aim. */
+/**
+ * How a day of a plan of one person on a diet that is no band is sized (`sizeDayOf`), and how a swap's count works out
+ * it would be (`sizingWith`): its rows, sized to the day's target and aim.
+ */
 function aloneSizer(day: SizingDay): (of: readonly RebalanceRow[]) => ReturnType<typeof sizeDay> {
   const sizing = sizingOfDay(day, day.plan);
   const keep = keepsOnTarget(day.plan);
@@ -4214,6 +4263,9 @@ function carbsToppingOf(meals: readonly SizingDay['meals'][number][]): ToppingCh
   );
   return meal ? { mealId: meal.id, key: meal.toppingKey!, amount: meal.toppingAmount! } : undefined;
 }
+
+/** What sizing a day changes of a meal of it (`sizingWith`): its scale, and its topping where that comes off. */
+export type SizedMeal = { quantityScale?: number; toppingKey?: null; toppingAmount?: null };
 
 export type RebalanceMealRow = {
   id: string;

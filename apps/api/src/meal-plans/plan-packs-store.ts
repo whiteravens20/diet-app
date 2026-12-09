@@ -1,7 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { Prisma } from '@prisma/client';
-import { PlanOptions, type Locale, type PlanPacks, type Unit } from '@diet-app/shared';
+import {
+  PlanOptions,
+  type Locale,
+  type MealSwapPacks,
+  type PlanPacks,
+  type Unit,
+} from '@diet-app/shared';
 import { heldForPlan } from '../engine/index.js';
 import { kitchenFreezes } from '../engine/waste-levels.js';
 import { freezerOf, oneFreezer } from './generation-report.js';
@@ -15,6 +21,7 @@ import {
   type LooseBuy,
   type PackedMeal,
 } from './plan-menu.js';
+import { packEffect } from './swap-packs.js';
 import { toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
 
 type Db = Pick<Prisma.TransactionClient, 'recipe' | 'ingredient' | 'mealPlan' | 'shoppingListItem'>;
@@ -366,6 +373,110 @@ export function packsOfKitchen(
   instead: ReadonlyMap<string, HeldInstead> = new Map(),
 ): PlanPacks {
   return packsOfPacked(kitchen, packedOfKitchen(kitchen, instead));
+}
+
+/** What a change of some meals of a kitchen does to its packs, worked out without counting the whole kitchen again. */
+export interface KitchenCount {
+  /** The packs of the kitchen as it is. */
+  before: PlanPacks;
+  /** What the meals of `instead` holding what it says of them would do to the packs (`packEffect`). */
+  effect(instead: ReadonlyMap<string, HeldInstead>): MealSwapPacks;
+}
+
+/**
+ * The count of a kitchen's packs as some of its meals change (`KitchenCount`): what the change does is what counting
+ * the whole kitchen again with it gives (`packsOfKitchen`), counted again only for the foods the meals it changes take,
+ * before or after it: each food's packs are counted of that food alone (`planPacks`). A kitchen of a plan made for
+ * cooking ahead, whose pots join the meals of a dish, is counted whole each time.
+ */
+export function countOfKitchen(kitchen: PackKitchen): KitchenCount {
+  const before = packsOfKitchen(kitchen);
+  const whole = (instead: ReadonlyMap<string, HeldInstead>): MealSwapPacks =>
+    packEffect(before, packsOfKitchen(kitchen, instead));
+  if (kitchen.own.mealPrepFriendly || kitchen.partner?.mealPrepFriendly)
+    return { before, effect: whole };
+
+  // Each meal on its own: on a plan not made for cooking ahead what a meal takes of the packs, on the day it is cooked,
+  // is its own (`cookedDaysOf`). The meal, the plan it is of and the place of its day among that plan's days.
+  const places = [
+    ...kitchen.own.days.map((day, at) => ({ day, at, partner: false })),
+    ...(kitchen.partner?.days ?? []).map((day, at) => ({ day, at, partner: true })),
+  ].flatMap(({ day, at, partner }) => day.meals.map((meal) => ({ meal, day, at, partner })));
+  const alone = (
+    place: (typeof places)[number],
+    instead: ReadonlyMap<string, HeldInstead>,
+  ): PackedMeal[] => {
+    const plan = place.partner ? kitchen.partner! : kitchen.own;
+    // A meal cooked on its own day is packed on that day alone; a leftover, cooked with the meal it was left of, among
+    // the plan's days.
+    const packed = place.meal.leftoverFromDate
+      ? packedMealsOf(
+          withRecipes(
+            kitchen,
+            plan.days.map((day) => ({
+              date: day.date,
+              meals: day.meals.filter((meal) => meal.id === place.meal.id),
+            })),
+            instead,
+          ),
+          false,
+          kitchen.toppingFoods,
+        )
+      : packedMealsOf(
+          withRecipes(kitchen, [{ date: place.day.date, meals: [place.meal] }], instead),
+          false,
+          kitchen.toppingFoods,
+        ).map((one) => ({ ...one, day: place.at }));
+    return place.partner ? onDaysOf(packed, kitchen.partner!.dates, kitchen.dates) : packed;
+  };
+  const none = new Map<string, HeldInstead>();
+  const packedOf = new Map(places.map((place) => [place.meal.id, alone(place, none)]));
+  const placeOf = new Map(places.map((place) => [place.meal.id, place]));
+  // Only a food whose opened pack does not keep is counted in packs (`menuNeeds`): only such foods are counted again.
+  const foodsOf = (packed: readonly PackedMeal[]): string[] =>
+    packed.flatMap((one) =>
+      one.lines.flatMap(({ ingredientId, ingredient }) =>
+        ingredient.perishable && ingredient.packSize && ingredient.packSize > 0
+          ? [ingredientId]
+          : [],
+      ),
+    );
+  /** The meals whose packed lines take each food. */
+  const takers = new Map<string, Set<string>>();
+  for (const [mealId, packed] of packedOf)
+    for (const food of foodsOf(packed)) {
+      const of = takers.get(food) ?? new Set<string>();
+      of.add(mealId);
+      takers.set(food, of);
+    }
+
+  return {
+    before,
+    effect(instead) {
+      const changed = new Map<string, PackedMeal[]>();
+      for (const mealId of instead.keys()) {
+        const place = placeOf.get(mealId);
+        if (place) changed.set(mealId, alone(place, instead));
+      }
+      // The foods the change touches: those the meals it changes take before it or after it.
+      const foods = new Set<string>();
+      for (const [mealId, packed] of changed)
+        for (const food of [...foodsOf(packedOf.get(mealId)!), ...foodsOf(packed)]) foods.add(food);
+      const meals = new Set<string>(changed.keys());
+      for (const food of foods) for (const mealId of takers.get(food) ?? []) meals.add(mealId);
+      const touched = [...meals].flatMap((mealId) =>
+        (changed.get(mealId) ?? packedOf.get(mealId)!).flatMap((one) => {
+          const lines = one.lines.filter((line) => foods.has(line.ingredientId));
+          return lines.length > 0 ? [{ ...one, lines }] : [];
+        }),
+      );
+      const after = packsOfPacked(kitchen, touched);
+      return packEffect(before, {
+        ...after,
+        open: [...before.open.filter((pack) => !foods.has(pack.ingredientId)), ...after.open],
+      });
+    },
+  };
 }
 
 /**

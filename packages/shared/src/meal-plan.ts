@@ -1565,6 +1565,27 @@ export const AiSwapMealRequest = z.object({
 });
 export type AiSwapMealRequest = z.infer<typeof AiSwapMealRequest>;
 
+/** A food of the plan's kitchen whose opened packs a swap would change, as the plan's packs name it (`PlanOpenPack`). */
+export const MealSwapPackFood = z.object({
+  ingredientId: z.string().uuid(),
+  name: z.string(),
+});
+export type MealSwapPackFood = z.infer<typeof MealSwapPackFood>;
+
+/**
+ * What a swap would do to the packs of the plan's kitchen (the plan with the other plan of a joint plan), counted as the
+ * plan counts them: the foods of which it would leave fewer opened packs more than a fifth full (`closed`), and those
+ * of which it would leave more (`opened`). `standing` says which way the count of such packs goes: `closes` fewer,
+ * `worsens` more, `same` as many. It is what taking the offer does, all of it: the days sized again around the new
+ * dish, the rests of packs moved to other meals and their days sized again, what the freezer gives chosen again.
+ */
+export const MealSwapPacks = z.object({
+  standing: z.enum(['closes', 'same', 'worsens']),
+  closed: z.array(MealSwapPackFood),
+  opened: z.array(MealSwapPackFood),
+});
+export type MealSwapPacks = z.infer<typeof MealSwapPacks>;
+
 /**
  * A recipe offered in the place of a planned meal, and what the swap would do,
  * before anything is written.
@@ -1590,6 +1611,8 @@ export const MealSwapPreview = z.object({
   cooking: CookingChange,
   /** The limits of the plan the recipe is outside of on this meal: only where no other is left, or it was picked by hand. */
   outsideLimits: z.array(PlanRelaxation),
+  /** What the swap would do to the packs of the plan's kitchen (`MealSwapPacks`). Absent from an older instance. */
+  packs: MealSwapPacks.optional(),
   /** The revision of the plan the offer was made from: sent back to make the swap. */
   revision: z.number().int().min(0),
 });
