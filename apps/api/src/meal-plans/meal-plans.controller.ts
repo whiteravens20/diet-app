@@ -457,8 +457,12 @@ export class MealPlansController {
     await this.plans.remove(user.id, locale, id, today);
   }
 
-  /** A recipe to put in the place of a planned meal, with what the swap would do. Nothing is written. */
+  /**
+   * A recipe to put in the place of a planned meal, with what the swap would do. Nothing is kept: what the swap would
+   * do to the packs is the swap itself, made and taken back, which is why an account asks for at most 60 a minute.
+   */
   @Post('swap-meal/preview')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Answers(MealSwapPreview)
   previewSwap(
     @CurrentUser() user: RequestUser,

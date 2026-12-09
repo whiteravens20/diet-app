@@ -243,7 +243,7 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | `POST /api/meal-plans/swap-ingredient/apply` | an account | Make a substitution: the meal gets a recipe of the account's own, the planned one with the ingredient swapped. | `SwapIngredientRequest` | 201 `SwapIngredientResponse` | 30 in a minute |
 | `POST /api/meal-plans/swap-ingredient/preview` | an account | What swapping an ingredient of a meal for another would do to the meal. Nothing is written. | `SwapIngredientRequest` | 201 `SwapPreview` |  |
 | `POST /api/meal-plans/swap-meal` | an account | Make a swap that was offered, on the plan as it was when the offer was made. | `ApplyMealSwapRequest` | 201 `RebalanceResult` |  |
-| `POST /api/meal-plans/swap-meal/preview` | an account | A recipe to put in the place of a planned meal, with what the swap would do. Nothing is written. | `SwapMealRequest` | 201 `MealSwapPreview` |  |
+| `POST /api/meal-plans/swap-meal/preview` | an account | A recipe to put in the place of a planned meal, with what the swap would do. Nothing is kept: what the swap would do to the packs is the swap itself, made and taken back, which is why an account asks for at most 60 a minute. | `SwapMealRequest` | 201 `MealSwapPreview` | 60 in a minute |
 | `POST /api/meal-plans/swap-meal/undo` | an account | Take back the last swap of a meal or of an ingredient, while the plan is as that swap left it: the dishes and the portions of the days it changed. | `UndoSwapRequest` | 200 `RebalanceResult` |  |
 
 ## notifications

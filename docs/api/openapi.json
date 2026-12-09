@@ -8949,7 +8949,7 @@
           "meal-plans"
         ],
         "summary": "A recipe to put in the place of a planned meal, with what the swap would do.",
-        "description": "A recipe to put in the place of a planned meal, with what the swap would do. Nothing is written.\n\nAsked by an account.",
+        "description": "A recipe to put in the place of a planned meal, with what the swap would do. Nothing is kept: what the swap would do to the packs is the swap itself, made and taken back, which is why an account asks for at most 60 a minute.\n\nAsked by an account.\n\nLimited to 60 in a minute, for each sender.",
         "security": [
           {
             "account": []
@@ -9000,6 +9000,10 @@
           "default": {
             "$ref": "#/components/responses/Refused"
           }
+        },
+        "x-rate-limit": {
+          "times": 60,
+          "seconds": 60
         }
       }
     },
