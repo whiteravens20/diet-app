@@ -89,9 +89,9 @@
   --primary-foreground: oklch(0.99 0.01 240);
   --accent: oklch(0.72 0.12 200);
   --ring: oklch(0.525 0.15 240);
-  --eaten: oklch(0.5 0.16 310);
-  --eaten-soft: oklch(0.975 0.016 310);
-  --eaten-line: oklch(0.86 0.05 310);
+  --eaten: oklch(0.5 0.11 182);
+  --eaten-soft: oklch(0.975 0.016 182);
+  --eaten-line: oklch(0.86 0.05 182);
 }
 .dark[data-palette='ocean'] {
   --background: oklch(0.19 0.02 240);
@@ -104,9 +104,9 @@
   --primary-foreground: oklch(0.18 0.02 240);
   --accent: oklch(0.74 0.12 200);
   --ring: oklch(0.7 0.15 240);
-  --eaten: oklch(0.77 0.12 310);
-  --eaten-soft: oklch(0.245 0.03 310);
-  --eaten-line: oklch(0.38 0.06 310);
+  --eaten: oklch(0.77 0.0825 182);
+  --eaten-soft: oklch(0.245 0.03 182);
+  --eaten-line: oklch(0.38 0.06 182);
 }
 
 /* Forest — deeper green, earthy */
