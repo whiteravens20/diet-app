@@ -200,14 +200,15 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
       </div>
 
       <div className="space-y-2">
-        {/* A chart of days that hold the same says nothing: drawn, with its heading, where they differ. */}
+        {/* A chart of days that hold the same says nothing: drawn, with its heading, where they differ, set apart
+            from the macronutrients above it by a line. */}
         {daysDiffer(overview.days) && (
-          <>
+          <div className="space-y-2 border-t border-border pt-6">
             <h4 className="text-sm font-medium">{t('days')}</h4>
             <div aria-hidden data-days-chart>
               <PlanDaysChart days={overview.days} />
             </div>
-          </>
+          </div>
         )}
         {/* The same days in words and numbers, for whoever does not see the chart. */}
         <table className="sr-only">
