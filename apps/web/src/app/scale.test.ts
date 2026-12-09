@@ -104,8 +104,9 @@ describe('a page of the app', () => {
   });
 
   it.each(PAGES)('%s keeps its sections 2rem apart', (name) => {
-    // What the page returns stands four spaces in: the element that holds its sections.
-    const holders = page(name).match(/^ {4}<div className="[^"]*">$/gm) ?? [];
+    // What the page returns stands four spaces in: the element that holds its sections, with a mark of its own beside
+    // its classes where it has one (`data-wide`).
+    const holders = page(name).match(/^ {4}<div className="[^"]*"(?: data-[a-z-]+)*>$/gm) ?? [];
 
     expect(
       holders.some((holder) => /[" ](?:space-y-8|gap-8)[" ]/.test(holder)),

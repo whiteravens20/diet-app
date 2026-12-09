@@ -76,7 +76,7 @@ function Dashboard() {
   const active = list.find((profile) => profile.id === params.get('profile')) ?? list[0]!;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-wide>
       <PageBanner
         image={IMAGERY.dashboard}
         title={t('title')}

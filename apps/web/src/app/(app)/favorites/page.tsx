@@ -163,7 +163,7 @@ export default function FavoritesPage() {
     (marked) => !profileId || !later.hidden({ profileId, marked }),
   );
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-wide>
       <PageBanner image={IMAGERY.favorites} title={t('title')} subtitle={t('subhead')} />
       <ReadsFailed reads={[profiles, marks]} />
 

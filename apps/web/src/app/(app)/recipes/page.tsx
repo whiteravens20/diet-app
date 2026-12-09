@@ -231,7 +231,7 @@ function RecipesContent() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-wide>
       <PageBanner image={IMAGERY.recipes} title={t('title')} subtitle={t('subhead')} />
       <ReadsFailed reads={[recipes]} />
 

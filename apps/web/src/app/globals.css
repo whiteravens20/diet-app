@@ -320,6 +320,19 @@
     opacity: 0.5;
     pointer-events: none;
   }
+
+  /*
+   * A page of one column keeps its lines together on a wide screen: at most 1100 px, in the middle of the room the
+   * navigation leaves. A page that lays out side by side (the plan's days, the dashboard's profiles, the grids of
+   * recipes) says so with `data-wide` on its root and takes the whole width.
+   */
+  .page-in {
+    max-width: 1100px;
+    margin-inline: auto;
+  }
+  .page-in:has(> [data-wide]) {
+    max-width: none;
+  }
 }
 
 body {

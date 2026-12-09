@@ -795,7 +795,7 @@ function MealPlansContent() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-wide>
       <PageBanner image={IMAGERY.mealPlans} title={t('title')} subtitle={t('subhead')} />
       <ReadsFailed reads={[profiles, plans]} />
       <p className="-mt-4 text-sm text-muted-foreground">
