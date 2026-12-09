@@ -176,17 +176,69 @@ export async function partnerPacked(
   );
 }
 
+/** A recipe as the count of packs reads it: its servings and its lines. */
+type CountedRecipe = NonNullable<CountedMeal['recipe']>;
+
+/** The days of a plan with the meals the count of packs reads, each without its recipe's lines. */
+type RowDays = { date: Date; meals: MealRow[] }[];
+
 /**
- * What a plan's menu comes to in packs, as reading the plan says it (`planPacks`): the other plan of its kitchen
- * counted with it, freezing where either plan does, what the freezer held when each was made taken first, and then what
- * was bought by weight on the lists of either. Null for a plan the user does not have.
+ * A plan's kitchen as its packs are counted (`packsOfPlan`): the plan's days with their meals, the other plan of a
+ * joint plan on its own days, the lines of the recipes their meals hold, what the plans of the kitchen freeze and
+ * froze, and what was bought by weight on their lists. Read once, and counted as it is, or with some meals holding
+ * another dish (`packsOfKitchen`).
  */
-export async function packsOfPlan(
+export interface PackKitchen {
+  locale: Locale;
+  /** The plan's days, as `YYYY-MM-DD`. */
+  dates: string[];
+  own: { days: RowDays; mealPrepFriendly: boolean };
+  partner: { days: RowDays; mealPrepFriendly: boolean; dates: string[] } | null;
+  recipes: Map<string, CountedRecipe>;
+  toppingFoods: ToppingFoods;
+  freezes: ReturnType<typeof kitchenFreezes>;
+  freezer: ReturnType<typeof oneFreezer>;
+  loose: LooseBuy[];
+}
+
+/** What a meal of a kitchen holds in the place of what it holds now: what a swap and the sizing after it change of it. */
+export type HeldInstead = Partial<
+  Pick<
+    MealRow,
+    | 'recipeId'
+    | 'source'
+    | 'servings'
+    | 'quantityScale'
+    | 'rests'
+    | 'plate'
+    | 'toppingKey'
+    | 'toppingAmount'
+  >
+>;
+
+/** Reads the lines of the recipes `ids` that `recipes` does not hold yet into it, the foods named in `locale`. */
+export async function readCountedRecipes(
+  db: Db,
+  ids: readonly string[],
+  locale: Locale,
+  recipes: Map<string, CountedRecipe>,
+): Promise<void> {
+  const missing = [...new Set(ids)].filter((id) => !recipes.has(id));
+  if (missing.length === 0) return;
+  for (const recipe of await db.recipe.findMany({
+    where: { id: { in: missing } },
+    select: { id: true, servings: true, ingredients: packedLinesIn(locale) },
+  }))
+    recipes.set(recipe.id, recipe);
+}
+
+/** The kitchen of the plan `planId` of `userId` (`PackKitchen`); null for a plan the user does not have. */
+export async function kitchenOfPlan(
   db: Db,
   userId: string,
   planId: string,
   locale: Locale,
-): Promise<PlanPacks | null> {
+): Promise<PackKitchen | null> {
   const plan = await db.mealPlan.findFirst({
     where: { id: planId, profile: { userId } },
     select: {
@@ -199,25 +251,134 @@ export async function packsOfPlan(
   });
   if (!plan) return null;
   const options = PlanOptions.parse(plan.options);
-  const [own, theirs, other] = await Promise.all([
-    packedOfDays(db, plan.days, options.mealPrepFriendly, locale),
-    partnerPacked(db, userId, plan, locale),
-    plan.jointPlanId
-      ? db.mealPlan.findFirst({
-          where: { jointPlanId: plan.jointPlanId, id: { not: plan.id }, profile: { userId } },
-          select: { id: true, report: true, options: true },
-        })
-      : null,
+  const other = plan.jointPlanId
+    ? await db.mealPlan.findFirst({
+        where: { jointPlanId: plan.jointPlanId, id: { not: plan.id }, profile: { userId } },
+        select: {
+          id: true,
+          report: true,
+          options: true,
+          days: { orderBy: { date: 'asc' }, select: { date: true, meals: { select: MEAL_ROW } } },
+        },
+      })
+    : null;
+  const theirOptions = other ? PlanOptions.parse(other.options) : null;
+  const meals = [...plan.days, ...(other?.days ?? [])].flatMap((day) => day.meals);
+  const recipes = new Map<string, CountedRecipe>();
+  const [, toppingFoods, loose] = await Promise.all([
+    readCountedRecipes(
+      db,
+      meals.flatMap((meal) =>
+        meal.source !== 'USER_CUSTOM' && meal.recipeId ? [meal.recipeId] : [],
+      ),
+      locale,
+      recipes,
+    ),
+    meals.some((meal) => meal.toppingKey !== null)
+      ? toppingFoodsOf(db)
+      : (new Map() as ToppingFoods),
+    looseOfPlans(db, [plan.id, ...(other ? [other.id] : [])]),
   ]);
-  const loose = await looseOfPlans(db, [plan.id, ...(other ? [other.id] : [])]);
-  return planPacks(
-    [...own, ...theirs],
-    plan.days.map((day) => isoDate(day.date)),
+  return {
     locale,
+    dates: plan.days.map((day) => isoDate(day.date)),
+    own: { days: plan.days, mealPrepFriendly: options.mealPrepFriendly },
+    partner:
+      other && theirOptions
+        ? {
+            days: other.days,
+            mealPrepFriendly: theirOptions.mealPrepFriendly,
+            dates: other.days.map((day) => isoDate(day.date)),
+          }
+        : null,
+    recipes,
+    toppingFoods,
     // One kitchen freezes where either plan of it does.
-    kitchenFreezes(options, ...(other ? [PlanOptions.parse(other.options)] : [])),
-    oneFreezer(freezerOf(plan.report), other ? freezerOf(other.report) : null),
-    [],
+    freezes: kitchenFreezes(options, ...(theirOptions ? [theirOptions] : [])),
+    freezer: oneFreezer(freezerOf(plan.report), other ? freezerOf(other.report) : null),
     loose,
+  };
+}
+
+/** The days of a kitchen's plan with each meal's recipe, its meals as they are or as `instead` says of them. */
+function withRecipes(
+  kitchen: PackKitchen,
+  days: RowDays,
+  instead: ReadonlyMap<string, HeldInstead>,
+): { date: Date; meals: CountedMeal[] }[] {
+  return days.map((day) => ({
+    date: day.date,
+    meals: day.meals.map((meal) => {
+      const row = { ...meal, ...instead.get(meal.id) };
+      return {
+        ...row,
+        recipe:
+          (row.source !== 'USER_CUSTOM' && row.recipeId && kitchen.recipes.get(row.recipeId)) ||
+          null,
+      };
+    }),
+  }));
+}
+
+/** What the meals of a kitchen take of the packs (`packedMealsOf`), the other plan's on the plan's days. */
+function packedOfKitchen(
+  kitchen: PackKitchen,
+  instead: ReadonlyMap<string, HeldInstead>,
+): PackedMeal[] {
+  const own = packedMealsOf(
+    withRecipes(kitchen, kitchen.own.days, instead),
+    kitchen.own.mealPrepFriendly,
+    kitchen.toppingFoods,
   );
+  const theirs = kitchen.partner
+    ? onDaysOf(
+        packedMealsOf(
+          withRecipes(kitchen, kitchen.partner.days, instead),
+          kitchen.partner.mealPrepFriendly,
+          kitchen.toppingFoods,
+        ),
+        kitchen.partner.dates,
+        kitchen.dates,
+      )
+    : [];
+  return [...own, ...theirs];
+}
+
+/** What packed meals come to in packs, in the kitchen's plan (`planPacks`). */
+function packsOfPacked(kitchen: PackKitchen, packed: readonly PackedMeal[]): PlanPacks {
+  return planPacks(
+    packed,
+    kitchen.dates,
+    kitchen.locale,
+    kitchen.freezes,
+    kitchen.freezer,
+    [],
+    kitchen.loose,
+  );
+}
+
+/**
+ * What a kitchen comes to in packs (`planPacks`), its meals as they are, or those of `instead` holding what it says of
+ * them: the plan's meals and the other plan's of a joint plan, on the plan's days.
+ */
+export function packsOfKitchen(
+  kitchen: PackKitchen,
+  instead: ReadonlyMap<string, HeldInstead> = new Map(),
+): PlanPacks {
+  return packsOfPacked(kitchen, packedOfKitchen(kitchen, instead));
+}
+
+/**
+ * What a plan's menu comes to in packs, as reading the plan says it (`planPacks`): the other plan of its kitchen
+ * counted with it, freezing where either plan does, what the freezer held when each was made taken first, and then what
+ * was bought by weight on the lists of either. Null for a plan the user does not have.
+ */
+export async function packsOfPlan(
+  db: Db,
+  userId: string,
+  planId: string,
+  locale: Locale,
+): Promise<PlanPacks | null> {
+  const kitchen = await kitchenOfPlan(db, userId, planId, locale);
+  return kitchen && packsOfKitchen(kitchen);
 }
