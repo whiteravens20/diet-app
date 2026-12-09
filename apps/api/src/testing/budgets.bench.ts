@@ -15,7 +15,7 @@
  *   BENCH_STATEMENTS=generate npm run bench    the statements of the paths whose name holds the word, too
  */
 import { join } from 'node:path';
-import { MEAL_SLOTS_BY_COUNT, type MealPlan, type ShoppingList } from '@diet-app/shared';
+import { dayAfter, MEAL_SLOTS_BY_COUNT, type MealPlan, type ShoppingList } from '@diet-app/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannable } from '../../scripts/catalogue-plans.js';
 import { loadCatalogue } from '../admin/seed/catalogue.js';
@@ -441,17 +441,50 @@ describe('the budgets of the server, at the reference catalogue', () => {
     expect(overBudget()).toEqual([]);
   });
 
-  it('offers another recipe for a meal within 200 ms, and fills a day again or eight ways within 800 ms', async () => {
-    // An offer writes nothing, so it is asked for before the days get other meals.
+  it('offers another recipe for a meal within 250 ms, or 600 ms where the plan wastes nothing, and fills a day again or eight ways within 800 ms', async () => {
+    // An offer keeps nothing, so it is asked for before the days get other meals. It weighs each dish it may offer by
+    // what it does to the packs of the plan's kitchen, its days sized again around it.
     await measure(
       'POST /meal-plans/swap-meal/preview',
-      { ms: 200, statements: 40 },
+      { ms: 250, statements: 65 },
       async (index) => {
         const { user } = accounts[0]!;
         const meal = fourWeeks.days[index % 28]!.meals[index % 5]!;
         return (
           await ask(user, 'POST', '/api/meal-plans/swap-meal/preview', {
             planId: fourWeeks.id,
+            plannedMealId: meal.id,
+            strategy: 'random',
+          })
+        ).ms;
+      },
+    );
+    // Of a plan that wastes nothing, what the swap does to the packs is said by the swap itself, made and taken back,
+    // all a write of the plan does after it done: on a plan from tomorrow, whose days are sized and whose rests of
+    // packs follow, by an account of its own (an account is offered 60 swaps a minute).
+    const waster = await aUser(t);
+    const wasterProfile = await aProfile(t, waster, { mealCount: 5 });
+    const noWaste = (
+      await ask(waster, 'POST', '/api/meal-plans/generate', {
+        profileId: wasterProfile.id,
+        ...FOUR_WEEKS,
+        startDate: dayAfter(new Date().toISOString().slice(0, 10), 1),
+        noWaste: true,
+      })
+    ).body as MealPlan;
+    const toSwap = noWaste.days.flatMap((day) =>
+      day.meals.filter(
+        (meal) => meal.recipe !== null && meal.source === 'CATALOGUE' && meal.leftover === null,
+      ),
+    );
+    await measure(
+      'POST /meal-plans/swap-meal/preview (no waste)',
+      { ms: 600, statements: 250 },
+      async (index) => {
+        const meal = toSwap[(index * 7) % toSwap.length]!;
+        return (
+          await ask(waster, 'POST', '/api/meal-plans/swap-meal/preview', {
+            planId: noWaste.id,
             plannedMealId: meal.id,
             strategy: 'random',
           })
