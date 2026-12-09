@@ -57,6 +57,7 @@ import { localDate } from '@/lib/http';
 import { saveText } from '@/lib/save-file';
 import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
+import { SIDE_BY_SIDE, useMediaMatch } from '@/lib/media-match';
 import { useEntryAmount } from '@/components/diary-entry-amount';
 import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { lastDayOf, planTable, type PlanWords } from './plan-export';
@@ -203,6 +204,11 @@ const DAY_ON_TARGET = 0.02;
 
 /** A plan longer than this is shown a week at a time. */
 const DAYS_A_WEEK = 7;
+/**
+ * The days of a week, one under another, and side by side on a wide screen: two from Tailwind's `xl` (1280 px), three
+ * from `2xl` (1536 px). Each day as tall as itself: a day unfolded stretches no folded one beside it.
+ */
+const DAYS_SIDE_BY_SIDE = 'grid items-start gap-3 *:min-w-0 xl:grid-cols-2 2xl:grid-cols-3';
 
 /** One plan: its summary, and when open its days with every change a meal can be given. */
 export function PlanCard({
@@ -415,8 +421,10 @@ export function PlanCard({
     fromPot?: boolean;
   } | null>(null);
   const [undoing, setUndoing] = useState<PlannedMealView | null>(null);
-  // The days folded or unfolded by hand, by date: any other day follows `firstOpen` below.
+  // The days folded or unfolded by hand, by date: any other day follows `firstOpen` below, or is open where the days
+  // stand side by side, a whole week seen at once.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const wide = useMediaMatch(SIDE_BY_SIDE);
   // The week of a long plan that was chosen, if any: the one that holds `firstOpen` until then.
   const [chosenWeek, setChosenWeek] = useState<number | null>(null);
   // The day last gone to: a new one for every time, as a press may ask for the same day again.
@@ -582,7 +590,7 @@ export function PlanCard({
   };
   // One day of the open plan: what it is and what it comes to stand in its head, which unfolds the rest.
   const dayCard = (plan: MealPlan, day: MealPlanDay) => {
-    const dayOpen = toggled[day.date] ?? day.date === firstOpen;
+    const dayOpen = toggled[day.date] ?? (wide || day.date === firstOpen);
     const thawsHere = thaws.get(day.date);
     const thawing = (thawsHere?.forTomorrow.length ?? 0) + (thawsHere?.forToday.length ?? 0) > 0;
     const frozenHere = frozenOfDay(plan, day);
@@ -2050,9 +2058,11 @@ export function PlanCard({
                           onChanged(changed && { plan: changed, cause: 'week-evened', date: null })
                         }
                       />
-                      {plan.days
-                        .slice(index * DAYS_A_WEEK, (index + 1) * DAYS_A_WEEK)
-                        .map((day) => dayCard(plan, day))}
+                      <div className={DAYS_SIDE_BY_SIDE}>
+                        {plan.days
+                          .slice(index * DAYS_A_WEEK, (index + 1) * DAYS_A_WEEK)
+                          .map((day) => dayCard(plan, day))}
+                      </div>
                     </div>
                   ),
                 }),
@@ -2070,7 +2080,7 @@ export function PlanCard({
                   onChanged(changed && { plan: changed, cause: 'week-evened', date: null })
                 }
               />
-              {plan.days.map((day) => dayCard(plan, day))}
+              <div className={DAYS_SIDE_BY_SIDE}>{plan.days.map((day) => dayCard(plan, day))}</div>
             </div>
           )}
         </CardContent>

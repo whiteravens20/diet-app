@@ -404,8 +404,10 @@ test.describe('a plan that is made again', () => {
     try {
       await anOpenPlan(page, messages);
 
-      // The second day is unfolded beside the first, and its changes: the second button of their kind on the page.
-      await page.locator('[id^="plan-"] > button[aria-expanded="false"]').first().click();
+      // The second day is unfolded beside the first, where a narrow screen shows it folded, and its changes: the second
+      // button of their kind on the page.
+      const folded = page.locator('[id^="plan-"] > button[aria-expanded="false"]');
+      if ((await folded.count()) > 0) await folded.first().click();
       await page
         .getByRole('button', { name: new RegExp(`^${loose(`${plans.dayChanges!}: `)}`) })
         .nth(1)
@@ -752,7 +754,7 @@ test.describe("a plan's day and its history", () => {
 });
 
 test.describe('a long plan', () => {
-  test('reads a week at a time with its days folded, and stays at what was changed, whichever way it is changed', async ({
+  test('reads a week at a time, its days folded on a narrow screen, and stays at what was changed, whichever way it is changed', async ({
     session,
     messages,
   }) => {
@@ -770,7 +772,9 @@ test.describe('a long plan', () => {
     await page.getByRole('button', { name: plans.generateButton!, exact: true }).click();
     const plan = (await (await made).json()) as { id: string; days: { date: string }[] };
 
-    // The form has folded, and the plan opened on its first week with its first day unfolded.
+    // The form has folded, and the plan opened on its first week with its first day unfolded: every day of it where the
+    // screen lays the days side by side, from 1280 px (Tailwind's `xl`).
+    const wide = page.viewportSize()!.width >= 1280;
     await expect(
       page.getByRole('button', { name: plans.generateButton!, exact: true }),
     ).toBeHidden();
@@ -780,12 +784,15 @@ test.describe('a long plan', () => {
     const dayAt = (index: number): Locator =>
       page.locator(`[id="plan-${plan.id}-${plan.days[index]!.date}"]`);
     await expect(dayAt(0).getByRole('list')).toBeVisible();
-    await expect(dayAt(1).getByRole('list')).toBeHidden();
+    if (wide) await expect(dayAt(1).getByRole('list')).toBeVisible();
+    else await expect(dayAt(1).getByRole('list')).toBeHidden();
     await expect(dayAt(7)).toHaveCount(0);
 
     await page.getByRole('tab', { name: weekNamed(2) }).click();
     const day = dayAt(7);
-    await day.getByRole('button', { expanded: false }).first().click();
+    // Its head unfolds it where it is folded.
+    const head = day.locator(':scope > button[aria-expanded]');
+    if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
     const rows = day.locator('li[id^="meal-"]');
     await expect(rows.first()).toBeVisible();
     expect(await barriers(page), 'a long plan, a day of it unfolded').toEqual([]);
