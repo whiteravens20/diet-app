@@ -212,6 +212,51 @@ export function writePlans<T>(
   cause: DayEventCause,
   write: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
+  return writeThen(prisma, plans, today, cause, write, async (_tx, written) => written);
+}
+
+/** What a write tried and taken back read of the plans it left (`tryPlans`). */
+class TakenBack<R> extends Error {
+  constructor(readonly read: R) {
+    super('A write tried and taken back.');
+  }
+}
+
+/**
+ * Make a change of plans as `writePlans` makes it, all a write does after it done too, read the plans as it leaves
+ * them with `read`, and take it all back: nothing of it is kept, and the plans keep their revisions. What a change
+ * would do, worked out by the very writing that does it (a swap's offer: what the swap would do to the packs). The
+ * revisions are claimed as `writePlans` claims them: a change of the plans meanwhile waits for it, and a plan another
+ * change moved on answers `PLAN_CHANGED`.
+ */
+export async function tryPlans<T, R>(
+  prisma: PrismaClient,
+  plans: readonly { planId: string; revision: number }[],
+  today: string,
+  cause: DayEventCause,
+  write: (tx: Prisma.TransactionClient) => Promise<T>,
+  read: (tx: Prisma.TransactionClient, written: T) => Promise<R>,
+): Promise<R> {
+  try {
+    await writeThen(prisma, plans, today, cause, write, async (tx, written) => {
+      throw new TakenBack(await read(tx, written));
+    });
+  } catch (err) {
+    if (err instanceof TakenBack) return err.read as R;
+    throw err;
+  }
+  throw new Error('A write tried was kept.');
+}
+
+/** The transaction of `writePlans`, which ends with `end` once all the write does is done. */
+function writeThen<T, R>(
+  prisma: PrismaClient,
+  plans: readonly { planId: string; revision: number }[],
+  today: string,
+  cause: DayEventCause,
+  write: (tx: Prisma.TransactionClient) => Promise<T>,
+  end: (tx: Prisma.TransactionClient, written: T) => Promise<R>,
+): Promise<R> {
   return prisma.$transaction(async (tx) => {
     /** The plans claimed that count their packs (a plan that wastes less or nothing), with the kitchen each is of. */
     const counting: { planId: string; kitchen: string }[] = [];
@@ -299,8 +344,8 @@ export function writePlans<T>(
     for (const profileId of freezing)
       await chose(await settleProfileFreezer(tx, profileId, today, said));
     await keepEvents(tx, marked, own, cause, today, chosenAgain);
-    for (const end of endsOf.get(tx) ?? []) await end();
-    return written;
+    for (const ending of endsOf.get(tx) ?? []) await ending();
+    return end(tx, written);
   });
 }
 
