@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dislikedIn,
+  pantryLeaders,
   pickIndex,
   poolWhere,
   violations,
@@ -221,5 +222,37 @@ describe('pickIndex', () => {
       expect(count).toBeGreaterThan(850);
       expect(count).toBeLessThan(1_150);
     }
+  });
+});
+
+describe('pantryLeaders', () => {
+  const ids = (list: { id: string }[]) => list.map((one) => one.id);
+  const candidates = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+
+  it('keeps, in their order, those that take at least half as much of the pantry as the one that takes the most', () => {
+    const coverage = new Map([
+      ['a', 0.1],
+      ['b', 0.6],
+      ['c', 0.3],
+      ['d', 0.29],
+    ]);
+
+    expect(ids(pantryLeaders(candidates, coverage))).toEqual(['b', 'c']);
+  });
+
+  it('keeps every one where none takes anything of the pantry, or the pantry does not count', () => {
+    expect(ids(pantryLeaders(candidates, new Map()))).toEqual(['a', 'b', 'c', 'd']);
+    expect(ids(pantryLeaders(candidates, null))).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('lets the pick rotate among the leaders alone', () => {
+    const coverage = new Map([['c', 0.5]]);
+    const leaders = pantryLeaders(candidates, coverage);
+
+    // Asked again and again, the pick lands on the one recipe that takes of the pantry, never on the others.
+    const picked = new Set(
+      Array.from({ length: 20 }, (_, n) => leaders[pickIndex(`meal:${n}`, leaders.length)]!.id),
+    );
+    expect([...picked]).toEqual(['c']);
   });
 });

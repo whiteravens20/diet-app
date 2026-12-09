@@ -49,11 +49,13 @@ import { holdNutrients, keptNutrients, noDayNutrients } from '../engine/nutrient
 import { rankForDay, type SwapCandidate, type SwapDay } from '../engine/swap-rank.js';
 import { labelLimitsOf } from '../common/label-limits.js';
 import { countsAtHome, stockByIngredient } from '../inventory/pantry-store.js';
+import { othersTake } from '../shopping-lists/shopping-lists.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { pickIngredient, toRecipeDto } from '../recipes/recipes.service.js';
 import {
   assertMayEnter,
   CANDIDATE,
+  pantryLeaders,
   pickIndex,
   poolWhere,
   restrictionsFor,
@@ -195,6 +197,7 @@ export class MealSwapService {
     const slot = await this.slot(userId, req.planId, req.plannedMealId, clientToday);
     const { meal, restrictions } = slot;
     const shown = new Set<string>([slot.recipeId, ...slot.history, ...req.skip]);
+    const theirsToo = await this.theirs(userId, slot, req.forAll, clientToday);
 
     // The model is never shown a recipe it must not pick.
     const candidates = (
@@ -217,7 +220,7 @@ export class MealSwapService {
       })
     )
       .filter((candidate) => holdsAbout(candidate.caloriesPerServing, slot.held))
-      .filter(forThemToo(await this.theirs(userId, slot, req.forAll, clientToday)));
+      .filter(forThemToo(theirsToo));
     if (candidates.length === 0) throw noAlternative();
 
     // What holds nothing the profile would rather not eat comes before what does, for the model as for the engine.
@@ -227,10 +230,10 @@ export class MealSwapService {
     let pool = rankForDay(dayOf(slot), fresh.length > 0 ? fresh : liked);
     // What the pantry covers comes first, for the model and for the engine's own pick alike.
     const coverage = await this.recipeCoverageMap(
-      meal.day.plan.profileId,
+      slot,
       pool.map((candidate) => candidate.id),
       req.respectInventory !== false,
-      slot.today,
+      redrawnOf(slot, theirsToo),
     );
     if (coverage) {
       pool = [...pool].sort((a, b) => (coverage.get(b.id) ?? 0) - (coverage.get(a.id) ?? 0));
@@ -286,9 +289,12 @@ export class MealSwapService {
     // anything else the engine picks, and the response says that it did.
     const offered = text === null ? null : parseAiRecipePick(text);
     const pick = offered && pool.some((candidate) => candidate.id === offered.id) ? offered : null;
+    // Where the model names none of them, the engine picks as a swap does without one: among those that take the most
+    // of the pantry, where it counts.
+    const leaders = pantryLeaders(pool, coverage);
     const replacement =
       pool.find((candidate) => candidate.id === pick?.id) ??
-      pool[pickIndex(`${req.plannedMealId}:${shown.size}`, pool.length)]!;
+      leaders[pickIndex(`${req.plannedMealId}:${shown.size}`, leaders.length)]!;
     const aiMeta = pick
       ? { ...meta, reason: pick.reason }
       : text === null
@@ -727,18 +733,15 @@ export class MealSwapService {
       // others come up as these have been shown, so asking again goes round them all.
       let candidates = rankForDay(dayOf(slot), offered).slice(0, Math.ceil(offered.length / 3));
       if (req.strategy === 'random') {
-        // What the pantry covers comes first when the user asked for that; the pick below still rotates.
+        // What the pantry covers comes first when the user asked for that: the pick rotates among the recipes that
+        // take the most of it, and the others come up once these have been shown.
         const coverage = await this.recipeCoverageMap(
-          meal.day.plan.profileId,
+          slot,
           candidates.map((c) => c.id),
           req.respectInventory !== false,
-          slot.today,
+          redrawnOf(slot, theirs),
         );
-        if (coverage) {
-          candidates = [...candidates].sort(
-            (a, b) => (coverage.get(b.id) ?? 0) - (coverage.get(a.id) ?? 0),
-          );
-        }
+        candidates = pantryLeaders(candidates, coverage);
       }
       // The number of recipes shown so far advances the key, so offers vary even when the candidates stay the same.
       replacement = candidates[pickIndex(`${req.plannedMealId}:${shown.size}`, candidates.length)]!;
@@ -853,15 +856,15 @@ export class MealSwapService {
    * or the pantry is empty — callers leave their pool ordering untouched.
    */
   private async recipeCoverageMap(
-    profileId: string,
+    slot: Slot,
     recipeIds: string[],
     respectInventory: boolean,
-    /** The client's day: fresh stock past its day counts at home for no swap (`countsAtHome`). */
-    today: string,
+    /** The meals the swap gives a new dish: what they hold now takes nothing of the pantry. */
+    redrawn: ReadonlySet<string>,
   ): Promise<Map<string, number> | null> {
     if (!respectInventory || recipeIds.length === 0) return null;
 
-    const stock = await stockByIngredient(this.prisma, profileId, countsAtHome(today));
+    const stock = await this.freePantry(slot.meal.day.plan, slot.today, redrawn);
     if (stock.size === 0) return null;
 
     const recipes = await this.prisma.recipe.findMany({
@@ -879,9 +882,54 @@ export class MealSwapService {
     for (const r of recipes) result.set(r.id, recipeCoverage(requirementsPerServing(r), stock));
     return result;
   }
+
+  /**
+   * What the pantry has free for a dish of `plan`: what it holds, fresh stock past its day aside (`countsAtHome`), less
+   * what the profile's other plans still take of it and what the plan's own meals do, but those given a new dish
+   * (`othersTake`): one pantry under every plan of a profile, as a plan made again counts it. Of a joint plan, with the
+   * other profile's pantry, as the plan was made.
+   */
+  private async freePantry(
+    plan: { id: string; profileId: string; jointPlanId: string | null },
+    today: string,
+    redrawn: ReadonlySet<string>,
+  ): Promise<Map<string, number>> {
+    const partner = plan.jointPlanId
+      ? await this.prisma.mealPlan.findFirst({
+          where: { jointPlanId: plan.jointPlanId, id: { not: plan.id } },
+          select: { profileId: true },
+        })
+      : null;
+    const profileIds = [plan.profileId, ...(partner ? [partner.profileId] : [])];
+    const stock = new Map<string, number>();
+    for (const profileId of profileIds)
+      for (const [ingredientId, quantity] of await stockByIngredient(
+        this.prisma,
+        profileId,
+        countsAtHome(today),
+      ))
+        stock.set(ingredientId, (stock.get(ingredientId) ?? 0) + quantity);
+    if (stock.size === 0) return stock;
+    for (const [ingredientId, amount] of await othersTake(
+      this.prisma,
+      profileIds,
+      [...stock.keys()],
+      today,
+      { planIds: [plan.id], jointPlanId: plan.jointPlanId, redrawn },
+    )) {
+      const left = (stock.get(ingredientId) ?? 0) - amount;
+      if (left > 1e-6) stock.set(ingredientId, left);
+      else stock.delete(ingredientId);
+    }
+    return stock;
+  }
 }
 
 type Slot = Awaited<ReturnType<MealSwapService['slot']>>;
+
+/** The meals a swap gives a new dish, as far as the pantry goes: the meal, and the other person's of a shared one. */
+const redrawnOf = (slot: Slot, theirs: Slot | null): Set<string> =>
+  new Set([slot.meal.id, ...(theirs ? [theirs.meal.id] : [])]);
 
 /**
  * Whether a recipe may go to the other person's meal of a shared meal as well

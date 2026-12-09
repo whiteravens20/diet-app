@@ -240,6 +240,20 @@ export function assertMayEnter(
 }
 
 /**
+ * Of `candidates`, in their order, those that take the most of the pantry (`coverage`): of their foods at least half
+ * as much as the one that takes the most. All of them where none takes anything of it, or the pantry does not count.
+ */
+export function pantryLeaders<T extends { id: string }>(
+  candidates: readonly T[],
+  coverage: ReadonlyMap<string, number> | null,
+): T[] {
+  if (!coverage) return [...candidates];
+  const best = Math.max(0, ...candidates.map((candidate) => coverage.get(candidate.id) ?? 0));
+  if (best <= 0) return [...candidates];
+  return candidates.filter((candidate) => (coverage.get(candidate.id) ?? 0) >= best / 2);
+}
+
+/**
  * A position in a list of `size`, the same for the same `key` every time.
  * FNV-1a in 32-bit integer arithmetic: a floating-point multiply here would
  * round away the low bits and favour even positions.
