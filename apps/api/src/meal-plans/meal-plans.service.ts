@@ -1838,11 +1838,7 @@ export class MealPlansService {
     const pots = await potsOfPlan(tx, day.planId, today);
     const rows = flooredAt(cappedBy(day.meals.map(toRebalanceRow), pots), least);
     const diary = await diaryDays(tx, day.plan.profileId, day.date, day.date, day.planId);
-    const counted = [
-      ...rows,
-      ...restRebalanceRows(day.meals),
-      ...diaryRows(diary.get(isoDate(day.date))),
-    ];
+    const counted = countedRows(rows, day.meals, diary.get(isoDate(day.date)));
     // A day of a diet whose carbohydrate is a band with a floor above nothing (low-carb) that stays under the floor is
     // given a topping of carbohydrate as it is sized (`bandTopAndSize`), within the profile's limits of sugars and salt;
     // not a day of a plan made for grams that stand, which aims at them as they are.
@@ -1974,17 +1970,7 @@ export class MealPlansService {
           data: { toppingKey: null, toppingAmount: null },
         });
       const macrosBefore = rowsMacros(counted, (r) => r.quantityScale);
-      const sizing = sizingOfDay(day, day.plan);
-      const keep = keepsOnTarget(day.plan);
-      const size = (of: RebalanceRow[]) =>
-        sizeDay(
-          of.map(toEngineMeal),
-          day.calorieTarget,
-          sizing.aim,
-          sizing.dietType,
-          sizing.kinds,
-          keep,
-        );
+      const size = aloneSizer(day);
       const { scales, feasibility } = size(counted);
       const changes = await this.persistScales(rows, scales, tx);
       // A meal its pot holds says so where the day would have given it more.
@@ -4195,6 +4181,30 @@ type DayToSize = {
   band: BandLimits | null;
   eatenCarbs: boolean;
 };
+
+/** The rows a day is sized by (`dayToSize`): its meals' rows, the rests of packs they finish, and what its diary holds. */
+function countedRows(
+  rows: readonly RebalanceRow[],
+  meals: Parameters<typeof restRebalanceRows>[0],
+  diary: DiaryOnDay | undefined,
+): RebalanceRow[] {
+  return [...rows, ...restRebalanceRows(meals), ...diaryRows(diary)];
+}
+
+/** How a day of a plan of one person on a diet that is no band is sized (`sizeDayOf`): its rows, to its target and aim. */
+function aloneSizer(day: SizingDay): (of: readonly RebalanceRow[]) => ReturnType<typeof sizeDay> {
+  const sizing = sizingOfDay(day, day.plan);
+  const keep = keepsOnTarget(day.plan);
+  return (of) =>
+    sizeDay(
+      of.map(toEngineMeal),
+      day.calorieTarget,
+      sizing.aim,
+      sizing.dietType,
+      sizing.kinds,
+      keep,
+    );
+}
 
 /** Of the meals given, the topping of carbohydrate one has already, as a choice the band's sizing tries first. */
 function carbsToppingOf(meals: readonly SizingDay['meals'][number][]): ToppingChoice | undefined {
