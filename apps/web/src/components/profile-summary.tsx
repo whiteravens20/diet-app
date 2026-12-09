@@ -4,12 +4,10 @@
 
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import type { CalorieCalculation, Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
-import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TargetNotices } from '@/components/target-notices';
@@ -50,18 +48,8 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className="text-lg font-semibold tracking-tight">{profile.name}</h2>
-        {/* A profile that keeps the diary alone is shown none of the planner's cards: the planner stays in the menu. */}
-        {!profile.diaryOnly && (
-          <Link
-            href={`/meal-plans?profile=${profile.id}&new=1`}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            {t('generatePlan')}
-          </Link>
-        )}
-      </div>
+      {/* Making a plan is the plan card's, below; a profile that keeps the diary alone has the planner in the menu. */}
+      <h2 className="text-lg font-semibold tracking-tight">{profile.name}</h2>
 
       {/* What the day holds so far, first: the dashboard is where a day is opened, as on the phone. */}
       <TodayCard profile={profile}>

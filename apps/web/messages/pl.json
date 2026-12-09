@@ -3344,7 +3344,6 @@
     "rewriteWithAiHint": "Zużywa jedno zapytanie AI. Bez tego nazwa nowego składnika po prostu zastąpi w treści starą."
   },
   "profileSummary": {
-    "generatePlan": "Ułóż plan posiłków",
     "macroSplit": "Docelowy podział makro",
     "customSplitHeld": "Białko na kg trzymane na granicy: przy obecnej wadze i celu wychodziło poza granice podziału.",
     "figures": "{source, select, manual {Cel ustawiony ręcznie · zapotrzebowanie} grams {Cel z gramów · zapotrzebowanie} other {Zapotrzebowanie}} {maintenance} kcal · {kind, select, surplus {{average, select, yes {średnia nadwyżka} other {nadwyżka}} {amount} kcal} keep {utrzymanie wagi} other {{average, select, yes {średni deficyt} other {deficyt}} {amount} kcal}} · {meals, plural, one {{meals, number, ::group-off} posiłek} few {{meals, number, ::group-off} posiłki} many {{meals, number, ::group-off} posiłków} other {{meals, number, ::group-off} posiłku}} dziennie",
@@ -3385,6 +3384,8 @@
     "none": "Nie ma jeszcze planu",
     "noneBody": "Ułóż plan dla tego profilu, a tu zobaczysz, jak plan ma się do swojego celu.",
     "noneCta": "Ułóż plan",
+    "newPlan": "Ułóż nowy",
+    "details": "Szczegóły planu",
     "failed": "Nie udało się odczytać podsumowania planu.",
     "energy": "Energia na dzień",
     "energyValue": "{planned, number, ::group-off}\u00a0kcal",

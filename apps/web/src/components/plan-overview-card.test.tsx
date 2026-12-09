@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlanOverview, Profile } from '@diet-app/shared';
@@ -84,6 +85,34 @@ describe('what the plan of the moment comes to, on the dashboard', () => {
       'href',
       `/meal-plans?profile=${profile.id}`,
     );
+  });
+
+  it('offers a new plan beside the one that runs, where plans are made', async () => {
+    shown(anOverview());
+    await screen.findByRole('heading', { name: texts.title.active });
+
+    expect(screen.getByRole('link', { name: texts.newPlan })).toHaveAttribute(
+      'href',
+      `/meal-plans?profile=${profile.id}&new=1`,
+    );
+    expect(screen.queryByText(texts.details)).toBeNull();
+  });
+
+  it('folds a plan that has ended to its line, the next one first, and unfolds its figures when asked', async () => {
+    shown(anOverview({ plan: { ...anOverview().plan, status: 'past' } }));
+    await screen.findByRole('heading', { name: texts.title.past });
+
+    expect(screen.getByRole('link', { name: texts.noneCta })).toHaveAttribute(
+      'href',
+      `/meal-plans?profile=${profile.id}&new=1`,
+    );
+    expect(screen.getByRole('link', { name: texts.open })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: texts.newPlan })).toBeNull();
+    expect(screen.queryByText(texts.energy)).toBeNull();
+
+    await userEvent.click(screen.getByText(texts.details));
+
+    expect(figure(texts.energy)).toBe('1880 kcalOn average, against a target of 1900 kcal.');
   });
 
   it('says the figures that change while the plan runs, each with what it is a share of, and no other', async () => {

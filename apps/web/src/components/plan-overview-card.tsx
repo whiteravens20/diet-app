@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import type { PlanOverview, PlanOverviewAnswer, Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
@@ -46,6 +47,8 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
     queryFn: () => api.get<PlanOverviewAnswer>(`/meal-plans/overview?profileId=${profile.id}`),
   });
   const plans = `/meal-plans?profile=${profile.id}`;
+  // A plan ended with no other after it is folded to its line, with the way to make the next one first.
+  const [unfolded, setUnfolded] = useState(false);
 
   if (answer.isLoading) return <Skeleton className="h-48" />;
   if (unread(answer)) {
@@ -106,6 +109,129 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
     },
   ];
 
+  const past = plan.status === 'past';
+  // The three figures side by side where the card has room for them, which a column beside another profile's has not on
+  // a laptop: by the card's own width, not the window's.
+  const body = (
+    <CardContent className="@container space-y-6">
+      <dl className="grid gap-4 @xl:grid-cols-3">
+        {figures.map((figure) => (
+          <div
+            key={figure.label}
+            className={cn(
+              'rounded-lg border p-4',
+              // What is eaten of the plan, in the tint of the day's eaten.
+              figure.eaten ? 'border-eaten-line bg-eaten-soft' : 'border-border',
+            )}
+          >
+            <dt className="text-sm text-muted-foreground">{figure.label}</dt>
+            <dd>
+              <span className="mt-1 block text-2xl font-semibold tracking-tight">
+                {figure.value}
+              </span>
+              <span className="mt-1 block text-xs text-muted-foreground">{figure.hint}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="space-y-2">
+        <h4 className="text-sm font-medium">{t('macros')}</h4>
+        <ul className="space-y-2">
+          {MACROS.map((macro) => {
+            // On a diet whose carbohydrate is a ceiling, carbohydrate reads as the diet's band, its target as the ceiling,
+            // and the figure held against it is the one the diet counts: less its fibre.
+            const band = macro === 'carbs' ? carbsBandOf(overview.macros.target) : 'none';
+            const planned =
+              band === 'none'
+                ? overview.macros.planned[macro]
+                : (overview.macros.countedCarbs ?? overview.macros.planned[macro]);
+            const target = overview.macros.target[macro];
+            const floor = overview.macros.target.carbsFloor ?? 0;
+            // A macro of a kind other than an aim reads by it: carbohydrate's band rules it first (`kindsOfDay`).
+            const kind = kindsOfDay(overview.macros.kinds, overview.macros.target)[macro];
+            return (
+              <li key={macro} className="text-sm">
+                <div className="flex flex-wrap justify-between gap-x-3">
+                  <span>{tMacro(band === 'none' ? macro : 'carbsLessFibre')}</span>
+                  <span className="text-muted-foreground">
+                    {band === 'none'
+                      ? kind === 'aim'
+                        ? t('macroValue', { planned, target })
+                        : t('macroKind', {
+                            kind,
+                            planned,
+                            target,
+                            standing: kindStandingOf(planned, target, kind),
+                          })
+                      : t('macroCarbsBand', {
+                          band,
+                          planned,
+                          floor,
+                          ceiling: target,
+                          standing: carbsStandingOf(planned, overview.macros.target),
+                        })}
+                  </span>
+                </div>
+                {/* The bar is full at the target, or at the ceiling with the band drawn under it; what the plan
+                        holds beyond it does not make it longer. */}
+                <div
+                  className="relative mt-1 h-2 overflow-hidden rounded-full bg-muted"
+                  aria-hidden
+                >
+                  {band !== 'none' && target > 0 && (
+                    <div
+                      data-band
+                      className="absolute inset-y-0 right-0 bg-primary/25"
+                      style={{ left: `${Math.min(100, Math.round((floor / target) * 100))}%` }}
+                    />
+                  )}
+                  <div
+                    className="relative h-full rounded-full bg-primary"
+                    style={{
+                      width: `${target === 0 ? 0 : Math.min(100, Math.round((planned / target) * 100))}%`,
+                    }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="space-y-2">
+        {/* A chart of days that hold the same says nothing: drawn, with its heading, where they differ. */}
+        {daysDiffer(overview.days) && (
+          <>
+            <h4 className="text-sm font-medium">{t('days')}</h4>
+            <div aria-hidden data-days-chart>
+              <PlanDaysChart days={overview.days} />
+            </div>
+          </>
+        )}
+        {/* The same days in words and numbers, for whoever does not see the chart. */}
+        <table className="sr-only">
+          <caption>{t('days')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('day')}</th>
+              <th scope="col">{t('seriesPlanned')}</th>
+              <th scope="col">{t('seriesTarget')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {overview.days.map((day) => (
+              <tr key={day.date}>
+                <th scope="row">{fmt.day(day.date)}</th>
+                <td>{day.skipped ? t('daySkipped') : t('kcal', { kcal: day.calories })}</td>
+                <td>{day.skipped ? '' : t('kcal', { kcal: day.target })}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </CardContent>
+  );
   return (
     <Card>
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -118,130 +244,37 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
             })}
           </p>
         </div>
-        <Link href={plans} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-          {t('open')}
-        </Link>
-      </CardHeader>
-      {/* The three figures side by side where the card has room for them, which a column beside another profile's has
-       not on a laptop: by the card's own width, not the window's. */}
-      <CardContent className="@container space-y-6">
-        <dl className="grid gap-4 @xl:grid-cols-3">
-          {figures.map((figure) => (
-            <div
-              key={figure.label}
-              className={cn(
-                'rounded-lg border p-4',
-                // What is eaten of the plan, in the tint of the day's eaten.
-                figure.eaten ? 'border-eaten-line bg-eaten-soft' : 'border-border',
-              )}
-            >
-              <dt className="text-sm text-muted-foreground">{figure.label}</dt>
-              <dd>
-                <span className="mt-1 block text-2xl font-semibold tracking-tight">
-                  {figure.value}
-                </span>
-                <span className="mt-1 block text-xs text-muted-foreground">{figure.hint}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        <div className="space-y-2">
-          <h4 className="text-sm font-medium">{t('macros')}</h4>
-          <ul className="space-y-2">
-            {MACROS.map((macro) => {
-              // On a diet whose carbohydrate is a ceiling, carbohydrate reads as the diet's band, its target as the ceiling,
-              // and the figure held against it is the one the diet counts: less its fibre.
-              const band = macro === 'carbs' ? carbsBandOf(overview.macros.target) : 'none';
-              const planned =
-                band === 'none'
-                  ? overview.macros.planned[macro]
-                  : (overview.macros.countedCarbs ?? overview.macros.planned[macro]);
-              const target = overview.macros.target[macro];
-              const floor = overview.macros.target.carbsFloor ?? 0;
-              // A macro of a kind other than an aim reads by it: carbohydrate's band rules it first (`kindsOfDay`).
-              const kind = kindsOfDay(overview.macros.kinds, overview.macros.target)[macro];
-              return (
-                <li key={macro} className="text-sm">
-                  <div className="flex flex-wrap justify-between gap-x-3">
-                    <span>{tMacro(band === 'none' ? macro : 'carbsLessFibre')}</span>
-                    <span className="text-muted-foreground">
-                      {band === 'none'
-                        ? kind === 'aim'
-                          ? t('macroValue', { planned, target })
-                          : t('macroKind', {
-                              kind,
-                              planned,
-                              target,
-                              standing: kindStandingOf(planned, target, kind),
-                            })
-                        : t('macroCarbsBand', {
-                            band,
-                            planned,
-                            floor,
-                            ceiling: target,
-                            standing: carbsStandingOf(planned, overview.macros.target),
-                          })}
-                    </span>
-                  </div>
-                  {/* The bar is full at the target, or at the ceiling with the band drawn under it; what the plan
-                      holds beyond it does not make it longer. */}
-                  <div
-                    className="relative mt-1 h-2 overflow-hidden rounded-full bg-muted"
-                    aria-hidden
-                  >
-                    {band !== 'none' && target > 0 && (
-                      <div
-                        data-band
-                        className="absolute inset-y-0 right-0 bg-primary/25"
-                        style={{ left: `${Math.min(100, Math.round((floor / target) * 100))}%` }}
-                      />
-                    )}
-                    <div
-                      className="relative h-full rounded-full bg-primary"
-                      style={{
-                        width: `${target === 0 ? 0 : Math.min(100, Math.round((planned / target) * 100))}%`,
-                      }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        <div className="space-y-2">
-          {/* A chart of days that hold the same says nothing: drawn, with its heading, where they differ. */}
-          {daysDiffer(overview.days) && (
-            <>
-              <h4 className="text-sm font-medium">{t('days')}</h4>
-              <div aria-hidden data-days-chart>
-                <PlanDaysChart days={overview.days} />
-              </div>
-            </>
+        {/* Making a plan is here, where the plan stands: the next one first where this one has ended. */}
+        <div className="flex flex-wrap gap-2">
+          {past && (
+            <Link href={`${plans}&new=1`} className={buttonVariants({ size: 'sm' })}>
+              {t('noneCta')}
+            </Link>
           )}
-          {/* The same days in words and numbers, for whoever does not see the chart. */}
-          <table className="sr-only">
-            <caption>{t('days')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('day')}</th>
-                <th scope="col">{t('seriesPlanned')}</th>
-                <th scope="col">{t('seriesTarget')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {overview.days.map((day) => (
-                <tr key={day.date}>
-                  <th scope="row">{fmt.day(day.date)}</th>
-                  <td>{day.skipped ? t('daySkipped') : t('kcal', { kcal: day.calories })}</td>
-                  <td>{day.skipped ? '' : t('kcal', { kcal: day.target })}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Link href={plans} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+            {t('open')}
+          </Link>
+          {!past && (
+            <Link
+              href={`${plans}&new=1`}
+              className={buttonVariants({ size: 'sm', variant: 'ghost' })}
+            >
+              {t('newPlan')}
+            </Link>
+          )}
         </div>
-      </CardContent>
+      </CardHeader>
+      {past ? (
+        // Its figures are the past's: folded, and drawn only once unfolded (the chart of days is fetched then).
+        <details onToggle={(event) => setUnfolded(event.currentTarget.open)}>
+          <summary className="mx-6 mb-4 cursor-pointer text-sm text-muted-foreground">
+            {t('details')}
+          </summary>
+          {unfolded && body}
+        </details>
+      ) : (
+        body
+      )}
     </Card>
   );
 }

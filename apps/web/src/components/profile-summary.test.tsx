@@ -148,13 +148,11 @@ describe("a profile's dashboard", () => {
   }
   const more = (label: string) => userEvent.click(screen.getByText(label));
 
-  it("holds the planner's cards for a profile that plans", async () => {
+  it("holds the planner's cards for a profile that plans, making a plan left to the plan's card", async () => {
     summaryOf();
     await more(messages.profileSummary.more);
 
-    expect(
-      screen.getByRole('link', { name: messages.profileSummary.generatePlan }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Make a meal plan' })).toBeNull();
     expect(screen.getByText('plan overview')).toBeInTheDocument();
     expect(screen.getByText('favourite sets')).toBeInTheDocument();
   });
@@ -180,7 +178,6 @@ describe("a profile's dashboard", () => {
     expect(screen.queryByText(messages.profileSummary.more)).toBeNull();
     await more(messages.profileSummary.moreDiary);
 
-    expect(screen.queryByRole('link', { name: messages.profileSummary.generatePlan })).toBeNull();
     expect(screen.queryByText('plan overview')).toBeNull();
     expect(screen.queryByText('favourite sets')).toBeNull();
     for (const card of ['today', 'water', 'weight', 'week'])
