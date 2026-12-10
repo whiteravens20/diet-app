@@ -49,7 +49,7 @@ Thank you for considering a contribution to Diet App. This project stores **pers
 - For large changes or new features, open an issue first to discuss the approach before investing time in code.
 - By contributing, you agree to the project [License](LICENSE), with the attribution term in [NOTICE](NOTICE), and to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-> Diet App is in early development: the API, the data model and the deployment story still change. Coordinate on the issue tracker before starting major refactors.
+> Diet App is in development and testing: the API, the data model and the deployment story still change. Coordinate on the issue tracker before starting major refactors.
 
 ---
 

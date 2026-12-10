@@ -16,11 +16,11 @@ it never invents nutrition facts.
 The companion Android app lives in a separate repository:
 [`whiteravens20/diet-app-android`](https://github.com/whiteravens20/diet-app-android).
 
-> [!WARNING]
-> **Early development — not production ready.** Diet App is under active
-> development. The API, data model and deployment story may change without
-> notice, and the project has not had a security review. Self-host it to
-> experiment, not for anything you depend on yet.
+> **🧪 DEVELOPMENT & TESTING — Diet App is usable today, but it is still in active
+> development and testing. Some features are still landing, a few edges are rough, and the
+> API, data model and deployment story may change between versions. There is no release
+> yet, and the project has not had an independent security review. Bug reports, feedback
+> and contributions are very welcome!**
 
 ## Features
 
@@ -291,7 +291,7 @@ under the SIL Open Font License 1.1; its files and the licence text are in
 Diet App is built using AI coding tools. The maintainer decides what gets built and is
 responsible for everything that lands here. The project relies on checks that anyone can
 inspect, and before the first release is published, a group of human testers will try the
-release candidate at the maintainer's request. The project is in early development: there is no release yet
+release candidate at the maintainer's request. The project is in development and testing: there is no release yet
 and no independent security review.
 
 **What a change goes through**
