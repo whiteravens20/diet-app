@@ -2288,6 +2288,8 @@
     },
     "offerDayAfter": "Dzień po zamianie: {kcal, number, ::group-off}\u00a0z {target, number, ::group-off}\u00a0kcal.",
     "offerOutside": "Ten przepis jest poza limitem: {limits}. Posiłek będzie to oznaczał.",
+    "offerPacksCloses": "Zużyje resztę {count, plural, one {opakowania} few {opakowań} many {opakowań} other {opakowania}}: {foods}.",
+    "offerPacksOpens": "Zostawi ponad jedną piątą {count, plural, one {opakowania} few {opakowań} many {opakowań} other {opakowania}}: {foods}.",
     "wordDay": "Dzień: {kcal, number, ::group-off} z {target, number, ::group-off} kcal · białko {protein, number, ::group-off} z {proteinTarget, number, ::group-off} g",
     "swapDoneTitle": "Posiłek zamieniony",
     "undoSwap": "Cofnij zamianę",

@@ -1600,6 +1600,47 @@ describe('the plan page, when another recipe is asked for in the place of a meal
     expect(await screen.findByText(messages.errors.PLAN_CHANGED)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: messages.mealPlans.offerTitle })).toBeNull();
   });
+
+  it('says what taking the offer does to the packs of the plan, and nothing of an offer that changes none', async () => {
+    const food = (name: string, at: number) => ({
+      ingredientId: `00000000-0000-4000-8000-00000000000${at}`,
+      name,
+    });
+    await open();
+    vi.spyOn(api, 'post')
+      .mockResolvedValueOnce({
+        ...scramble,
+        packs: { standing: 'closes', closed: [food('Tofu', 1), food('Spinach', 2)], opened: [] },
+      } as never)
+      .mockResolvedValueOnce({
+        ...toast,
+        packs: { standing: 'worsens', closed: [], opened: [food('Greek yogurt', 3)] },
+      } as never)
+      .mockResolvedValue({
+        ...scramble,
+        packs: { standing: 'same', closed: [], opened: [] },
+      } as never);
+
+    await unfoldMeal();
+    await userEvent.click(screen.getByRole('button', { name: ofAMeal(messages.mealPlans.swap) }));
+    const offered = await theOffer();
+    expect(plain(offered.textContent)).toContain(
+      'Uses up what is left of packs: Tofu and Spinach.',
+    );
+    expect(plain(offered.textContent)).not.toContain('Leaves more than');
+
+    await userEvent.click(screen.getByRole('button', { name: messages.mealPlans.offerAnother }));
+    await vi.waitFor(async () => expect((await theOffer()).textContent).toContain('Tomato toast'));
+    expect(plain((await theOffer()).textContent)).toContain(
+      'Leaves more than a fifth of a pack: Greek yogurt.',
+    );
+    expect(plain((await theOffer()).textContent)).not.toContain('Uses up');
+
+    await userEvent.click(screen.getByRole('button', { name: messages.mealPlans.offerAnother }));
+    await vi.waitFor(async () => expect((await theOffer()).textContent).toContain('Tofu scramble'));
+    expect(plain((await theOffer()).textContent)).not.toContain('Uses up');
+    expect(plain((await theOffer()).textContent)).not.toContain('Leaves more than');
+  });
 });
 
 describe('the list of plans on the plan page', () => {
@@ -4552,6 +4593,32 @@ describe('the plan page, on a dish cooked for two days and on what a change come
 
     await vi.waitFor(() => expect(taken(spy)).toBeDefined());
     expect(taken(spy)).not.toHaveProperty('together');
+  });
+
+  it('says what the swap does to the packs as it is counted, with the other meal of its cooking, and nothing of this day alone', async () => {
+    vi.spyOn(api, 'post').mockImplementation((path: string) =>
+      Promise.resolve(
+        (path.endsWith('/preview')
+          ? {
+              ...scramble,
+              packs: {
+                standing: 'closes',
+                closed: [{ ingredientId: '00000000-0000-4000-8000-000000000001', name: 'Tofu' }],
+                opened: [],
+              },
+            }
+          : { plan: aPairOfDays(), rebalance: null }) as never,
+      ),
+    );
+    await opened(aPairOfDays());
+
+    const offered = await askForASwap();
+    expect(plain(offered.textContent)).toContain('Uses up what is left of a pack: Tofu.');
+
+    await userEvent.click(
+      within(offered).getByRole('checkbox', { name: messages.mealPlans.cooking.only }),
+    );
+    expect(plain(offered.textContent)).not.toContain('Uses up');
   });
 
   it('says of an offer outside a limit which limit that is', async () => {

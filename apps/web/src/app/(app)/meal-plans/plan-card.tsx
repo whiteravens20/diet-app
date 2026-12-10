@@ -17,6 +17,7 @@ import {
   type MealPlan,
   type MealPlanDay,
   type MealPlanSummary,
+  type MealSwapPacks,
   type MealSwapPreview,
   type PantryUse,
   type PlanFrozenRest,
@@ -1500,6 +1501,12 @@ export function PlanCard({
                             label="only"
                             mealName={mealName}
                           />
+                          {/* What taking it does to the plan's packs, as "Swap" takes it: with the other meals of its
+                              cooking where it names some. Of this meal alone it says nothing it has not counted. */}
+                          {offer.preview.packs &&
+                            !(
+                              onlyFor === m.id && (offer.preview.cooking?.changes.length ?? 0) > 0
+                            ) && <OfferPacks packs={offer.preview.packs} />}
                           {offer.preview.outsideLimits.length > 0 && (
                             <p className="text-warning">
                               {t('offerOutside', {
@@ -2389,5 +2396,29 @@ function MacrosLine({
         .map(held)
         .join(DOT)}
     </p>
+  );
+}
+
+/**
+ * What taking an offer does to the plan's packs (`MealSwapPacks`): the foods of which it uses up what is left of an
+ * opened pack, and those of which it leaves more than a fifth of one; nothing where it changes neither.
+ */
+function OfferPacks({ packs }: { packs: MealSwapPacks }) {
+  const t = useTranslations('mealPlans');
+  const fmt = useFormat();
+  const names = (foods: MealSwapPacks['closed']) => fmt.list(foods.map((food) => food.name));
+  return (
+    <>
+      {packs.closed.length > 0 && (
+        <p className="text-success" data-packs="closes">
+          {t('offerPacksCloses', { count: packs.closed.length, foods: names(packs.closed) })}
+        </p>
+      )}
+      {packs.opened.length > 0 && (
+        <p className="text-warning" data-packs="opens">
+          {t('offerPacksOpens', { count: packs.opened.length, foods: names(packs.opened) })}
+        </p>
+      )}
+    </>
   );
 }
