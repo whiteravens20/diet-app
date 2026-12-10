@@ -49,6 +49,7 @@ import { knownFiber, labelFiber, storedTotals } from '../engine/label-totals.js'
 import { holdNutrients, keptNutrients, noDayNutrients } from '../engine/nutrient-rows.js';
 import { rankForDay, type SwapCandidate, type SwapDay } from '../engine/swap-rank.js';
 import { labelLimitsOf } from '../common/label-limits.js';
+import { OneAtATime } from '../common/one-at-a-time.js';
 import { countsAtHome, stockByIngredient } from '../inventory/pantry-store.js';
 import { othersTake } from '../shopping-lists/shopping-lists.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -174,12 +175,29 @@ export class MealSwapService {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  /** A recipe to put in the place of a planned meal, and what that would do. Nothing is written. */
-  async preview(
+  /**
+   * The offers asked of this process, one at a time for each account, with a model's or without: a burst of offers from
+   * one account takes the process and the database as one offer at a time does, and other accounts are answered
+   * between them.
+   */
+  private readonly offers = new OneAtATime();
+
+  /** A recipe to put in the place of a planned meal, and what that would do. Nothing is kept. One at a time an account. */
+  preview(
     userId: string,
     locale: Locale,
     req: SwapMealRequest,
     clientToday: string | null = null,
+  ): Promise<MealSwapPreview> {
+    return this.offers.run(userId, () => this.offerOf(userId, locale, req, clientToday));
+  }
+
+  /** The offer of `preview`. */
+  private async offerOf(
+    userId: string,
+    locale: Locale,
+    req: SwapMealRequest,
+    clientToday: string | null,
   ): Promise<MealSwapPreview> {
     const slot = await this.slot(userId, req.planId, req.plannedMealId, clientToday);
     const theirs = await this.theirs(userId, slot, req.forAll, clientToday);
@@ -208,12 +226,23 @@ export class MealSwapService {
    * the meal that holds about as much as the meal does now and is not on the
    * day already. Where no model answers, or the answer names none of those,
    * the engine picks, and `aiMeta` says which of the two happened and why.
+   * One at a time an account, with its other offers.
    */
-  async previewWithAi(
+  previewWithAi(
     userId: string,
     locale: Locale,
     req: AiSwapMealRequest,
     clientToday: string | null = null,
+  ): Promise<AiMealSwapPreview> {
+    return this.offers.run(userId, () => this.offerWithAiOf(userId, locale, req, clientToday));
+  }
+
+  /** The offer of `previewWithAi`. */
+  private async offerWithAiOf(
+    userId: string,
+    locale: Locale,
+    req: AiSwapMealRequest,
+    clientToday: string | null,
   ): Promise<AiMealSwapPreview> {
     const slot = await this.slot(userId, req.planId, req.plannedMealId, clientToday);
     const { meal, restrictions } = slot;
