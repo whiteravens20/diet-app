@@ -7,8 +7,8 @@ name: Branch Protection Audit
 #
 # This repo is still pre-v1, so `enforce_admins` is off and the maintainer
 # syncs `dev` -> `main` locally. What is asserted here is the bar that holds
-# today; the v1 profile (admins bound, linear history cleared) switches on at
-# promotion — see /wr-standards -> "Promoting a repo to v1".
+# today; the v1 profile (admins bound) switches on at promotion — see
+# /wr-standards -> "Promoting a repo to v1".
 
 on:
   schedule:
@@ -70,10 +70,10 @@ jobs:
           # not asserted either.)
           assert "no approving review required"             '((.required_pull_request_reviews.required_approving_review_count // 0) == 0)'
           assert "code-owner review not a merge gate"       '(.required_pull_request_reviews.require_code_owner_reviews // false) | not'
-          # Linear history is on while the sync is a plain local merge under the
-          # admin bypass. It must be CLEARED at v1 promotion: a dev -> main
-          # release PR lands as a merge commit, which linear history rejects.
-          assert "linear history required"                  '.required_linear_history.enabled // false'
+          # `main` is brought up to `dev` by a plain local merge, and from v1 by a
+          # release PR, either of which may be a merge commit: linear history would
+          # reject one outright.
+          assert "linear history not required"              '(.required_linear_history.enabled // false) | not'
 
           # --- integrity ---
           assert "signed commits required"                  '.required_signatures.enabled // false'
