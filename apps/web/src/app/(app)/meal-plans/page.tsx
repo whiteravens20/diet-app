@@ -1219,6 +1219,13 @@ function MealPlansContent() {
               }
               aiOffNote={aiOffNote}
               offer={offer?.asked.planId === plan.id ? offer : null}
+              pending={
+                offerSwap.isPending && offerSwap.variables?.planId === plan.id
+                  ? { mealId: offerSwap.variables.plannedMealId, kind: 'offer' }
+                  : takeOffer.isPending && takeOffer.variables?.asked.planId === plan.id
+                    ? { mealId: takeOffer.variables.asked.plannedMealId, kind: 'take' }
+                    : null
+              }
               onTakeOffer={(together) => offer && takeOffer.mutate({ ...offer, together })}
               onAnotherOffer={() => offer && askFor(offer.asked, offer.seen)}
               onCancelOffer={() => setOffer(null)}

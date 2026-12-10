@@ -1641,6 +1641,43 @@ describe('the plan page, when another recipe is asked for in the place of a meal
     expect(plain((await theOffer()).textContent)).not.toContain('Uses up');
     expect(plain((await theOffer()).textContent)).not.toContain('Leaves more than');
   });
+
+  it('says in the button pressed that it waits, once the wait lasts, and reads it out', async () => {
+    const held: ((answer: unknown) => void)[] = [];
+    await open();
+    vi.spyOn(api, 'post')
+      .mockResolvedValueOnce(scramble as never)
+      .mockImplementation(() => new Promise((answer) => held.push(answer)) as never);
+    const readOut = () =>
+      [...document.querySelectorAll('[aria-live="polite"]')].map((region) => region.textContent);
+
+    await unfoldMeal();
+    await userEvent.click(screen.getByRole('button', { name: ofAMeal(messages.mealPlans.swap) }));
+    await theOffer();
+    const another = screen.getByRole('button', { name: messages.mealPlans.offerAnother });
+    await userEvent.click(another);
+
+    // Not at once: an answer sooner than that would change nothing on the screen.
+    expect(screen.queryByText(messages.mealPlans.offerWaiting)).toBeNull();
+    await vi.waitFor(() => expect(another.textContent).toContain(messages.mealPlans.offerWaiting));
+    expect(readOut()).toContain(messages.mealPlans.offerWaiting);
+    const take = screen.getByRole('button', { name: messages.mealPlans.offerTake });
+    expect(take.textContent).not.toContain(messages.mealPlans.takeWaiting);
+
+    held[0]!(toast);
+    await vi.waitFor(() => expect(another.textContent).toBe(messages.mealPlans.offerAnother));
+    expect(readOut()).not.toContain(messages.mealPlans.offerWaiting);
+
+    await userEvent.click(take);
+    await vi.waitFor(() => expect(take.textContent).toContain(messages.mealPlans.takeWaiting));
+    expect(readOut()).toContain(messages.mealPlans.takeWaiting);
+    expect(another.textContent).toBe(messages.mealPlans.offerAnother);
+
+    held[1]!({ plan, rebalance: null });
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('group', { name: messages.mealPlans.offerTitle })).toBeNull(),
+    );
+  });
 });
 
 describe('the list of plans on the plan page', () => {

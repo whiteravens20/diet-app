@@ -2290,6 +2290,8 @@
     "offerOutside": "This recipe is outside a limit: {limits}. The meal will say so.",
     "offerPacksCloses": "Uses up what is left of {count, plural, one {a pack} other {packs}}: {foods}.",
     "offerPacksOpens": "Leaves more than a fifth of {count, plural, one {a pack} other {packs}}: {foods}.",
+    "offerWaiting": "Looking…",
+    "takeWaiting": "Swapping…",
     "wordDay": "The day: {kcal, number, ::group-off} of {target, number, ::group-off} kcal · protein {protein, number, ::group-off} of {proteinTarget, number, ::group-off} g",
     "swapDoneTitle": "Meal swapped",
     "undoSwap": "Undo the swap",

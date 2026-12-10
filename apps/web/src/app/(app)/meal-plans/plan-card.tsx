@@ -5,7 +5,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, Sparkles } from 'lucide-react';
 import {
   fitsDiet,
@@ -59,6 +59,7 @@ import { saveText } from '@/lib/save-file';
 import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
 import { SIDE_BY_SIDE, useMediaMatch } from '@/lib/media-match';
+import { useShownAfter } from '@/lib/use-shown-after';
 import { useEntryAmount } from '@/components/diary-entry-amount';
 import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { lastDayOf, planTable, type PlanWords } from './plan-export';
@@ -236,6 +237,7 @@ export function PlanCard({
   onAiSwapMeal,
   aiOffNote,
   offer,
+  pending,
   onTakeOffer,
   onAnotherOffer,
   onCancelOffer,
@@ -290,6 +292,8 @@ export function PlanCard({
   aiOffNote?: string;
   /** The recipe that is on offer for one of this plan's meals, if any. */
   offer: SwapOffer | null;
+  /** What a meal of this plan waits for: an offer asked for it, or the one on offer being taken. */
+  pending: { mealId: string; kind: 'offer' | 'take' } | null;
   /** Take the recipe on offer, on this meal alone or with the others of its cooking. */
   onTakeOffer: (together: boolean) => void;
   onAnotherOffer: () => void;
@@ -369,6 +373,28 @@ export function PlanCard({
   } | null>(null);
   // Whether the recipe on offer is to go on the meal it was asked for alone, by the meal it was ticked for.
   const [onlyFor, setOnlyFor] = useState<string | null>(null);
+  // The control that last asked a meal for an offer: where the wait is said, once it lasts long enough to notice.
+  const [pressed, setPressed] = useState<{ mealId: string; by: OfferAskedBy } | null>(null);
+  const waitShown = useShownAfter(pending !== null, WAIT_SAID_AFTER_MS);
+  /** Whether the wait is said at a meal's control `by`: the offer it asked for, or the swap being taken. */
+  const waitingAt = (mealId: string, by: OfferAskedBy | 'take'): boolean =>
+    waitShown &&
+    pending?.mealId === mealId &&
+    (by === 'take'
+      ? pending.kind === 'take'
+      : pending.kind === 'offer' && pressed?.mealId === mealId && pressed.by === by);
+  /** What a meal's control `by` says: its own words, or the wait in their place once it is said there. */
+  const saying = (mealId: string, by: OfferAskedBy | 'take', words: ReactNode) =>
+    waitingAt(mealId, by) ? (
+      <WaitingIn words={words} label={t(by === 'take' ? 'takeWaiting' : 'offerWaiting')} />
+    ) : (
+      words
+    );
+  /** Ask for an offer by the control `by` of a meal. */
+  const askedBy = (mealId: string, by: OfferAskedBy, ask: () => void) => {
+    setPressed({ mealId, by });
+    ask();
+  };
   const cookWords = useCookingWords();
   const shownAmount = useShownAmount();
   /** The window of a meal of a recipe, as its name opens it: the recipe in the plan's amounts, its pot, plates and topping. */
@@ -1214,10 +1240,18 @@ export function PlanCard({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={() => onSwapToFavorite(m.id, parted.recipe!.id, false)}
+                              onClick={() =>
+                                askedBy(m.id, 'same', () =>
+                                  onSwapToFavorite(m.id, parted.recipe!.id, false),
+                                )
+                              }
                               disabled={busy}
                             >
-                              {t('cooking.same', { day: fmt.weekday(dayBefore.date) })}
+                              {saying(
+                                m.id,
+                                'same',
+                                t('cooking.same', { day: fmt.weekday(dayBefore.date) }),
+                              )}
                             </Button>
                           )}
                           {swappable && (
@@ -1227,10 +1261,10 @@ export function PlanCard({
                                 variant="ghost"
                                 size="sm"
                                 aria-label={named(t('swap'))}
-                                onClick={() => onSwapMeal(m.id)}
+                                onClick={() => askedBy(m.id, 'swap', () => onSwapMeal(m.id))}
                                 disabled={busy}
                               >
-                                {t('swap')}
+                                {saying(m.id, 'swap', t('swap'))}
                               </Button>
                               <Button
                                 type="button"
@@ -1245,7 +1279,13 @@ export function PlanCard({
                                 }}
                                 disabled={busy}
                               >
-                                {t('swapToFav')} ★ {favOpen ? '▲' : '▾'}
+                                {saying(
+                                  m.id,
+                                  'favorites',
+                                  <>
+                                    {t('swapToFav')} ★ {favOpen ? '▲' : '▾'}
+                                  </>,
+                                )}
                               </Button>
                               <Button
                                 type="button"
@@ -1253,13 +1293,19 @@ export function PlanCard({
                                 size="sm"
                                 title={onAiSwapMeal ? t('tooltipAiSwap') : undefined}
                                 aria-label={named(t('aiSwap'))}
-                                onClick={() => onAiSwapMeal?.(m.id)}
+                                onClick={() => askedBy(m.id, 'ai', () => onAiSwapMeal?.(m.id))}
                                 disabled={busy || !onAiSwapMeal}
                                 aria-describedby={onAiSwapMeal ? undefined : aiOffNote}
                                 className="text-primary"
                               >
-                                <Sparkles size={14} aria-hidden />
-                                <span className="ml-1">{t('aiSwap')}</span>
+                                {saying(
+                                  m.id,
+                                  'ai',
+                                  <>
+                                    <Sparkles size={14} aria-hidden />
+                                    <span className="ml-1">{t('aiSwap')}</span>
+                                  </>,
+                                )}
                               </Button>
                               <Button
                                 type="button"
@@ -1267,10 +1313,14 @@ export function PlanCard({
                                 size="sm"
                                 title={t('tooltipSwapByFav')}
                                 aria-label={named(t('swapFavIngr'))}
-                                onClick={() => onSwapByFavorites(m.id)}
+                                onClick={() =>
+                                  askedBy(m.id, 'favorite_ingredients', () =>
+                                    onSwapByFavorites(m.id),
+                                  )
+                                }
                                 disabled={busy}
                               >
-                                {t('swapFavIngr')}
+                                {saying(m.id, 'favorite_ingredients', t('swapFavIngr'))}
                               </Button>
                               <Button
                                 type="button"
@@ -1410,7 +1460,9 @@ export function PlanCard({
                                     className="h-4 w-4"
                                     checked={(offer.asked.forAll ?? false) === forAll}
                                     disabled={busy}
-                                    onChange={() => onOfferFor(forAll)}
+                                    onChange={() =>
+                                      askedBy(m.id, 'forWhom', () => onOfferFor(forAll))
+                                    }
                                   />
                                   {forAll
                                     ? t('offerForAll', {
@@ -1419,6 +1471,7 @@ export function PlanCard({
                                     : t('offerForMe')}
                                 </label>
                               ))}
+                              {waitingAt(m.id, 'forWhom') && <Waiting label={t('offerWaiting')} />}
                             </fieldset>
                           )}
                           {/* A model's own pick says so, with its reason, before it is taken. */}
@@ -1544,7 +1597,7 @@ export function PlanCard({
                               }}
                               disabled={busy}
                             >
-                              {t('offerTake')}
+                              {saying(m.id, 'take', t('offerTake'))}
                             </Button>
                             {/* A favourite picked by hand is the one the user asked for: there is no other to offer. */}
                             {offer.asked.strategy !== 'favorite' && (
@@ -1552,10 +1605,10 @@ export function PlanCard({
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={onAnotherOffer}
+                                onClick={() => askedBy(m.id, 'another', onAnotherOffer)}
                                 disabled={busy}
                               >
-                                {t('offerAnother')}
+                                {saying(m.id, 'another', t('offerAnother'))}
                               </Button>
                             )}
                             <Button
@@ -1730,7 +1783,9 @@ export function PlanCard({
                                       disabled={busy}
                                       onClick={() => {
                                         setOpenFav(null);
-                                        onSwapToFavorite(m.id, f.recipe.id, showAllFav);
+                                        askedBy(m.id, 'favorites', () =>
+                                          onSwapToFavorite(m.id, f.recipe.id, showAllFav),
+                                        );
                                       }}
                                     >
                                       <span>{fmt.text(f.recipe.title)}</span>
@@ -1791,6 +1846,10 @@ export function PlanCard({
 
   return (
     <Card className="relative w-full">
+      {/* The wait of a meal's change, read out once it is said beside the control that asked. */}
+      <p aria-live="polite" className="sr-only">
+        {waitShown && pending ? t(pending.kind === 'take' ? 'takeWaiting' : 'offerWaiting') : ''}
+      </p>
       {/* What the plan is opens it: one control, with the triangle of a list that unfolds beside what it names. On a narrow screen what can be done with the plan goes under it. */}
       <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4">
         <button
@@ -2396,6 +2455,50 @@ function MacrosLine({
         .map(held)
         .join(DOT)}
     </p>
+  );
+}
+
+/** The controls of a meal that ask for an offer: where the wait of the offer is said. */
+type OfferAskedBy =
+  'swap' | 'ai' | 'favorite_ingredients' | 'favorites' | 'same' | 'another' | 'forWhom';
+
+/** How long a wait lasts before it is said: an answer sooner than that changes nothing on the screen. */
+const WAIT_SAID_AFTER_MS = 300;
+
+/** A ring that turns while something lasts. */
+function Turning({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent',
+        className,
+      )}
+    />
+  );
+}
+
+/** What a choice says under it while what it asked for lasts: the ring, and the word. */
+function Waiting({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Turning />
+      {label}
+    </span>
+  );
+}
+
+/**
+ * What a button says while what it asked for lasts: the ring in place of its words, which keep their room, so that
+ * neither the button nor those beside it move; a screen reader reads the word.
+ */
+function WaitingIn({ words, label }: { words: ReactNode; label: string }) {
+  return (
+    <span className="inline-grid place-items-center">
+      <span className="invisible col-start-1 row-start-1 inline-flex items-center">{words}</span>
+      <Turning className="col-start-1 row-start-1" />
+      <span className="sr-only">{label}</span>
+    </span>
   );
 }
 
