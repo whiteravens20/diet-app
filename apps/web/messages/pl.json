@@ -3734,5 +3734,12 @@
     "planHintJoint": "Włączone, jeśli któryś profil tak woli; obowiązuje oba plany.",
     "already": "Ta dieta i\u00a0tak nie ma mięsa ani ryb.",
     "thin": "Dla tej diety jest za mało śniadań bez mięsa i\u00a0ryb: {count, number, ::group-off}, a\u00a0potrzeba co najmniej {least, number, ::group-off}."
+  },
+  "farBeyond": {
+    "title": "Tyle na pewno?",
+    "need": "{amount} to około {weight}, a\u00a0lista potrzebuje {need}.",
+    "pack": "{amount} to około {weight}, ponad trzy opakowania po {pack}.",
+    "change": "Popraw",
+    "save": "Zapisz"
   }
 }

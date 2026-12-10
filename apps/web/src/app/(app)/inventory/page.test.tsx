@@ -760,6 +760,146 @@ describe('a row of the pantry', () => {
   });
 });
 
+describe('an amount of the pantry in pieces that have a weight', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const far = messages.farBeyond;
+  const question = () => screen.queryByRole('dialog', { name: far.title });
+  /** Spinach weighed in grams and counted by the handful of 30 g, sold in bags of 200 g: three bags are 20 handfuls. */
+  const spinach = Ingredient.parse({
+    id: '2dad81f3-0d9d-44e1-9ef3-000000000011',
+    name: 'Spinach',
+    category: 'vegetables',
+    canonicalUnit: 'g',
+    caloriesPer100: 23,
+    proteinPer100: 2.9,
+    fatPer100: 0.4,
+    carbsPer100: 3.6,
+    gramsPerPiece: 30,
+    displayUnit: 'handful',
+    packSize: 200,
+    recipeUnits: ['piece', 'g'],
+    pantryUnits: ['piece', 'g'],
+  });
+  /** Garlic by the clove of 5 g, of which no pack is known. */
+  const garlic = Ingredient.parse({
+    ...spinach,
+    id: '2dad81f3-0d9d-44e1-9ef3-000000000012',
+    name: 'Garlic',
+    gramsPerPiece: 5,
+    displayUnit: 'clove',
+    packSize: null,
+  });
+  const amountOf = (name: string) =>
+    screen.getByLabelText(texts.quantityOf.replace('{name}', name));
+
+  it('says beside the field of a row what is typed in it weighs, while it is typed', async () => {
+    await open([], [aRow(spinach, 5, null)]);
+    const amount = amountOf('Spinach');
+
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '250');
+
+    expect(amount.parentElement!.textContent).toContain(`(7500${NBSP}g)`);
+  });
+
+  it('asks before a row keeps more than three packs of its food, and keeps it once told to', async () => {
+    const row = aRow(spinach, 5, null);
+    await open([], [row]);
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
+    const amount = amountOf('Spinach');
+
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '250');
+    await userEvent.tab();
+
+    const asked = await screen.findByRole('dialog', { name: far.title });
+    expect(
+      within(asked)
+        .getByText(/is about/)
+        .textContent!.replaceAll(NBSP, ' '),
+    ).toBe('250 handfuls is about 7.5 kg, more than three packs of 200 g.');
+    expect(patch).not.toHaveBeenCalled();
+    await userEvent.click(within(asked).getByRole('button', { name: far.save }));
+    expect(patch).toHaveBeenCalledWith(`/inventory/${row.id}`, { quantity: 250 });
+    expect(question()).toBeNull();
+  });
+
+  it('goes back to the field of the row on "Change it", sending nothing', async () => {
+    await open([], [aRow(spinach, 5, null)]);
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
+    const amount = amountOf('Spinach');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '250');
+    await userEvent.tab();
+
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: far.title })).getByRole('button', {
+        name: far.change,
+      }),
+    );
+
+    expect(question()).toBeNull();
+    expect(patch).not.toHaveBeenCalled();
+    expect(amount).toHaveFocus();
+    expect(amount).toHaveValue(250);
+  });
+
+  it('keeps without a question up to three packs, and any amount of a food of which no pack is known', async () => {
+    const rows = [aRow(spinach, 5, null), aRow(garlic, 4, null)];
+    await open([], rows);
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
+
+    await userEvent.clear(amountOf('Spinach'));
+    await userEvent.type(amountOf('Spinach'), '19');
+    await userEvent.tab();
+    await userEvent.clear(amountOf('Garlic'));
+    await userEvent.type(amountOf('Garlic'), '250');
+    await userEvent.tab();
+
+    expect(question()).toBeNull();
+    expect(patch).toHaveBeenCalledWith(`/inventory/${rows[0]!.id}`, { quantity: 19 });
+    expect(patch).toHaveBeenCalledWith(`/inventory/${rows[1]!.id}`, { quantity: 250 });
+  });
+
+  it('says in the window what the pieces typed weigh, and asks before it puts in more than three packs', async () => {
+    const { post } = await open([spinach]);
+    await pick(spinach);
+
+    await userEvent.type(screen.getByLabelText(texts.quantityLabel), '250');
+    const window = within(screen.getByRole('dialog', { name: texts.addTitle }));
+    expect(window.getByText(spaced('250 handfuls (7500 g)'))).toBeInTheDocument();
+    await userEvent.click(submitButton());
+
+    const asked = await screen.findByRole('dialog', { name: far.title });
+    expect(post).not.toHaveBeenCalled();
+    await userEvent.click(within(asked).getByRole('button', { name: far.save }));
+    expect(post).toHaveBeenCalledWith(
+      '/inventory',
+      expect.objectContaining({ ingredientId: spinach.id, quantity: 250, unit: 'piece' }),
+    );
+    // The window things are put in stays, for the next.
+    expect(screen.getByRole('dialog', { name: texts.addTitle })).toBeInTheDocument();
+  });
+
+  it('asks nothing in the window of an amount in grams', async () => {
+    const { post } = await open([spinach]);
+    await pick(spinach);
+
+    await userEvent.selectOptions(screen.getByLabelText(texts.unitLabel), 'g');
+    await userEvent.type(screen.getByLabelText(texts.quantityLabel), '250');
+    await userEvent.click(submitButton());
+
+    expect(question()).toBeNull();
+    expect(post).toHaveBeenCalledWith(
+      '/inventory',
+      expect.objectContaining({ ingredientId: spinach.id, quantity: 250, unit: 'g' }),
+    );
+  });
+});
+
 describe('the pantry read again', () => {
   afterEach(() => {
     vi.restoreAllMocks();

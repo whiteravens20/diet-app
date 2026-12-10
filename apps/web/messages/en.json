@@ -3734,5 +3734,12 @@
     "planHintJoint": "Set where either profile prefers it; it holds for both plans.",
     "already": "This diet has no meat or fish anyway.",
     "thin": "This diet has too few breakfasts without meat or fish: {count, number, ::group-off}, and it needs at least {least, number, ::group-off}."
+  },
+  "farBeyond": {
+    "title": "That much?",
+    "need": "{amount} is about {weight}, and the list needs {need}.",
+    "pack": "{amount} is about {weight}, more than three packs of {pack}.",
+    "change": "Change it",
+    "save": "Save"
   }
 }

@@ -3,6 +3,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import dynamic from 'next/dynamic';
 import { Package, Plus, Snowflake, Trash } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -23,6 +24,7 @@ import { PageBanner } from '@/components/page-banner';
 import { RemovedBar, useRemovedLater } from '@/components/removed-later';
 import { ProfileChips } from '@/components/profile-chips';
 import { IMAGERY } from '@/lib/imagery';
+import { countedGrams, packFar, type FarPart } from '@/lib/counted-amount';
 import { useAmount, useUnitName } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
@@ -79,6 +81,10 @@ export default function InventoryPage() {
   // What ties the window's way to a row's amount to the field of that row.
   const rowsId = useId();
   const quantityId = (item: InventoryItem) => `${rowsId}-quantity-${item.id}`;
+  // The amount of a row while it is typed, which the weight beside the field follows.
+  const [typing, setTyping] = useState<{ id: string; quantity: number } | null>(null);
+  // An amount far beyond a pack of its food, asked about before it is sent, and the field it was typed in.
+  const [asking, setAsking] = useState<Question | null>(null);
 
   const profiles = useQuery({
     queryKey: ['profiles'],
@@ -252,6 +258,11 @@ export default function InventoryPage() {
                     const packages = rows.filter(
                       (row) => row.frozen && row.ingredient.id === item.ingredient.id,
                     );
+                    // What the pieces weigh, a piece taken at its average: of what is typed, while it is.
+                    const grams =
+                      typing?.id === item.id
+                        ? countedGrams(typing.quantity, item.unit, item.ingredient.gramsPerPiece)
+                        : item.display.grams;
                     const name = !item.frozen
                       ? fmt.text(item.ingredient.name)
                       : packages.length > 1
@@ -307,7 +318,11 @@ export default function InventoryPage() {
                             defaultValue={item.display.quantity}
                             className="w-24"
                             aria-label={t('quantityOf', { name })}
+                            onChange={(e) =>
+                              setTyping({ id: item.id, quantity: Number(e.currentTarget.value) })
+                            }
                             onBlur={(e) => {
+                              setTyping(null);
                               const typed = e.currentTarget.value.trim();
                               const next = Number(typed);
                               // An empty field or a number under nothing is not taken: the field shows what is kept.
@@ -316,14 +331,15 @@ export default function InventoryPage() {
                                 return;
                               }
                               if (next === item.display.quantity) return;
-                              patch.mutate({ id: item.id, quantity: next });
+                              const save = () => patch.mutate({ id: item.id, quantity: next });
+                              const far = packFar(item.ingredient, item.unit, next);
+                              if (far) setAsking({ parts: [far], field: quantityId(item), save });
+                              else save();
                             }}
                           />
                           <span className="min-w-14 text-xs text-muted-foreground">
                             {unitName(item.display.unit)}
-                            {/* What the pieces weigh, a piece taken at its average. */}
-                            {item.display.grams !== undefined &&
-                              ` (${amount(item.display.grams, 'g')})`}
+                            {grams != null && ` (${amount(Math.round(grams), 'g')})`}
                           </span>
                         </span>
                         {/* The day and the row's buttons on one line, a phone's too: the day's label is over it there. */}
@@ -427,6 +443,7 @@ export default function InventoryPage() {
             });
           }}
           onAdd={(body) => upsert.mutateAsync(body)}
+          onAsk={setAsking}
           errorOf={(e) => errorText(e, t('errAdd'))}
           onClose={() => setAdding(false)}
         />
@@ -461,9 +478,34 @@ export default function InventoryPage() {
         />
       )}
       {later.waiting && <RemovedBar name={later.waiting.ingredient.name} onUndo={later.undo} />}
+      {asking && (
+        <FarBeyondDialog
+          parts={asking.parts}
+          // Back to the field once the window has given the focus back, with what was typed chosen to be typed over.
+          onChange={() => {
+            flushSync(() => setAsking(null));
+            const field = document.getElementById(asking.field) as HTMLInputElement | null;
+            field?.focus();
+            field?.select();
+          }}
+          onSave={() => {
+            setAsking(null);
+            asking.save();
+          }}
+        />
+      )}
     </div>
   );
 }
+
+/** The question an amount far beyond a pack of its food asks: what it asks of, the field it was typed in, and what keeps it. */
+type Question = { parts: FarPart[]; field: string; save: () => void };
+
+/** The question an amount far beyond a pack of its food asks before it is kept: fetched when one is. */
+const FarBeyondDialog = dynamic(
+  () => import('@/components/far-beyond-dialog').then((loaded) => loaded.FarBeyondDialog),
+  { ssr: false, loading: () => null },
+);
 
 /** What the window sends for a row of the pantry. */
 type NewRow = {
@@ -485,6 +527,7 @@ function AddInventoryDialog({
   fresh,
   onChangeAmount,
   onAdd,
+  onAsk,
   errorOf,
   onClose,
 }: {
@@ -498,6 +541,8 @@ function AddInventoryDialog({
   onChangeAmount: (row: InventoryItem) => void;
   /** Puts the row in; settles once the server has it, or with why it does not. */
   onAdd: (body: NewRow) => Promise<unknown>;
+  /** Asks about an amount far beyond a pack of its food before it goes in: beside the window, which a window inside it would close. */
+  onAsk: (question: Question) => void;
   /** What went wrong, in the reader's words. */
   errorOf: (error: unknown) => string;
   onClose: () => void;
@@ -518,6 +563,7 @@ function AddInventoryDialog({
     bestBefore: `${id}-best-before`,
     portions: `${id}-portions`,
     portionsLine: `${id}-portions-line`,
+    weight: `${id}-weight`,
   };
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState<Unit>('g');
@@ -535,6 +581,12 @@ function AddInventoryDialog({
   // What went in last, said until the next goes.
   const [added, setAdded] = useState<string | null>(null);
   const searchField = useRef<HTMLInputElement>(null);
+  // What the typed pieces weigh, said under the fields while they are typed: "250 handfuls (7500 g)".
+  const grams = pickedIngredient ? countedGrams(qty, unit, pickedIngredient.gramsPerPiece) : null;
+  const weighs =
+    pickedIngredient && grams !== null
+      ? `${amount(qty, pickedIngredient.displayUnit ?? 'piece')} (${amount(Math.round(grams), 'g')})`
+      : null;
 
   // The window opens on the search: what is added begins with what it is. Taken once the window has the focus.
   useEffect(() => searchField.current?.focus(), []);
@@ -569,11 +621,19 @@ function AddInventoryDialog({
     setPortionsTyped('1');
   }
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!pickedIngredient || busy) return;
     if (!Number.isFinite(qty) || qty <= 0) return;
     if (portions === null || !fits) return;
+    const keep = () => void add(pickedIngredient, portions);
+    const far = packFar(pickedIngredient, unit, qty);
+    if (far) onAsk({ parts: [far], field: ids.quantity, save: keep });
+    else keep();
+  }
+
+  /** Puts in what the window holds, once it is known to be meant. */
+  async function add(pickedIngredient: Ingredient, portions: number) {
     const values = {
       name: fmt.text(pickedIngredient.name),
       amount: amount(qty, unit === 'piece' ? (pickedIngredient.displayUnit ?? 'piece') : unit),
@@ -618,7 +678,7 @@ function AddInventoryDialog({
           {tCommon('close')}
         </Button>
       </div>
-      <form onSubmit={(e) => void submit(e)} className="space-y-4 p-4">
+      <form onSubmit={submit} className="space-y-4 p-4">
         {/* Read out as it changes: the focus is back in the search by then. */}
         <p role="status" className={added ? 'text-sm text-muted-foreground' : 'sr-only'}>
           {added ?? ''}
@@ -715,6 +775,7 @@ function AddInventoryDialog({
               min="0"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
+              aria-describedby={weighs ? ids.weight : undefined}
               className="w-28"
               required
             />
@@ -800,6 +861,11 @@ function AddInventoryDialog({
             </div>
           )}
         </div>
+        {weighs && (
+          <p id={ids.weight} className="text-xs text-muted-foreground">
+            {weighs}
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

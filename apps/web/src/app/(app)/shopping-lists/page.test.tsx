@@ -966,6 +966,127 @@ describe('a row of a shopping list', () => {
   });
 });
 
+describe('an amount of a row typed in pieces that have a weight', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const far = messages.farBeyond;
+  const atHome = () => screen.getByRole('spinbutton', { name: new RegExp(`^${texts.atHome}`) });
+  const bought = () => screen.getByRole('spinbutton', { name: new RegExp(`^${texts.bought}`) });
+  const question = () => screen.queryByRole('dialog', { name: far.title });
+  /** Spinach by the handful of 30 g: the list needs 7 handfuls, and the two bags of 200 g it takes give 13⅓. */
+  const spinach = anEntry('Spinach', 'vegetables', {
+    totalQuantity: 7,
+    unit: 'piece',
+    displayUnit: 'handful',
+    gramsPerPiece: 30,
+    toBuyQuantity: 7,
+    packs: { count: 2, size: 200, sizeUnit: 'g', quantity: 400 / 30 },
+  });
+  /** The page with the row opened, and what the row sends. */
+  async function opened(entry: Entry) {
+    await renderPage(aListOf([], [entry]));
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue(aListOf([], [entry]) as never);
+    await userEvent.click(screen.getByRole('button', { name: `Amounts of ${entry.name}` }));
+    return patch;
+  }
+
+  it('says beside its field what it weighs, while it is typed', async () => {
+    await opened(spinach);
+
+    await userEvent.type(atHome(), '2');
+    expect(plain(atHome().closest('label')!.textContent)).toMatch(/handfuls\(60 g\)$/);
+    await userEvent.type(bought(), '250');
+    expect(plain(bought().closest('label')!.textContent)).toMatch(/handfuls\(7500 g\)$/);
+  });
+
+  it('asks before it keeps what was bought more than three times over what the packs give, and keeps it once told to', async () => {
+    const patch = await opened(spinach);
+
+    await userEvent.type(bought(), '250');
+    await userEvent.tab();
+
+    const asked = await screen.findByRole('dialog', { name: far.title });
+    expect(plain(within(asked).getByText(/is about/).textContent)).toBe(
+      '250 handfuls is about 7.5 kg, and the list needs 7 handfuls (210 g).',
+    );
+    expect(patch).not.toHaveBeenCalled();
+    await userEvent.click(within(asked).getByRole('button', { name: far.save }));
+    expect(patch).toHaveBeenCalledWith(expect.stringMatching(/\/items\/entry-Spinach$/), {
+      purchasedQuantity: 250,
+    });
+    expect(question()).toBeNull();
+  });
+
+  it('goes back to the field on "Change it", sending nothing, and sends the amount put right without asking', async () => {
+    const patch = await opened(spinach);
+    await userEvent.type(bought(), '250');
+    await userEvent.tab();
+
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: far.title })).getByRole('button', {
+        name: far.change,
+      }),
+    );
+
+    expect(question()).toBeNull();
+    expect(patch).not.toHaveBeenCalled();
+    expect(bought()).toHaveFocus();
+    expect(bought()).toHaveValue(250);
+    await userEvent.clear(bought());
+    await userEvent.keyboard('8');
+    await userEvent.tab();
+    expect(question()).toBeNull();
+    expect(patch).toHaveBeenCalledWith(expect.any(String), { purchasedQuantity: 8 });
+  });
+
+  it('takes what the packs could give without a question', async () => {
+    const patch = await opened(spinach);
+
+    await userEvent.type(bought(), '13');
+    await userEvent.tab();
+
+    expect(question()).toBeNull();
+    expect(patch).toHaveBeenCalledWith(expect.any(String), { purchasedQuantity: 13 });
+  });
+
+  it('asks about what is at home more than three times over what the row needs', async () => {
+    const patch = await opened(spinach);
+
+    await userEvent.type(atHome(), '50');
+    await userEvent.tab();
+
+    const asked = await screen.findByRole('dialog', { name: far.title });
+    expect(plain(within(asked).getByText(/is about/).textContent)).toBe(
+      '50 handfuls is about 1.5 kg, and the list needs 7 handfuls (210 g).',
+    );
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it('asks before a tick sends such an amount along', async () => {
+    const patch = await opened(spinach);
+    await userEvent.type(bought(), '250');
+
+    // The box is ticked with the field still in focus, as by a key that does not leave it.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Spinach' }));
+
+    expect(await screen.findByRole('dialog', { name: far.title })).toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing of a row by weight, however much is typed', async () => {
+    const patch = await opened(anEntry('White rice', 'grains'));
+
+    await userEvent.type(bought(), '2500');
+    await userEvent.tab();
+
+    expect(question()).toBeNull();
+    expect(patch).toHaveBeenCalledWith(expect.any(String), { purchasedQuantity: 2500 });
+    expect(plain(bought().closest('label')!.textContent)).toMatch(/g$/);
+  });
+});
+
 describe('a tick on a row of a shopping list', () => {
   afterEach(() => {
     vi.restoreAllMocks();

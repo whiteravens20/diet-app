@@ -6,6 +6,7 @@
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { EllipsisVertical, Package, Pencil, Search } from 'lucide-react';
 import type {
   DisplayUnit,
@@ -15,6 +16,7 @@ import type {
   ShoppingListItem,
 } from '@diet-app/shared';
 import { copyText } from '@/lib/clipboard';
+import { countedGrams, farBeyond, type FarPart } from '@/lib/counted-amount';
 import { CSV_DIALECTS, csvOf } from '@/lib/csv';
 import { DOT, held } from '@/lib/figure-line';
 import { useUnitName } from '@/lib/ingredient-format';
@@ -37,6 +39,12 @@ import { rowAmount } from './row-amount';
 const ListProposals = dynamic(
   () => import('./list-proposals').then((section) => section.ListProposals),
   { ssr: false, loading: () => <Skeleton className="h-10" /> },
+);
+
+/** The question an amount far beyond what its row needs asks before it is sent: fetched when one is. */
+const FarBeyondDialog = dynamic(
+  () => import('@/components/far-beyond-dialog').then((loaded) => loaded.FarBeyondDialog),
+  { ssr: false, loading: () => null },
 );
 
 /** A row as the view shows it: of a plan's list, or of a household list with what each profile needs of it. */
@@ -546,6 +554,9 @@ export interface RowPatch {
   boughtLoose?: boolean;
 }
 
+/** The two amounts of a row the user types: what is at home, and what was bought beyond it. */
+type RowField = 'home' | 'bought';
+
 /** A number somebody typed into a field of a row: nothing for an empty field, never under nothing. */
 const typed = (field: string): number | null =>
   field.trim() === '' ? null : Math.max(0, Number(field) || 0);
@@ -592,6 +603,8 @@ function ItemRow({
   const fmt = useFormat();
   const unitName = useUnitName();
   const amountsId = useId();
+  const homeField = useRef<HTMLInputElement>(null);
+  const boughtField = useRef<HTMLInputElement>(null);
   // What was bought beyond what was at home, as the API has it.
   const boughtBefore = boughtOf(item);
   // Local copies of the two fields, so that they can be typed in without a
@@ -601,7 +614,7 @@ function ItemRow({
   // take what is typed there.
   const [home, setHome] = useState(() => fieldOf(item.alreadyHaveQuantity));
   const [bought, setBought] = useState(() => fieldOf(boughtBefore));
-  const [typing, setTyping] = useState<'home' | 'bought' | null>(null);
+  const [typing, setTyping] = useState<RowField | null>(null);
   // Whether what is bought is bought by weight: said with what was bought, or on its own once something is.
   const [loose, setLoose] = useState(item.boughtLooseOn !== null);
   const [answered, setAnswered] = useState(item);
@@ -617,6 +630,14 @@ function ItemRow({
   }
   // Eggs come whole; half a loaf's slice is as fine as it gets.
   const step = item.unit === 'piece' ? 0.5 : 1;
+  // An amount far beyond what the row needs, asked about before it is sent, and the field it was typed in.
+  const [asking, setAsking] = useState<{
+    patch: RowPatch;
+    parts: FarPart[];
+    field: RowField;
+  } | null>(null);
+  // What was said to be meant after all: not asked about again while its answer is on the way.
+  const meant = useRef<{ home?: number; bought?: number }>({});
 
   // What is left to buy follows the fields while they are typed in.
   const homeNow = typed(home) ?? 0;
@@ -640,9 +661,41 @@ function ItemRow({
     const have = Math.min(homeNow, item.totalQuantity) + boughtNow;
     return { ...atHome, ...byWeight, purchasedQuantity: have > 0 ? have : null };
   }
+  /** What a typed amount of the row weighs, as the row says it of its pieces: "(7500 g)". */
+  const weightBeside = (amount: number): string | null => {
+    const grams = countedGrams(amount, item.unit, item.gramsPerPiece);
+    return grams === null ? null : `(${formatQty(Math.round(grams), 'g')})`;
+  };
+  /**
+   * What a patch would keep that is far beyond what the row is for (`farBeyond`), said as a question: what is at
+   * home against what the row needs, what was bought against that or its packs, whichever gives more. Only an
+   * amount counted in pieces that have a weight is asked about, which is where grams get typed in their place.
+   */
+  function farOf(patch: RowPatch): { parts: FarPart[]; field: RowField } | null {
+    const need = rowAmount(item.totalQuantity, item, formatQty);
+    const asked = (amount: number, against: number, field: RowField) => {
+      const grams = countedGrams(amount, item.unit, item.gramsPerPiece);
+      if (grams === null || !farBeyond(amount, against) || meant.current[field] === amount)
+        return null;
+      return { part: { amount, unit: item.displayUnit, grams, need }, field };
+    };
+    const far = [
+      patch.alreadyHaveQuantity !== undefined ? asked(homeNow, item.totalQuantity, 'home') : null,
+      patch.purchasedQuantity !== undefined
+        ? asked(boughtNow, Math.max(item.totalQuantity, item.packs?.quantity ?? 0), 'bought')
+        : null,
+    ].filter((one) => one !== null);
+    return far.length === 0 ? null : { parts: far.map((one) => one.part), field: far[0]!.field };
+  }
+  /** Sends a patch of the row, after the question where it would keep an amount far beyond what the row is for. */
+  const patchRow = (patch: RowPatch): void => {
+    const far = farOf(patch);
+    if (far) setAsking({ patch, ...far });
+    else onPatch(patch);
+  };
   const send = (): void => {
     const patch = pending();
-    if (Object.keys(patch).length > 0) onPatch(patch);
+    if (Object.keys(patch).length > 0) patchRow(patch);
   };
   const field = 'h-7 w-16 rounded border border-input bg-background px-1 text-right text-sm';
 
@@ -669,7 +722,7 @@ function ItemRow({
             className="h-4 w-4 shrink-0"
             checked={item.checked}
             disabled={locked}
-            onChange={(e) => onPatch({ checked: e.target.checked, ...pending() })}
+            onChange={(e) => patchRow({ checked: e.target.checked, ...pending() })}
           />
           <span className="min-w-0 flex-1">
             <span className={item.checked ? 'text-muted-foreground line-through' : undefined}>
@@ -769,6 +822,7 @@ function ItemRow({
               type="number"
               min={0}
               step={step}
+              ref={homeField}
               className={field}
               value={home}
               disabled={locked}
@@ -783,6 +837,7 @@ function ItemRow({
               }}
             />
             {unitName(item.displayUnit)}
+            {weightBeside(homeNow) && <span className="tabular-nums">{weightBeside(homeNow)}</span>}
           </label>
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
             {boughtLabel}
@@ -790,6 +845,7 @@ function ItemRow({
               type="number"
               min={0}
               step={step}
+              ref={boughtField}
               className={field}
               value={bought}
               disabled={locked}
@@ -803,6 +859,9 @@ function ItemRow({
               }}
             />
             {unitName(item.displayUnit)}
+            {weightBeside(boughtNow) && (
+              <span className="tabular-nums">{weightBeside(boughtNow)}</span>
+            )}
           </label>
           {/* Fresh meat or fish sold in packs, bought by weight this time: the plan says what to freeze of it. */}
           {item.byWeight && (
@@ -816,7 +875,7 @@ function ItemRow({
                 onChange={(e) => {
                   setLoose(e.target.checked);
                   // With something bought it is said at once; otherwise with what is bought, when its field is left.
-                  if (boughtNow > 0) onPatch({ ...pending(), boughtLoose: e.target.checked });
+                  if (boughtNow > 0) patchRow({ ...pending(), boughtLoose: e.target.checked });
                 }}
               />
               {t('boughtLooseBox')}
@@ -828,6 +887,29 @@ function ItemRow({
             </p>
           )}
         </div>
+      )}
+      {asking && (
+        <FarBeyondDialog
+          parts={asking.parts}
+          // Back to the field once the window has given the focus back, with what was typed chosen to be typed
+          // over; a closed row, which shows no field, puts its amounts back as the server has them.
+          onChange={() => {
+            flushSync(() => setAsking(null));
+            const input = (asking.field === 'home' ? homeField : boughtField).current;
+            if (input) {
+              input.focus();
+              input.select();
+            } else {
+              setHome(fieldOf(item.alreadyHaveQuantity));
+              setBought(fieldOf(boughtBefore));
+            }
+          }}
+          onSave={() => {
+            meant.current = { home: homeNow, bought: boughtNow };
+            setAsking(null);
+            onPatch(asking.patch);
+          }}
+        />
       )}
     </li>
   );
