@@ -213,6 +213,49 @@ describe('a swap by the packs of the kitchen', () => {
     tried.mockRestore();
   });
 
+  it('keeps nothing of the swap an offer tries for both people of a joint plan, in either plan', async () => {
+    const swaps = t.app.get(MealSwapService);
+    const plan = await jointPlan();
+    const planIds = [plan.id, plan.joint!.planId].sort();
+    const state = async () => ({
+      plans: await t.prisma.mealPlan.findMany({
+        where: { id: { in: planIds } },
+        orderBy: { id: 'asc' },
+      }),
+      days: await t.prisma.mealPlanDay.findMany({
+        where: { planId: { in: planIds } },
+        orderBy: { id: 'asc' },
+      }),
+      meals: await t.prisma.plannedMeal.findMany({
+        where: { day: { planId: { in: planIds } } },
+        orderBy: { id: 'asc' },
+      }),
+      shared: await t.prisma.sharedMeal.findMany({ orderBy: { id: 'asc' } }),
+      events: await t.prisma.planDayEvent.count(),
+    });
+    const tried = vi.spyOn(
+      swaps as unknown as { tryOffer: (...args: unknown[]) => Promise<unknown> },
+      'tryOffer',
+    );
+    const before = await state();
+    for (const meal of toSwap(plan)
+      .filter((one) => one.shared !== null)
+      .slice(0, 3))
+      await swaps.preview(
+        user.id,
+        'en',
+        SwapMealRequest.parse({
+          planId: plan.id,
+          plannedMealId: meal.id,
+          strategy: 'random',
+          forAll: true,
+        }),
+      );
+    expect(tried).toHaveBeenCalled();
+    expect(await state()).toEqual(before);
+    tried.mockRestore();
+  });
+
   it('counts food by food what counting the whole kitchen again gives', async () => {
     // A plain pseudo-random sequence, the same on every run.
     let seed = 20261209;
