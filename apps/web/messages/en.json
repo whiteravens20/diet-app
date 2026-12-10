@@ -157,8 +157,8 @@
   },
   "landing": {
     "devWarning": {
-      "title": "Heads up — early development.",
-      "body": "This is pre-release software under active development. Things may break, data may be wiped between updates, and it might just blow up in your face. Don't rely on it for anything important yet."
+      "title": "Heads up — development and testing.",
+      "body": "This application is usable today, but it is still in testing and active development. Some features are still landing, a few edges are rough, and details may change between updates."
     },
     "headline": "A week of meals, counted to the calorie.",
     "subhead": "A plan fitted to your calorie target, figures worked out from an ingredient database, and a shopping list that takes off what your pantry holds.",

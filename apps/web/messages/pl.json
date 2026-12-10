@@ -157,8 +157,8 @@
   },
   "landing": {
     "devWarning": {
-      "title": "Uwaga — wczesny etap rozwoju.",
-      "body": "To oprogramowanie przedpremierowe, wciąż intensywnie rozwijane. Coś może przestać działać, dane mogą zostać skasowane między aktualizacjami, a całość może się po prostu posypać. Nie polegaj na nim w ważnych sprawach."
+      "title": "Uwaga — etap rozwoju i testów.",
+      "body": "Z tej aplikacji można już korzystać, ale wciąż jest testowana i intensywnie rozwijana. Część funkcji dopiero powstaje, niektóre miejsca są jeszcze nieoszlifowane, a szczegóły mogą się zmieniać między aktualizacjami."
     },
     "headline": "Tydzień posiłków policzony co do kalorii.",
     "subhead": "Plan dopasowany do Twojego celu kalorycznego, wartości liczone z\u00a0bazy składników, a\u00a0lista zakupów odlicza to, co masz w\u00a0spiżarni.",
