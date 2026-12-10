@@ -620,7 +620,7 @@
       "own": "Własny cel kalorii",
       "ownTarget": "Cel kalorii (kcal)",
       "between": "Wpisz liczbę całkowitą od {min, number, ::group-off} do {max, number, ::group-off}.",
-      "note": "Zmienia tylko ten dzień: pozostałe dni tygodnia zostają przy swoich celach, więc średnia tygodnia przesunie się o różnicę tego dnia.",
+      "note": "Zmienia tylko ten dzień: pozostałe dni tygodnia zostają przy swoich celach, więc średnia tygodnia przesunie się o różnicę tego dnia. Przy insulinie w\u00a0stałych dawkach zmianę węglowodanów między dniami omów z\u00a0lekarzem.",
       "failed": "Nie udało się zapisać ustawień dnia.",
       "ownLine": "Ten dzień ma własny cel z „Ustawień dnia”.",
       "normalLine": "Ten dzień ustawiono jako zwykły."
@@ -1919,7 +1919,7 @@
       "legendTitle": "Co robią te opcje",
       "legendSet": "Zestaw ulubionych: wypełnij posiłki dnia jednym z Twoich zestawów; reszta dnia układa się wokół nich, a posiłek przypięty ręcznie ma pierwszeństwo przed zestawem.",
       "legendVariety": "Maks. powtórzeń: ile razy jeden przepis może pojawić się w całym planie — dodatkowo do limitów różnorodności z profilu, nie zamiast nich. {most, select, none {Puste = bez dodatkowego limitu.} other {Puste = {most}, liczba ustawiona dla tej instancji.}}",
-      "legendDayKind": "Dzień: Treningowy ma około 15% kalorii więcej niż zwykły dzień tego tygodnia, Odpoczynek około 15% mniej, a średni cel dnia w tygodniu pozostaje równy celowi planu. Pomiń zostawia dzień pusty (i poza listą zakupów). Dni zaczynają od rodzajów z tygodnia w profilu, a dzień, któremu w dzienniku ustawiono rodzaj albo własny cel, weźmie je, jeśli nie zmienisz go tutaj.",
+      "legendDayKind": "Dzień: Treningowy ma około 15% kalorii więcej niż zwykły dzień tego tygodnia, Odpoczynek około 15% mniej, a średni cel dnia w tygodniu pozostaje równy celowi planu. Pomiń zostawia dzień pusty (i poza listą zakupów). Dni zaczynają od rodzajów z tygodnia w profilu, a dzień, któremu w dzienniku ustawiono rodzaj albo własny cel, weźmie je, jeśli nie zmienisz go tutaj. Przy insulinie w\u00a0stałych dawkach zmianę węglowodanów między dniami omów z\u00a0lekarzem.",
       "legendMeals": "Posiłki: ile posiłków w danym dniu, zastępując ustawienie planu.",
       "legendCalories": "Kalorie: dokładny cel na ten dzień. Zastępuje rodzaj dnia i nie przesuwa kalorii innych dni.",
       "legendCookTime": "Maks. czas gotowania: wybieraj tylko przepisy, których czas przygotowania i gotowania mieści się w limicie.",
@@ -2087,7 +2087,7 @@
     "daySettings": {
       "title": "Ustawienia dnia",
       "kind": "Rodzaj dnia",
-      "kindHint": "Zwykły to typowy dzień, np. w pracy. Treningowy ma około 15% kalorii więcej niż zwykły dzień tego tygodnia, a odpoczynek, czyli dzień w domu z małą ilością ruchu, około 15% mniej. Średni cel dnia w tygodniu pozostaje równy celowi planu. Pominięty dzień nie liczy się jako niedobór ani do średnich planu.",
+      "kindHint": "Zwykły to typowy dzień, np. w pracy. Treningowy ma około 15% kalorii więcej niż zwykły dzień tego tygodnia, a odpoczynek, czyli dzień w domu z małą ilością ruchu, około 15% mniej. Średni cel dnia w tygodniu pozostaje równy celowi planu. Pominięty dzień nie liczy się jako niedobór ani do średnich planu. Przy insulinie w\u00a0stałych dawkach zmianę węglowodanów między dniami omów z\u00a0lekarzem.",
       "kinds": {
         "normal": "Zwykły",
         "training": "Treningowy",
@@ -3264,7 +3264,7 @@
     "labelLimitStarts": "Po włączeniu limit startuje od 5 g soli (WHO), 25 g błonnika (EFSA), 90 g cukrów (wartość referencyjna z etykiet w UE) i {known, select, yes {{saturatedFat, number, ::group-off} g tłuszczów nasyconych, czyli jednej dziesiątej twojego celu (WHO)} other {jednej dziesiątej celu w tłuszczach nasyconych (WHO)}}.",
     "activityWeek": "Wybierz według przeciętnego tygodnia, razem z treningami. Dni treningowe i odpoczynku tylko przesuwają kalorie między dniami tygodnia.",
     "weekKinds": "Twój tydzień",
-    "weekKindsHint": "Dzień treningowy ma około 15% kalorii więcej niż zwykły, a dzień odpoczynku około 15% mniej. Średni cel dnia w tygodniu zostaje równy Twojemu celowi. Tak liczą się w dzienniku dni bez planu, a nowy plan zaczyna od tych rodzajów dni."
+    "weekKindsHint": "Dzień treningowy ma około 15% kalorii więcej niż zwykły, a dzień odpoczynku około 15% mniej. Średni cel dnia w tygodniu zostaje równy Twojemu celowi. Tak liczą się w dzienniku dni bez planu, a nowy plan zaczyna od tych rodzajów dni. Przy insulinie w\u00a0stałych dawkach zmianę węglowodanów między dniami omów z\u00a0lekarzem."
   },
   "caloriePreview": {
     "title": "Co z tego wynika",
