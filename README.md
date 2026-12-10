@@ -324,8 +324,8 @@ and no independent security review.
   with a known high-severity vulnerability, or one whose licence is not on the list of
   licences that combine with AGPL-3.0 ([security.yml](.github/workflows/security.yml)).
 - The jobs of [test.yml](.github/workflows/test.yml) are required checks on `dev` and
-  `main`, and on `main` so are CodeQL, `npm audit` and both Trivy scans: a pull request is
-  merged only when they pass.
+  `main`; on `dev` so is zizmor's audit of the workflows, and on `main` CodeQL, `npm audit`
+  and both Trivy scans: a pull request is merged only when they pass.
 - The image a release candidate is tested from is built from `main` and pushed by its
   digest alone; it gets its tags only after its scan passed, and a high or critical
   finding stops it ([docker-snapshot.yml](.github/workflows/docker-snapshot.yml)).
