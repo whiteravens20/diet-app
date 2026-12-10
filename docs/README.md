@@ -1,9 +1,11 @@
 # Diet App — Documentation
 
-What an operator needs to run Diet App. Start with deployment.
+What an operator needs to run Diet App. Start with installing it, then the deployment guide.
 
 | Document                                             | What it covers                                                                                           |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [INSTALL.md](INSTALL.md)                             | Running it from the repository or from the published image, updating, and the first run                  |
+| [FEATURES.md](FEATURES.md)                           | Everything it does, and where its recipes come from                                                      |
 | [ops/deployment.md](ops/deployment.md)               | Docker, self-hosting, Ollama                                                                             |
 | [ops/env-reference.md](ops/env-reference.md)         | Every environment variable                                                                               |
 | [ops/ai-models.md](ops/ai-models.md)                 | Model recommendations by surface and hardware tier                                                       |
