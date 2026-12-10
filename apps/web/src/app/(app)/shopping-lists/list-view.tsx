@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { AiOffNote } from '@/components/ai-off-note';
 import { Skeleton } from '@/components/ui/skeleton';
 import { laterLines, packsStand, packsText } from './packs';
+import { useCountedInGrams } from './counted-in-grams';
 import { rowAmount } from './row-amount';
 
 /**
@@ -607,13 +608,30 @@ function ItemRow({
   const boughtField = useRef<HTMLInputElement>(null);
   // What was bought beyond what was at home, as the API has it.
   const boughtBefore = boughtOf(item);
+  // A row counted in pieces that have a weight is typed in grams where this browser was last told so; the API keeps
+  // pieces whatever the fields hold.
+  const [inGrams, setInGrams] = useCountedInGrams();
+  const perPiece = item.unit === 'piece' ? item.gramsPerPiece : null;
+  const grams = perPiece !== null && inGrams;
+  /** What a field shows of an amount of the row's pieces: whole grams where the row is typed in grams. */
+  const shown = (pieces: number, inG = grams): string =>
+    inG && perPiece !== null
+      ? pieces > 0
+        ? String(Math.round(pieces * perPiece))
+        : ''
+      : fieldOf(pieces);
+  /** The row's pieces of what a field holds, to the hundredth where it holds grams. */
+  const piecesOf = (field: string): number => {
+    const amount = typed(field) ?? 0;
+    return grams && perPiece !== null ? Math.round((amount / perPiece) * 100) / 100 : amount;
+  };
   // Local copies of the two fields, so that they can be typed in without a
   // request for every key. They are sent when the field is left. What the
   // server answers goes into a field unless it is being typed in: the answer to
   // what was left in one field comes while the other is typed in, and must not
   // take what is typed there.
-  const [home, setHome] = useState(() => fieldOf(item.alreadyHaveQuantity));
-  const [bought, setBought] = useState(() => fieldOf(boughtBefore));
+  const [home, setHome] = useState(() => shown(item.alreadyHaveQuantity));
+  const [bought, setBought] = useState(() => shown(boughtBefore));
   const [typing, setTyping] = useState<RowField | null>(null);
   // Whether what is bought is bought by weight: said with what was bought, or on its own once something is.
   const [loose, setLoose] = useState(item.boughtLooseOn !== null);
@@ -624,12 +642,21 @@ function ItemRow({
     answered.boughtLooseOn !== item.boughtLooseOn
   ) {
     setAnswered(item);
-    if (typing !== 'home') setHome(fieldOf(item.alreadyHaveQuantity));
-    if (typing !== 'bought') setBought(fieldOf(boughtBefore));
+    if (typing !== 'home') setHome(shown(item.alreadyHaveQuantity));
+    if (typing !== 'bought') setBought(shown(boughtBefore));
     if (answered.boughtLooseOn !== item.boughtLooseOn) setLoose(item.boughtLooseOn !== null);
   }
-  // Eggs come whole; half a loaf's slice is as fine as it gets.
-  const step = item.unit === 'piece' ? 0.5 : 1;
+  // The fields follow a change of the unit they are typed in, made here or in another row: what the server has is
+  // shown in the new unit, and a number typed and not sent stays as typed, now in the new unit, for it was typed in
+  // the unit that was wrong for it: 250 typed for grams in a row of handfuls stays 250, in grams.
+  const [typedIn, setTypedIn] = useState(grams);
+  if (typedIn !== grams) {
+    setTypedIn(grams);
+    if (home === shown(item.alreadyHaveQuantity, typedIn)) setHome(shown(item.alreadyHaveQuantity));
+    if (bought === shown(boughtBefore, typedIn)) setBought(shown(boughtBefore));
+  }
+  // Eggs come whole; half a loaf's slice is as fine as it gets; grams are typed whole.
+  const step = !grams && item.unit === 'piece' ? 0.5 : 1;
   // An amount far beyond what the row needs, asked about before it is sent, and the field it was typed in.
   const [asking, setAsking] = useState<{
     patch: RowPatch;
@@ -640,8 +667,8 @@ function ItemRow({
   const meant = useRef<{ home?: number; bought?: number }>({});
 
   // What is left to buy follows the fields while they are typed in.
-  const homeNow = typed(home) ?? 0;
-  const boughtNow = typed(bought) ?? 0;
+  const homeNow = piecesOf(home);
+  const boughtNow = piecesOf(bought);
   const remainingToBuy = Math.max(0, item.totalQuantity - homeNow - boughtNow);
   const showOfTotal = homeNow > 0 || boughtNow > 0;
 
@@ -661,10 +688,12 @@ function ItemRow({
     const have = Math.min(homeNow, item.totalQuantity) + boughtNow;
     return { ...atHome, ...byWeight, purchasedQuantity: have > 0 ? have : null };
   }
-  /** What a typed amount of the row weighs, as the row says it of its pieces: "(7500 g)". */
+  /** Beside a field: what its pieces weigh, "(7500 g)", or, typed in grams, how many pieces they are, "(≈ 8.3 handfuls)". */
   const weightBeside = (amount: number): string | null => {
-    const grams = countedGrams(amount, item.unit, item.gramsPerPiece);
-    return grams === null ? null : `(${formatQty(Math.round(grams), 'g')})`;
+    if (perPiece === null || amount <= 0) return null;
+    return grams
+      ? `(≈ ${formatQty(Math.round(amount * 10) / 10, item.displayUnit)})`
+      : `(${formatQty(Math.round(amount * perPiece), 'g')})`;
   };
   /**
    * What a patch would keep that is far beyond what the row is for (`farBeyond`), said as a question: what is at
@@ -816,6 +845,34 @@ function ItemRow({
       </div>
       {open && (
         <div id={amountsId} className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 pl-7">
+          {/* Pieces that have a weight are typed in them or in grams, as this browser was last told. */}
+          {perPiece !== null && (
+            <div
+              role="group"
+              aria-label={t('amountsIn')}
+              className="inline-flex h-7 items-center gap-0.5 rounded-md border border-input p-0.5 text-xs"
+            >
+              {[false, true].map((inG) => (
+                <button
+                  key={String(inG)}
+                  type="button"
+                  aria-pressed={grams === inG}
+                  disabled={locked}
+                  // A press keeps the focus where it is: leaving a field would send what it holds in the unit left.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setInGrams(inG)}
+                  className={cn(
+                    'h-full rounded-sm px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    grams === inG
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {unitName(inG ? 'g' : item.displayUnit)}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
             {t('atHome')}
             <input
@@ -836,7 +893,7 @@ function ItemRow({
                 send();
               }}
             />
-            {unitName(item.displayUnit)}
+            {unitName(grams ? 'g' : item.displayUnit)}
             {weightBeside(homeNow) && <span className="tabular-nums">{weightBeside(homeNow)}</span>}
           </label>
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -858,7 +915,7 @@ function ItemRow({
                 send();
               }}
             />
-            {unitName(item.displayUnit)}
+            {unitName(grams ? 'g' : item.displayUnit)}
             {weightBeside(boughtNow) && (
               <span className="tabular-nums">{weightBeside(boughtNow)}</span>
             )}

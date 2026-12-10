@@ -31,6 +31,8 @@ export const ACCOUNT_KEYS = {
   notificationsSaid: 'diet-app.notifications.said',
   /** That the note on turning the water card off was closed. */
   waterNoteClosed: 'water-card-note-closed',
+  /** That the amounts of a shopping list's rows counted in pieces are typed in grams. */
+  countedInGrams: 'diet-app.shopping.counted-in-grams',
 } as const;
 
 export const PANEL_KEYS = {

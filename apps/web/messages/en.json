@@ -1578,6 +1578,7 @@
     "findEntryNone": "No entry of this list has “{words}” in its name.",
     "listOptions": "List options",
     "amountsOf": "Amounts of {name}",
+    "amountsIn": "Amounts in",
     "howItWorks": "How it works",
     "proposals": {
       "ask": "What could this list do without?",

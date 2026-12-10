@@ -1578,6 +1578,7 @@
     "findEntryNone": "Żadna pozycja tej listy nie ma „{words}” w nazwie.",
     "listOptions": "Opcje listy",
     "amountsOf": "Ilości: {name}",
+    "amountsIn": "Ilości w",
     "howItWorks": "Jak to działa",
     "proposals": {
       "ask": "Bez czego ta lista mogłaby się obejść?",

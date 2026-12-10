@@ -361,6 +361,7 @@ describe('the session of the browser', () => {
       'diet-app.confirm-email.later',
       'diet-app.notifications.said',
       'water-card-note-closed',
+      'diet-app.shopping.counted-in-grams',
     ];
     const PANELS = ['admin.reviewSignature', 'diet-app.review.keys'];
     const keepEverything = () => {
@@ -391,8 +392,9 @@ describe('the session of the browser', () => {
         ),
       );
 
-      // The notice of the address, the notifications, the water card's note, the queue's name, the reviewer's keys.
-      expect(writes.length).toBeGreaterThanOrEqual(5);
+      // The notice of the address, the notifications, the water card's note, the shopping list's unit, the queue's
+      // name, the reviewer's keys.
+      expect(writes.length).toBeGreaterThanOrEqual(6);
       expect(writes.filter((write) => !/: (?:ACCOUNT_KEYS|PANEL_KEYS)\.\w+$/.test(write))).toEqual(
         [],
       );

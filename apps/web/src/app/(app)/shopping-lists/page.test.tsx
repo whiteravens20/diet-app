@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -969,6 +969,7 @@ describe('a row of a shopping list', () => {
 describe('an amount of a row typed in pieces that have a weight', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   const far = messages.farBeyond;
@@ -1072,6 +1073,67 @@ describe('an amount of a row typed in pieces that have a weight', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Spinach' }));
 
     expect(await screen.findByRole('dialog', { name: far.title })).toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  const switchTo = (unit: string) =>
+    within(screen.getByRole('group', { name: texts.amountsIn })).getByRole('button', {
+      name: unit,
+    });
+
+  it('is typed in grams once grams are chosen: the row sends its pieces and says how many beside the field', async () => {
+    const patch = await opened(spinach);
+
+    await userEvent.click(switchTo('g'));
+    expect(switchTo('g')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.type(bought(), '250');
+    expect(plain(bought().closest('label')!.textContent)).toMatch(/g\(≈ 8\.3 handfuls\)$/);
+    await userEvent.tab();
+
+    expect(screen.queryByRole('dialog', { name: messages.farBeyond.title })).toBeNull();
+    expect(patch).toHaveBeenCalledWith(expect.any(String), { purchasedQuantity: 8.33 });
+  });
+
+  it('keeps grams chosen for the rows opened after, where what the server has shows in grams', async () => {
+    await opened(spinach);
+    await userEvent.click(switchTo('g'));
+    cleanup();
+
+    // Seven handfuls bought before: 210 g.
+    await opened({ ...spinach, purchasedQuantity: 7 });
+    expect(switchTo('g')).toHaveAttribute('aria-pressed', 'true');
+    expect(bought()).toHaveValue(210);
+    expect(plain(bought().closest('label')!.textContent)).toMatch(/g\(≈ 7 handfuls\)$/);
+    await userEvent.click(switchTo('handfuls'));
+    expect(bought()).toHaveValue(7);
+  });
+
+  it('keeps a number typed and not sent when the unit changes: it was typed in the unit that was wrong for it', async () => {
+    const patch = await opened(spinach);
+    await userEvent.type(bought(), '250');
+
+    // The press keeps the focus in the field, which sends nothing until it is left.
+    await userEvent.click(switchTo('g'));
+    expect(bought()).toHaveValue(250);
+    expect(plain(bought().closest('label')!.textContent)).toMatch(/g\(≈ 8\.3 handfuls\)$/);
+    expect(patch).not.toHaveBeenCalled();
+    await userEvent.tab();
+
+    expect(screen.queryByRole('dialog', { name: messages.farBeyond.title })).toBeNull();
+    expect(patch).toHaveBeenCalledWith(expect.any(String), { purchasedQuantity: 8.33 });
+  });
+
+  it('asks in grams too where they come to more than three times what the packs give', async () => {
+    const patch = await opened(spinach);
+    await userEvent.click(switchTo('g'));
+
+    await userEvent.type(bought(), '7500');
+    await userEvent.tab();
+
+    const asked = await screen.findByRole('dialog', { name: messages.farBeyond.title });
+    expect(plain(within(asked).getByText(/is about/).textContent)).toBe(
+      '250 handfuls is about 7.5 kg, and the list needs 7 handfuls (210 g).',
+    );
     expect(patch).not.toHaveBeenCalled();
   });
 
