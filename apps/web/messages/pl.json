@@ -2897,7 +2897,6 @@
     "amountOf": "Ilość: {name}",
     "fieldUnit": "Jednostka",
     "unitOf": "Jednostka: {name}",
-    "unitPiece": "szt.",
     "fieldNote": "Uwaga",
     "noteOf": "Uwaga: {name}",
     "removeIngredient": "Usuń: {name}",

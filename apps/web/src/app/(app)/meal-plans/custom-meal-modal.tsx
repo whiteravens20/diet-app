@@ -18,6 +18,7 @@ import {
 } from '@diet-app/shared';
 import { DIARY_QUANTITY_LIMITS, MEAL_TYPES, OWN_MEAL_LIMITS } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
+import { useCountedWeight } from '@/lib/counted-amount';
 import { useConfig } from '@/lib/use-config';
 import { useUnitName } from '@/lib/ingredient-format';
 import { useSettled } from '@/lib/use-settled';
@@ -90,6 +91,7 @@ export function CustomMealModal({
   const fmt = useFormat();
   const unitName = useUnitName();
   const id = useId();
+  const countedWeight = useCountedWeight('kitchen');
   const products = useConfig().data?.products;
   // Figures typed first, as the window always had them; what the diary chooses beside them.
   const kinds: readonly Kind[] = products?.offered
@@ -106,6 +108,8 @@ export function CustomMealModal({
   const [writing, setWriting] = useState<{ code: string; from?: Product } | null>(null);
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState<Unit>('g');
+  // What the typed pieces weigh, said under the fields while they are typed: "250 handfuls (7500 g)".
+  const weighs = ingredient ? countedWeight(Number(quantity), unit, ingredient) : null;
   const [name, setName] = useState('');
   const [mealType, setMealType] = useState<MealType>('lunch');
   const mealTypeOptions = MEAL_TYPES;
@@ -378,6 +382,7 @@ export function CustomMealModal({
                     step="any"
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
+                    aria-describedby={weighs ? `${id}-weight` : undefined}
                   />
                 </Field>
                 <Field label={tDiary('unit')}>
@@ -397,6 +402,11 @@ export function CustomMealModal({
                   </select>
                 </Field>
               </div>
+              {weighs && (
+                <p id={`${id}-weight`} className="text-xs text-muted-foreground">
+                  {weighs}
+                </p>
+              )}
             </>
           ) : (
             <Search

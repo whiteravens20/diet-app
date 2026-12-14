@@ -82,6 +82,8 @@ export default function EditOwnRecipePage() {
         id: line.ingredientId,
         name: line.name,
         recipeUnits: [line.unit],
+        gramsPerPiece: null,
+        displayUnit: null,
       },
       quantity: line.quantity,
       unit: line.unit,

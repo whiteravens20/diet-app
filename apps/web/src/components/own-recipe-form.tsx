@@ -27,6 +27,8 @@ import {
   STARCH_BASES,
 } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
+import { useCountedWeight } from '@/lib/counted-amount';
+import { useUnitName } from '@/lib/ingredient-format';
 import { ApiClientError } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
 import { Button } from '@/components/ui/button';
@@ -41,8 +43,14 @@ const PREVIEW_DELAY_MS = 400;
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 
-/** What an ingredient line needs to know about its ingredient: its name and the units it can be measured in. */
-type LineIngredient = Pick<Ingredient, 'id' | 'name' | 'recipeUnits'>;
+/**
+ * What an ingredient line needs to know about its ingredient: its name, the units it can be measured in, and what its
+ * pieces are called and weigh where it is counted.
+ */
+type LineIngredient = Pick<
+  Ingredient,
+  'id' | 'name' | 'recipeUnits' | 'gramsPerPiece' | 'displayUnit'
+>;
 
 /** One line as it is typed: the amount stays text while somebody types it. */
 interface Line {
@@ -116,6 +124,8 @@ export function OwnRecipeForm({
   const router = useRouter();
   const qc = useQueryClient();
   const ids = useId();
+  const unitName = useUnitName();
+  const countedWeight = useCountedWeight('kitchen');
 
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description);
@@ -244,6 +254,9 @@ export function OwnRecipeForm({
     setNextKey((key) => key + 1);
     setSearch('');
   };
+  // What a line's typed pieces weigh, said under it while they are typed: "250 handfuls (7500 g)".
+  const weighsOf = (line: Line): string | null =>
+    countedWeight(Number(line.quantity.replace(',', '.')), line.unit, line.ingredient);
   const changeLine = (key: number, change: Partial<Line>) =>
     setLines((now) => now.map((line) => (line.key === key ? { ...line, ...change } : line)));
 
@@ -462,6 +475,7 @@ export function OwnRecipeForm({
                   onChange={(e) => changeLine(line.key, { quantity: e.target.value })}
                   required
                   aria-label={t('amountOf', { name: line.ingredient.name })}
+                  aria-describedby={weighsOf(line) ? `${ids}-weight-${line.key}` : undefined}
                 />
               </Field>
               <Field label={t('fieldUnit')}>
@@ -473,7 +487,7 @@ export function OwnRecipeForm({
                 >
                   {line.ingredient.recipeUnits.map((unit) => (
                     <option key={unit} value={unit}>
-                      {unit === 'piece' ? t('unitPiece') : unit}
+                      {unitName(unit === 'piece' ? (line.ingredient.displayUnit ?? 'piece') : unit)}
                     </option>
                   ))}
                 </select>
@@ -497,6 +511,14 @@ export function OwnRecipeForm({
               >
                 <Trash size={14} aria-hidden />
               </Button>
+              {weighsOf(line) && (
+                <p
+                  id={`${ids}-weight-${line.key}`}
+                  className="col-span-full text-xs text-muted-foreground"
+                >
+                  {weighsOf(line)}
+                </p>
+              )}
             </li>
           ))}
         </ul>

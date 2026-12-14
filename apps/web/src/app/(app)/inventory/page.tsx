@@ -24,7 +24,7 @@ import { PageBanner } from '@/components/page-banner';
 import { RemovedBar, useRemovedLater } from '@/components/removed-later';
 import { ProfileChips } from '@/components/profile-chips';
 import { IMAGERY } from '@/lib/imagery';
-import { countedGrams, packFar, type FarPart } from '@/lib/counted-amount';
+import { countedGrams, packFar, useCountedWeight, type FarPart } from '@/lib/counted-amount';
 import { useAmount, useUnitName } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
@@ -588,11 +588,8 @@ function AddInventoryDialog({
   const [added, setAdded] = useState<string | null>(null);
   const searchField = useRef<HTMLInputElement>(null);
   // What the typed pieces weigh, said under the fields while they are typed: "250 handfuls (7500 g)".
-  const grams = pickedIngredient ? countedGrams(qty, unit, pickedIngredient.gramsPerPiece) : null;
-  const weighs =
-    pickedIngredient && grams !== null
-      ? `${amount(qty, pickedIngredient.displayUnit ?? 'piece')} (${amount(Math.round(grams), 'g')})`
-      : null;
+  const countedWeight = useCountedWeight();
+  const weighs = pickedIngredient ? countedWeight(qty, unit, pickedIngredient) : null;
 
   // The window opens on the search: what is added begins with what it is. Taken once the window has the focus.
   useEffect(() => searchField.current?.focus(), []);

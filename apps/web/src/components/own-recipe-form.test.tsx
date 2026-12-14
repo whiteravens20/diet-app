@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 const text = messages.ownRecipe;
+const NBSP = '\u00a0';
 
 const rice = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -34,6 +35,14 @@ const milk = {
   canonicalUnit: 'ml',
   recipeUnits: ['ml', 'g'],
 } as Ingredient;
+const spinach = {
+  id: '44444444-4444-4444-8444-444444444444',
+  name: 'Spinach',
+  canonicalUnit: 'g',
+  recipeUnits: ['piece', 'g'],
+  displayUnit: 'handful',
+  gramsPerPiece: 30,
+} as Ingredient;
 const serving: OwnRecipePreview = {
   nutritionPerServing: { calories: 412, protein: 20, fat: 11, carbs: 58 },
   labelPerServing: { fiber: null, sugars: null, salt: null, saturatedFat: null },
@@ -49,7 +58,9 @@ function opened(
   answer?: () => Promise<unknown>,
 ) {
   vi.spyOn(api, 'get').mockImplementation((path: string) =>
-    Promise.resolve((path.startsWith('/ingredients?search=') ? [rice, egg, milk] : []) as never),
+    Promise.resolve(
+      (path.startsWith('/ingredients?search=') ? [rice, egg, milk, spinach] : []) as never,
+    ),
   );
   const saved = answer ?? (() => Promise.resolve({ id: '99999999-9999-4999-8999-999999999999' }));
   const post = vi
@@ -98,6 +109,47 @@ describe('the units an ingredient of a recipe is offered in', () => {
     const unit = screen.getByRole('combobox', { name: 'Unit of Milk' });
     expect(unit).toHaveValue('ml');
     expect([...unit.querySelectorAll('option')].map((option) => option.value)).toEqual(['ml', 'g']);
+  });
+});
+
+describe('an amount of a recipe counted in pieces', () => {
+  /** A line of `name`, found by `typed`. */
+  const line = async (typed: string, name: string) => {
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: new RegExp(`^${text.addIngredient}`) }),
+      typed,
+    );
+    await userEvent.click(await screen.findByRole('button', { name }));
+  };
+
+  it('says what its pieces weigh while it is typed, its pieces called what the food calls them', async () => {
+    opened();
+    await line('sp', 'Spinach');
+
+    const unit = screen.getByRole('combobox', { name: 'Unit of Spinach' });
+    expect(unit).toHaveValue('piece');
+    expect(within(unit).getByRole('option', { name: 'handfuls' })).toBeInTheDocument();
+    const amount = screen.getByRole('textbox', { name: 'Amount of Spinach' });
+    await userEvent.type(amount, '1,5');
+
+    expect(amount).toHaveAccessibleDescription(`1.5${NBSP}handfuls (45${NBSP}g)`);
+    expect(screen.getByText('1.5 handfuls (45 g)')).toBeInTheDocument();
+
+    // In grams nothing is said: the amount is its weight.
+    await userEvent.selectOptions(unit, 'g');
+    expect(screen.queryByText(/handfuls \(/)).toBeNull();
+    expect(amount).not.toHaveAccessibleDescription();
+  });
+
+  it('says nothing for an amount not typed yet, nor for pieces whose weight the food does not give', async () => {
+    opened();
+    await line('sp', 'Spinach');
+    expect(screen.queryByText(/handfuls \(/)).toBeNull();
+
+    await line('eg', 'Egg');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Unit of Egg' }), 'piece');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Amount of Egg' }), '2');
+    expect(screen.queryByText(/pieces \(/)).toBeNull();
   });
 });
 

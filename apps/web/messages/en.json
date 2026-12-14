@@ -2897,7 +2897,6 @@
     "amountOf": "Amount of {name}",
     "fieldUnit": "Unit",
     "unitOf": "Unit of {name}",
-    "unitPiece": "pcs",
     "fieldNote": "Note",
     "noteOf": "Note on {name}",
     "removeIngredient": "Remove {name}",

@@ -355,6 +355,11 @@ describe('a meal of the window chosen as the diary chooses an entry', () => {
       'piece',
     );
     await userEvent.type(screen.getByRole('spinbutton', { name: messages.diary.quantity }), '2');
+    // What the two eggs weigh, under the fields and as the field's description.
+    expect(screen.getByText('2 pieces (100 g)')).toBeInTheDocument();
+    expect(
+      screen.getByRole('spinbutton', { name: messages.diary.quantity }),
+    ).toHaveAccessibleDescription('2\u00a0pieces (100\u00a0g)');
 
     // Two eggs of 50 g: 100 g of what the figures are given per 100 g of.
     expect(
