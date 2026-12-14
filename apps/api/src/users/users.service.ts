@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -17,6 +19,7 @@ import {
   type SessionUser,
   type UpdateUserSettings,
 } from '@diet-app/shared';
+import { holdAccount } from '../common/hold.js';
 import { Passwords } from '../common/passwords.js';
 import {
   storedAiMode,
@@ -28,6 +31,7 @@ import {
 import type { Env } from '../config/env.js';
 import { adminAccessOf, carryUsageOfAccount } from '../ai/ai-quota.service.js';
 import { AccountEmail } from '../auth/account-email.js';
+import { MAILS_A_DAY, mailsOfTheDay, secondsUntilAPlace } from '../auth/account-mails.js';
 import { AuthService } from '../auth/auth.service.js';
 import { hashOfLink, retirePendingLinks } from '../auth/one-time-links.js';
 import { MailService } from '../mail/mail.service.js';
@@ -149,7 +153,9 @@ export class UsersService {
    * Requests an email change. Only available when SMTP is configured (the one
    * email action gated entirely on mail): a confirmation link is sent to the
    * NEW address and the change only lands once that link is followed
-   * (`AuthService.confirmEmailChange`).
+   * (`AuthService.confirmEmailChange`). Three asks a day: each mails a new
+   * address that may be anybody's, and one refused for an address that has an
+   * account tells whether it has one.
    */
   async requestEmailChange(userId: string, dto: ChangeEmailRequest): Promise<void> {
     if (!this.mail.enabled) {
@@ -161,29 +167,46 @@ export class UsersService {
     const user = await this.holder(userId, dto.currentPassword);
     const newEmail = this.emails.normalise(dto.newEmail);
     const newEmailIndex = this.emails.indexOf(newEmail);
-    // Covers both "already in use by someone else" and "this is already your
-    // address" — either way there's nothing to change.
-    const clash = await this.prisma.user.findUnique({ where: { emailIndex: newEmailIndex } });
-    if (clash)
-      throw new BadRequestException({ error: 'EMAIL_TAKEN', message: 'Email already registered.' });
 
     const raw = randomBytes(32).toString('hex');
-    await this.prisma.$transaction([
+    const now = Date.now();
+    const taken = await this.prisma.$transaction(async (tx) => {
+      await holdAccount(tx, userId);
+      const asked = await mailsOfTheDay(tx, userId, 'address_change', now);
+      if (asked.length >= MAILS_A_DAY.address_change) {
+        const seconds = secondsUntilAPlace(asked, now);
+        throw new HttpException(
+          {
+            error: 'EMAIL_CHANGE_DAILY_LIMIT',
+            message: `This account asked for another address ${MAILS_A_DAY.address_change} times in the last day. Ask again in ${Math.ceil(seconds / 3600)} hours.`,
+            retryAfterSeconds: seconds,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      // Counted before the address is looked up: a refusal below uses up its place too.
+      await tx.accountMail.create({ data: { userId, kind: 'address_change', at: new Date(now) } });
+      // Covers both "already in use by someone else" and "this is already your
+      // address" — either way there's nothing to change.
+      if (await tx.user.findUnique({ where: { emailIndex: newEmailIndex } })) return true;
       // One link at a time: asking again makes the earlier one stop working.
-      this.prisma.emailChangeToken.updateMany({
+      await tx.emailChangeToken.updateMany({
         where: { userId, usedAt: null },
-        data: { usedAt: new Date() },
-      }),
-      this.prisma.emailChangeToken.create({
+        data: { usedAt: new Date(now) },
+      });
+      await tx.emailChangeToken.create({
         data: {
           userId,
           newEmailEncrypted: this.emails.sealPending(newEmail, userId),
           newEmailIndex,
           tokenHash: hashOfLink(raw),
-          expiresAt: new Date(Date.now() + 3_600_000),
+          expiresAt: new Date(now + 3_600_000),
         },
-      }),
-    ]);
+      });
+      return false;
+    });
+    if (taken)
+      throw new BadRequestException({ error: 'EMAIL_TAKEN', message: 'Email already registered.' });
     const link = `${this.config.get('APP_URL', { infer: true })}/confirm-email-change?token=${raw}`;
     const locale = storedLocale(user.locale);
     this.mail.sendEmailChange(newEmail, link, locale);

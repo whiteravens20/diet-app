@@ -116,6 +116,48 @@ CLI alternative (the image ships no npm, so the seed runs through its binary):
 
 Web → `:3000`, API → `:4000/api`, health → `:4000/api/health`.
 
+## The database's roles
+
+The database has two roles. Its owner (`POSTGRES_USER`, `diet` unless set) makes and changes
+the tables: the one-shot service `db-init` connects as it to run the migrations, and nothing
+else does. The API and the worker connect as `diet_api`, which `db-init` makes after the
+migrations, and keeps up on every start: it may read, add, change and remove the rows of the
+application's tables and make the temporary tables an import of products works in, and
+nothing more. Should a request ever make the API run a query somebody else wrote, that query
+could not run a program on the database's server, read the server's files, or make, change
+or drop a table. The owner's password is in the environment of `db-init` alone: Compose
+blanks it in those of `api` and `worker`, which take the rest of `.env`.
+
+Both passwords are in `.env`: `POSTGRES_PASSWORD` is the owner's, `POSTGRES_APP_PASSWORD` the
+role's. `sh scripts/init-env.sh` writes both, 64 hex characters each. A password goes into
+the database's address as it is, so it holds letters, digits and `. _ ~ -` alone. Compose
+does not start without either; `db-init` refuses a short or template one and leaves the
+database as it is, and the API refuses one in production.
+
+### An install from before the two roles
+
+An install made before December 2026 has `POSTGRES_PASSWORD=diet` in its `.env`, no
+`POSTGRES_APP_PASSWORD`, and an API that connects as the owner. Take these steps with the
+stack running, before the new compose file and images:
+
+1. Give the owner a password of its own. Generate one with `openssl rand -hex 32`, then let
+   `psql` ask for it twice, so that it never reaches the shell's history (inside its
+   container the database lets its own users in without one):
+
+   ```bash
+   docker compose -f docker-compose.prod.yml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\password $POSTGRES_USER"'
+   ```
+
+2. In `.env`, write the same password as `POSTGRES_PASSWORD`, and add
+   `POSTGRES_APP_PASSWORD=` with another from `openssl rand -hex 32`.
+3. Take the new compose file and images and start the stack, as any upgrade does. `db-init`
+   makes the role with that password, and its log ends with
+   `the role diet_api may read and write the rows of the application's tables, and nothing else.`
+
+A service of your own that reaches the database over its network with the owner's password,
+such as a backup that runs `pg_dump` from another container, takes the new one from `.env`
+once it is started again.
+
 ## Development
 
 ```bash
@@ -194,11 +236,12 @@ anybody else's tries.
 | ------------------------------------------------------ | ------------------------------------- | --------------------------------------------------------------------- |
 | With a valid sign-in                                   | The user                              | `RATE_LIMIT_MAX` per `RATE_LIMIT_WINDOW` and route; less on AI routes |
 | Without one                                            | The client's address                  | The same; 10 a minute for sign-up                                     |
-| Sign-up                                                | The address ¹                         | 3 accounts a day; a sign-up that opened none is not counted           |
+| Sign-up                                                | The address ¹                         | 3 a day that opened an account or named an address that has one       |
 | Sign-in                                                | The account and the address together  | 10 in 15 minutes                                                      |
 |                                                        | The account, from everywhere together | 50 in 15 minutes                                                      |
 |                                                        | The address, whatever the account ¹   | 30 in 15 minutes                                                      |
-| Password-reset request                                 | The account the reset is for          | 5 in 15 minutes                                                       |
+| Password-reset request                                 | The account and the address together  | 5 in 15 minutes                                                       |
+|                                                        | The account, from everywhere together | 20 in 15 minutes                                                      |
 |                                                        | The address, whatever the account ¹   | 15 in 15 minutes                                                      |
 | Token refresh, sign-out                                | The token presented                   | 10 a minute                                                           |
 |                                                        | The address, whatever the token ¹     | 30 a minute                                                           |
@@ -472,12 +515,29 @@ or address changes in the meantime.
 
 An account whose address is not confirmed sees a notice over every page, with a button
 that sends the link again; the account's Email card in Settings has the same button. It
-can be asked for two minutes after the last mail: while the last link has more than ten
-minutes left the same link goes out, otherwise a new one, and the ones before stop
-working. An unconfirmed address blocks nothing but the instance's AI provider, where
+can be asked for two minutes after the sign-up's mail, then four, eight and sixteen
+minutes after the one before: while the last link has more than ten minutes left the same
+link goes out, otherwise a new one, and the ones before stop working. An unconfirmed address blocks nothing but the instance's AI provider, where
 `AI_ADMIN_ACCESS=confirmed` (see [The instance's AI provider](#the-instances-ai-provider)).
 Accounts made while mail was not configured were confirmed when they were made, and stay
 so once it is: they are not asked to confirm.
+
+What one account can have the instance mail is counted by the day, in the database, since
+each of these mails goes to an address that may be anybody's:
+
+- the link that confirms its address: five a day, the sign-up's among them;
+- a change of address: three asks a day, an ask refused because the new address has an
+  account among them, so that the form tells nobody of more than three addresses a day
+  whether they have an account;
+- a link to set a new password: twenty a day from everybody together, of which one sender
+  (its address, as the rate limits count it) is given five.
+
+A refusal of the first two says when the day has a place again (429
+`VERIFICATION_DAILY_LIMIT`, `EMAIL_CHANGE_DAILY_LIMIT`). A reset asked for past its caps is
+answered like any other and sends nothing, and the links sent before keep working. Beside
+these, one address is sent at most ten mails a day, whatever causes them; links to set a
+new password are kept out of that count, so that a stranger's asks cannot keep the
+account's other mail, its security notices among them, from its owner.
 
 ## Terms of service
 
@@ -637,9 +697,12 @@ place of a new one (in a fresh install, put the file there instead of writing ne
 docker compose -f docker-compose.prod.yml up -d --wait postgres
 docker compose -f docker-compose.prod.yml stop api worker web
 docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
-docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < diet-app-YYYY-MM-DD.dump
+docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl --exit-on-error' < diet-app-YYYY-MM-DD.dump
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+The dump's grants are left out (`--no-acl`): a fresh install has no application role until
+`db-init` first runs, and `db-init` gives it its rights again whenever the stack starts.
 
 Start the version of the application the dump was made with, or a newer one, which moves the
 restored database forward as it starts (`db-init`). An older version was not written for a
@@ -761,7 +824,8 @@ These are kept in the memory of each process, and so count once for each:
 | What                                                                                            | With N processes                                                                       |
 | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | The [rate limits](#rate-limits), and the waits after wrong administrator and reviewer passwords | A client whose requests are spread over the processes is allowed up to N times as much |
-| The 10 mails a day one address is sent                                                          | Up to N times as many                                                                  |
+| The 10 mails a day one address is sent, links to set a new password apart                       | Up to N times as many                                                                  |
+| The 5 links to set a new password one sender has an account sent in a day                       | Up to N times as many                                                                  |
 | The 3 accounts a day one client address may open                                                | Up to N times as many                                                                  |
 | The 64 password checks that may wait at once                                                    | 64 for each process                                                                    |
 | The response times on the panel's overview                                                      | Those of the process that answered                                                     |

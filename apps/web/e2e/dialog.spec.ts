@@ -49,9 +49,10 @@ test.describe('a window over the page', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe(
-      'hidden',
-    );
+    // The page scrolls again once the window is gone: WebKit gives the scroll back a moment after it.
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow))
+      .not.toBe('hidden');
   });
 
   test('closes when somebody clicks beside it', async ({ session, messages }) => {

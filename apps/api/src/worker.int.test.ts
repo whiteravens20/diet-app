@@ -110,7 +110,7 @@ describe('the worker', () => {
     expect((await t.prisma.idempotencyKey.findMany()).map((kept) => kept.key)).toEqual(['new']);
   });
 
-  it('removes the calls of models made more than a year ago and the writes of products more than a day ago, and keeps the newer ones', async () => {
+  it('removes the calls of models made more than a year ago, and the writes of products and the mails sent more than a day ago, and keeps the newer ones', async () => {
     const user = await aUser(t);
     const longAgo = new Date(Date.now() - 367 * 86_400_000);
     const lately = new Date(Date.now() - 365 * 86_400_000);
@@ -136,12 +136,22 @@ describe('the worker', () => {
         { userId: user.id, kind: 'sent', at: thisMorning },
       ],
     });
+    // Kept no longer than the day the limits of mails read.
+    await t.prisma.accountMail.createMany({
+      data: [
+        { userId: user.id, kind: 'password_reset', at: yesterday },
+        { userId: user.id, kind: 'verification', at: thisMorning },
+      ],
+    });
 
     await runJobs(prisma, jobs, logger);
 
     expect(log.error).not.toHaveBeenCalled();
     expect((await t.prisma.aiUsageLog.findMany()).map((kept) => kept.model)).toEqual(['new']);
     expect((await t.prisma.ownProductChange.findMany()).map((kept) => kept.kind)).toEqual(['sent']);
+    expect((await t.prisma.accountMail.findMany()).map((kept) => kept.kind)).toEqual([
+      'verification',
+    ]);
   });
 
   it('leaves a job that runs elsewhere to whoever runs it, and runs the others', async () => {

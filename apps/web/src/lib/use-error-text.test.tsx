@@ -60,7 +60,7 @@ describe('what anybody is told when a request failed', () => {
     const signUps = new ApiClientError(
       429,
       'TOO_MANY_SIGN_UPS',
-      'This address has opened 3 accounts in the last day.',
+      'This address has tried 3 sign-ups in the last day.',
       undefined,
       86_220,
     );
@@ -79,6 +79,12 @@ describe('what anybody is told when a request failed', () => {
         ),
       ),
     ).toBe(en.errors.VERIFICATION_SENT_RECENTLY);
+    // The mails of a day that are all gone wait up to a day: said in words, not in some 1,400 minutes.
+    for (const code of ['VERIFICATION_DAILY_LIMIT', 'EMAIL_CHANGE_DAILY_LIMIT'] as const) {
+      const ofTheDay = new ApiClientError(429, code, 'No mail is left today.', undefined, 80_000);
+      expect(told(ofTheDay)).toBe(en.errors[code]);
+      expect(told(ofTheDay, { locale: 'pl' })).toBe(plain(pl.errors[code]));
+    }
   });
 
   it('names the fields a refused form got wrong', () => {

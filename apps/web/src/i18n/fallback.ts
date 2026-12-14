@@ -12,8 +12,10 @@ export function withEnglishUnder(english: Messages, own: Messages): Messages {
   const merged: Messages = { ...english };
   for (const [key, text] of Object.entries(own)) {
     const under = merged[key];
-    merged[key] =
-      typeof text === 'object' && typeof under === 'object' ? withEnglishUnder(under, text) : text;
+    // A text compiled at build time is an array: a text, not a namespace.
+    const namespace = (value: unknown): value is Messages =>
+      typeof value === 'object' && value !== null && !Array.isArray(value);
+    merged[key] = namespace(text) && namespace(under) ? withEnglishUnder(under, text) : text;
   }
   return merged;
 }

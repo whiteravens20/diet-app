@@ -7,6 +7,7 @@ import { Geist } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { Footer } from '@/components/footer';
+import { messagesOf } from '@/i18n/client-namespaces';
 import { DEFAULT_PALETTE, PALETTE_COOKIE, isSupportedPalette } from '@/lib/palette';
 import { Providers } from './providers';
 import './globals.css';
@@ -46,7 +47,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={locale} data-palette={palette} suppressHydrationWarning>
       <body className={geist.variable}>
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        {/* What the root and the pages outside the groups read in the browser; each group hands its own. */}
+        <NextIntlClientProvider locale={locale} messages={messagesOf(messages, 'root')}>
           <Providers initialPalette={palette} nonce={nonce}>
             <div className="flex min-h-screen flex-col">
               <div className="flex flex-1 flex-col">{children}</div>

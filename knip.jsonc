@@ -4,9 +4,10 @@
   "ignoreBinaries": ["mkfifo"],
   "workspaces": {
     "apps/api": {
-      // `start:worker` runs the built `dist/worker.js`; declare the source so
-      // knip doesn't report the scheduled-tasks entrypoint as an unused file.
-      "entry": ["src/main.ts", "src/worker.ts", "scripts/*.ts"],
+      // `start:worker` runs the built `dist/worker.js`, and the Compose service
+      // `db-init` the built `dist/db-init.js`; declare the sources so knip
+      // doesn't report those entrypoints as unused files.
+      "entry": ["src/main.ts", "src/worker.ts", "src/db-init.ts", "scripts/*.ts"],
     },
     "apps/web": {
       // The icon script is run by hand: nothing imports it. The web server's container loads

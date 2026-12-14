@@ -144,6 +144,23 @@ describe('rate limits behind one trusted proxy', () => {
       expect((await ask('203.0.113.151')).status).toBe(202);
     });
 
+    it('lets each sender ask five resets of one address in a quarter of an hour, and all of them together twenty', async () => {
+      const email = fresh();
+      const ask = (from: string) =>
+        t
+          .http()
+          .post('/api/auth/password-reset/request')
+          .set('X-Forwarded-For', from)
+          .send({ email });
+
+      for (let sender = 1; sender <= 4; sender += 1)
+        expect(await statuses(6, () => ask(`203.0.113.17${sender}`))).toEqual([
+          ...Array(5).fill(202),
+          429,
+        ]);
+      expect((await ask('203.0.113.175')).status).toBe(429);
+    });
+
     it('lets one address try ten links from mails a minute', async () => {
       const verify = (from: string, token: string) =>
         t.http().post('/api/auth/verify-email').set('X-Forwarded-For', from).send({ token });
@@ -175,7 +192,7 @@ describe('rate limits behind one trusted proxy', () => {
     expect((await register('203.0.113.8')).status).toBe(201);
   });
 
-  it('counts only the sign-ups that opened an account', async () => {
+  it('counts a sign-up refused for an address that has an account as one that opened an account', async () => {
     const taken = await aUser(t);
     for (let i = 0; i < 3; i += 1) {
       const again = await t
@@ -186,7 +203,11 @@ describe('rate limits behind one trusted proxy', () => {
       expect(again.status).toBe(409);
     }
 
-    for (let i = 0; i < 3; i += 1) expect((await register('203.0.113.9')).status).toBe(201);
+    // Three refusals told of three addresses: the day's places of that client are used up.
+    const fourth = await register('203.0.113.9');
+    expect(fourth.status).toBe(429);
+    expect(fourth.body.error).toBe('TOO_MANY_SIGN_UPS');
+    expect((await register('203.0.113.19')).status).toBe(201);
   });
 
   it('counts the health probe for each client on its own', async () => {

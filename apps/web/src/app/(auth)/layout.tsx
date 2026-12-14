@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { Brand } from '@/components/brand';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { ThemeChoice } from '@/components/theme-choice';
+import { MessagesFor } from '@/i18n/messages-for';
 
 /**
  * The shell of the screens of signing in and up: a way back to the home page and
@@ -18,25 +19,27 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   const t = useTranslations('auth');
   const tCommon = useTranslations('common');
   return (
-    <div className="flex flex-1 flex-col px-6 py-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          {t('backHome')}
-        </Link>
-        <div className="flex items-center gap-2">
-          <LanguageSwitcher />
-          <ThemeChoice />
+    <MessagesFor part="auth">
+      <div className="flex flex-1 flex-col px-6 py-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            {t('backHome')}
+          </Link>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <ThemeChoice />
+          </div>
+        </header>
+        <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6">
+          {/* The product introduces itself where it is entered: its mark and its name over the form. */}
+          <Brand name={tCommon('appName')} size={40} className="text-2xl" />
+          {children}
         </div>
-      </header>
-      <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6">
-        {/* The product introduces itself where it is entered: its mark and its name over the form. */}
-        <Brand name={tCommon('appName')} size={40} className="text-2xl" />
-        {children}
       </div>
-    </div>
+    </MessagesFor>
   );
 }

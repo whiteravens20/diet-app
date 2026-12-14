@@ -3274,7 +3274,7 @@
           "auth"
         ],
         "summary": "Ask for a mail with a link to set a new password.",
-        "description": "Ask for a mail with a link to set a new password. The answer says nothing of whether the address has an account.\n\nAsked by anyone.\n\nLimited to 15 in 15 minutes; 5 in 15 minutes for what it tries, for each sender.",
+        "description": "Ask for a mail with a link to set a new password. The answer says nothing of whether the address has an account.\n\nAsked by anyone.\n\nLimited to 15 in 15 minutes; 5 in 15 minutes for what it tries; 20 in 15 minutes for what it tries, for each sender.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -3301,6 +3301,10 @@
         "x-credential-limits": [
           {
             "times": 5,
+            "seconds": 900
+          },
+          {
+            "times": 20,
             "seconds": 900
           }
         ]
@@ -3360,7 +3364,7 @@
           "auth"
         ],
         "summary": "Open an account, and a session with it.",
-        "description": "Open an account, and a session with it. An address opens at most three accounts a day, where the instance knows the client's address (`TRUST_PROXY`, or the bundled web server's word for a public one); the fourth is 429 `TOO_MANY_SIGN_UPS`.\n\nAsked by anyone.\n\nLimited to 10 in a minute, for each sender.",
+        "description": "Open an account, and a session with it. An address tries at most three sign-ups a day that open an account or name an address that has one, where the instance knows the client's address (`TRUST_PROXY`, or the bundled web server's word for a public one); the fourth is 429 `TOO_MANY_SIGN_UPS`.\n\nAsked by anyone.\n\nLimited to 10 in a minute, for each sender.",
         "security": [],
         "parameters": [
           {
@@ -12100,7 +12104,7 @@
           "users/me"
         ],
         "summary": "Everything the account holds, as one JSON file (`AccountExportService`).",
-        "description": "Everything the account holds, as one JSON file (`AccountExportService`). It reads every table the account has rows in, so it is asked for a few times an hour at most, counted against the account; and it is nothing for a cache to keep.\n\nAsked by an account.\n\nLimited to 6 in an hour, for each sender.",
+        "description": "Everything the account holds, as one JSON file (`AccountExportService`). It reads every table the account has rows in, so it is asked for a few times an hour at most, counted against the account.\n\nAsked by an account.\n\nLimited to 6 in an hour, for each sender.",
         "security": [
           {
             "account": []

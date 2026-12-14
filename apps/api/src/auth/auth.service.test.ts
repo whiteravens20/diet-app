@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import { describe, expect, it, vi } from 'vitest';
 import { Passwords } from '../common/passwords.js';
+import { ResetSenders } from '../rate-limit/reset-senders.js';
 import { AccountEmail } from './account-email.js';
 import { AuthService } from './auth.service.js';
 import { SessionsService } from './sessions.service.js';
@@ -107,6 +108,7 @@ function makeService(deps: ReturnType<typeof makeDeps>) {
     new Passwords(makeConfig() as any),
     // An account without a second factor: signing in with one is tested against the database.
     { isOn: vi.fn().mockResolvedValue(false) } as any,
+    new ResetSenders(),
   );
 }
 

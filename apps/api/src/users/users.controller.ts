@@ -6,7 +6,6 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   HttpCode,
   Param,
   Patch,
@@ -58,12 +57,10 @@ export class UsersController {
   /**
    * Everything the account holds, as one JSON file (`AccountExportService`).
    * It reads every table the account has rows in, so it is asked for a few
-   * times an hour at most, counted against the account; and it is nothing
-   * for a cache to keep.
+   * times an hour at most, counted against the account.
    */
   @Get('export')
   @Throttle({ default: { limit: 6, ttl: 3_600_000 } })
-  @Header('Cache-Control', 'no-store')
   @AnswersWithAFile('application/json')
   exportData(@CurrentUser() user: RequestUser): StreamableFile {
     const now = new Date();

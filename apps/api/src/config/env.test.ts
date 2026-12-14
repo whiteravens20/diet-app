@@ -10,7 +10,7 @@ import { describePosture, envSchema, validateEnv } from './env.js';
 /** A complete, valid environment as an operator would have after generating secrets. */
 const valid = (overrides: Record<string, string | undefined> = {}): Record<string, unknown> => ({
   NODE_ENV: 'production',
-  DATABASE_URL: 'postgresql://diet:diet@postgres:5432/diet_app',
+  DATABASE_URL: 'postgresql://diet_api:5b8e1f27c94a06d3e1b7f58a2c69d04e@postgres:5432/diet_app',
   JWT_ACCESS_SECRET: '6f1c9a04b7d2e85a3c41f09d7be26a58c3d90e17f4a2b6c8',
   AI_KEY_ENCRYPTION_SECRET: '3a7f19c2e84b06d5f1a92c7e4b8d03f6a15c9e27d4b80f36c1a5e97d2b4f8063',
   DATA_ENCRYPTION_SECRET: 'c94e1b7a26f8d03559ae4c17b2f60d8e3a71c5f924be06d8a3f17c92e5b40d16',
@@ -19,7 +19,8 @@ const valid = (overrides: Record<string, string | undefined> = {}): Record<strin
 
 /**
  * The settings the Compose files interpolate, each with the value they fall back to
- * (`${KEY:-value}`), or undefined where they give none.
+ * (`${KEY:-value}`), or undefined where they give none (`${KEY}`, or `${KEY:?why}` for one Compose
+ * refuses to go without).
  */
 function composeDefaults(): Record<string, string | undefined> {
   const found: Record<string, string | undefined> = {};
@@ -32,7 +33,7 @@ function composeDefaults(): Record<string, string | undefined> {
       .join('\n');
     // `$${` is a `$` Compose leaves alone, as in the script it carries.
     for (const [, key, fallback] of read.matchAll(
-      /(?<!\$)\$\{([A-Z][A-Z0-9_]*)(?::-([^}]*))?\}/g,
+      /(?<!\$)\$\{([A-Z][A-Z0-9_]*)(?::-([^}]*)|:\?[^}]*)?\}/g,
     )) {
       found[key!] ??= fallback;
     }
@@ -279,6 +280,32 @@ describe('validateEnv', () => {
     expect(() => validateEnv(valid({ ADMIN_PASSWORD: '' }))).not.toThrow();
     expect(() =>
       validateEnv(valid({ NODE_ENV: 'development', ADMIN_PASSWORD: 'short' })),
+    ).not.toThrow();
+  });
+
+  it("does not start in production on a database password from the template, and does on a development machine's", () => {
+    const at = (password: string) => `postgresql://diet_api:${password}@postgres:5432/diet_app`;
+    expect(() => validateEnv(valid({ DATABASE_URL: at('diet') }))).toThrow(
+      /DATABASE_URL: its password is shorter than 16 characters/,
+    );
+    expect(() => validateEnv(valid({ DATABASE_URL: at('') }))).toThrow(/its password is empty/);
+    expect(() => validateEnv(valid({ DATABASE_URL: at('aaaaaaaaaaaaaaaaaaaa') }))).toThrow(
+      /too little variety/,
+    );
+    // The message says what to do, and not what the password is.
+    const refusal = (() => {
+      try {
+        validateEnv(valid({ DATABASE_URL: at('change-me-please-now') }));
+      } catch (err) {
+        return String((err as Error).message);
+      }
+      return 'started';
+    })();
+    expect(refusal).toContain('is a template placeholder');
+    expect(refusal).toContain('POSTGRES_APP_PASSWORD');
+    expect(refusal).not.toContain('change-me-please-now');
+    expect(() =>
+      validateEnv(valid({ NODE_ENV: 'development', DATABASE_URL: at('diet') })),
     ).not.toThrow();
   });
 

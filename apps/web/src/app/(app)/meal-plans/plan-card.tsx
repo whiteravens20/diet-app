@@ -361,8 +361,6 @@ export function PlanCard({
     picked: PlannedMealView['modelPick'];
     portion: MealPortion;
     label: PlannedMealView['label'];
-    /** How far the planner sized the meal off its plan's portion. */
-    scale: number;
     /** Of a meal two people share: the other person's portion and what each plate holds otherwise than the recipe. */
     shared?: SharedPortion;
     pot?: PotPortions;
@@ -402,7 +400,6 @@ export function PlanCard({
     id: m.recipe!.id,
     picked: m.modelPick,
     label: m.label,
-    scale: m.quantityScale,
     shared: m.shared
       ? {
           name: m.shared.with.profileName,
@@ -2318,7 +2315,6 @@ export function PlanCard({
           portion={openRecipe.portion}
           pot={openRecipe.pot}
           label={openRecipe.label}
-          scale={openRecipe.scale}
           shared={openRecipe.shared}
           topping={openRecipe.topping}
           onClose={() => {

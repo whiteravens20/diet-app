@@ -104,7 +104,7 @@ export class AuthController {
     return token;
   }
 
-  /** Open an account, and a session with it. An address opens at most three accounts a day, where the instance knows the client's address (`TRUST_PROXY`, or the bundled web server's word for a public one); the fourth is 429 `TOO_MANY_SIGN_UPS`. */
+  /** Open an account, and a session with it. An address tries at most three sign-ups a day that open an account or name an address that has one, where the instance knows the client's address (`TRUST_PROXY`, or the bundled web server's word for a public one); the fourth is 429 `TOO_MANY_SIGN_UPS`. */
   @Post('register')
   @Answers(AuthResponse)
   async register(
@@ -121,7 +121,9 @@ export class AuthController {
         await this.auth.register(dto, locale, sessionLabel(req.headers['user-agent'])),
       );
     } catch (err) {
-      giveBack();
+      // A sign-up refused for an address that has an account keeps its place: it told whether
+      // the address has one, and three a day is all a client is told of.
+      if (!isEmailTaken(err)) giveBack();
       throw err;
     }
   }
@@ -273,16 +275,24 @@ export class AuthController {
   }
 
   /** Ask for a mail with a link to set a new password. The answer says nothing of whether the address has an account. */
-  // Every accepted request sends a mail: five in a quarter of an hour for one
-  // account is plenty for somebody who mistyped, and no way to flood a
-  // mailbox. Counted by the account alone, wherever the requests come from:
-  // it is the mailbox that is protected.
+  // An accepted request sends a mail: five in a quarter of an hour for one
+  // account from one address is plenty for somebody who mistyped, and twenty
+  // from everywhere together is no way to flood a mailbox. Counted by the
+  // account and where the requests come from, so that a stranger at one
+  // address uses up their own tries and not those of the owner, who sits at
+  // another; the day's mails are counted alike (`AuthService.requestPasswordReset`).
   @Post('password-reset/request')
   @HttpCode(202)
   @Throttle({ default: { limit: 15, ttl: QUARTER_HOUR } })
-  @TriesCredential({ by: byAccount, limit: 5, ttl: QUARTER_HOUR })
-  async requestReset(@Body(new ZodValidationPipe(PasswordResetRequest)) dto: PasswordResetRequest) {
-    await this.auth.requestPasswordReset(dto);
+  @TriesCredential(
+    { by: byAccountAndAddress, limit: 5, ttl: QUARTER_HOUR },
+    { by: byAccount, limit: 20, ttl: QUARTER_HOUR },
+  )
+  async requestReset(
+    @Body(new ZodValidationPipe(PasswordResetRequest)) dto: PasswordResetRequest,
+    @Req() req: Request,
+  ) {
+    await this.auth.requestPasswordReset(dto, req.ip);
   }
 
   /** Set a new password with the token from the mail. */
@@ -310,4 +320,11 @@ export class AuthController {
   ) {
     await this.auth.confirmEmailChange(dto.token);
   }
+}
+
+/** Whether a refusal is the one of an address that has an account. */
+function isEmailTaken(err: unknown): boolean {
+  if (!(err instanceof HttpException)) return false;
+  const answer = err.getResponse();
+  return typeof answer === 'object' && (answer as { error?: unknown }).error === 'EMAIL_TAKEN';
 }

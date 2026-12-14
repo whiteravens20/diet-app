@@ -121,7 +121,7 @@ describe('rate limits behind a proxy that is not trusted', () => {
     });
   });
 
-  it('a password reset is asked for at most five times in a quarter of an hour for one address', async () => {
+  it('a password reset is asked for at most five times in a quarter of an hour for one address from one sender', async () => {
     const ask = (email: string) =>
       t.http().post('/api/auth/password-reset/request').send({ email });
     const address = fresh();

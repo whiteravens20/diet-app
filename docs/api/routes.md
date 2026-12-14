@@ -105,9 +105,9 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | `POST /api/auth/login/second-factor` | anyone | The second step of signing in: the challenge of the first, and a code. | `SecondFactorSignInRequest` | 200 `AuthResponse` | 10 in a minute; 10 in 5 minutes for what it tries |
 | `POST /api/auth/logout` | anyone | End the session of the refresh token. | `RefreshRequest` | 204 | 30 in a minute; 10 in a minute for what it tries |
 | `POST /api/auth/password-reset/confirm` | anyone | Set a new password with the token from the mail. | `PasswordResetConfirm` | 204 | 10 in a minute; 10 in a minute for what it tries |
-| `POST /api/auth/password-reset/request` | anyone | Ask for a mail with a link to set a new password. The answer says nothing of whether the address has an account. | `PasswordResetRequest` | 202 | 15 in 15 minutes; 5 in 15 minutes for what it tries |
+| `POST /api/auth/password-reset/request` | anyone | Ask for a mail with a link to set a new password. The answer says nothing of whether the address has an account. | `PasswordResetRequest` | 202 | 15 in 15 minutes; 5 in 15 minutes for what it tries; 20 in 15 minutes for what it tries |
 | `POST /api/auth/refresh` | anyone | A new access token for a refresh token, which is replaced by a new one. | `RefreshRequest` | 200 `AuthResponse` | 30 in a minute; 10 in a minute for what it tries |
-| `POST /api/auth/register` | anyone | Open an account, and a session with it. An address opens at most three accounts a day, where the instance knows the client's address (`TRUST_PROXY`, or the bundled web server's word for a public one); the fourth is 429 `TOO_MANY_SIGN_UPS`. | `RegisterRequest` | 201 `AuthResponse` | 10 in a minute |
+| `POST /api/auth/register` | anyone | Open an account, and a session with it. An address tries at most three sign-ups a day that open an account or name an address that has one, where the instance knows the client's address (`TRUST_PROXY`, or the bundled web server's word for a public one); the fourth is 429 `TOO_MANY_SIGN_UPS`. | `RegisterRequest` | 201 `AuthResponse` | 10 in a minute |
 | `POST /api/auth/verify-email` | anyone | Confirm the account's address with the token from the mail. | `VerifyEmailRequest` | 204 | 10 in a minute; 10 in a minute for what it tries |
 
 ## config
@@ -341,7 +341,7 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | `PATCH /api/users/me` | an account | Change the account's name, language, look, AI mode or unit of weight. | `UpdateUserSettings` | 200 `SessionUser` |  |
 | `POST /api/users/me/email` | an account | Ask for another address: a mail with a link goes to the new one, and the change is made once the link is followed. | `ChangeEmailRequest` | 202 | 5 in a minute |
 | `POST /api/users/me/email/resend-verification` | an account | Send the mail that confirms the account's address again. |  | 202 |  |
-| `GET /api/users/me/export` | an account | Everything the account holds, as one JSON file (`AccountExportService`). It reads every table the account has rows in, so it is asked for a few times an hour at most, counted against the account; and it is nothing for a cache to keep. |  | 200 a file | 6 in an hour |
+| `GET /api/users/me/export` | an account | Everything the account holds, as one JSON file (`AccountExportService`). It reads every table the account has rows in, so it is asked for a few times an hour at most, counted against the account. |  | 200 a file | 6 in an hour |
 | `POST /api/users/me/password` | an account | Change the password. Asks for the one the account has, and ends every session of the account, this one too. | `ChangePasswordRequest` | 204 | 5 in a minute |
 | `GET /api/users/me/second-factor` | an account | Whether the account signs in with a second factor, since when, and how many recovery codes it has left. |  | 200 `SecondFactorState` |  |
 | `POST /api/users/me/second-factor` | an account | The first code: signing in takes one from now on. Answers with the recovery codes, this once. | `SecondFactorConfirmRequest` | 201 `RecoveryCodes` | 10 in a minute |

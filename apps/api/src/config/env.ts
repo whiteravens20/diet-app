@@ -17,6 +17,7 @@ import {
   OperatorAiAccess,
 } from '@diet-app/shared';
 import { z } from 'zod';
+import { passwordProblem } from '../prisma/application-role.js';
 import { describeTrustProxy, parseTrustProxy } from './trust-proxy.js';
 
 const boolFromString = z
@@ -286,6 +287,16 @@ function secretProblems(env: z.infer<typeof envSchema>): string[] {
     problems.push(
       '  REVIEWER_SESSION_SECRET: must differ from JWT_ACCESS_SECRET; leave it blank to have one derived.',
     );
+  }
+  // The database's password, of the role the API is given: with a template's,
+  // whoever else sits on the database's network could sign in as the API. A
+  // development database on the machine itself keeps the template's.
+  if (env.NODE_ENV === 'production') {
+    const reason = passwordProblem(decodeURIComponent(new URL(env.DATABASE_URL).password));
+    if (reason)
+      problems.push(
+        `  DATABASE_URL: its password ${reason}. Set POSTGRES_APP_PASSWORD in .env: docs/ops/deployment.md, "The database's roles".`,
+      );
   }
   // The one password that opens the catalogue, the curation queue and the
   // instance's settings. In production it is at least as long as an

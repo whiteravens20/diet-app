@@ -101,7 +101,7 @@ describe('what a request answers, whatever the mail server does', () => {
     it('answers a request to reset a password before anything is looked up or sent', async () => {
       const release = mailbox.holding();
 
-      await auth.requestPasswordReset({ email: user.email });
+      await auth.requestPasswordReset({ email: user.email }, '203.0.113.1');
 
       // The answer is given; the mail is still with the server.
       expect(mailbox.sent).toEqual([]);
@@ -112,7 +112,7 @@ describe('what a request answers, whatever the mail server does', () => {
 
     it('does nothing more for an address without an account, and answers the same', async () => {
       await expect(
-        auth.requestPasswordReset({ email: 'nobody@example.test' }),
+        auth.requestPasswordReset({ email: 'nobody@example.test' }, '203.0.113.1'),
       ).resolves.toBeUndefined();
 
       await mailbox.settled();

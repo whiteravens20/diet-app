@@ -133,6 +133,8 @@ describe('deleting an account', () => {
       },
     });
     await t.prisma.ownProductChange.create({ data: { userId: user.id, kind: 'written' } });
+    // A mail sent for it, which the limits of a day count.
+    await t.prisma.accountMail.create({ data: { userId: user.id, kind: 'verification' } });
     await t.prisma.waterEntry.create({
       data: { profileId: first.id, day: new Date('2026-01-05'), ml: 250 },
     });

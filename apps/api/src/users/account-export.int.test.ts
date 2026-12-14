@@ -56,6 +56,7 @@ interface Exported {
   aiCalls: Record<string, unknown>[];
   productChanges: Record<string, unknown>[];
   productLookups: Record<string, unknown>[];
+  mails: Record<string, unknown>[];
   complete: boolean;
 }
 
@@ -185,6 +186,7 @@ describe('everything an account holds, as one file', () => {
     });
     await t.prisma.ownProductChange.create({ data: { userId: of.id, kind: 'written' } });
     await t.prisma.productLookup.create({ data: { userId: of.id } });
+    await t.prisma.accountMail.create({ data: { userId: of.id, kind: 'password_reset' } });
     return { profile, plan };
   }
 
@@ -234,6 +236,7 @@ describe('everything an account holds, as one file', () => {
       'aiCalls',
       'productChanges',
       'productLookups',
+      'mails',
     ] as const)
       expect(file[list], list).toEqual([]);
     // The last thing in the file: a file that was cut short does not have it.
@@ -322,6 +325,8 @@ describe('everything an account holds, as one file', () => {
     expect(file.productChanges).toEqual([{ kind: 'written', at: expect.any(String) }]);
     // When a code was asked about, and nothing of which code it was.
     expect(file.productLookups).toEqual([{ at: expect.any(String) }]);
+    // When a link was mailed, and nothing of the link or the address.
+    expect(file.mails).toEqual([{ kind: 'password_reset', at: expect.any(String) }]);
 
     expect(file.plans).toHaveLength(1);
     const [exported] = file.plans;

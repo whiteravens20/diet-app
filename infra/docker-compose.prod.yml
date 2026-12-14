@@ -29,16 +29,19 @@
 # release tag and only bump it after testing.
 #
 # ──────────────────────────────────────────────────────────────────────────────
-# `.env` essentials — these MUST be set before first boot. The API refuses to
-# start on a secret that is blank, a template placeholder or too short:
-#   POSTGRES_PASSWORD          strong random value
+# `.env` essentials — these MUST be set before first boot. The API and
+# `db-init` refuse to start on a secret that is blank, a template placeholder
+# or too short:
+#   POSTGRES_PASSWORD          openssl rand -hex 32  (the database's owner: the migrations alone use it)
+#   POSTGRES_APP_PASSWORD      openssl rand -hex 32  (the role `api` and `worker` connect as)
 #   JWT_ACCESS_SECRET          openssl rand -hex 32
 #   AI_KEY_ENCRYPTION_SECRET   openssl rand -hex 32
 #   DATA_ENCRYPTION_SECRET     openssl rand -hex 32  (NEVER change after first boot — existing accounts become unreadable)
 #   ADMIN_PASSWORD             strong random value (admin panel auth)
 #   APP_URL                    the public origin your reverse proxy serves
 # `sh scripts/init-env.sh` in a checkout of the repository writes a `.env` with
-# the three secrets generated.
+# the five generated. An install from before the database's two roles takes
+# the steps in docs/ops/deployment.md, "The database's roles", first.
 # ──────────────────────────────────────────────────────────────────────────────
 
 name: diet-app
@@ -54,7 +57,7 @@ services:
     networks: [diet-app]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-diet}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-diet}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, see docs/ops/deployment.md}
       POSTGRES_DB: ${POSTGRES_DB:-diet_app}
     volumes:
       - postgres-data:/var/lib/postgresql
@@ -121,9 +124,10 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-diet}:${POSTGRES_PASSWORD:-diet}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-diet}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, see docs/ops/deployment.md}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
     working_dir: /app/apps/api
-    command: ['/app/node_modules/.bin/prisma', 'migrate', 'deploy']
+    # The migrations, then the role `api` and `worker` connect as (apps/api/src/db-init.ts).
+    command: ['node', 'dist/db-init.js']
     depends_on:
       postgres: { condition: service_healthy }
     restart: 'no'
@@ -144,7 +148,9 @@ services:
     environment:
       NODE_ENV: production
       # Override host-oriented .env values with Compose service hostnames.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-diet}:${POSTGRES_PASSWORD:-diet}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
+      DATABASE_URL: postgresql://diet_api:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env, see docs/ops/deployment.md}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
+      # The owner's password is db-init's alone: `env_file` would hand it over too.
+      POSTGRES_PASSWORD: ''
       # Pin the internal listen port to 4000. The web bundle in the image was
       # built with `API_PROXY_URL=http://api:4000` baked into its Next.js
       # rewrites — it cannot be changed at runtime. The `.env` API_PORT (intended for host
@@ -214,7 +220,9 @@ services:
       # Same hardcoded override as `api` / `db-init` — `.env`'s DATABASE_URL
       # uses `localhost` (correct for `npm run dev`), which would point the
       # worker at itself inside the network.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-diet}:${POSTGRES_PASSWORD:-diet}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
+      DATABASE_URL: postgresql://diet_api:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env, see docs/ops/deployment.md}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
+      # The owner's password is db-init's alone: `env_file` would hand it over too.
+      POSTGRES_PASSWORD: ''
     # Same image, different command: runs scheduled tasks (the weight-reminder
     # scan, the weekly import of products) on a single instance.
     command: ['node', 'apps/api/dist/worker.js']
@@ -282,7 +290,7 @@ services:
   # Set `AI_DEFAULT_PROVIDER=ollama` and `OLLAMA_BASE_URL=http://ollama:11434`
   # in .env.
   ollama:
-    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     container_name: diet-app-ollama
     profiles: ['ollama']
     restart: unless-stopped

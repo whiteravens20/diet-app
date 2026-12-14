@@ -4,7 +4,14 @@ import createNextIntlPlugin from 'next-intl/plugin';
 import type { NextConfig } from 'next';
 import { SECURITY_HEADERS } from './src/lib/security-headers';
 
-const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+// The texts are compiled when the application is built: the pages hand them to the browser ready to be formatted,
+// and the browser loads no parser of ICU messages.
+const withNextIntl = createNextIntlPlugin({
+  requestConfig: './src/i18n/request.ts',
+  experimental: {
+    messages: { path: './messages', format: 'json', locales: ['en', 'pl'], precompile: true },
+  },
+});
 
 // Where the browser-facing `/api/*` path is proxied to. Server-to-server, so
 // this is the API's internal address (the `api` service in Docker, or
