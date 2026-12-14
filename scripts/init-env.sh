@@ -3,8 +3,9 @@
 #
 # Creates `.env` from `.env.example` with freshly generated secrets.
 #
-# The template ships its secrets blank and the API refuses to start without
-# random ones, so a new install cannot run on values that are public knowledge.
+# The template ships its secrets blank, the database's two passwords among
+# them, and the API and `db-init` refuse to start without random ones, so a new
+# install cannot run on values that are public knowledge.
 # An existing `.env` is never touched: its DATA_ENCRYPTION_SECRET is what makes
 # the stored accounts readable.
 #
@@ -28,6 +29,8 @@ sed \
   -e "s|^JWT_ACCESS_SECRET=.*|JWT_ACCESS_SECRET=$(secret)|" \
   -e "s|^AI_KEY_ENCRYPTION_SECRET=.*|AI_KEY_ENCRYPTION_SECRET=$(secret)|" \
   -e "s|^DATA_ENCRYPTION_SECRET=.*|DATA_ENCRYPTION_SECRET=$(secret)|" \
+  -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(secret)|" \
+  -e "s|^POSTGRES_APP_PASSWORD=.*|POSTGRES_APP_PASSWORD=$(secret)|" \
   .env.example > .env
 
 echo "Wrote .env with fresh secrets."

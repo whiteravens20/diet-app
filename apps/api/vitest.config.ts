@@ -58,6 +58,7 @@ export default defineConfig({
         'src/testing/**',
         'src/main.ts',
         'src/worker.ts',
+        'src/db-init.ts',
         'src/**/*.module.ts',
         'src/**/*.dto.ts',
         'src/**/index.ts',

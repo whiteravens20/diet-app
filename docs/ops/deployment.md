@@ -116,6 +116,48 @@ CLI alternative (the image ships no npm, so the seed runs through its binary):
 
 Web → `:3000`, API → `:4000/api`, health → `:4000/api/health`.
 
+## The database's roles
+
+The database has two roles. Its owner (`POSTGRES_USER`, `diet` unless set) makes and changes
+the tables: the one-shot service `db-init` connects as it to run the migrations, and nothing
+else does. The API and the worker connect as `diet_api`, which `db-init` makes after the
+migrations, and keeps up on every start: it may read, add, change and remove the rows of the
+application's tables and make the temporary tables an import of products works in, and
+nothing more. Should a request ever make the API run a query somebody else wrote, that query
+could not run a program on the database's server, read the server's files, or make, change
+or drop a table. The owner's password is in the environment of `db-init` alone: Compose
+blanks it in those of `api` and `worker`, which take the rest of `.env`.
+
+Both passwords are in `.env`: `POSTGRES_PASSWORD` is the owner's, `POSTGRES_APP_PASSWORD` the
+role's. `sh scripts/init-env.sh` writes both, 64 hex characters each. A password goes into
+the database's address as it is, so it holds letters, digits and `. _ ~ -` alone. Compose
+does not start without either; `db-init` refuses a short or template one and leaves the
+database as it is, and the API refuses one in production.
+
+### An install from before the two roles
+
+An install made before December 2026 has `POSTGRES_PASSWORD=diet` in its `.env`, no
+`POSTGRES_APP_PASSWORD`, and an API that connects as the owner. Take these steps with the
+stack running, before the new compose file and images:
+
+1. Give the owner a password of its own. Generate one with `openssl rand -hex 32`, then let
+   `psql` ask for it twice, so that it never reaches the shell's history (inside its
+   container the database lets its own users in without one):
+
+   ```bash
+   docker compose -f docker-compose.prod.yml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\password $POSTGRES_USER"'
+   ```
+
+2. In `.env`, write the same password as `POSTGRES_PASSWORD`, and add
+   `POSTGRES_APP_PASSWORD=` with another from `openssl rand -hex 32`.
+3. Take the new compose file and images and start the stack, as any upgrade does. `db-init`
+   makes the role with that password, and its log ends with
+   `the role diet_api may read and write the rows of the application's tables, and nothing else.`
+
+A service of your own that reaches the database over its network with the owner's password,
+such as a backup that runs `pg_dump` from another container, takes the new one from `.env`
+once it is started again.
+
 ## Development
 
 ```bash
@@ -655,9 +697,12 @@ place of a new one (in a fresh install, put the file there instead of writing ne
 docker compose -f docker-compose.prod.yml up -d --wait postgres
 docker compose -f docker-compose.prod.yml stop api worker web
 docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
-docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < diet-app-YYYY-MM-DD.dump
+docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl --exit-on-error' < diet-app-YYYY-MM-DD.dump
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+The dump's grants are left out (`--no-acl`): a fresh install has no application role until
+`db-init` first runs, and `db-init` gives it its rights again whenever the stack starts.
 
 Start the version of the application the dump was made with, or a newer one, which moves the
 restored database forward as it starts (`db-init`). An older version was not written for a

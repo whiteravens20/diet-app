@@ -58,8 +58,8 @@ mkdir diet-app && cd diet-app
 curl -O https://raw.githubusercontent.com/whiteravens20/diet-app/main/infra/docker-compose.prod.yml
 curl -o .env https://raw.githubusercontent.com/whiteravens20/diet-app/main/.env.example
 
-# 2. Fill in secrets (POSTGRES_PASSWORD, JWT_*, *_ENCRYPTION_SECRET,
-#    ADMIN_PASSWORD, APP_URL pointing at your public origin).
+# 2. Fill in secrets (POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD, JWT_*,
+#    *_ENCRYPTION_SECRET, ADMIN_PASSWORD, APP_URL pointing at your public origin).
 #    Generate each secret with: openssl rand -hex 32
 nano .env
 

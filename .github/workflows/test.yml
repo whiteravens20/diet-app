@@ -220,18 +220,40 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
           if-no-files-found: ignore
+      # The template is refused three times over: Compose without the database's passwords, `db-init`
+      # on the template's old one, and the API on the other blank secrets once the database has its own.
       - name: Check that the unedited template is refused
         if: matrix.template
         run: |
-          docker compose --env-file .env -f infra/docker-compose.yml down -v
+          stack() { docker compose --env-file .env -f infra/docker-compose.yml "$@"; }
+          stack down -v
           cp .env.example .env
-          docker compose --env-file .env -f infra/docker-compose.yml up -d --no-build
+          if stack up -d --no-build 2> up.log; then
+            echo "::error::Compose started the stack without the database's passwords."
+            exit 1
+          fi
+          grep -q 'POSTGRES_PASSWORD' up.log
+
+          sed -i -e 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=diet/' -e 's/^POSTGRES_APP_PASSWORD=.*/POSTGRES_APP_PASSWORD=diet/' .env
+          if stack up -d --no-build; then
+            echo "::error::db-init let the stack start on the template's database password."
+            exit 1
+          fi
+          # A log read whole, then searched: `grep -q` ends the pipe at its first match, which fails the step.
+          stack logs --no-color db-init > db-init.log
+          grep -q 'POSTGRES_PASSWORD' db-init.log
+          stack down -v
+
+          sed -i -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')/" \
+            -e "s/^POSTGRES_APP_PASSWORD=.*/POSTGRES_APP_PASSWORD=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')/" .env
+          stack up -d --no-build
           sleep 25
           if curl -fsS -o /dev/null http://localhost:4000/api/health; then
             echo "::error::The API started on the template's blank secrets."
             exit 1
           fi
-          docker compose --env-file .env -f infra/docker-compose.yml logs --no-color api | grep -q 'JWT_ACCESS_SECRET'
+          stack logs --no-color api > api.log
+          grep -q 'JWT_ACCESS_SECRET' api.log
 
   # The check that branch protection asks for: green when every job of the stack is.
   docker:
