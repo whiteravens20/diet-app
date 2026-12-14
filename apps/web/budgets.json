@@ -1,30 +1,30 @@
 {
   "shared": 177,
   "open": {
-    "/": 182,
-    "/login": 183,
-    "/register": 183,
-    "/forgot-password": 182,
-    "/from-the-app": 182,
-    "/terms": 174,
-    "/privacy": 174
+    "/": 184,
+    "/login": 185,
+    "/register": 185,
+    "/forgot-password": 184,
+    "/from-the-app": 184,
+    "/terms": 176,
+    "/privacy": 176
   },
   "account": {
-    "/dashboard": 204,
-    "/diary": 211,
-    "/shopping-lists": 202,
-    "/inventory": 200,
-    "/settings": 209,
-    "/recipes": 202,
-    "/favorites": 202,
-    "/admin": 216,
-    "/review": 187,
-    "/split": 193
+    "/dashboard": 206,
+    "/diary": 215,
+    "/shopping-lists": 204,
+    "/inventory": 202,
+    "/settings": 211,
+    "/recipes": 204,
+    "/favorites": 204,
+    "/admin": 218,
+    "/review": 189,
+    "/split": 195
   },
   "contract": {
-    "/profile": 248,
-    "/products": 232,
-    "/calculator": 236,
-    "/meal-plans": 274
+    "/profile": 250,
+    "/products": 234,
+    "/calculator": 238,
+    "/meal-plans": 276
   }
 }
