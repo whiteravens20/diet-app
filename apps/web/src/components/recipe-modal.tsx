@@ -59,9 +59,6 @@ export interface SharedPortion {
   plates: PlateRow[];
 }
 
-/** From how far off its plan's portion a meal's factor is said beside its portion: a twentieth, as it ever was. */
-const SCALED_FROM = 0.05;
-
 export function RecipeModal({
   recipeId,
   amounts,
@@ -69,7 +66,6 @@ export function RecipeModal({
   portion,
   pot,
   label,
-  scale,
   shared,
   topping,
   onClose,
@@ -94,8 +90,6 @@ export function RecipeModal({
   };
   /** Fibre, sugars, salt and saturated fat of the planned meal the modal was opened from. */
   label?: LabelTotals;
-  /** How far the planner sized the meal off its plan's portion; its card says the portion in words instead. */
-  scale?: number;
   /** Of a meal two people share: the other person's portion and plates; a pot says the portions in its own line. */
   shared?: SharedPortion;
   /**
@@ -188,11 +182,6 @@ export function RecipeModal({
                   mine: portion.servings,
                   same: sameServings(recipe.data.servings, portion.servings),
                 })}
-            {scale !== undefined && Math.abs(scale - 1) >= SCALED_FROM && (
-              <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-2xs text-foreground">
-                {t('scaled', { scale: fmt.fixed(scale, 2) })}
-              </span>
-            )}
           </p>
         )}
         {/* A cooking of several portions is split once it is cooked: in the pot it is weighed in, empty first. */}
