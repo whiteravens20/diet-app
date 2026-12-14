@@ -310,6 +310,11 @@ export class InventoryService {
           if (!fresh) throw this.notFound();
           await keep(tx, fresh.profileId);
           if (fresh.frozen) return;
+          if (fresh.thawedOn)
+            throw new ConflictException({
+              error: 'THAWED_NOT_FROZEN_AGAIN',
+              message: 'Food taken out of the freezer is eaten; it is not frozen again.',
+            });
           const amounts = splitIntoPortions(fresh.quantity, fresh.unit, body.portions ?? 1);
           await assertRoomInPantry(tx, fresh.profileId, amounts.length - 1);
           const parcels = await newParcels(tx, fresh.profileId, amounts.length);
@@ -505,6 +510,7 @@ export class InventoryService {
       bestBefore: Date | null;
       keptPastDate: boolean;
       frozen: boolean;
+      thawedOn: Date | null;
       createdAt: Date;
       updatedAt: Date;
       ingredient: Parameters<typeof toIngredientDto>[0];
@@ -520,6 +526,7 @@ export class InventoryService {
       bestBefore: row.bestBefore ? row.bestBefore.toISOString().slice(0, 10) : null,
       keptPastDate: row.keptPastDate,
       frozen: row.frozen,
+      thawedOn: row.thawedOn ? row.thawedOn.toISOString().slice(0, 10) : null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

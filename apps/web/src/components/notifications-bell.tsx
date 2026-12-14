@@ -5,6 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type {
@@ -26,9 +27,15 @@ import { useAmount } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { useIsAuthenticated } from '@/lib/use-is-authenticated';
+import { useThawWords } from '@/lib/thaw-words';
 import { waterCardAnchor } from '@/lib/water-card-anchor';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+
+/** Fetched when a reminder of what to take out of the freezer is in the bell: no other page waits for its answers. */
+const ThawAnswers = dynamic(() => import('./thaw-answers').then((answers) => answers.ThawAnswers), {
+  ssr: false,
+});
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -64,6 +71,7 @@ export function useNotificationText(): (notification: Notification) => string {
   const tBody = useTranslations('notifications.weight_reminder');
   const fmt = useFormat();
   const amount = useAmount();
+  const thawWords = useThawWords();
   const liters = (ml: number) => fmt.unit(ml / 1000, 'liter', 2);
   return (n) => {
     // A reminder of a day gone, read after it, names its day.
@@ -81,8 +89,9 @@ export function useNotificationText(): (notification: Notification) => string {
         : t('water_reminder_day', { ...figures, day: fmt.dayMonth(day) });
     }
     if (n.type === 'cooking_reminder') {
-      // A reminder made before it said what to take out of the freezer has no `thaw`.
-      const { date, dishes, thaw = [] } = n.payload as CookingReminderPayload;
+      // A reminder made before it said what to take out of the freezer has no `thaw`, and one before it said it food
+      // by food no `foods`.
+      const { date, dishes, thaw = [], foods = [] } = n.payload as CookingReminderPayload;
       // The dishes by what else they cover: the day after, or another meal of the day.
       const groups = new Map<string, CookedAhead[]>();
       for (const dish of dishes) {
@@ -95,13 +104,18 @@ export function useNotificationText(): (notification: Notification) => string {
           cover: t(`cookingCover.${cover}` as 'cookingCover.nextDay'),
         }),
       );
-      const thawed = thaw.map((taken) =>
-        t(taken.mealType ? 'thawItemMeal' : 'thawItem', {
-          name: fmt.text(taken.name),
-          amount: amount(taken.amount, taken.unit),
-          meal: taken.mealType ? t(`cookingCover.${taken.mealType}` as 'cookingCover.lunch') : '',
-        }),
-      );
+      const thawed =
+        foods.length > 0
+          ? [thawWords(foods)]
+          : thaw.map((taken) =>
+              t(taken.mealType ? 'thawItemMeal' : 'thawItem', {
+                name: fmt.text(taken.name),
+                amount: amount(taken.amount, taken.unit),
+                meal: taken.mealType
+                  ? t(`cookingCover.${taken.mealType}` as 'cookingCover.lunch')
+                  : '',
+              }),
+            );
       return [
         ...(said.length > 0 ? [t('cooking_reminder', { groups: said.join('; ') })] : []),
         ...(thawed.length > 0 ? [t('thaw_reminder', { items: thawed.join('; ') })] : []),
@@ -272,6 +286,8 @@ export function NotificationsBell({ align = 'start' }: { align?: 'start' | 'end'
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications-unread'] }),
   });
   const water = useWaterFromReminder();
+  /** What an answer to a reminder of what to take out of the freezer saved, by the reminder, said for a moment. */
+  const [thawSaid, setThawSaid] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!open) return;
@@ -349,9 +365,19 @@ export function NotificationsBell({ align = 'start' }: { align?: 'start' | 'end'
                   className="flex items-start justify-between gap-2 border-b border-border/60 px-3 py-2 last:border-b-0"
                 >
                   <span className="min-w-0 flex-1 space-y-2 break-words text-sm">
-                    <span className="block">{water.added[n.id] ?? renderBody(n)}</span>
+                    <span className="block">
+                      {water.added[n.id] ?? thawSaid[n.id] ?? renderBody(n)}
+                    </span>
                     {n.type === 'water_reminder' && (
                       <WaterAmounts reminder={n} water={water} onGone={() => setOpen(false)} />
+                    )}
+                    {n.type === 'cooking_reminder' && (
+                      <ThawAnswers
+                        reminder={n}
+                        said={thawSaid[n.id] !== undefined}
+                        onSaid={(text) => setThawSaid((was) => ({ ...was, [n.id]: text }))}
+                        onGone={() => setOpen(false)}
+                      />
                     )}
                     {/* The day it reminds of opens in the diary, and the reminder is read. */}
                     {n.type === 'diary_reminder' && (

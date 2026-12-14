@@ -35,6 +35,7 @@ export * from './diary.js';
 export * from './diary-plan.js';
 export * from './day-history.js';
 export * from './notification.js';
+export * from './thaw.js';
 export * from './policy-report.js';
 
 /** Standard API error envelope returned for any non-2xx response. */

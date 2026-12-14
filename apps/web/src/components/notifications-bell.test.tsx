@@ -169,6 +169,57 @@ describe('NotificationsBell', () => {
       );
     });
 
+    it('says what to take out of the freezer food by food: the packages, the meals that eat them and what is kept for the next day', () => {
+      // The live Saturday of 2026-12-12: four packages of turkey for breakfast and lunch, the rest for Sunday's breakfast.
+      const parcel = (amount: number, number: number, mealType: string) => ({
+        parcel: number,
+        profileId: PROFILE,
+        amount,
+        mealType,
+        date: '2026-12-12',
+        out: false,
+      });
+      const foods = [
+        {
+          planId: PLAN,
+          ingredientId: PLAN,
+          name: 'Turkey breast',
+          unit: 'g',
+          parcels: [
+            parcel(210, 1, 'lunch'),
+            parcel(200, 2, 'lunch'),
+            parcel(50, 3, 'breakfast'),
+            parcel(165, 4, 'breakfast'),
+          ],
+          amount: 625,
+          mealTypes: ['breakfast', 'lunch'],
+          later: { amount: 150, date: '2026-12-13', mealType: 'breakfast' },
+          left: 0,
+        },
+      ];
+      const reminder = { date: '2026-12-12', dishes: [], thaw: [], foods };
+      expect(said('cooking_reminder', reminder)).toBe(
+        'Take out of the freezer tonight for tomorrow: Turkey breast, 4 packages (210, 200, 50, and 165 g), 625 g in all: for breakfast and lunch, and 150 g are kept for breakfast on Sunday.',
+      );
+      expect(said('cooking_reminder', reminder, pl as typeof messages, 'pl')).toBe(
+        'Wyjmij dziś z zamrażarki na jutro: Turkey breast, 4 paczki (210, 200, 50 i 165 g), razem 625 g: na śniadanie i obiad, a 150 g zostanie na śniadanie w niedzielę.',
+      );
+      // One package, which the day does not eat whole, of a plan's food eaten by nobody of the profile the next day.
+      const one = {
+        ...foods[0]!,
+        parcels: [{ ...parcel(286, 7, 'lunch') }],
+        amount: 286,
+        mealTypes: ['lunch'],
+        later: null,
+        left: 136,
+      };
+      expect(
+        said('cooking_reminder', { ...reminder, foods: [one] }, pl as typeof messages, 'pl'),
+      ).toBe(
+        'Wyjmij dziś z zamrażarki na jutro: Turkey breast, paczka 286 g: na obiad; 136 g poza planem.',
+      );
+    });
+
     it('says that the diary holds nothing today, and names the day of a reminder read after it', () => {
       expect(said('diary_reminder', { day: localDate() })).toBe(
         'Nothing is in the diary today yet: write down what was eaten.',
@@ -213,6 +264,127 @@ describe('NotificationsBell', () => {
     await vi.waitFor(
       () => expect(post).toHaveBeenCalledWith(`/notifications/${reminder.id}/read`),
       { timeout: 6000 },
+    );
+  });
+
+  it('answers a reminder of what tomorrow takes out of the freezer at a press: every package it names taken out, or nothing', async () => {
+    document.cookie = 'diet_session=1; Path=/';
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const reminder = {
+      id: '0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9',
+      profileId: PROFILE,
+      type: 'cooking_reminder',
+      payload: {
+        date: tomorrow,
+        dishes: [],
+        thaw: [],
+        foods: [
+          {
+            planId: PLAN,
+            ingredientId: PLAN,
+            name: 'Turkey breast',
+            unit: 'g',
+            parcels: [
+              {
+                parcel: 4,
+                profileId: PROFILE,
+                amount: 165,
+                mealType: 'breakfast',
+                date: tomorrow,
+                out: false,
+              },
+            ],
+            amount: 165,
+            mealTypes: ['breakfast'],
+            later: null,
+            left: 15,
+          },
+        ],
+      },
+      readAt: null,
+      createdAt: '2026-11-09T12:00:00.000Z',
+    };
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      Promise.resolve((path === '/profiles' ? [{ id: PROFILE, name: 'Me' }] : [reminder]) as never),
+    );
+    const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+    await act(async () => {
+      render(tree());
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+    // Choosing opens the day before the meal in its plan, whose note holds the window.
+    expect(
+      (await screen.findByRole('link', { name: 'Choose packages' })).getAttribute('href'),
+    ).toContain(`plan=${PLAN}`);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Taken out' }));
+    expect(post).toHaveBeenCalledWith(`/profiles/${PROFILE}/thaw`, {
+      answer: 'taken',
+      date: tomorrow,
+      taken: [{ planId: PLAN, ingredientId: PLAN, parcel: 4, profileId: PROFILE, amount: 165 }],
+    });
+    expect(plain((await screen.findByText(/^Saved/)).textContent)).toBe(
+      "Saved: taken out. You can undo it until the meal's day in the plan's note of the day.",
+    );
+    await vi.waitFor(
+      () => expect(post).toHaveBeenCalledWith(`/notifications/${reminder.id}/read`),
+      { timeout: 6000 },
+    );
+  });
+
+  it('answers a reminder of what tomorrow takes out of the freezer with nothing taken out', async () => {
+    document.cookie = 'diet_session=1; Path=/';
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const reminder = {
+      id: '0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9',
+      profileId: PROFILE,
+      type: 'cooking_reminder',
+      payload: {
+        date: tomorrow,
+        dishes: [],
+        thaw: [],
+        foods: [
+          {
+            planId: PLAN,
+            ingredientId: PLAN,
+            name: 'Turkey breast',
+            unit: 'g',
+            parcels: [
+              {
+                parcel: 4,
+                profileId: PROFILE,
+                amount: 165,
+                mealType: 'breakfast',
+                date: tomorrow,
+                out: false,
+              },
+            ],
+            amount: 165,
+            mealTypes: ['breakfast'],
+            later: null,
+            left: 0,
+          },
+        ],
+      },
+      readAt: null,
+      createdAt: '2026-11-09T12:00:00.000Z',
+    };
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      Promise.resolve((path === '/profiles' ? [{ id: PROFILE, name: 'Me' }] : [reminder]) as never),
+    );
+    const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+    await act(async () => {
+      render(tree());
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Taking nothing out' }));
+    expect(post).toHaveBeenCalledWith(`/profiles/${PROFILE}/thaw`, {
+      answer: 'none',
+      date: tomorrow,
+    });
+    expect(plain((await screen.findByText(/^Saved/)).textContent)).toBe(
+      'Saved: nothing taken out.',
     );
   });
 

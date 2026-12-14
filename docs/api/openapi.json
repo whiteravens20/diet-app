@@ -10033,6 +10033,128 @@
         }
       }
     },
+    "/api/profiles/{profileId}/thaw": {
+      "post": {
+        "operationId": "Thaw_answer",
+        "tags": [
+          "profiles"
+        ],
+        "summary": "What a day takes out of the freezer, answered (`ThawAnswerRequest`): the packages taken out (\"Wyjęte\", \"Wybierz paczki\"), or \"Nic nie wyjmuję\".",
+        "description": "What a day takes out of the freezer, answered (`ThawAnswerRequest`): the packages taken out (\"Wyjęte\", \"Wybierz paczki\"), or \"Nic nie wyjmuję\". A package of the pantry's freezer goes into the fresh stock of its food, thawed; one a shopping list took, and a portion of a rest the plan froze itself, are noted; each comes out once, and the plan eats it on its day and the next alone. Answered with the day's answer. A day before the client's, 409 `THAW_DAY_GONE`.\n\nAsked by an account.\n\nLimited to 30 in a minute, for each sender.",
+        "security": [
+          {
+            "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Client-Date",
+            "in": "header",
+            "required": false,
+            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThawAnswerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThawAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        },
+        "x-rate-limit": {
+          "times": 30,
+          "seconds": 60
+        }
+      }
+    },
+    "/api/profiles/{profileId}/thaw/{date}": {
+      "delete": {
+        "operationId": "Thaw_undo",
+        "tags": [
+          "profiles"
+        ],
+        "summary": "\"Cofnij\": the answer of the day taken back, and what it took out of the pantry's freezer back in it, with its numbers and days.",
+        "description": "\"Cofnij\": the answer of the day taken back, and what it took out of the pantry's freezer back in it, with its numbers and days. Only before the day: on it, 409 `THAW_ANSWER_KEPT`.\n\nAsked by an account.\n\nLimited to 30 in a minute, for each sender.",
+        "security": [
+          {
+            "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Client-Date",
+            "in": "header",
+            "required": false,
+            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done; the answer has no body."
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        },
+        "x-rate-limit": {
+          "times": 30,
+          "seconds": 60
+        }
+      }
+    },
     "/api/profiles/calories": {
       "post": {
         "operationId": "Profiles_previewCalories",
@@ -20556,6 +20678,18 @@
             "default": false,
             "type": "boolean"
           },
+          "thawedOn": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -20574,6 +20708,7 @@
           "bestBefore",
           "keptPastDate",
           "frozen",
+          "thawedOn",
           "createdAt",
           "updatedAt"
         ],
@@ -24421,6 +24556,23 @@
           "eaten": {
             "type": "integer",
             "minimum": 0
+          },
+          "parcel": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0
+          },
+          "profileId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -24430,7 +24582,9 @@
           "date",
           "mealId",
           "amount",
-          "eaten"
+          "eaten",
+          "parcel",
+          "profileId"
         ],
         "additionalProperties": false
       },
@@ -24968,6 +25122,13 @@
             "items": {
               "$ref": "#/components/schemas/PlanFrozenKept"
             }
+          },
+          "thaw": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanThawDay"
+            }
           }
         },
         "required": [
@@ -24976,7 +25137,8 @@
           "open",
           "frozen",
           "fromFreezer",
-          "staysFrozen"
+          "staysFrozen",
+          "thaw"
         ],
         "additionalProperties": false
       },
@@ -25026,6 +25188,29 @@
           "date",
           "mealId",
           "amount"
+        ],
+        "additionalProperties": false
+      },
+      "PlanThawDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "$ref": "#/components/schemas/CalendarDay"
+          },
+          "foods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThawFood"
+            }
+          },
+          "quiet": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "foods",
+          "quiet"
         ],
         "additionalProperties": false
       },
@@ -31587,6 +31772,319 @@
           "carbsFloor"
         ],
         "additionalProperties": false
+      },
+      "ThawAnswer": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "$ref": "#/components/schemas/CalendarDay"
+          },
+          "none": {
+            "type": "boolean"
+          },
+          "taken": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThawTaken"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "none",
+          "taken"
+        ],
+        "additionalProperties": false
+      },
+      "ThawAnswerRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string",
+                "const": "taken"
+              },
+              "date": {
+                "$ref": "#/components/schemas/CalendarDay"
+              },
+              "taken": {
+                "minItems": 1,
+                "maxItems": 60,
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ThawTakenInput"
+                }
+              }
+            },
+            "required": [
+              "answer",
+              "date",
+              "taken"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string",
+                "const": "none"
+              },
+              "date": {
+                "$ref": "#/components/schemas/CalendarDay"
+              }
+            },
+            "required": [
+              "answer",
+              "date"
+            ]
+          }
+        ]
+      },
+      "ThawFood": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ingredientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "g",
+              "ml"
+            ]
+          },
+          "parcels": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThawParcel"
+            }
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mealTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealType"
+            }
+          },
+          "later": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "date": {
+                    "$ref": "#/components/schemas/CalendarDay"
+                  },
+                  "mealType": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/MealType"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "date",
+                  "mealType"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "planId",
+          "ingredientId",
+          "name",
+          "unit",
+          "parcels",
+          "amount",
+          "mealTypes",
+          "later",
+          "left"
+        ],
+        "additionalProperties": false
+      },
+      "ThawParcel": {
+        "type": "object",
+        "properties": {
+          "parcel": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profileId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mealType": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MealType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "$ref": "#/components/schemas/CalendarDay"
+          },
+          "out": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "parcel",
+          "profileId",
+          "amount",
+          "mealType",
+          "date",
+          "out"
+        ],
+        "additionalProperties": false
+      },
+      "ThawTaken": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ingredientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parcel": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profileId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "planId",
+          "ingredientId",
+          "parcel",
+          "profileId",
+          "amount"
+        ],
+        "additionalProperties": false
+      },
+      "ThawTakenInput": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ingredientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parcel": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profileId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "planId",
+          "ingredientId",
+          "parcel",
+          "profileId",
+          "amount"
+        ]
       },
       "Theme": {
         "type": "string",

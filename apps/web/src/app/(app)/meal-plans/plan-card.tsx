@@ -52,7 +52,8 @@ import { RerollDialog, type RerollAsked, type RerollStart } from './reroll-dialo
 import type { OffTargetWays } from './day-off-target-dialog';
 import type { SharedPortion } from '@/components/recipe-modal';
 import { useAmount, useShownAmount } from '@/lib/ingredient-format';
-import { frozenOfDay, thawsByDay, type ThawLine } from './freezer';
+import { frozenOfDay } from './freezer';
+import { ThawNote, thawNotesOf } from './thaw-note';
 import { CSV_DIALECTS, csvOf } from '@/lib/csv';
 import { localDate } from '@/lib/http';
 import { saveText } from '@/lib/save-file';
@@ -537,23 +538,6 @@ export function PlanCard({
     ) ?? 0;
   // What the pantry had to do with the plan is said where it says something: not of an empty pantry, nor of one left aside on request.
   const pantryLine = plan?.report ? PANTRY_LINE[plan.report.pantry] : undefined;
-  // What each day says to take out of the freezer, and the words for it.
-  const thaws = plan ? thawsByDay(plan, today) : new Map<string, never>();
-  const thawItems = (lines: readonly ThawLine[]): string =>
-    lines
-      .map((line) =>
-        line.mealType
-          ? tFreezer('thawItemMeal', {
-              name: fmt.text(line.name),
-              amount: amount(line.amount, line.unit),
-              meal: mealName(line.mealType).toLocaleLowerCase(locale),
-            })
-          : tFreezer('thawItem', {
-              name: fmt.text(line.name),
-              amount: amount(line.amount, line.unit),
-            }),
-      )
-      .join('; ');
   /**
    * A rest of meat or fish the plan freezes, said where it goes in: in the portions the plan takes later, each with its
    * day, and the one for later, frozen apart; with "Dodaj do spiżarni" for that one. Under it, the size to split the
@@ -615,8 +599,12 @@ export function PlanCard({
   // One day of the open plan: what it is and what it comes to stand in its head, which unfolds the rest.
   const dayCard = (plan: MealPlan, day: MealPlanDay) => {
     const dayOpen = toggled[day.date] ?? (wide || day.date === firstOpen);
-    const thawsHere = thaws.get(day.date);
-    const thawing = (thawsHere?.forTomorrow.length ?? 0) + (thawsHere?.forToday.length ?? 0) > 0;
+    // What the day says to take out of the freezer: for tomorrow, and for itself where the day before is gone.
+    const thawNotes = thawNotesOf(plan, day.date, today);
+    const thawing = thawNotes.some(
+      (note) =>
+        !note.day.quiet && note.day.foods.some((food) => food.parcels.some((one) => !one.out)),
+    );
     const frozenHere = frozenOfDay(plan, day);
     // What the diary holds, and what the profile's other plans had eaten, for a meal the day has none of stands where
     // that meal would in the day: before the first meal that comes after it, or after the last one.
@@ -792,16 +780,15 @@ export function PlanCard({
             )}
             <DaySettingsLine day={day} />
             {day.date < today && <p className="text-xs text-muted-foreground">{t('dayIsOver')}</p>}
-            {thawsHere && thawsHere.forToday.length > 0 && (
-              <p className="text-xs">
-                {tFreezer('thawToday', { items: thawItems(thawsHere.forToday) })}
-              </p>
-            )}
-            {thawsHere && thawsHere.forTomorrow.length > 0 && (
-              <p className="text-xs">
-                {tFreezer('thawTomorrow', { items: thawItems(thawsHere.forTomorrow) })}
-              </p>
-            )}
+            {thawNotes.map((note) => (
+              <ThawNote
+                key={note.day.date}
+                plan={plan}
+                day={note.day}
+                tomorrow={note.tomorrow}
+                today={today}
+              />
+            ))}
             {frozenHere.ofDay.map((rest) => frozenLine(rest, false))}
             {/* What the diary adds to the day is counted in its figures above; the diary of a day that has come is a link away,
                 and the day's history beside it, on every day. */}

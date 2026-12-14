@@ -75,6 +75,13 @@ export interface FreezerPackage {
   parcel: number;
   bestBefore: string | null;
   from?: string;
+  /** Whose freezer holds it, where the reader knows (`kitchenOfPlan`): no report keeps it. */
+  profileId?: string;
+  /**
+   * Taken out already for this day ("Wyjęte", `ThawAnswer`), where the reader knows: eaten on it and the next day
+   * alone, whatever the menu does after. No report keeps it.
+   */
+  pinned?: string;
 }
 
 /** What a plan takes out of the freezer (`StoredReport.freezer`), as `planPacks` takes it: the packages of each food. */

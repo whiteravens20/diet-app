@@ -34,6 +34,7 @@ const packs = (...opened: PlanOpenPack[]): PlanPacks => ({
   frozen: [],
   fromFreezer: [],
   staysFrozen: [],
+  thaw: [],
 });
 
 describe('packEffect', () => {

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { cookingsOf, planPacks, type MenuMeal, type PackedLine } from './plan-menu.js';
+import { cookingsOf, planPacks, thawDays, type MenuMeal, type PackedLine } from './plan-menu.js';
 
 /** The days of a plan of `n` days, from a Monday. */
 const days = (n: number): string[] =>
@@ -143,7 +143,15 @@ describe('what a menu comes to in packs that do not keep', () => {
         days(1),
         'en',
       ),
-    ).toEqual({ bought: 0, used: 0, open: [], frozen: [], fromFreezer: [], staysFrozen: [] });
+    ).toEqual({
+      bought: 0,
+      used: 0,
+      open: [],
+      frozen: [],
+      fromFreezer: [],
+      staysFrozen: [],
+      thaw: [],
+    });
   });
 
   it('says what is left to the gram, and takes a pack that is left a fraction of one for finished', () => {
@@ -247,6 +255,7 @@ describe('what a menu comes to in packs that do not keep', () => {
       frozen: [],
       fromFreezer: [],
       staysFrozen: [],
+      thaw: [],
     });
   });
 
@@ -267,7 +276,15 @@ describe('what a menu comes to in packs that do not keep', () => {
   it('leaves out a meal on a day the menu does not have', () => {
     expect(
       planPacks([{ day: 5, factor: 1, lines: [line('chicken', chicken, 200)] }], days(2), 'en'),
-    ).toEqual({ bought: 0, used: 0, open: [], frozen: [], fromFreezer: [], staysFrozen: [] });
+    ).toEqual({
+      bought: 0,
+      used: 0,
+      open: [],
+      frozen: [],
+      fromFreezer: [],
+      staysFrozen: [],
+      thaw: [],
+    });
   });
 
   it('is nothing for a menu without such a pack', () => {
@@ -277,7 +294,15 @@ describe('what a menu comes to in packs that do not keep', () => {
         days(1),
         'en',
       ),
-    ).toEqual({ bought: 0, used: 0, open: [], frozen: [], fromFreezer: [], staysFrozen: [] });
+    ).toEqual({
+      bought: 0,
+      used: 0,
+      open: [],
+      frozen: [],
+      fromFreezer: [],
+      staysFrozen: [],
+      thaw: [],
+    });
     expect(planPacks([], days(1), 'en')).toEqual({
       bought: 0,
       used: 0,
@@ -285,6 +310,7 @@ describe('what a menu comes to in packs that do not keep', () => {
       frozen: [],
       fromFreezer: [],
       staysFrozen: [],
+      thaw: [],
     });
   });
 });
@@ -560,6 +586,23 @@ describe('what the pantry held in the freezer when a plan was made', () => {
     stock: new Map([['chicken', [package_(grams)]]]),
   });
 
+  it('eats a package taken out already on its day and the next alone, and says it with that day when the menu changed', () => {
+    // Taken out for Tuesday, whose chicken was swapped away; Wednesday and Friday eat chicken.
+    const menu = [meal(2, ids(1), 2, 150), meal(4, ids(2), 2, 150)];
+    const pinned = {
+      from: '2026-01-05',
+      stock: new Map([['chicken', [{ ...package_(286, 7), pinned: '2026-01-06' }]]]),
+    };
+    expect(planPacks(menu, days(5), 'en', undefined, pinned).fromFreezer).toMatchObject([
+      { date: '2026-01-06', amount: 286, eaten: 150, parcel: 7 },
+    ]);
+    // Not taken out yet, the same package moves to Wednesday, the first day that eats the food.
+    const free = { from: '2026-01-05', stock: new Map([['chicken', [package_(286, 7)]]]) };
+    expect(planPacks(menu, days(5), 'en', undefined, free).fromFreezer).toMatchObject([
+      { date: '2026-01-07', parcel: 7 },
+    ]);
+  });
+
   it('takes out a package the plan keeps from its own first day, and one past the plan not at all', () => {
     // Taken after a change on Monday: from Tuesday on, so Monday's 150 g come from a pack and Tuesday's from it.
     const later = {
@@ -634,6 +677,9 @@ describe('what the pantry held in the freezer when a plan was made', () => {
         mealId: ids(1),
         amount: 286,
         eaten: 150,
+        // The report's package: its number, and no owner where the reader names none.
+        parcel: 0,
+        profileId: null,
       },
     ]);
     expect(packs.bought).toBe(500);
@@ -731,5 +777,101 @@ describe('what the pantry held in the freezer when a plan was made', () => {
     expect(
       planPacks([meal(0, ids(1), 2, 150)], days(7), 'en', undefined, null).fromFreezer,
     ).toEqual([]);
+  });
+});
+
+describe('what each day takes out of the freezer, food by food', () => {
+  const ids = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const meal = (day: number, mealId: string, rank: number, grams: number) => ({
+    day,
+    mealId,
+    rank,
+    factor: 1,
+    lines: [line('chicken', chicken, grams)],
+  });
+
+  it('says four packages with the meals that eat them and the rest for the next day, a meal taking first the packages it eats whole', () => {
+    // The live Saturday of 2026-12-12: 150 g at breakfast, 325 g at lunch, and Sunday's breakfast eats the rest.
+    const sat = '2026-12-12';
+    const sun = '2026-12-13';
+    const stock = (amount: number, parcel: number) => ({
+      ingredientId: 'chicken',
+      name: 'Pierś z indyka',
+      unit: 'g' as const,
+      date: sat,
+      mealId: ids(1),
+      amount,
+      eaten: amount,
+      parcel,
+      profileId: ids(9),
+    });
+    const said = thawDays(
+      [meal(0, ids(1), 0, 150), meal(0, ids(2), 2, 325), meal(1, ids(3), 0, 150)],
+      [sat, sun],
+      {
+        fromFreezer: [stock(210, 1), stock(200, 2), stock(50, 3), stock(165, 4)],
+        frozen: [],
+      },
+    );
+    expect(said).toEqual([
+      {
+        date: sat,
+        foods: [
+          {
+            ingredientId: 'chicken',
+            name: 'Pierś z indyka',
+            unit: 'g',
+            amount: 625,
+            mealIds: [ids(1), ids(2)],
+            later: { amount: 150, date: sun, mealId: ids(3) },
+            left: 0,
+            parcels: [
+              { parcel: 1, profileId: ids(9), amount: 210, mealId: ids(2), date: sat },
+              { parcel: 2, profileId: ids(9), amount: 200, mealId: ids(2), date: sat },
+              { parcel: 3, profileId: ids(9), amount: 50, mealId: ids(1), date: sat },
+              { parcel: 4, profileId: ids(9), amount: 165, mealId: ids(1), date: sat },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('says what neither day eats of a package dated soon, and leaves out a food counted in pieces', () => {
+    const said = thawDays([meal(0, ids(1), 2, 100)], ['2026-01-05', '2026-01-06'], {
+      fromFreezer: [
+        {
+          ingredientId: 'chicken',
+          name: 'Chicken breast',
+          unit: 'g',
+          date: '2026-01-05',
+          mealId: ids(1),
+          amount: 300,
+          eaten: 100,
+          parcel: 2,
+          profileId: ids(9),
+        },
+        {
+          ingredientId: 'egg',
+          name: 'Egg',
+          unit: 'piece',
+          date: '2026-01-05',
+          mealId: ids(1),
+          amount: 6,
+          eaten: 6,
+          parcel: 3,
+          profileId: ids(9),
+        },
+      ],
+      frozen: [],
+    });
+    expect(said).toEqual([
+      {
+        date: '2026-01-05',
+        foods: [
+          expect.objectContaining({ amount: 300, later: null, left: 200, mealIds: [ids(1)] }),
+        ],
+      },
+    ]);
   });
 });

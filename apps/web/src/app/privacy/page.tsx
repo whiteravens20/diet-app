@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 const SECTIONS = {
   account: ['address', 'secrets', 'panel', 'export', 'deletion'],
-  kept: ['notifications', 'ai', 'limits', 'recipe'],
+  kept: ['notifications', 'thaw', 'ai', 'limits', 'recipe'],
   browser: ['sources', 'session', 'storage'],
   phone: ['permissions', 'none', 'session', 'updates', 'unlock'],
 } as const;

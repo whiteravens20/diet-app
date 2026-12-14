@@ -42,6 +42,11 @@ export const InventoryItem = z.object({
    * pantry. Every freezing is one, and none adds to another; a food may have many, each with its day.
    */
   frozen: z.boolean().default(false),
+  /**
+   * Fresh stock that holds food taken out of the freezer ("Wyjęte", `ThawAnswerRequest`): the day it was taken out.
+   * It is never frozen again (`POST /inventory/:id/freeze` answers 409 `THAWED_NOT_FROZEN_AGAIN`).
+   */
+  thawedOn: z.string().date().nullable().default(null),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

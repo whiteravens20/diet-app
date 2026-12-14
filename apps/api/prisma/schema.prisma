@@ -392,6 +392,7 @@ model Profile {
   waterEntries  WaterEntry[]
   notifications Notification[]
   diaryEntries  DiaryEntry[]
+  thawAnswers   ThawAnswer[]
 
   @@index([userId])
 }
@@ -1379,6 +1380,9 @@ model InventoryItem {
   // A package in the freezer, by its number (`Profile.lastParcel`): every freezing is one of its own, and none adds to
   // another. 0 for what is fresh, one row a food and unit, and for a frozen row from before packages.
   parcel       Int        @default(0)
+  // Fresh stock that holds food taken out of the freezer ("Wyjęte", `ThawAnswer`): the day it was taken out. It is never
+  // frozen again; its best-before day is the last day thawed food keeps, or the earlier day of what was there.
+  thawedOn     DateTime?  @db.Date
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -1821,4 +1825,25 @@ model SeedMeta {
   ingredients   Int      @default(0)
   recipes       Int      @default(0)
   substitutions Int      @default(0)
+}
+
+/// What a profile answered to what a day takes out of the freezer (`ThawAnswerRequest`): the packages it took out
+/// ("Wyjęte", "Wybierz paczki"), each with what that did to the pantry, so that "Cofnij" undoes it before the day, or
+/// "Nic nie wyjmuję". A package taken out is eaten by its plan on its day and the next only. Removed by the worker
+/// sixty days after its day, as a read notification is.
+model ThawAnswer {
+  id        String   @id @default(uuid())
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profileId String
+  /// The day the food is eaten: it comes out of the freezer the day before.
+  date      DateTime @db.Date
+  /// "Nic nie wyjmuję": the day's note says nothing more of the freezer.
+  none      Boolean  @default(false)
+  /// The packages taken out: `[{ planId, ingredientId, parcel, profileId, amount, moved? }]`, `moved` what went from the
+  /// freezer into the fresh stock (`ThawMove`, `thaw/thaw-store.ts`).
+  taken     Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([profileId, date])
 }

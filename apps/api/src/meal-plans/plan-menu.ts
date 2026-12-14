@@ -4,6 +4,7 @@ import {
   dayAfter,
   LAST_DAY,
   MEAL_SLOTS_BY_COUNT,
+  THAWED_KEEPS_DAYS,
   type Locale,
   type PlanPacks,
   type PlannedMeal,
@@ -127,6 +128,9 @@ export interface ThawedPackage {
   /** What the package holds, and what of it the days eat, to the unit. */
   amount: number;
   eaten: number;
+  /** Its number, and whose freezer holds it where that is known (`FreezerPackage.profileId`). */
+  parcel: number;
+  profileId: string | null;
 }
 
 /**
@@ -144,10 +148,40 @@ export function thawedFromFreezer(
   const taken: ThawedPackage[] = [];
   const from = freezer ? dates.findIndex((date) => date >= freezer.from) : -1;
   for (const [ingredientId, packages] of from < 0 ? [] : freezer!.stock) {
-    const row = needs.get(ingredientId);
+    let row = needs.get(ingredientId);
+    // A package taken out already is eaten on its day and the next alone, before any other comes out, and is said
+    // with its day even where the menu no longer eats it: it is thawed.
+    for (const one of packages) {
+      const day = one.pinned === undefined ? -1 : dates.indexOf(one.pinned);
+      if (day < 0 || Math.round(one.amount) < 1) continue;
+      let left = one.amount;
+      if (row) {
+        row = [...row];
+        for (
+          let at = day;
+          at < Math.min(row.length, day + THAWED_KEEPS_DAYS) && left > 0;
+          at += 1
+        ) {
+          const eaten = Math.min(left, Math.max(0, row[at]!));
+          row[at] = row[at]! - eaten;
+          left -= eaten;
+        }
+        needs.set(ingredientId, row);
+      }
+      taken.push({
+        ingredientId,
+        day,
+        amount: Math.round(one.amount),
+        eaten: Math.round(one.amount - left),
+        parcel: one.parcel,
+        profileId: one.profileId ?? null,
+      });
+    }
     const firstOf = (one: (typeof packages)[number]): number =>
       one.from ? dates.findIndex((date) => date >= one.from!) : from;
-    const whole = packages.filter((one) => Math.round(one.amount) >= 1 && firstOf(one) >= 0);
+    const whole = packages.filter(
+      (one) => one.pinned === undefined && Math.round(one.amount) >= 1 && firstOf(one) >= 0,
+    );
     if (!row || whole.length === 0) continue;
     const { thawed, rest } = thawAll(
       row,
@@ -165,6 +199,8 @@ export function thawedFromFreezer(
           day: one.day,
           amount: Math.round(whole[at]!.amount),
           eaten: Math.round(one.eaten),
+          parcel: whole[at]!.parcel,
+          profileId: whole[at]!.profileId ?? null,
         });
     });
   }
@@ -218,6 +254,8 @@ export function planPacks(
         mealId: mealOf(one.ingredientId, one.day),
         amount: one.amount,
         eaten: one.eaten,
+        parcel: one.parcel,
+        profileId: one.profileId,
       };
     },
   );
@@ -282,7 +320,148 @@ export function planPacks(
       a.date === b.date ? a.name.localeCompare(b.name) : a.date < b.date ? -1 : 1,
     ),
     staysFrozen,
+    // Said day by day by the reader of a plan (`packsOfPlan`), which knows what was answered.
+    thaw: [],
   };
+}
+
+/** A package a day takes out of the freezer, as `thawDays` says it: its meal by id, which the reader names. */
+interface ThawParcelDraft {
+  parcel: number | null;
+  profileId: string | null;
+  amount: number;
+  /** The meal it is for; null where no meal of the day or the next eats it. */
+  mealId: string | null;
+  date: string;
+}
+
+/** A food a day takes out of the freezer, as `thawDays` groups it, before the reader adds its plan and what was said. */
+export interface ThawFoodDraft {
+  ingredientId: string;
+  name: string;
+  unit: 'g' | 'ml';
+  parcels: ThawParcelDraft[];
+  amount: number;
+  /** The meals of the day that eat it, in the order of the day. */
+  mealIds: string[];
+  later: { amount: number; date: string; mealId: string | null } | null;
+  left: number;
+}
+
+/** Less than half a gram is the noise of converting units: no meal and no rest to speak of. */
+const HALF = 0.5;
+
+/**
+ * What each day of `dates` takes out of the freezer the day before, food by food (`PlanPacks.thaw`): the packages of
+ * the pantry's freezer the plan takes out for it (`fromFreezer`) and the portions of the rests it froze itself
+ * (`frozen`), with the meals of the day that eat the food, what the next day eats of it (thawed food keeps
+ * `THAWED_KEEPS_DAYS`), and what neither does. Each package is said with the meal it is for: in the order of the day,
+ * a meal takes first the packages it eats whole, the largest first, then the smallest that gives it the rest, and what
+ * a package holds past its meal goes to the next. A food counted in pieces is left out, as the reminder leaves it.
+ */
+export function thawDays(
+  meals: readonly PackedMeal[],
+  dates: readonly string[],
+  packs: Pick<PlanPacks, 'fromFreezer' | 'frozen'>,
+): { date: string; foods: ThawFoodDraft[] }[] {
+  const days = new Map<string, Map<string, ThawFoodDraft>>();
+  const add = (
+    date: string,
+    held: { ingredientId: string; name: string; unit: Unit },
+    parcel: Pick<ThawParcelDraft, 'parcel' | 'profileId' | 'amount'>,
+  ): void => {
+    if (held.unit !== 'g' && held.unit !== 'ml') return;
+    const foods = days.get(date) ?? new Map<string, ThawFoodDraft>();
+    days.set(date, foods);
+    const food = foods.get(held.ingredientId) ?? {
+      ingredientId: held.ingredientId,
+      name: held.name,
+      unit: held.unit,
+      parcels: [],
+      amount: 0,
+      mealIds: [],
+      later: null,
+      left: 0,
+    };
+    foods.set(held.ingredientId, food);
+    food.parcels.push({ ...parcel, mealId: null, date });
+    food.amount += parcel.amount;
+  };
+  for (const held of packs.fromFreezer)
+    add(held.date, held, { parcel: held.parcel, profileId: held.profileId, amount: held.amount });
+  for (const rest of packs.frozen)
+    for (const taken of rest.thawed)
+      add(taken.date, rest, { parcel: null, profileId: null, amount: taken.amount });
+
+  /** The meals of the day at `day` that eat the food, in the order of the day, with what each eats of it. */
+  const eatersOn = (ingredientId: string, day: number): { mealId: string; need: number }[] =>
+    meals
+      .filter((meal) => meal.day === day && meal.mealId !== undefined)
+      .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+      .map((meal) => {
+        let need = 0;
+        for (const line of meal.lines) {
+          if (line.ingredientId !== ingredientId) continue;
+          try {
+            need += toCanonical(line.quantity * meal.factor, line.unit, line.ingredient);
+          } catch (err) {
+            if (!(err instanceof UnitConversionError)) throw err;
+          }
+        }
+        return { mealId: meal.mealId!, need };
+      })
+      .filter((meal) => meal.need >= HALF);
+
+  const said: { date: string; foods: ThawFoodDraft[] }[] = [];
+  for (const date of [...days.keys()].sort()) {
+    const day = dates.indexOf(date);
+    const foods = [...days.get(date)!.values()].sort((a, b) => a.name.localeCompare(b.name));
+    for (const food of foods) {
+      const today = day < 0 ? [] : eatersOn(food.ingredientId, day);
+      const next = day < 0 || day + 1 >= dates.length ? [] : eatersOn(food.ingredientId, day + 1);
+      const sum = (list: { need: number }[]) => list.reduce((all, meal) => all + meal.need, 0);
+      const eatenToday = Math.min(food.amount, sum(today));
+      const eatenNext = Math.min(food.amount - eatenToday, sum(next));
+      food.mealIds = today.map((meal) => meal.mealId);
+      food.later =
+        eatenNext >= HALF
+          ? { amount: Math.round(eatenNext), date: dates[day + 1]!, mealId: next[0]!.mealId }
+          : null;
+      food.left = Math.max(0, Math.round(food.amount - eatenToday - eatenNext));
+      // Each meal in turn takes the packages it eats whole, the largest first, then the smallest that gives it the rest.
+      const open = [...food.parcels];
+      let carry = 0;
+      let last: { mealId: string | null; date: string } = { mealId: null, date };
+      for (const [meal, mealDate] of [
+        ...today.map((one) => [one, date] as const),
+        ...next.map((one) => [one, dates[day + 1]!] as const),
+      ]) {
+        let need = meal.need;
+        const fromCarry = Math.min(carry, need);
+        need -= fromCarry;
+        carry -= fromCarry;
+        last = { mealId: meal.mealId, date: mealDate };
+        while (need >= HALF && open.length > 0) {
+          const whole = open
+            .filter((one) => one.amount <= need + HALF)
+            .sort((a, b) => b.amount - a.amount)[0];
+          const one = whole ?? [...open].sort((a, b) => a.amount - b.amount)[0]!;
+          open.splice(open.indexOf(one), 1);
+          one.mealId = meal.mealId;
+          one.date = mealDate;
+          carry = Math.max(0, one.amount - need);
+          need = Math.max(0, need - one.amount);
+        }
+      }
+      // What no meal reaches is said with the last meal that eats the food, or with the day alone.
+      for (const one of open) {
+        one.mealId = last.mealId;
+        one.date = last.date;
+      }
+    }
+    said.push({ date, foods });
+  }
+  return said;
 }
 
 /** A frozen row of a profile's pantry as it is kept: a package of one food, its number and when it went in. */

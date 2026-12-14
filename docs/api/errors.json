@@ -1819,6 +1819,33 @@
       "pl": "Ta zamiana zmienia wartości porcji o więcej niż jedną dziesiątą. Potwierdź, że mimo to chcesz ją wykonać."
     }
   },
+  "THAWED_NOT_FROZEN_AGAIN": {
+    "statuses": [
+      409
+    ],
+    "messages": {
+      "en": "Food taken out of the freezer is eaten, never frozen again.",
+      "pl": "Rozmrożonego jedzenia nie zamraża się ponownie: trzeba je zjeść."
+    }
+  },
+  "THAW_ANSWER_KEPT": {
+    "statuses": [
+      409
+    ],
+    "messages": {
+      "en": "On the day itself what was taken out of the freezer stays taken out.",
+      "pl": "W dniu posiłku to, co wyjęto z zamrażarki, zostaje wyjęte."
+    }
+  },
+  "THAW_DAY_GONE": {
+    "statuses": [
+      409
+    ],
+    "messages": {
+      "en": "That day is over: what it took out of the freezer can no longer be answered.",
+      "pl": "Ten dzień minął: nie można już odpowiedzieć, co wyjęto z zamrażarki."
+    }
+  },
   "TOO_MANY_ATTEMPTS": {
     "statuses": [
       429

@@ -145,6 +145,18 @@ export class NotificationsService {
     return removed.count;
   }
 
+  /**
+   * Remove the answers of what to take out of the freezer (`ThawAnswer`) for days more than sixty days gone: no note
+   * or reminder says those days any more. Returns how many were removed.
+   */
+  async pruneThawAnswers(now: Date = new Date()): Promise<number> {
+    const day = new Date(now.getTime() - READ_KEPT_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const removed = await this.prisma.thawAnswer.deleteMany({
+      where: { date: { lt: new Date(day) } },
+    });
+    return removed.count;
+  }
+
   private toDto(row: {
     id: string;
     profileId: string;

@@ -2,6 +2,7 @@
 
 import * as z from './zod.js';
 import { CalendarDay, MealType } from './enums.js';
+import { ThawFood } from './thaw.js';
 
 /**
  * Device-agnostic notification surface.
@@ -103,8 +104,13 @@ export const CookingReminderPayload = z
     dishes: z.array(CookedAhead),
     /** None on a reminder made before it was said. */
     thaw: z.array(ThawAhead).default([]),
+    /**
+     * The same, food by food, with the packages, the meals and the rest (`ThawFood`): what a client words and answers
+     * ("Wyjęte"). None on a reminder made before it was said: `thaw` alone is worded, with no answer.
+     */
+    foods: z.array(ThawFood).default([]),
   })
-  .refine((payload) => payload.dishes.length + payload.thaw.length > 0, {
+  .refine((payload) => payload.dishes.length + payload.thaw.length + payload.foods.length > 0, {
     message: 'A reminder says at least one dish or one thing to take out of the freezer.',
   });
 export type CookingReminderPayload = z.infer<typeof CookingReminderPayload>;

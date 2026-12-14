@@ -507,6 +507,17 @@ const ASKS: Ask[] = [
     (ids) => ({ profileId: ids.profile, day: new Date().toISOString().slice(0, 10), ml: 250 }),
   ],
   ['remove an entry of water', 'delete', (ids) => `/api/water/${ids.water}`],
+  [
+    'answer what a day of a profile takes out of the freezer',
+    'post',
+    (ids) => `/api/profiles/${ids.profile}/thaw`,
+    () => ({ answer: 'none', date: new Date().toISOString().slice(0, 10) }),
+  ],
+  [
+    'take back what a day of a profile took out of the freezer',
+    'delete',
+    (ids) => `/api/profiles/${ids.profile}/thaw/2100-01-01`,
+  ],
 
   [
     'read a day of the diary of a profile',

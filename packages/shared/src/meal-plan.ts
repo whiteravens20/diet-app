@@ -27,6 +27,7 @@ import {
   TargetMacros,
 } from './nutrition.js';
 import { Recipe } from './recipe.js';
+import { PlanThawDay } from './thaw.js';
 
 /**
  * Advanced per-day override. Sparse on purpose: every field is optional and
@@ -1174,6 +1175,10 @@ export const PlanFreezerStock = z.object({
   amount: z.number().int().min(1),
   /** What the plan eats of it while it keeps thawed; the rest is left. */
   eaten: z.number().int().min(0),
+  /** The package's number in its owner's freezer (`InventoryItem.parcel`). */
+  parcel: z.number().int().nonnegative().default(0),
+  /** Whose freezer holds it: the plan's profile, or the other profile of a joint plan's kitchen. */
+  profileId: z.string().uuid().nullable().default(null),
 });
 export type PlanFreezerStock = z.infer<typeof PlanFreezerStock>;
 
@@ -1216,6 +1221,11 @@ export const PlanPacks = z.object({
   fromFreezer: z.array(PlanFreezerStock),
   /** What the freezer holds of the menu's foods that the plan leaves there, the food first by name. */
   staysFrozen: z.array(PlanFrozenKept).default([]),
+  /**
+   * What each day takes out of the freezer the day before, food by food (`fromFreezer` and the portions of `frozen`),
+   * with what was said of it ("Wyjęte", "Nic nie wyjmuję"), the earliest day first.
+   */
+  thaw: z.array(PlanThawDay).default([]),
 });
 export type PlanPacks = z.infer<typeof PlanPacks>;
 

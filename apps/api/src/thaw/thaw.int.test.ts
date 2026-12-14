@@ -1,0 +1,300 @@
+// Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
+
+import { dayAfter, type MealPlan, type Profile } from '@diet-app/shared';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedCatalogue } from '../testing/catalogue.js';
+import { resetDatabase, resetUserData } from '../testing/database.js';
+import { aPlan, aProfile, aUser, as, type TestUser } from '../testing/factories.js';
+import { createTestApp, type TestApp } from '../testing/test-app.js';
+
+describe('what a day takes out of the freezer, answered', () => {
+  let t: TestApp;
+  let user: TestUser;
+  let profile: Profile;
+  // The client's day may be the server's or the one next to it: the plan starts on the server's day.
+  const today = new Date().toISOString().slice(0, 10);
+  const tomorrow = dayAfter(today, 1);
+  const PARCEL = 7;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    await resetDatabase(t.prisma);
+    await seedCatalogue(t.prisma);
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  beforeEach(async () => {
+    await resetUserData(t.prisma);
+    user = await aUser(t);
+    profile = await aProfile(t, user);
+  });
+
+  /**
+   * A plan of three days from today with chicken (150 g) at the lunch of tomorrow and of the day after, and a package of
+   * 286 g of it in the freezer, number 7, which the plan takes out for tomorrow and eats whole over the two days.
+   */
+  const chickenTomorrow = async () => {
+    const chicken = await t.prisma.ingredient.findFirstOrThrow({
+      where: { slug: 'chicken-breast' },
+    });
+    const frozen = await t.prisma.inventoryItem.create({
+      data: {
+        profileId: profile.id,
+        ingredientId: chicken.id,
+        quantity: 286,
+        unit: 'g',
+        bestBefore: new Date(dayAfter(today, 20)),
+        frozen: true,
+        parcel: PARCEL,
+      },
+    });
+    const plan = await aPlan(t, user, profile, { startDate: today, durationDays: 3 });
+    const kept = await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } });
+    await t.prisma.mealPlan.update({
+      where: { id: plan.id },
+      data: {
+        report: {
+          ...(kept.report as object),
+          freezer: {
+            from: today,
+            stock: [
+              {
+                ingredientId: chicken.id,
+                amount: 286,
+                parcel: PARCEL,
+                bestBefore: dayAfter(today, 20),
+              },
+            ],
+          },
+        },
+      },
+    });
+    const [tofu, chickenRice] = await Promise.all(
+      ['tofu-rice-bowl', 'chicken-rice-broccoli'].map((slug) =>
+        t.prisma.recipe.findUniqueOrThrow({ where: { slug } }),
+      ),
+    );
+    for (const [index, day] of plan.days.entries())
+      for (const meal of day.meals)
+        await t.prisma.plannedMeal.update({
+          where: { id: meal.id },
+          data: {
+            recipeId: (index > 0 && meal.mealType === 'lunch' ? chickenRice! : tofu!).id,
+            servings: 1,
+            quantityScale: 1,
+            source: 'CATALOGUE',
+            leftoverFromDate: null,
+            leftoverFromMealType: null,
+            toppingKey: null,
+            toppingAmount: null,
+            rests: [],
+          },
+        });
+    const lunch = plan.days[1]!.meals.find((meal) => meal.mealType === 'lunch')!;
+    return { plan, chicken, frozen, tofu: tofu!, lunch };
+  };
+
+  const taken = (planId: string, ingredientId: string) => ({
+    planId,
+    ingredientId,
+    parcel: PARCEL,
+    profileId: profile.id,
+    amount: 286,
+  });
+  const post = (body: object, day = today, who: TestUser = user, of = profile.id) =>
+    t.http().post(`/api/profiles/${of}/thaw`).set(as(who)).set('X-Client-Date', day).send(body);
+  const read = async (planId: string): Promise<MealPlan> =>
+    (
+      await t
+        .http()
+        .get(`/api/meal-plans/${planId}`)
+        .set(as(user))
+        .set('X-Client-Date', today)
+        .expect(200)
+    ).body as MealPlan;
+  const pantry = (ingredientId: string) =>
+    t.prisma.inventoryItem.findMany({
+      where: { profileId: profile.id, ingredientId },
+      orderBy: [{ frozen: 'asc' }, { parcel: 'asc' }],
+    });
+  const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
+
+  it('"Wyjęte" moves the package into the fresh stock, thawed, to be eaten by the day after; the plan eats it on its day and the next alone', async () => {
+    const { plan, chicken, lunch, tofu } = await chickenTomorrow();
+    const before = (await read(plan.id)).packs.thaw.find((one) => one.date === tomorrow)!;
+    expect(before.foods).toEqual([
+      expect.objectContaining({
+        ingredientId: chicken.id,
+        amount: 286,
+        mealTypes: ['lunch'],
+        later: { amount: 136, date: dayAfter(today, 2), mealType: 'lunch' },
+        left: 0,
+        parcels: [expect.objectContaining({ parcel: PARCEL, mealType: 'lunch', out: false })],
+      }),
+    ]);
+
+    const answered = await post({
+      answer: 'taken',
+      date: tomorrow,
+      taken: [taken(plan.id, chicken.id)],
+    }).expect(200);
+    expect(answered.body).toEqual({
+      date: tomorrow,
+      none: false,
+      taken: [taken(plan.id, chicken.id)],
+    });
+
+    const rows = await pantry(chicken.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ frozen: false, parcel: 0, quantity: 286, unit: 'g' });
+    expect(day(rows[0]!.bestBefore)).toBe(dayAfter(tomorrow, 1));
+    expect(day(rows[0]!.thawedOn)).toBe(today);
+    const after = (await read(plan.id)).packs.thaw.find((one) => one.date === tomorrow)!;
+    expect(after.foods[0]!.parcels[0]!.out).toBe(true);
+
+    // Tomorrow's lunch changed: the package, thawed, is not moved to a later day that eats the food.
+    await t.prisma.plannedMeal.update({ where: { id: lunch.id }, data: { recipeId: tofu.id } });
+    const changed = await read(plan.id);
+    expect(changed.packs.fromFreezer).toEqual([
+      expect.objectContaining({
+        ingredientId: chicken.id,
+        date: tomorrow,
+        amount: 286,
+        eaten: 150,
+      }),
+    ]);
+  });
+
+  it('joins fresh stock of the food on the earlier of the two days; "Cofnij" before the day puts both back as they were, and on the day keeps them', async () => {
+    const { plan, chicken, frozen } = await chickenTomorrow();
+    await t.prisma.inventoryItem.create({
+      data: {
+        profileId: profile.id,
+        ingredientId: chicken.id,
+        quantity: 100,
+        unit: 'g',
+        bestBefore: new Date(tomorrow),
+      },
+    });
+    await post({ answer: 'taken', date: tomorrow, taken: [taken(plan.id, chicken.id)] }).expect(
+      200,
+    );
+    const joined = await pantry(chicken.id);
+    expect(joined).toHaveLength(1);
+    expect(joined[0]).toMatchObject({ frozen: false, quantity: 386 });
+    // Fresh stock going off tomorrow, before the thawed food's last day: the joined row keeps tomorrow.
+    expect(day(joined[0]!.bestBefore)).toBe(tomorrow);
+
+    // On the day itself nothing is taken back.
+    const kept = await t
+      .http()
+      .delete(`/api/profiles/${profile.id}/thaw/${tomorrow}`)
+      .set(as(user))
+      .set('X-Client-Date', tomorrow)
+      .expect(409);
+    expect(kept.body.error).toBe('THAW_ANSWER_KEPT');
+
+    await t
+      .http()
+      .delete(`/api/profiles/${profile.id}/thaw/${tomorrow}`)
+      .set(as(user))
+      .set('X-Client-Date', today)
+      .expect(204);
+    const back = await pantry(chicken.id);
+    expect(back).toHaveLength(2);
+    expect(back[0]).toMatchObject({ frozen: false, quantity: 100, thawedOn: null });
+    expect(day(back[0]!.bestBefore)).toBe(tomorrow);
+    expect(back[1]).toMatchObject({ frozen: true, parcel: PARCEL, quantity: 286 });
+    expect(day(back[1]!.bestBefore)).toBe(day(frozen.bestBefore));
+    expect(await t.prisma.thawAnswer.count()).toBe(0);
+  });
+
+  it('notes a package a shopping list took for the plan, and changes nothing in the pantry', async () => {
+    const { plan, chicken, frozen } = await chickenTomorrow();
+    // The list took the package when its row was ticked: gone from the pantry, the plan's.
+    await t.prisma.inventoryItem.delete({ where: { id: frozen.id } });
+    await t.prisma.shoppingList.create({
+      data: {
+        planId: plan.id,
+        fromDate: new Date(today),
+        toDate: new Date(dayAfter(today, 2)),
+        items: {
+          create: [
+            {
+              ingredientId: chicken.id,
+              name: 'Chicken breast',
+              category: chicken.category,
+              totalQuantity: 300,
+              unit: 'g',
+              pantryMoves: [{ unit: 'g', quantity: -286, frozen: true, parcel: PARCEL }],
+            },
+          ],
+        },
+      },
+    });
+
+    const answered = await post({
+      answer: 'taken',
+      date: tomorrow,
+      taken: [taken(plan.id, chicken.id)],
+    }).expect(200);
+    expect(answered.body.taken).toEqual([taken(plan.id, chicken.id)]);
+    expect(await pantry(chicken.id)).toEqual([]);
+    // Said again, it is noted once: a package comes out once.
+    const again = await post({
+      answer: 'taken',
+      date: tomorrow,
+      taken: [taken(plan.id, chicken.id)],
+    }).expect(200);
+    expect(again.body.taken).toEqual([taken(plan.id, chicken.id)]);
+    const after = (await read(plan.id)).packs.thaw.find((one) => one.date === tomorrow)!;
+    expect(after.foods[0]!.parcels[0]!.out).toBe(true);
+  });
+
+  it('"Nic nie wyjmuję" quiets the day, and "Wyjęte" said after it speaks again', async () => {
+    const { plan, chicken } = await chickenTomorrow();
+    await post({ answer: 'none', date: tomorrow }).expect(200);
+    expect((await read(plan.id)).packs.thaw.find((one) => one.date === tomorrow)!.quiet).toBe(true);
+    expect((await pantry(chicken.id))[0]).toMatchObject({ frozen: true, parcel: PARCEL });
+
+    await post({ answer: 'taken', date: tomorrow, taken: [taken(plan.id, chicken.id)] }).expect(
+      200,
+    );
+    expect((await read(plan.id)).packs.thaw.find((one) => one.date === tomorrow)!.quiet).toBe(
+      false,
+    );
+  });
+
+  it('takes a package out once, refuses a day gone and another account, and never freezes thawed stock', async () => {
+    const { plan, chicken } = await chickenTomorrow();
+    await post({ answer: 'taken', date: tomorrow, taken: [taken(plan.id, chicken.id)] }).expect(
+      200,
+    );
+    const again = await post({
+      answer: 'taken',
+      date: tomorrow,
+      taken: [taken(plan.id, chicken.id)],
+    }).expect(200);
+    expect(again.body.taken).toHaveLength(1);
+    expect((await pantry(chicken.id))[0]).toMatchObject({ quantity: 286 });
+
+    const gone = await post({ answer: 'none', date: dayAfter(today, -1) }, today).expect(409);
+    expect(gone.body.error).toBe('THAW_DAY_GONE');
+
+    const stranger = await aUser(t);
+    await post({ answer: 'none', date: tomorrow }, today, stranger).expect(404);
+
+    const fresh = (await pantry(chicken.id))[0]!;
+    const refused = await t
+      .http()
+      .post(`/api/inventory/${fresh.id}/freeze`)
+      .set(as(user))
+      .set('X-Client-Date', today)
+      .send({})
+      .expect(409);
+    expect(refused.body.error).toBe('THAWED_NOT_FROZEN_AGAIN');
+  });
+});

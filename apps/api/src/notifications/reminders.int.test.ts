@@ -293,7 +293,7 @@ describe('the reminders that keep the hours of an account', () => {
     };
 
     it('says the evening before what tomorrow takes out of the freezer, in a plan that does not cook ahead', async () => {
-      const { plan, lunch } = await chickenOnWednesday();
+      const { plan, lunch, row } = await chickenOnWednesday();
 
       // Monday evening: Tuesday takes nothing out of the freezer, and cooks nothing ahead.
       expect(await cooking.scan(at('2026-11-09T18:05:00Z'))).toBe(0);
@@ -313,6 +313,29 @@ describe('the reminders that keep the hours of an account', () => {
             unit: 'g',
           },
         ],
+        // Food by food: the package, the meal it is for, and what the day does not eat of it (lunch takes 150 g).
+        foods: [
+          {
+            planId: plan.id,
+            ingredientId: row.ingredientId,
+            name: 'Pierś z kurczaka',
+            unit: 'g',
+            parcels: [
+              {
+                parcel: 0,
+                profileId: profile.id,
+                amount: 286,
+                mealType: 'lunch',
+                date: '2026-11-11',
+                out: false,
+              },
+            ],
+            amount: 286,
+            mealTypes: ['lunch'],
+            later: null,
+            left: 136,
+          },
+        ],
       });
     });
 
@@ -322,6 +345,39 @@ describe('the reminders that keep the hours of an account', () => {
 
       expect(await cooking.scan(at('2026-11-10T18:05:00Z'))).toBe(0);
       expect(await reminders('cooking_reminder')).toEqual([]);
+    });
+
+    it('names no package taken out already for its day, and nothing of a day said "Nic nie wyjmuję"', async () => {
+      const { plan, row } = await chickenOnWednesday();
+      // "Wyjęte" on Tuesday morning for Wednesday, before Tuesday evening's reminder: the package is out.
+      await t.prisma.thawAnswer.create({
+        data: {
+          profileId: profile.id,
+          date: new Date('2026-11-11'),
+          taken: [
+            {
+              planId: plan.id,
+              ingredientId: row.ingredientId,
+              parcel: 0,
+              profileId: profile.id,
+              amount: 286,
+            },
+          ],
+        },
+      });
+      expect(await cooking.scan(at('2026-11-10T18:05:00Z'))).toBe(0);
+
+      // Nothing taken out, and "Nic nie wyjmuję" said of the day: nothing to remind of either.
+      await t.prisma.thawAnswer.update({
+        where: { profileId_date: { profileId: profile.id, date: new Date('2026-11-11') } },
+        data: { taken: [], none: true },
+      });
+      expect(await cooking.scan(at('2026-11-10T18:05:00Z'))).toBe(0);
+      expect(await reminders('cooking_reminder')).toEqual([]);
+
+      // Without an answer the package is named, which proves the two above left it out.
+      await t.prisma.thawAnswer.deleteMany({ where: { profileId: profile.id } });
+      expect(await cooking.scan(at('2026-11-10T18:05:00Z'))).toBe(1);
     });
 
     it('says the evening before what tomorrow takes of a rest a plan that wastes less froze', async () => {
@@ -358,6 +414,9 @@ describe('the reminders that keep the hours of an account', () => {
       // Tuesday evening: Wednesday takes nothing out of the freezer.
       expect(await cooking.scan(at('2026-11-10T18:05:00Z'))).toBe(0);
       expect(await cooking.scan(at('2026-11-11T18:05:00Z'))).toBe(1);
+      const chicken = await t.prisma.ingredient.findFirstOrThrow({
+        where: { slug: 'chicken-breast' },
+      });
 
       const [made] = await reminders('cooking_reminder');
       expect(made!.payload).toEqual({
@@ -371,6 +430,29 @@ describe('the reminders that keep the hours of an account', () => {
             name: 'Chicken breast',
             amount: 150,
             unit: 'g',
+          },
+        ],
+        foods: [
+          {
+            planId: plan.id,
+            ingredientId: chicken.id,
+            name: 'Chicken breast',
+            unit: 'g',
+            // A portion of the rest the plan froze itself has no package of the pantry.
+            parcels: [
+              {
+                parcel: null,
+                profileId: null,
+                amount: 150,
+                mealType: 'lunch',
+                date: '2026-11-12',
+                out: false,
+              },
+            ],
+            amount: 150,
+            mealTypes: ['lunch'],
+            later: null,
+            left: 0,
           },
         ],
       });

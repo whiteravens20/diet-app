@@ -531,6 +531,13 @@ describe('a row of the pantry', () => {
 
     const freezeOf = (name: string) => texts.freezeLabel.replace('{name}', name);
 
+    it('says that stock holds food taken out of the freezer, and offers no freezing of it', async () => {
+      await open([], [{ ...grams(286, false, '2026-12-15'), thawedOn: '2026-12-13' }]);
+
+      expect(await screen.findByText(texts.thawed)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: freezeOf(chicken.name) })).toBeNull();
+    });
+
     it('is where a fresh row goes from the window its button opens, which a frozen row has not', async () => {
       const fresh = grams(100, false, '2026-11-16');
       const { post } = await open(

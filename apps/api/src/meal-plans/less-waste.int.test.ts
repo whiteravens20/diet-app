@@ -607,6 +607,8 @@ describe('the packs of a plan that wastes less, closed after the planner', () =>
           mealId: lunch,
           amount: 286,
           eaten: 150,
+          parcel: 0,
+          profileId: plan.profileId,
         },
       ]);
       // Nothing of it is bought.

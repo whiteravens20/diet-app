@@ -108,7 +108,8 @@ import {
   type PackedLine,
   type PackedMeal,
 } from './plan-menu.js';
-import { looseBuys, type LooseRow } from './plan-packs-store.js';
+import { looseBuys, ownedFreezer, thawOf, type LooseRow } from './plan-packs-store.js';
+import { pinsOf, thawAnswersOf, type ThawAnswerRow } from '../thaw/thaw-store.js';
 import {
   dateAfter,
   givesALeftover,
@@ -796,7 +797,7 @@ export class MealPlansService {
     const [
       restrictions,
       diary,
-      { lists, frozen, loose },
+      { lists, frozen, loose, answers },
       nextElsewhere,
       toppingFoods,
       pieces,
@@ -804,7 +805,7 @@ export class MealPlansService {
     ] = await Promise.all([
       restrictionsFor(this.prisma, plan),
       diaryOfDays(this.prisma, plan.profileId, plan.days, plan.id),
-      listsAndFreezerOf(this.prisma, planId, plan.profileId),
+      listsAndFreezerOf(this.prisma, planId, plan.profileId, plan.days),
       elsewhere.length > 0
         ? nextDaysOf(this.prisma, plan.profileId, elsewhere)
         : new Map<string, NextDay>(),
@@ -829,6 +830,8 @@ export class MealPlansService {
       madeAt: plan.createdAt,
       today,
     };
+    // What the profile answered of the plan's days: a package taken out is eaten on its day and the next alone.
+    const freezer = ownedFreezer(freezerOf(plan.report), plan.profileId, pinsOf(answers));
     const nextDays = new Map([...nextElsewhere, ...ownNext]);
     // The entries themselves are read only for a plan whose days hold any.
     const written = [...diary.values()].some((day) => day.entries > 0)
@@ -861,7 +864,22 @@ export class MealPlansService {
       freezerNow,
       loose,
       kinds,
+      freezer,
     );
+    dto.packs = {
+      ...dto.packs,
+      thaw: thawOf({
+        packed,
+        dates: plan.days.map((day) => isoDate(day.date)),
+        packs: dto.packs,
+        planId: plan.id,
+        profileId: plan.profileId,
+        answers,
+        mealTypes: new Map(
+          plan.days.flatMap((day) => day.meals.map((meal) => [meal.id, meal.mealType] as const)),
+        ),
+      }),
+    };
     // A day of a joint plan offered to be sized again is offered only where its sizing would change it.
     if (plan.jointPlanId !== null)
       for (const day of dto.days)
@@ -873,6 +891,7 @@ export class MealPlansService {
       pieces,
       freezerNow,
       loose,
+      answers,
     };
   }
 
@@ -3186,6 +3205,8 @@ export class MealPlansService {
     loose: readonly LooseBuy[] = [],
     /** How each day's macros are judged (`kindsOfDays`), by its date; a day missing is judged by aims alone. */
     kinds: ReadonlyMap<string, MacroKinds | null> = new Map(),
+    /** What the plan takes out of the freezer, with whose freezer holds each package and what was taken out already. */
+    freezer: Freezer | null = freezerOf(given.report),
   ): MealPlan {
     // Every figure of a meal below counts its pot's whole eggs and tortillas.
     const plan = { ...given, days: piecedDays(given.days, pieces) };
@@ -3553,7 +3574,7 @@ export class MealPlansService {
           plan.days.map((day) => isoDate(day.date)),
           locale,
           levelOf(options)?.freezes,
-          freezerOf(plan.report),
+          freezer,
           [freezerNow],
           loose,
         ),
@@ -3772,6 +3793,8 @@ interface Assembled {
   freezerNow: FreezerNow;
   /** What was bought by weight on the plan's lists. */
   loose: readonly LooseBuy[];
+  /** What its profile answered of the plan's days, of what they take out of the freezer (`ThawAnswer`). */
+  answers: ThawAnswerRow[];
 }
 
 /**
@@ -3782,12 +3805,21 @@ async function listsAndFreezerOf(
   db: Pick<PrismaService, '$queryRaw'>,
   planId: string,
   profileId: string,
-): Promise<{ lists: { fromDate: Date; toDate: Date }[]; frozen: FrozenRow[]; loose: LooseBuy[] }> {
+  days: readonly { date: Date }[],
+): Promise<{
+  lists: { fromDate: Date; toDate: Date }[];
+  frozen: FrozenRow[];
+  loose: LooseBuy[];
+  answers: ThawAnswerRow[];
+}> {
+  const from = days.length > 0 ? isoDate(days[0]!.date) : '1970-01-01';
+  const to = days.length > 0 ? isoDate(days.at(-1)!.date) : '1970-01-01';
   const [row] = await db.$queryRaw<
     {
       lists: { fromDate: string; toDate: string }[];
       frozen: (Omit<FrozenRow, 'frozenAt'> & { frozenAt: string })[];
       loose: LooseRow[];
+      answers: unknown[];
     }[]
   >`
     SELECT
@@ -3808,7 +3840,13 @@ async function listsAndFreezerOf(
           'checked', r."checked", 'boughtLooseOn', r."boughtLooseOn", 'fromDate', l."fromDate", 'toDate', l."toDate"))
         FROM "ShoppingListItem" r JOIN "ShoppingList" l ON l."id" = r."listId"
         WHERE l."planId" = ${planId} AND r."boughtLooseOn" IS NOT NULL
-      ), '[]'::json) AS "loose"`;
+      ), '[]'::json) AS "loose",
+      COALESCE((
+        SELECT json_agg(json_build_object(
+          'profileId', a."profileId", 'date', a."date", 'none', a."none", 'taken', a."taken"))
+        FROM "ThawAnswer" a
+        WHERE a."profileId" = ${profileId} AND a."date" BETWEEN ${from}::date AND ${to}::date
+      ), '[]'::json) AS "answers"`;
   return {
     lists: (row?.lists ?? []).map((one) => ({
       fromDate: new Date(`${one.fromDate}T00:00:00Z`),
@@ -3816,6 +3854,7 @@ async function listsAndFreezerOf(
     })),
     frozen: (row?.frozen ?? []).map((one) => ({ ...one, frozenAt: new Date(one.frozenAt) })),
     loose: looseBuys(row?.loose ?? []),
+    answers: thawAnswersOf(row?.answers ?? []),
   };
 }
 
@@ -3947,30 +3986,57 @@ function joined(
     })),
     // The two plans are cooked in one kitchen: their packs are counted together, and the kitchen freezes where
     // either plan does. A rest "Dodaj do spiżarni" gave a pantry is marked in both plans.
-    packs: keptMarked(
-      planPacks(
-        [
-          ...mine.packed,
-          ...onDaysOf(
-            theirs.packed,
-            theirs.plan.days.map((day) => isoDate(day.date)),
-            mine.plan.days.map((day) => isoDate(day.date)),
-          ),
-        ],
-        mine.plan.days.map((day) => isoDate(day.date)),
-        locale,
-        kitchenFreezes(
-          PlanOptions.parse(mine.plan.options),
-          PlanOptions.parse(theirs.plan.options),
-        ),
-        oneFreezer(freezerOf(mine.plan.report), freezerOf(theirs.plan.report)),
-        [mine.freezerNow, theirs.freezerNow],
-        // One kitchen: what either bought by weight is eaten by both.
-        [...mine.loose, ...theirs.loose],
-      ),
-      mine.plan.frozenKept,
-      mine.plan.packsKept,
+    packs: kitchenPacks(mine, theirs, locale),
+  };
+}
+
+/**
+ * The packs of a joint plan's kitchen: both plans' meals on its days, freezing where either plan does, the packages of
+ * both freezers with what either profile took out already, what either bought by weight, and what each day takes out
+ * of the freezer.
+ */
+function kitchenPacks(mine: Assembled, theirs: Assembled, locale: Locale): MealPlan['packs'] {
+  const dates = mine.plan.days.map((day) => isoDate(day.date));
+  const packed = [
+    ...mine.packed,
+    ...onDaysOf(
+      theirs.packed,
+      theirs.plan.days.map((day) => isoDate(day.date)),
+      dates,
     ),
+  ];
+  const answers = [...mine.answers, ...theirs.answers];
+  const pins = pinsOf(answers);
+  const packs = keptMarked(
+    planPacks(
+      packed,
+      dates,
+      locale,
+      kitchenFreezes(PlanOptions.parse(mine.plan.options), PlanOptions.parse(theirs.plan.options)),
+      oneFreezer(
+        ownedFreezer(freezerOf(mine.plan.report), mine.plan.profileId, pins),
+        ownedFreezer(freezerOf(theirs.plan.report), theirs.plan.profileId, pins),
+      ),
+      [mine.freezerNow, theirs.freezerNow],
+      // One kitchen: what either bought by weight is eaten by both.
+      [...mine.loose, ...theirs.loose],
+    ),
+    mine.plan.frozenKept,
+    mine.plan.packsKept,
+  );
+  return {
+    ...packs,
+    thaw: thawOf({
+      packed,
+      dates,
+      packs,
+      planId: mine.plan.id,
+      profileId: mine.plan.profileId,
+      answers,
+      mealTypes: new Map(
+        mine.plan.days.flatMap((day) => day.meals.map((meal) => [meal.id, meal.mealType] as const)),
+      ),
+    }),
   };
 }
 

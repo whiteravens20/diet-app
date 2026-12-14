@@ -283,6 +283,12 @@ export default function InventoryPage() {
                               {t('frozen')}
                             </span>
                           )}
+                          {/* Taken out of the freezer: to be eaten by its day, never frozen again. */}
+                          {item.thawedOn && (
+                            <span className="ml-2 inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                              {t('thawed')}
+                            </span>
+                          )}
                           {past && !item.keptPastDate ? (
                             <span className="ml-2 inline-flex items-center rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
                               {t('pastDate')}
@@ -358,7 +364,7 @@ export default function InventoryPage() {
                               }}
                             />
                           </label>
-                          {item.frozen ? (
+                          {item.frozen || item.thawedOn ? (
                             // The room of the fresh rows' button, unseen, so that the fields of every row stand in
                             // one column where a row is one line; nothing where rows wrap.
                             <Button

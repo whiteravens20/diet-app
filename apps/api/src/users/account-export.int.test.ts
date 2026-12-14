@@ -53,6 +53,7 @@ interface Exported {
     parts: { planId: string; fromDate: string; toDate: string }[];
   }[];
   notifications: Record<string, unknown>[];
+  thawAnswers: Record<string, unknown>[];
   aiCalls: Record<string, unknown>[];
   productChanges: Record<string, unknown>[];
   productLookups: Record<string, unknown>[];
@@ -156,6 +157,21 @@ describe('everything an account holds, as one file', () => {
     await t.prisma.notification.create({
       data: { profileId: profile.id, type: 'weight_reminder', payload: { profileId: profile.id } },
     });
+    await t.prisma.thawAnswer.create({
+      data: {
+        profileId: profile.id,
+        date: new Date(`${plan.days[1]!.date}T00:00:00Z`),
+        taken: [
+          {
+            planId: plan.id,
+            ingredientId: rice.id,
+            parcel: 2,
+            profileId: profile.id,
+            amount: 165,
+          },
+        ],
+      },
+    });
     await t.prisma.favorite.create({
       data: { profileId: profile.id, recipeId: shared.id, sentiment: 'often', tags: ['quick'] },
     });
@@ -233,6 +249,7 @@ describe('everything an account holds, as one file', () => {
       'ownProducts',
       'plans',
       'notifications',
+      'thawAnswers',
       'aiCalls',
       'productChanges',
       'productLookups',
@@ -313,6 +330,18 @@ describe('everything an account holds, as one file', () => {
     expect(file.ownRecipes).toEqual([expect.objectContaining({ title: 'My variant' })]);
     expect(file.ownRecipes[0]!.ingredients.length).toBeGreaterThan(0);
     expect(file.notifications).toEqual([expect.objectContaining({ type: 'weight_reminder' })]);
+    const rice = await t.prisma.ingredient.findFirstOrThrow({ where: { slug: 'white-rice' } });
+    expect(file.thawAnswers).toEqual([
+      {
+        profileId: profile.id,
+        date: plan.days[1]!.date,
+        none: false,
+        taken: [
+          { planId: plan.id, ingredientId: rice.id, parcel: 2, profileId: profile.id, amount: 165 },
+        ],
+        createdAt: expect.any(String),
+      },
+    ]);
     expect(file.aiCalls).toEqual([
       expect.objectContaining({
         provider: 'openai',

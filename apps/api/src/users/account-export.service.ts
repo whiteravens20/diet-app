@@ -522,6 +522,19 @@ export class AccountExportService {
       }),
     );
 
+    // What a profile answered to what a day takes out of the freezer: the packages taken out, or nothing.
+    yield* list(
+      'thawAnswers',
+      (page) => this.prisma.thawAnswer.findMany({ where: ofTheAccount, ...page }),
+      (row) => ({
+        profileId: row.profileId,
+        date: isoDate(row.date),
+        none: row.none,
+        taken: row.taken,
+        createdAt: row.createdAt.toISOString(),
+      }),
+    );
+
     // What was asked of a model for the account: when, of which provider, and how it ended. What was asked and answered is kept nowhere.
     yield* list(
       'aiCalls',

@@ -51,6 +51,9 @@ export function workerJobs(app: INestApplicationContext, logger: Logger): Job[] 
       async () => {
         const removed = await notifications.prune();
         if (removed > 0) logger.log(`Removed ${removed} old notification(s).`);
+        const answers = await notifications.pruneThawAnswers();
+        if (answers > 0)
+          logger.log(`Removed ${answers} old answer(s) of what to take out of the freezer.`);
       },
     ],
     [

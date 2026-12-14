@@ -2,6 +2,7 @@
 
 import type { Prisma } from '@prisma/client';
 import {
+  MealType,
   PlanOptions,
   type Locale,
   type MealSwapPacks,
@@ -10,13 +11,21 @@ import {
 } from '@diet-app/shared';
 import { heldForPlan } from '../engine/index.js';
 import { kitchenFreezes } from '../engine/waste-levels.js';
-import { freezerOf, oneFreezer } from './generation-report.js';
+import {
+  pinKey,
+  pinsOf,
+  readThawAnswers,
+  restTakenOut,
+  type ThawAnswerRow,
+} from '../thaw/thaw-store.js';
+import { freezerOf, oneFreezer, type Freezer } from './generation-report.js';
 import { isoDate } from './plan-days.js';
 import {
   onDaysOf,
   packedMealsOf,
   packedLinesIn,
   planPacks,
+  thawDays,
   type CountedMeal,
   type LooseBuy,
   type PackedMeal,
@@ -24,7 +33,10 @@ import {
 import { packEffect } from './swap-packs.js';
 import { toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
 
-type Db = Pick<Prisma.TransactionClient, 'recipe' | 'ingredient' | 'mealPlan' | 'shoppingListItem'>;
+type Db = Pick<
+  Prisma.TransactionClient,
+  'recipe' | 'ingredient' | 'mealPlan' | 'shoppingListItem' | 'thawAnswer'
+>;
 
 /** A row of a plan's shopping list bought by weight, as the plan's packs read it: its days as `YYYY-MM-DD`. */
 export interface LooseRow {
@@ -206,6 +218,10 @@ export interface PackKitchen {
   freezes: ReturnType<typeof kitchenFreezes>;
   freezer: ReturnType<typeof oneFreezer>;
   loose: LooseBuy[];
+  /** The plan's profile, whose answers quiet its days' notes. */
+  profileId: string;
+  /** What the kitchen's profiles answered for its days (`ThawAnswer`). */
+  answers: ThawAnswerRow[];
 }
 
 /** What a meal of a kitchen holds in the place of what it holds now: what a swap and the sizing after it change of it. */
@@ -250,6 +266,7 @@ export async function kitchenOfPlan(
     where: { id: planId, profile: { userId } },
     select: {
       id: true,
+      profileId: true,
       options: true,
       report: true,
       jointPlanId: true,
@@ -263,6 +280,7 @@ export async function kitchenOfPlan(
         where: { jointPlanId: plan.jointPlanId, id: { not: plan.id }, profile: { userId } },
         select: {
           id: true,
+          profileId: true,
           report: true,
           options: true,
           days: { orderBy: { date: 'asc' }, select: { date: true, meals: { select: MEAL_ROW } } },
@@ -272,7 +290,8 @@ export async function kitchenOfPlan(
   const theirOptions = other ? PlanOptions.parse(other.options) : null;
   const meals = [...plan.days, ...(other?.days ?? [])].flatMap((day) => day.meals);
   const recipes = new Map<string, CountedRecipe>();
-  const [, toppingFoods, loose] = await Promise.all([
+  const dates = plan.days.map((day) => isoDate(day.date));
+  const [, toppingFoods, loose, answers] = await Promise.all([
     readCountedRecipes(
       db,
       meals.flatMap((meal) =>
@@ -285,10 +304,19 @@ export async function kitchenOfPlan(
       ? toppingFoodsOf(db)
       : (new Map() as ToppingFoods),
     looseOfPlans(db, [plan.id, ...(other ? [other.id] : [])]),
+    dates.length > 0
+      ? readThawAnswers(
+          db,
+          [plan.profileId, ...(other ? [other.profileId] : [])],
+          dates[0]!,
+          dates.at(-1)!,
+        )
+      : Promise.resolve([]),
   ]);
+  const pins = pinsOf(answers);
   return {
     locale,
-    dates: plan.days.map((day) => isoDate(day.date)),
+    dates,
     own: { days: plan.days, mealPrepFriendly: options.mealPrepFriendly },
     partner:
       other && theirOptions
@@ -302,8 +330,37 @@ export async function kitchenOfPlan(
     toppingFoods,
     // One kitchen freezes where either plan of it does.
     freezes: kitchenFreezes(options, ...(theirOptions ? [theirOptions] : [])),
-    freezer: oneFreezer(freezerOf(plan.report), other ? freezerOf(other.report) : null),
+    freezer: oneFreezer(
+      ownedFreezer(freezerOf(plan.report), plan.profileId, pins),
+      other ? ownedFreezer(freezerOf(other.report), other.profileId, pins) : null,
+    ),
     loose,
+    profileId: plan.profileId,
+    answers,
+  };
+}
+
+/**
+ * The packages of a plan's freezer with whose freezer holds them, and the day each taken out already was taken out for
+ * (`pinsOf`): what the plan's packs eat on that day and the next alone.
+ */
+export function ownedFreezer(
+  freezer: Freezer | null,
+  profileId: string,
+  pins: ReadonlyMap<string, string>,
+): Freezer | null {
+  if (!freezer) return null;
+  return {
+    from: freezer.from,
+    stock: new Map(
+      [...freezer.stock].map(([ingredientId, list]) => [
+        ingredientId,
+        list.map((one) => {
+          const pinned = pins.get(pinKey(profileId, ingredientId, one.parcel));
+          return { ...one, profileId, ...(pinned ? { pinned } : {}) };
+        }),
+      ]),
+    ),
   };
 }
 
@@ -491,5 +548,86 @@ export async function packsOfPlan(
   locale: Locale,
 ): Promise<PlanPacks | null> {
   const kitchen = await kitchenOfPlan(db, userId, planId, locale);
-  return kitchen && packsOfKitchen(kitchen);
+  if (!kitchen) return null;
+  const packed = packedOfKitchen(kitchen, new Map());
+  const packs = packsOfPacked(kitchen, packed);
+  return { ...packs, thaw: thawOfKitchen(kitchen, packed, packs, planId) };
+}
+
+/**
+ * What each day of a plan takes out of the freezer, food by food (`thawDays`): its meals named by their time of day
+ * (none for a meal of the other plan of the kitchen), each package said taken out where an answer of the kitchen's
+ * profiles took it out, and a day quiet where the plan's profile said "Nic nie wyjmuję" of it.
+ */
+export function thawOf(args: {
+  /** The kitchen's meals on the plan's days, as its packs were counted from them. */
+  packed: readonly PackedMeal[];
+  dates: readonly string[];
+  packs: PlanPacks;
+  planId: string;
+  profileId: string;
+  /** What the kitchen's profiles answered for the plan's days. */
+  answers: readonly ThawAnswerRow[];
+  /** The plan's own meals by id, with their time of day. */
+  mealTypes: ReadonlyMap<string, string>;
+}): PlanPacks['thaw'] {
+  const mealType = (mealId: string | null): MealType | null => {
+    const type = mealId ? args.mealTypes.get(mealId) : undefined;
+    return type ? MealType.parse(type) : null;
+  };
+  const pins = pinsOf(args.answers);
+  return thawDays(args.packed, args.dates, args.packs).map(({ date, foods }) => ({
+    date,
+    quiet: args.answers.some(
+      (answer) => answer.profileId === args.profileId && answer.date === date && answer.none,
+    ),
+    foods: foods.map((food) => ({
+      planId: args.planId,
+      ingredientId: food.ingredientId,
+      name: food.name,
+      unit: food.unit,
+      amount: Math.round(food.amount),
+      parcels: food.parcels.map((one) => ({
+        parcel: one.parcel,
+        profileId: one.profileId,
+        amount: one.amount,
+        mealType: mealType(one.mealId),
+        date: one.date,
+        out:
+          one.parcel === null
+            ? restTakenOut(args.answers, date, food.ingredientId)
+            : one.profileId !== null &&
+              pins.has(pinKey(one.profileId, food.ingredientId, one.parcel)),
+      })),
+      mealTypes: [
+        ...new Set(food.mealIds.map(mealType).filter((type): type is MealType => type !== null)),
+      ],
+      later: food.later && {
+        amount: food.later.amount,
+        date: food.later.date,
+        mealType: mealType(food.later.mealId),
+      },
+      left: food.left,
+    })),
+  }));
+}
+
+/** What each day of a kitchen's plan takes out of the freezer (`thawOf`). */
+function thawOfKitchen(
+  kitchen: PackKitchen,
+  packed: readonly PackedMeal[],
+  packs: PlanPacks,
+  planId: string,
+): PlanPacks['thaw'] {
+  return thawOf({
+    packed,
+    dates: kitchen.dates,
+    packs,
+    planId,
+    profileId: kitchen.profileId,
+    answers: kitchen.answers,
+    mealTypes: new Map(
+      kitchen.own.days.flatMap((day) => day.meals.map((meal) => [meal.id, meal.mealType] as const)),
+    ),
+  });
 }

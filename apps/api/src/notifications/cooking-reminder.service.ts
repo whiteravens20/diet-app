@@ -7,10 +7,12 @@ import {
   MealType,
   NotificationType,
   PlanOptions,
+  thawPartOf,
   type CookedAhead,
   type CookingReminderPayload,
   type Locale,
   type ThawAhead,
+  type ThawFood,
 } from '@diet-app/shared';
 import { holdProfile } from '../common/hold.js';
 import { levelOf } from '../engine/waste-levels.js';
@@ -21,6 +23,7 @@ import { isoDate } from '../meal-plans/plan-days.js';
 import { cookingsOf } from '../meal-plans/plan-menu.js';
 import { packsOfPlan } from '../meal-plans/plan-packs-store.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { pinKey } from '../thaw/thaw-store.js';
 import { localClock } from './local-clock.js';
 
 /**
@@ -121,6 +124,7 @@ export class CookingReminderService {
       }
     }
     const thaw: ThawAhead[] = [];
+    const foods: ThawFood[] = [];
     for (const plan of plans) {
       // Only a plan that freezes, or was made with something in the freezer, or shares its kitchen, has anything to thaw.
       if (
@@ -130,84 +134,78 @@ export class CookingReminderService {
       )
         continue;
       const packs = await packsOfPlan(this.prisma, user.id, plan.id, locale as Locale);
-      if (!packs) continue;
-      const mealTypeOf = new Map(
-        plan.days.flatMap((day) => day.meals.map((meal) => [meal.id, meal.mealType] as const)),
+      const day = packs?.thaw.find((one) => one.date === tomorrow);
+      // "Nic nie wyjmuję" said of the day already: nothing to remind of.
+      if (!day || day.quiet) continue;
+      const held = await this.stillFrozen(profileId, plan);
+      const mealOn = new Map(
+        plan.days
+          .filter((one) => isoDate(one.date) === tomorrow)
+          .flatMap((one) => one.meals.map((meal) => [meal.mealType, meal.id] as const)),
       );
-      // A portion of what the freezer held comes out whole; a rest frozen in the plan comes out a portion at a time.
-      const portions = [
-        ...packs.fromFreezer.map((held) => ({ ...held, thawed: [held], ofTheFreezer: true })),
-        ...packs.frozen.map((rest) => ({ ...rest, ofTheFreezer: false })),
-      ];
-      // A package of the freezer is named only while the freezer holds as much of its food, with what the plan's
-      // lists took of it there: one removed by hand is not.
-      const due = portions.filter(
-        (one) =>
-          one.ofTheFreezer &&
-          one.unit !== 'piece' &&
-          one.thawed.some((taken) => taken.date === tomorrow),
-      );
-      const inFreezer =
-        due.length > 0 ? await this.inFreezer(profileId, plan) : new Map<string, number>();
-      for (const held of portions) {
-        if (held.unit === 'piece') continue;
-        for (const taken of held.thawed) {
-          if (taken.date !== tomorrow) continue;
-          if (held.ofTheFreezer) {
-            const left = inFreezer.get(held.ingredientId) ?? 0;
-            if (left + 0.5 < taken.amount) continue;
-            inFreezer.set(held.ingredientId, left - taken.amount);
-          }
-          // A meal of the other plan of the kitchen is not this profile's: what it takes is said without a meal.
-          const mealType = taken.mealId ? (mealTypeOf.get(taken.mealId) ?? null) : null;
+      for (const food of day.foods) {
+        // A package is named while it is in its freezer, or a list took it for the plan, and was not taken out yet; a
+        // portion of a rest the plan froze itself is the plan's own.
+        const parcels = food.parcels.filter(
+          (one) =>
+            !one.out &&
+            (one.parcel === null ||
+              (one.profileId !== null &&
+                held.has(pinKey(one.profileId, food.ingredientId, one.parcel)))),
+        );
+        if (parcels.length === 0) continue;
+        foods.push(thawPartOf(food, parcels));
+        for (const one of parcels)
           thaw.push({
             planId: plan.id,
-            plannedMealId: mealType ? taken.mealId : null,
-            mealType: mealType ? MealType.parse(mealType) : null,
-            name: held.name,
-            amount: taken.amount,
-            unit: held.unit,
+            plannedMealId: one.mealType ? (mealOn.get(one.mealType) ?? null) : null,
+            mealType: one.mealType,
+            name: food.name,
+            amount: one.amount,
+            unit: food.unit,
           });
-        }
       }
     }
     if (dishes.length === 0 && thaw.length === 0) return 0;
-    return (await this.once(profileId, { date: tomorrow, dishes, thaw }, now)) ? 1 : 0;
+    return (await this.once(profileId, { date: tomorrow, dishes, thaw, foods }, now)) ? 1 : 0;
   }
 
   /**
-   * What the freezers of the kitchen of `plan` hold of each food now, in its canonical unit: of its profile's, and of
-   * the other plan's where it was made together, with what the lists of those plans took of it for them, packages
-   * still in the freezer until the plan takes them out.
+   * The packages of the freezers of the kitchen of `plan` that are there now, by `pinKey`: of its profile's, and of the
+   * other plan's where it was made together, with those the lists of those plans took for them, which stay in the
+   * freezer until the plan takes them out.
    */
-  private async inFreezer(
+  private async stillFrozen(
     profileId: string,
     plan: { id: string; jointPlanId: string | null },
-  ): Promise<Map<string, number>> {
+  ): Promise<Set<string>> {
     const partner = plan.jointPlanId
       ? await this.prisma.mealPlan.findFirst({
           where: { jointPlanId: plan.jointPlanId, id: { not: plan.id } },
           select: { id: true, profileId: true },
         })
       : null;
+    const owners = [
+      { planId: plan.id, profileId },
+      ...(partner ? [{ planId: partner.id, profileId: partner.profileId }] : []),
+    ];
     const [freezers, took] = await Promise.all([
-      Promise.all(
-        [profileId, ...(partner ? [partner.profileId] : [])].map((id) =>
-          frozenPackages(this.prisma, id),
-        ),
+      Promise.all(owners.map((owner) => frozenPackages(this.prisma, owner.profileId))),
+      listsTookFromFreezer(
+        this.prisma,
+        owners.map((owner) => owner.planId),
       ),
-      listsTookFromFreezer(this.prisma, [plan.id, ...(partner ? [partner.id] : [])]),
     ]);
-    const amounts = new Map<string, number>();
-    for (const held of freezers)
-      for (const [ingredientId, list] of held)
-        amounts.set(
-          ingredientId,
-          (amounts.get(ingredientId) ?? 0) + list.reduce((sum, one) => sum + one.amount, 0),
-        );
-    for (const one of took)
-      amounts.set(one.ingredientId, (amounts.get(one.ingredientId) ?? 0) + one.quantity);
-    return amounts;
+    const held = new Set<string>();
+    owners.forEach((owner, at) => {
+      for (const [ingredientId, list] of freezers[at]!)
+        for (const one of list) held.add(pinKey(owner.profileId, ingredientId, one.parcel));
+    });
+    for (const one of took) {
+      const owner = owners.find((candidate) => candidate.planId === one.planId);
+      if (owner) held.add(pinKey(owner.profileId, one.ingredientId, one.parcel));
+    }
+    return held;
   }
 
   /** Make the reminder of a day unless one was made for it: two scans at once make it once. */

@@ -205,7 +205,7 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
   targetMacros: { protein: 100, fat: 62, carbs: 260, carbsFloor: null },
   averageOff: { calories: null, macros: false },
   ingredientReuseScore: 0,
-  packs: { bought: 0, used: 0, open: [], frozen: [], staysFrozen: [], fromFreezer: [] },
+  packs: { bought: 0, used: 0, open: [], frozen: [], staysFrozen: [], fromFreezer: [], thaw: [] },
   generationMode: 'deterministic',
   options: {
     dietType: null,
@@ -2038,6 +2038,7 @@ describe('the plan page, on how a day stands against its target', () => {
             frozen: [],
             staysFrozen: [],
             fromFreezer: [],
+            thaw: [],
           },
         }),
       );
@@ -2070,6 +2071,7 @@ describe('the plan page, on how a day stands against its target', () => {
           frozen: [],
           staysFrozen: [],
           fromFreezer: [],
+          thaw: [],
         },
       });
       await opened(plan);
@@ -2094,6 +2096,7 @@ describe('the plan page, on how a day stands against its target', () => {
           frozen: [],
           staysFrozen: [],
           fromFreezer: [],
+          thaw: [],
         },
       });
       await opened(plan);
@@ -2123,6 +2126,7 @@ describe('the plan page, on how a day stands against its target', () => {
             frozen: [],
             staysFrozen: [],
             fromFreezer: [],
+            thaw: [],
           },
         }),
       );
@@ -2142,6 +2146,7 @@ describe('the plan page, on how a day stands against its target', () => {
             frozen: [],
             staysFrozen: [],
             fromFreezer: [],
+            thaw: [],
           },
         }),
       );
@@ -2162,6 +2167,7 @@ describe('the plan page, on how a day stands against its target', () => {
             frozen: [],
             staysFrozen: [],
             fromFreezer: [],
+            thaw: [],
           },
         }),
       );
@@ -2210,6 +2216,7 @@ describe('the plan page, on how a day stands against its target', () => {
             frozen: [],
             staysFrozen: [],
             fromFreezer: [],
+            thaw: [],
           },
         }),
       );
@@ -2238,6 +2245,7 @@ describe('the plan page, on how a day stands against its target', () => {
             frozen: [],
             staysFrozen: [],
             fromFreezer: [],
+            thaw: [],
           },
         }),
       );
@@ -2252,7 +2260,15 @@ describe('the plan page, on how a day stands against its target', () => {
     it('says that every pack is used up when the menu finishes them all', async () => {
       await opened(
         aPlan({
-          packs: { bought: 500, used: 500, open: [], frozen: [], staysFrozen: [], fromFreezer: [] },
+          packs: {
+            bought: 500,
+            used: 500,
+            open: [],
+            frozen: [],
+            staysFrozen: [],
+            fromFreezer: [],
+            thaw: [],
+          },
         }),
       );
 
@@ -2321,8 +2337,11 @@ describe('the plan page, on how a day stands against its target', () => {
                 mealId: null,
                 amount: 286,
                 eaten: 150,
+                parcel: 0,
+                profileId: null,
               },
             ],
+            thaw: [],
           },
         }),
       );
@@ -2375,6 +2394,7 @@ describe('the plan page, on how a day stands against its target', () => {
                 mostInTwoDays: 130,
               },
             ],
+            thaw: [],
           },
         }),
       );
@@ -2407,6 +2427,7 @@ describe('the plan page, on how a day stands against its target', () => {
             frozen: [],
             staysFrozen: [],
             fromFreezer: [],
+            thaw: [],
           },
           joint: {
             planId: '99999999-9999-4999-8999-999999999999',
@@ -3900,6 +3921,7 @@ describe('the plan page, on what the planner proposes for a plan', () => {
         frozen: [],
         staysFrozen: [],
         fromFreezer: [],
+        thaw: [],
       },
     });
     await opened(plan);
@@ -3923,6 +3945,7 @@ describe('the plan page, on what the planner proposes for a plan', () => {
           frozen: [],
           staysFrozen: [],
           fromFreezer: [],
+          thaw: [],
         },
       }),
     );
@@ -5704,6 +5727,7 @@ describe('the plan page, on what a plan puts in the freezer and takes out of it'
         ],
         staysFrozen: [],
         fromFreezer: [],
+        thaw: [],
       },
     };
   };
@@ -5832,44 +5856,172 @@ describe('the plan page, on what a plan puts in the freezer and takes out of it'
     expect(screen.queryByRole('button', { name: /^Add to the pantry/ })).toBeNull();
   });
 
+  /** What a day of the plan takes out of the freezer, as the server says it (`PlanPacks.thaw`). */
+  const thawOn = (
+    plan: MealPlan,
+    date: string,
+    parcels: {
+      parcel: number | null;
+      amount: number;
+      out?: boolean;
+      mealType?: 'breakfast' | 'lunch';
+    }[],
+    rest: {
+      left?: number;
+      quiet?: boolean;
+      mealTypes?: ('breakfast' | 'lunch')[];
+      later?: { amount: number; date: string; mealType: 'breakfast' | 'lunch' };
+    } = {},
+  ): MealPlan['packs']['thaw'] => [
+    {
+      date,
+      quiet: rest.quiet ?? false,
+      foods: [
+        {
+          planId: plan.id,
+          ingredientId: CHICKEN,
+          name: 'Chicken breast',
+          unit: 'g',
+          parcels: parcels.map((one) => ({
+            parcel: one.parcel,
+            profileId: one.parcel === null ? null : plan.profileId,
+            amount: one.amount,
+            mealType: one.mealType ?? 'breakfast',
+            date,
+            out: one.out ?? false,
+          })),
+          amount: parcels.reduce((all, one) => all + one.amount, 0),
+          mealTypes: rest.mealTypes ?? ['breakfast'],
+          later: rest.later ?? null,
+          left: rest.left ?? 0,
+        },
+      ],
+    },
+  ];
+  const withThaw = (plan: MealPlan, thaw: MealPlan['packs']['thaw']): MealPlan => ({
+    ...plan,
+    packs: { ...plan.packs, thaw },
+  });
+
   it('says the day before what to take out of the freezer, and marks that day in its head', async () => {
-    await opened(twoDays());
+    const plan = twoDays();
+    await opened(withThaw(plan, thawOn(plan, '2026-01-06', [{ parcel: null, amount: 100 }])));
 
     expect(
       screen.getByText(
-        'Take out of the freezer for tomorrow: Chicken breast, a portion of 100 g (breakfast).',
+        'Take out of the freezer for tomorrow: Chicken breast, a package of 100 g: for breakfast.',
       ),
     ).toBeInTheDocument();
     expect(screen.getAllByText(texts.thawChip)).toHaveLength(1);
   });
 
-  it('says on its own day to take out the whole portion the freezer held, for the first meal that takes it', async () => {
+  it('says on its own day to take out what the day before cannot, as early as can be', async () => {
     const plan = twoDays();
-    await opened({
-      ...plan,
-      packs: {
-        ...plan.packs,
-        frozen: [],
-        staysFrozen: [],
-        fromFreezer: [
-          {
-            ingredientId: CHICKEN,
-            name: 'Chicken breast',
-            unit: 'g',
-            date: '2026-01-05',
-            mealId: plan.days[0]!.meals[0]!.id,
-            amount: 286,
-            eaten: 150,
-          },
-        ],
-      },
-    });
+    await opened(
+      withThaw(plan, thawOn(plan, '2026-01-05', [{ parcel: 3, amount: 286 }], { left: 136 })),
+    );
 
     expect(
       screen.getByText(
-        'Take out of the freezer as early as you can that day: Chicken breast, a portion of 286 g (breakfast).',
+        'Take out of the freezer as early as you can that day: Chicken breast, a package of 286 g: for breakfast; 136 g not in the plan.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('answers what tomorrow takes out of the freezer: all of it, the packages chosen, or nothing', async () => {
+    const plan = twoDays();
+    await opened(
+      withThaw(
+        plan,
+        thawOn(plan, '2026-01-06', [
+          { parcel: 3, amount: 165 },
+          { parcel: 4, amount: 210, mealType: 'lunch' },
+        ]),
+      ),
+    );
+    const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+    const taken = (parcel: number, amount: number) => ({
+      planId: plan.id,
+      ingredientId: CHICKEN,
+      parcel,
+      profileId: plan.profileId,
+      amount,
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Taken out' }));
+    expect(post).toHaveBeenLastCalledWith(`/profiles/${plan.profileId}/thaw`, {
+      answer: 'taken',
+      taken: [taken(3, 165), taken(4, 210)],
+      date: '2026-01-06',
+    });
+
+    // Only breakfast's package taken out: the window says which meal each is for, and sends the one ticked.
+    await userEvent.click(screen.getByRole('button', { name: 'Choose packages' }));
+    const window = await screen.findByRole('dialog', { name: texts.thawPickTitle });
+    expect(within(window).getByText('Lunch, Tue')).toBeInTheDocument();
+    await userEvent.click(within(window).getByRole('button', { name: texts.thawPickSave }));
+    expect(within(window).getByRole('alert')).toHaveTextContent(texts.thawPickEmpty);
+    await userEvent.click(within(window).getByLabelText(/^Chicken breast, a package of 165/));
+    await userEvent.click(within(window).getByRole('button', { name: texts.thawPickSave }));
+    expect(post).toHaveBeenLastCalledWith(`/profiles/${plan.profileId}/thaw`, {
+      answer: 'taken',
+      taken: [taken(3, 165)],
+      date: '2026-01-06',
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Taking nothing out' }));
+    expect(post).toHaveBeenLastCalledWith(`/profiles/${plan.profileId}/thaw`, {
+      answer: 'none',
+      date: '2026-01-06',
+    });
+  });
+
+  it('says what was taken out, and the rest still to take out with what it keeps for the next day, with "Cofnij" before the day', async () => {
+    const plan = twoDays();
+    // Tuesday eats 350 g at breakfast and lunch and keeps 25 g for Wednesday: what is out is eaten first.
+    await opened(
+      withThaw(
+        plan,
+        thawOn(
+          plan,
+          '2026-01-06',
+          [
+            { parcel: 3, amount: 165, out: true },
+            { parcel: 4, amount: 210, mealType: 'lunch' },
+          ],
+          {
+            mealTypes: ['breakfast', 'lunch'],
+            later: { amount: 25, date: '2026-01-07', mealType: 'breakfast' },
+          },
+        ),
+      ),
+    );
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue(undefined as never);
+
+    expect(
+      screen.getByText(
+        'Taken out of the freezer for tomorrow: Chicken breast, a package of 165 g: for breakfast.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Take out of the freezer for tomorrow: Chicken breast, a package of 210 g: for lunch, and 25 g are kept for breakfast on Wednesday.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: texts.thawUndo }));
+    expect(remove).toHaveBeenCalledWith(`/profiles/${plan.profileId}/thaw/2026-01-06`);
+  });
+
+  it('says nothing more of a day of nothing taken out than that, with its undo', async () => {
+    const plan = twoDays();
+    await opened(
+      withThaw(plan, thawOn(plan, '2026-01-06', [{ parcel: 3, amount: 165 }], { quiet: true })),
+    );
+
+    expect(screen.getByText(texts.thawQuiet)).toBeInTheDocument();
+    expect(screen.queryByText(/^Take out of the freezer/)).toBeNull();
+    expect(screen.getByRole('button', { name: texts.thawUndo })).toBeInTheDocument();
+    expect(screen.queryAllByText(texts.thawChip)).toHaveLength(0);
   });
 });
 

@@ -29,6 +29,7 @@ const IN_THE_FILE: Record<string, string> = {
   JointPlan: 'plans',
   HouseholdList: 'householdLists',
   Notification: 'notifications',
+  ThawAnswer: 'thawAnswers',
   AiProviderConfig: 'aiProviders',
   AiUsageLog: 'aiCalls',
   OwnProductChange: 'productChanges',
