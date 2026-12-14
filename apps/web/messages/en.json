@@ -514,9 +514,11 @@
     "NOTIFICATION_NOT_FOUND": "Notification not found.",
     "INVALID_VERIFICATION_TOKEN": "This confirmation link is invalid or has expired.",
     "EMAIL_CHANGE_REQUIRES_SMTP": "Changing your email isn't available on this instance — the operator hasn't configured email.",
+    "EMAIL_CHANGE_DAILY_LIMIT": "This account has asked for another address as many times as it may in a day. Try again later, at most a day from now.",
     "INVALID_EMAIL_CHANGE_TOKEN": "This email-change link is invalid or has expired.",
     "EMAIL_ALREADY_VERIFIED": "This email address is already verified.",
-    "VERIFICATION_SENT_RECENTLY": "A verification mail was sent a moment ago. Look for it, or ask again in a couple of minutes.",
+    "VERIFICATION_SENT_RECENTLY": "A verification mail was sent a moment ago. Look for it, or ask again in a few minutes: each new mail waits a little longer than the one before.",
+    "VERIFICATION_DAILY_LIMIT": "As many verification mails as may go out in a day have gone to this address. Look for them, or ask again later, at most a day from now.",
     "RECIPE_INVALID": "The recipe would break the rules for recipe text and quantities. Nothing was saved.",
     "RECIPE_ALREADY_YOURS": "You already have a recipe with these ingredients, in these amounts, for these meals.",
     "OWN_RECIPE_DAILY_LIMIT": "You have saved as many recipes of your own today as you may. Try again tomorrow.",
@@ -3561,7 +3563,7 @@
       "title": "How long",
       "notifications": "Notifications: read ones 60 days, unread ones a year.",
       "ai": "The record of AI calls: a year.",
-      "limits": "When a product was written or sent and when a barcode was asked about (without the code): a day.",
+      "limits": "When a product was written or sent, when a barcode was asked about (without the code) and when the instance mailed you a link (without the link): a day.",
       "recipe": "A deleted recipe of your own: 7 days."
     },
     "out": {

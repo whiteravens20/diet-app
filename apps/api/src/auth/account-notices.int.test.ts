@@ -84,7 +84,7 @@ describe('what the holder of an account is told when its credentials change', ()
   });
 
   it('when its password is set from a reset link, its address is told', async () => {
-    await auth.requestPasswordReset({ email: user.email });
+    await auth.requestPasswordReset({ email: user.email }, '203.0.113.1');
     await auth.confirmPasswordReset({
       token: await mailbox.tokenFor(user.email),
       password: 'Another-Passw0rd-1',

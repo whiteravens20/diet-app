@@ -8,9 +8,14 @@ import { ApiClientError, waitOf } from './http';
 
 /**
  * Refusals whose own words say what to do better than a count of minutes
- * would: a wait of a day, and a mail that is on its way.
+ * would: a wait of up to a day, and a mail that is on its way.
  */
-const SAYS_ITS_OWN_WAIT = new Set(['TOO_MANY_SIGN_UPS', 'VERIFICATION_SENT_RECENTLY']);
+const SAYS_ITS_OWN_WAIT = new Set([
+  'TOO_MANY_SIGN_UPS',
+  'VERIFICATION_SENT_RECENTLY',
+  'VERIFICATION_DAILY_LIMIT',
+  'EMAIL_CHANGE_DAILY_LIMIT',
+]);
 
 /**
  * A request that failed, in the reader's language. Every screen words a

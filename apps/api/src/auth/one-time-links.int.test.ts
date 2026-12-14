@@ -41,7 +41,7 @@ describe('the links an account is sent by mail', () => {
 
   /** Ask for a reset of the account's password and return the token of the link that was mailed. */
   const aResetLink = async (): Promise<string> => {
-    await auth.requestPasswordReset({ email: user.email });
+    await auth.requestPasswordReset({ email: user.email }, '203.0.113.1');
     return mailbox.tokenFor(user.email);
   };
   /** Ask to change the account's address and return the token of the link mailed to the new one. */
@@ -245,7 +245,7 @@ describe('the links an account is sent by mail', () => {
       expect(await signsInWith('  SPELLED.OUT@EXAMPLE.TEST ', user.password)).toBe(true);
 
       // A reset asked for in lower case reaches the account registered in mixed case.
-      await auth.requestPasswordReset({ email: 'spelled.out@EXAMPLE.test' });
+      await auth.requestPasswordReset({ email: 'spelled.out@EXAMPLE.test' }, '203.0.113.1');
       await mailbox.settled();
       expect(await t.prisma.passwordResetToken.count({ where: { userId: user.id } })).toBe(1);
 

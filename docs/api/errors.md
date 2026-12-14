@@ -2,7 +2,7 @@
 
 Written by `npm run contract` from the source of the API and from the message catalogue (`apps/web/messages/`); a test fails when this file is not what the command writes.
 
-A refusal is an `ApiError`: its `error` is one of the 221 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
+A refusal is an `ApiError`: its `error` is one of the 223 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
 
 The same list is in `errors.json`, for a client to copy: each code with its statuses and its sentence in each language.
 
@@ -61,6 +61,7 @@ The same list is in `errors.json`, for a client to copy: each code with its stat
 | `DRAFT_SHIPPED` | 409 | This draft has already shipped and can't be changed. | Ten szkic został już wysłany i nie można go zmieniać. |
 | `DRAFT_STRUCTURAL_EDIT_FORBIDDEN` | 403 | User-drafted recipes accept translation edits only — promote first to restructure. | W przepisach użytkowników można zmieniać tylko tłumaczenia — żeby zmienić resztę, najpierw przenieś przepis do biblioteki. |
 | `EMAIL_ALREADY_VERIFIED` | 400 | This email address is already verified. | Ten adres e-mail jest już potwierdzony. |
+| `EMAIL_CHANGE_DAILY_LIMIT` | 429 | This account has asked for another address as many times as it may in a day. Try again later, at most a day from now. | Z tego konta poproszono już o zmianę adresu tyle razy, ile można w ciągu doby. Spróbuj ponownie później, najpóźniej za dobę. |
 | `EMAIL_CHANGE_REQUIRES_SMTP` | 400 | Changing your email isn't available on this instance — the operator hasn't configured email. | Zmiana adresu e-mail nie jest dostępna na tej instancji — operator nie skonfigurował poczty. |
 | `EMAIL_TAKEN` | 400, 409 | That email is already registered. | Ten adres e-mail jest już zarejestrowany. |
 | `EMPTY_SET` | 400 | This favourite set has no slots — add at least one before applying. | Ten zestaw ulubionych jest pusty — dodaj do niego co najmniej jeden posiłek, zanim go zastosujesz. |
@@ -222,7 +223,8 @@ The same list is in `errors.json`, for a client to copy: each code with its stat
 | `UPDATE_IN_PROGRESS` | 409 | A database update is already in progress. | Aktualizacja bazy już trwa. |
 | `USER_NOT_FOUND` | 404 | Account not found. | Nie znaleziono konta. |
 | `VALIDATION_FAILED` | 400 | Some fields need attention. | Niektóre pola wymagają poprawy. |
-| `VERIFICATION_SENT_RECENTLY` | 429 | A verification mail was sent a moment ago. Look for it, or ask again in a couple of minutes. | Wiadomość z linkiem potwierdzającym została wysłana przed chwilą. Sprawdź skrzynkę albo poproś ponownie za parę minut. |
+| `VERIFICATION_DAILY_LIMIT` | 429 | As many verification mails as may go out in a day have gone to this address. Look for them, or ask again later, at most a day from now. | Na ten adres wysłano już tyle wiadomości z linkiem potwierdzającym, ile można w ciągu doby. Sprawdź skrzynkę albo poproś ponownie później, najpóźniej za dobę. |
+| `VERIFICATION_SENT_RECENTLY` | 429 | A verification mail was sent a moment ago. Look for it, or ask again in a few minutes: each new mail waits a little longer than the one before. | Wiadomość z linkiem potwierdzającym została wysłana przed chwilą. Sprawdź skrzynkę albo poproś ponownie za kilka minut: na każdą kolejną wiadomość czeka się trochę dłużej. |
 | `WATER_DAY_FULL` | 409 | This day holds no more entries of water. | Ten dzień nie zmieści więcej wpisów wody. |
 | `WATER_ENTRY_NOT_FOUND` | 404 | That water entry is not there any more. | Tego wpisu wody już nie ma. |
 | `WEIGHT_DAY_FULL` | 409 | The weight log holds no more entries for this day: remove the last entry to log another. | Dziennik wagi nie zmieści więcej wpisów na ten dzień: usuń ostatni wpis, aby zapisać nowy. |

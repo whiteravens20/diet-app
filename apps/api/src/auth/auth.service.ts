@@ -20,20 +20,26 @@ import type {
 } from '@diet-app/shared';
 import type { Locale } from '@diet-app/shared';
 import { deriveKey } from '../common/crypto.js';
+import { holdAccount } from '../common/hold.js';
 import { storedLocale } from '../common/stored-settings.js';
 import { Passwords } from '../common/passwords.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
 import type { Env } from '../config/env.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ResetSenders } from '../rate-limit/reset-senders.js';
 import { AccountEmail } from './account-email.js';
+import {
+  MAILS_A_DAY,
+  mailsOfTheDay,
+  secondsUntilAPlace,
+  verificationWait,
+} from './account-mails.js';
 import { AccountSecondFactor } from './account-second-factor.service.js';
 import { hashOfLink, retirePendingLinks } from './one-time-links.js';
 import { type OpenedSession, SessionsService } from './sessions.service.js';
 import { TurnstileService } from './turnstile.service.js';
 
-/** An account may ask for its verification mail again this long after the last one went out. */
-const VERIFICATION_RESEND_WAIT_MS = 2 * 60_000;
 /** A link with less time left than this is not sent again: a new one is made. */
 const VERIFICATION_LINK_WORTH_SENDING_MS = 10 * 60_000;
 
@@ -50,6 +56,7 @@ export class AuthService {
     private readonly sessions: SessionsService,
     private readonly passwords: Passwords,
     private readonly secondFactor: AccountSecondFactor,
+    private readonly resetSenders: ResetSenders,
   ) {
     this.linkKey = deriveKey(
       this.config.get('DATA_ENCRYPTION_SECRET', { infer: true }),
@@ -93,7 +100,11 @@ export class AuthService {
       // Two registrations of one address can both pass the check above. The
       // unique index decides, and the one that loses gets the usual answer.
       .catch(rethrowAsEmailTaken);
-    if (this.mail.enabled) await this.sendVerificationEmail(user.id, email, locale);
+    if (this.mail.enabled) {
+      // The first of the day's verification mails (`MAILS_A_DAY`).
+      await this.prisma.accountMail.create({ data: { userId: user.id, kind: 'verification' } });
+      await this.sendVerificationEmail(user.id, email, locale);
+    }
     return this.sessions.open(user, email, openedFrom);
   }
 
@@ -144,30 +155,46 @@ export class AuthService {
   }
 
   /**
-   * The same for an account that asks for the mail again: not within two
-   * minutes of the last one. The mail may be on its way, and an account that
-   * was registered with somebody else's address is no way to fill their
-   * mailbox.
+   * The same for an account that asks for the mail again: five a day in all,
+   * the sign-up's among them, and each a longer wait after the last than the
+   * one before (`verificationWait`). The mail may be on its way, and an
+   * account that was registered with somebody else's address is no way to
+   * fill their mailbox.
    */
   async resendVerificationEmail(userId: string, email: string, locale: Locale): Promise<void> {
-    const latest = await this.prisma.emailVerificationToken.findFirst({
-      where: { userId, usedAt: null },
-      orderBy: { lastSentAt: 'desc' },
+    const now = Date.now();
+    await this.prisma.$transaction(async (tx) => {
+      await holdAccount(tx, userId);
+      const sent = await mailsOfTheDay(tx, userId, 'verification', now);
+      if (sent.length >= MAILS_A_DAY.verification) {
+        const seconds = secondsUntilAPlace(sent, now);
+        throw new HttpException(
+          {
+            error: 'VERIFICATION_DAILY_LIMIT',
+            message: `${MAILS_A_DAY.verification} verification mails went to this address in the last day. Ask again in ${Math.ceil(seconds / 3600)} hours.`,
+            retryAfterSeconds: seconds,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      const latest = await tx.emailVerificationToken.findFirst({
+        where: { userId, usedAt: null },
+        orderBy: { lastSentAt: 'desc' },
+      });
+      const wait = latest ? latest.lastSentAt.getTime() + verificationWait(sent.length) - now : 0;
+      if (wait > 0) {
+        const seconds = Math.ceil(wait / 1000);
+        throw new HttpException(
+          {
+            error: 'VERIFICATION_SENT_RECENTLY',
+            message: `A verification mail was sent a moment ago. Ask again in ${seconds} seconds.`,
+            retryAfterSeconds: seconds,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      await tx.accountMail.create({ data: { userId, kind: 'verification', at: new Date(now) } });
     });
-    const wait = latest
-      ? latest.lastSentAt.getTime() + VERIFICATION_RESEND_WAIT_MS - Date.now()
-      : 0;
-    if (wait > 0) {
-      const seconds = Math.ceil(wait / 1000);
-      throw new HttpException(
-        {
-          error: 'VERIFICATION_SENT_RECENTLY',
-          message: `A verification mail was sent a moment ago. Ask again in ${seconds} seconds.`,
-          retryAfterSeconds: seconds,
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
     await this.sendVerificationEmail(userId, email, locale);
   }
 
@@ -222,35 +249,51 @@ export class AuthService {
    * Never reveals whether the address has an account: not by what it
    * answers, and not by how long it takes. Whether there is an account is
    * looked up after the answer, with everything that follows from it.
+   * `sender`: the address the request came from, which is given five of the
+   * account's twenty mails a day (`ResetSenders`).
    */
-  async requestPasswordReset(dto: PasswordResetRequest): Promise<void> {
+  async requestPasswordReset(dto: PasswordResetRequest, sender: string | undefined): Promise<void> {
     await this.assertHuman(dto.turnstileToken);
     const email = this.emails.normalise(dto.email);
-    this.mail.later('password reset', () => this.sendResetLink(email));
+    this.mail.later('password reset', () => this.sendResetLink(email, sender));
   }
 
-  /** Make a reset link for the account of `email`, if there is one, and mail it. */
-  private async sendResetLink(email: string): Promise<void> {
+  /**
+   * Make a reset link for the account of `email`, if there is one, and mail
+   * it; unless the day has no place for it, when nothing changes and nothing
+   * goes out, and the links mailed before keep working.
+   */
+  private async sendResetLink(email: string, sender: string | undefined): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { emailIndex: this.emails.indexOf(email) },
     });
     if (!user) return;
 
     const raw = randomBytes(32).toString('hex');
-    await this.prisma.$transaction([
+    const now = Date.now();
+    const made = await this.prisma.$transaction(async (tx) => {
+      await holdAccount(tx, user.id);
+      const sent = await mailsOfTheDay(tx, user.id, 'password_reset', now);
+      if (sent.length >= MAILS_A_DAY.password_reset || !this.resetSenders.take(user.id, sender))
+        return false;
+      await tx.accountMail.create({
+        data: { userId: user.id, kind: 'password_reset', at: new Date(now) },
+      });
       // One link at a time: asking again makes the earlier one stop working.
-      this.prisma.passwordResetToken.updateMany({
+      await tx.passwordResetToken.updateMany({
         where: { userId: user.id, usedAt: null },
-        data: { usedAt: new Date() },
-      }),
-      this.prisma.passwordResetToken.create({
+        data: { usedAt: new Date(now) },
+      });
+      await tx.passwordResetToken.create({
         data: {
           userId: user.id,
           tokenHash: hashOfLink(raw),
-          expiresAt: new Date(Date.now() + 3_600_000), // 1 hour
+          expiresAt: new Date(now + 3_600_000), // 1 hour
         },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!made) return;
     const link = `${this.config.get('APP_URL', { infer: true })}/reset-password?token=${raw}`;
     // Emails the link when SMTP is configured. Without SMTP, MailService logs
     // it outside production only. Use the user's stored locale.

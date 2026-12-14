@@ -136,6 +136,20 @@ describe('MailService with SMTP on', () => {
     expect(String(warn.mock.calls[0]![0])).not.toContain('example.test');
   });
 
+  it("keeps the links that set a new password out of the address's count: a stranger's asks leave its owner every other mail", async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { svc, sent } = sending();
+
+    for (let i = 0; i < MAILS_PER_ADDRESS_PER_DAY + 3; i += 1)
+      svc.sendPasswordReset(TO, LINK, 'en');
+    await svc.idle();
+    expect(sent).toHaveLength(MAILS_PER_ADDRESS_PER_DAY + 3);
+
+    for (let i = 0; i < MAILS_PER_ADDRESS_PER_DAY; i += 1) svc.sendPasswordChangedNotice(TO, 'en');
+    await svc.idle();
+    expect(sent).toHaveLength(2 * MAILS_PER_ADDRESS_PER_DAY + 3);
+  });
+
   it('sends that address mail again a day later', async () => {
     vi.useFakeTimers({ now: new Date('2026-01-05T08:00:00Z') });
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);

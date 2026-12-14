@@ -514,9 +514,11 @@
     "NOTIFICATION_NOT_FOUND": "Nie znaleziono powiadomienia.",
     "INVALID_VERIFICATION_TOKEN": "Ten link potwierdzający jest nieprawidłowy lub wygasł.",
     "EMAIL_CHANGE_REQUIRES_SMTP": "Zmiana adresu e-mail nie jest dostępna na tej instancji — operator nie skonfigurował poczty.",
+    "EMAIL_CHANGE_DAILY_LIMIT": "Z tego konta poproszono już o zmianę adresu tyle razy, ile można w ciągu doby. Spróbuj ponownie później, najpóźniej za dobę.",
     "INVALID_EMAIL_CHANGE_TOKEN": "Ten link zmiany adresu e-mail jest nieprawidłowy lub wygasł.",
     "EMAIL_ALREADY_VERIFIED": "Ten adres e-mail jest już potwierdzony.",
-    "VERIFICATION_SENT_RECENTLY": "Wiadomość z linkiem potwierdzającym została wysłana przed chwilą. Sprawdź skrzynkę albo poproś ponownie za parę minut.",
+    "VERIFICATION_SENT_RECENTLY": "Wiadomość z linkiem potwierdzającym została wysłana przed chwilą. Sprawdź skrzynkę albo poproś ponownie za kilka minut: na każdą kolejną wiadomość czeka się trochę dłużej.",
+    "VERIFICATION_DAILY_LIMIT": "Na ten adres wysłano już tyle wiadomości z linkiem potwierdzającym, ile można w ciągu doby. Sprawdź skrzynkę albo poproś ponownie później, najpóźniej za dobę.",
     "RECIPE_INVALID": "Przepis złamałby zasady dotyczące tekstu i ilości. Nic nie zostało zapisane.",
     "RECIPE_ALREADY_YOURS": "Masz już przepis z tymi składnikami w tych samych ilościach, na te same posiłki.",
     "OWN_RECIPE_DAILY_LIMIT": "Na dziś wyczerpano limit zapisów własnych przepisów. Spróbuj ponownie jutro.",
@@ -3561,7 +3563,7 @@
       "title": "Jak długo",
       "notifications": "Powiadomienia: przeczytane 60 dni, nieprzeczytane rok.",
       "ai": "Zapis wywołań AI: rok.",
-      "limits": "Zapis, kiedy zapisano lub wysłano produkt i kiedy zapytano o kod kreskowy (bez samego kodu): doba.",
+      "limits": "Zapis, kiedy zapisano lub wysłano produkt, kiedy zapytano o kod kreskowy (bez samego kodu) i kiedy instancja wysłała ci link (bez samego linku): doba.",
       "recipe": "Usunięty własny przepis: 7 dni."
     },
     "out": {

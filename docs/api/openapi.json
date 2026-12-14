@@ -3274,7 +3274,7 @@
           "auth"
         ],
         "summary": "Ask for a mail with a link to set a new password.",
-        "description": "Ask for a mail with a link to set a new password. The answer says nothing of whether the address has an account.\n\nAsked by anyone.\n\nLimited to 15 in 15 minutes; 5 in 15 minutes for what it tries, for each sender.",
+        "description": "Ask for a mail with a link to set a new password. The answer says nothing of whether the address has an account.\n\nAsked by anyone.\n\nLimited to 15 in 15 minutes; 5 in 15 minutes for what it tries; 20 in 15 minutes for what it tries, for each sender.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -3301,6 +3301,10 @@
         "x-credential-limits": [
           {
             "times": 5,
+            "seconds": 900
+          },
+          {
+            "times": 20,
             "seconds": 900
           }
         ]

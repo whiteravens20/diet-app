@@ -83,6 +83,47 @@ describe('the link that confirms the address of an account, asked for again', ()
     expect((await again()).status).toBe(429);
   });
 
+  it('waits longer after each mail of the day: two minutes, then four, eight and sixteen', async () => {
+    for (const wait of [2, 4, 8, 16]) {
+      await sentAgo(wait - 0.5);
+      const refused = await again();
+      expect(refused.status, `${wait} minutes`).toBe(429);
+      expect(refused.body.error).toBe('VERIFICATION_SENT_RECENTLY');
+      expect(Number(refused.headers['retry-after'])).toBeGreaterThan(25);
+      expect(Number(refused.headers['retry-after'])).toBeLessThanOrEqual(30);
+
+      await sentAgo(wait + 0.1);
+      await again().expect(202);
+    }
+    expect(await links()).toHaveLength(5);
+  });
+
+  it("goes five times a day at most, the sign-up's among them, and the next when the first is a day old", async () => {
+    for (let mail = 2; mail <= 5; mail += 1) {
+      await sentAgo(20);
+      await again().expect(202);
+    }
+    await sentAgo(60);
+
+    const refused = await again();
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toBe('VERIFICATION_DAILY_LIMIT');
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(86_000);
+    expect(await links()).toHaveLength(5);
+
+    // The sign-up's mail is a day old: there is a place again.
+    const first = await t.prisma.accountMail.findFirstOrThrow({
+      where: { userId: user.id },
+      orderBy: { at: 'asc' },
+    });
+    await t.prisma.accountMail.update({
+      where: { id: first.id },
+      data: { at: new Date(Date.now() - 24 * 60 * MINUTE - 1000) },
+    });
+    await again().expect(202);
+    expect(await links()).toHaveLength(6);
+  });
+
   it('is a new link once the one before has little time left, and that one stops working', async () => {
     await t.prisma.emailVerificationToken.updateMany({
       where: { userId: user.id },

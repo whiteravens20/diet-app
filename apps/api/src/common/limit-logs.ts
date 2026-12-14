@@ -12,21 +12,28 @@ const CALLS_KEPT_DAYS = 366;
 /** How long a write or a sending of a product is kept: the day its limits read, and no longer. */
 const PRODUCT_CHANGES_KEPT_DAYS = 1;
 
+/** How long a mail sent for an account is kept: the day its limits read, and no longer. */
+const MAILS_KEPT_DAYS = 1;
+
 const DAY_MS = 86_400_000;
 
 /**
  * Remove the calls of models an account made more than `CALLS_KEPT_DAYS` ago,
- * and the writes and sendings of products made more than
- * `PRODUCT_CHANGES_KEPT_DAYS` ago. Returns how many were removed.
+ * the writes and sendings of products made more than
+ * `PRODUCT_CHANGES_KEPT_DAYS` ago, and the mails sent more than
+ * `MAILS_KEPT_DAYS` ago. Returns how many were removed.
  */
 export async function pruneLimitLogs(prisma: PrismaService, now = Date.now()): Promise<number> {
-  const [calls, products] = await prisma.$transaction([
+  const [calls, products, mails] = await prisma.$transaction([
     prisma.aiUsageLog.deleteMany({
       where: { createdAt: { lt: new Date(now - CALLS_KEPT_DAYS * DAY_MS) } },
     }),
     prisma.ownProductChange.deleteMany({
       where: { at: { lt: new Date(now - PRODUCT_CHANGES_KEPT_DAYS * DAY_MS) } },
     }),
+    prisma.accountMail.deleteMany({
+      where: { at: { lt: new Date(now - MAILS_KEPT_DAYS * DAY_MS) } },
+    }),
   ]);
-  return calls.count + products.count;
+  return calls.count + products.count + mails.count;
 }

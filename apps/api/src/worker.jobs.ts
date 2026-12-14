@@ -82,12 +82,12 @@ export function workerJobs(app: INestApplicationContext, logger: Logger): Job[] 
       },
     ],
     [
-      'removal of the calls of models made more than a year ago and the writes of products more than a day ago',
+      'removal of the calls of models made more than a year ago, and the writes of products and the mails sent more than a day ago',
       async () => {
         const removed = await pruneLimitLogs(prisma);
         if (removed > 0)
           logger.log(
-            `Removed ${removed} call(s) of models older than a year and write(s) of products older than a day.`,
+            `Removed ${removed} call(s) of models older than a year, and write(s) of products and mail(s) older than a day.`,
           );
       },
     ],

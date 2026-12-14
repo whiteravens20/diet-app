@@ -32,6 +32,7 @@ const IN_THE_FILE: Record<string, string> = {
   AiProviderConfig: 'aiProviders',
   AiUsageLog: 'aiCalls',
   OwnProductChange: 'productChanges',
+  AccountMail: 'mails',
   ProductLookup: 'productLookups',
   RefreshToken: 'sessions',
   SecondFactor: 'account',

@@ -554,6 +554,14 @@ export class AccountExportService {
       (lookup) => ({ at: lookup.at.toISOString() }),
     );
 
+    // When the instance mailed the account a link, which the limits of a day count. The link and the address it
+    // went to are kept nowhere.
+    yield* list(
+      'mails',
+      (page) => this.prisma.accountMail.findMany({ where: { userId }, ...page }),
+      (mail) => ({ kind: mail.kind, at: mail.at.toISOString() }),
+    );
+
     yield `,${field('complete', true)}}`;
   }
 }

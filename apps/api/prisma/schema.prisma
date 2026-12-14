@@ -71,6 +71,7 @@ model User {
   resetTokens        PasswordResetToken[]
   verificationTokens EmailVerificationToken[]
   emailChangeTokens  EmailChangeToken[]
+  mails              AccountMail[]
   aiConfigs          AiProviderConfig[]
   aiUsageLogs        AiUsageLog[]
   recipes            Recipe[]
@@ -234,6 +235,29 @@ model EmailChangeToken {
   createdAt         DateTime  @default(now())
 
   @@index([userId])
+}
+
+// A mail the instance sent for an account, for the limits of a day
+// (apps/api/src/auth/account-mails.ts); an address change refused because the
+// new address has an account counts as one. Which link a mail carried and
+// where it went are kept nowhere here; a row goes a day after it was written.
+model AccountMail {
+  id     String          @id @default(uuid())
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  kind   AccountMailKind
+  at     DateTime        @default(now())
+
+  @@index([userId, kind, at])
+}
+
+enum AccountMailKind {
+  // The link that confirms the account's address.
+  verification
+  // The link to a new address, with the notice to the account's own; also an ask refused for an address that has an account.
+  address_change
+  // The link that sets a new password.
+  password_reset
 }
 
 // ── Profiles ──────────────────────────────────────────────────────────────────

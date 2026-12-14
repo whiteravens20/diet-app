@@ -198,7 +198,8 @@ anybody else's tries.
 | Sign-in                                                | The account and the address together  | 10 in 15 minutes                                                      |
 |                                                        | The account, from everywhere together | 50 in 15 minutes                                                      |
 |                                                        | The address, whatever the account ¹   | 30 in 15 minutes                                                      |
-| Password-reset request                                 | The account the reset is for          | 5 in 15 minutes                                                       |
+| Password-reset request                                 | The account and the address together  | 5 in 15 minutes                                                       |
+|                                                        | The account, from everywhere together | 20 in 15 minutes                                                      |
 |                                                        | The address, whatever the account ¹   | 15 in 15 minutes                                                      |
 | Token refresh, sign-out                                | The token presented                   | 10 a minute                                                           |
 |                                                        | The address, whatever the token ¹     | 30 a minute                                                           |
@@ -472,12 +473,29 @@ or address changes in the meantime.
 
 An account whose address is not confirmed sees a notice over every page, with a button
 that sends the link again; the account's Email card in Settings has the same button. It
-can be asked for two minutes after the last mail: while the last link has more than ten
-minutes left the same link goes out, otherwise a new one, and the ones before stop
-working. An unconfirmed address blocks nothing but the instance's AI provider, where
+can be asked for two minutes after the sign-up's mail, then four, eight and sixteen
+minutes after the one before: while the last link has more than ten minutes left the same
+link goes out, otherwise a new one, and the ones before stop working. An unconfirmed address blocks nothing but the instance's AI provider, where
 `AI_ADMIN_ACCESS=confirmed` (see [The instance's AI provider](#the-instances-ai-provider)).
 Accounts made while mail was not configured were confirmed when they were made, and stay
 so once it is: they are not asked to confirm.
+
+What one account can have the instance mail is counted by the day, in the database, since
+each of these mails goes to an address that may be anybody's:
+
+- the link that confirms its address: five a day, the sign-up's among them;
+- a change of address: three asks a day, an ask refused because the new address has an
+  account among them, so that the form tells nobody of more than three addresses a day
+  whether they have an account;
+- a link to set a new password: twenty a day from everybody together, of which one sender
+  (its address, as the rate limits count it) is given five.
+
+A refusal of the first two says when the day has a place again (429
+`VERIFICATION_DAILY_LIMIT`, `EMAIL_CHANGE_DAILY_LIMIT`). A reset asked for past its caps is
+answered like any other and sends nothing, and the links sent before keep working. Beside
+these, one address is sent at most ten mails a day, whatever causes them; links to set a
+new password are kept out of that count, so that a stranger's asks cannot keep the
+account's other mail, its security notices among them, from its owner.
 
 ## Terms of service
 
@@ -761,7 +779,8 @@ These are kept in the memory of each process, and so count once for each:
 | What                                                                                            | With N processes                                                                       |
 | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | The [rate limits](#rate-limits), and the waits after wrong administrator and reviewer passwords | A client whose requests are spread over the processes is allowed up to N times as much |
-| The 10 mails a day one address is sent                                                          | Up to N times as many                                                                  |
+| The 10 mails a day one address is sent, links to set a new password apart                       | Up to N times as many                                                                  |
+| The 5 links to set a new password one sender has an account sent in a day                       | Up to N times as many                                                                  |
 | The 3 accounts a day one client address may open                                                | Up to N times as many                                                                  |
 | The 64 password checks that may wait at once                                                    | 64 for each process                                                                    |
 | The response times on the panel's overview                                                      | Those of the process that answered                                                     |

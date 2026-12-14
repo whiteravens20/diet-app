@@ -273,16 +273,24 @@ export class AuthController {
   }
 
   /** Ask for a mail with a link to set a new password. The answer says nothing of whether the address has an account. */
-  // Every accepted request sends a mail: five in a quarter of an hour for one
-  // account is plenty for somebody who mistyped, and no way to flood a
-  // mailbox. Counted by the account alone, wherever the requests come from:
-  // it is the mailbox that is protected.
+  // An accepted request sends a mail: five in a quarter of an hour for one
+  // account from one address is plenty for somebody who mistyped, and twenty
+  // from everywhere together is no way to flood a mailbox. Counted by the
+  // account and where the requests come from, so that a stranger at one
+  // address uses up their own tries and not those of the owner, who sits at
+  // another; the day's mails are counted alike (`AuthService.requestPasswordReset`).
   @Post('password-reset/request')
   @HttpCode(202)
   @Throttle({ default: { limit: 15, ttl: QUARTER_HOUR } })
-  @TriesCredential({ by: byAccount, limit: 5, ttl: QUARTER_HOUR })
-  async requestReset(@Body(new ZodValidationPipe(PasswordResetRequest)) dto: PasswordResetRequest) {
-    await this.auth.requestPasswordReset(dto);
+  @TriesCredential(
+    { by: byAccountAndAddress, limit: 5, ttl: QUARTER_HOUR },
+    { by: byAccount, limit: 20, ttl: QUARTER_HOUR },
+  )
+  async requestReset(
+    @Body(new ZodValidationPipe(PasswordResetRequest)) dto: PasswordResetRequest,
+    @Req() req: Request,
+  ) {
+    await this.auth.requestPasswordReset(dto, req.ip);
   }
 
   /** Set a new password with the token from the mail. */

@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { MailModule } from '../mail/mail.module.js';
+import { ResetSenders } from '../rate-limit/reset-senders.js';
 import { SignUps } from '../rate-limit/sign-ups.js';
 import { AccountEmail } from './account-email.js';
 import { AccountSecondFactor } from './account-second-factor.service.js';
@@ -28,6 +29,7 @@ import { TurnstileService } from './turnstile.service.js';
     JwtStrategy,
     TurnstileService,
     SignUps,
+    ResetSenders,
   ],
   exports: [
     AuthService,

@@ -67,7 +67,12 @@ export function transportOptions(config: ConfigService<Env, true>): SMTPTranspor
  *
  * One address is sent at most `MAILS_PER_ADDRESS_PER_DAY` mails in a day,
  * whichever account or visitor causes them: the instance is not a way to
- * fill somebody's mailbox. The count is kept in this process.
+ * fill somebody's mailbox. The count is kept in this process. A link to set a
+ * new password is the one mail anybody can have an account sent, so it is
+ * kept out of that count, under caps of its own
+ * (`AuthService.requestPasswordReset`): counted with the rest, a stranger's
+ * ten asks would leave the account's owner without any mail for a day, the
+ * notices of the account's security among them.
  *
  * When disabled every `send*` sends nothing. Outside production the message is
  * logged instead, link included, so a reset link can be followed from the API
@@ -94,7 +99,9 @@ export class MailService implements OnApplicationShutdown {
   }
 
   sendPasswordReset(to: string, link: string, locale: Locale): void {
-    this.send(to, passwordResetEmail[locale]({ link }), 'password reset', link);
+    this.later('password reset', () =>
+      this.deliver(to, passwordResetEmail[locale]({ link }), 'password reset', link, false),
+    );
   }
 
   /** The link that confirms an address, with what confirming it gives on this instance. */
@@ -168,12 +175,16 @@ export class MailService implements OnApplicationShutdown {
     this.later(kind, () => this.deliver(to, email, kind, link));
   }
 
-  /** Sends one email, or only logs when SMTP is off (see the class comment for what is logged where). */
+  /**
+   * Sends one email, or only logs when SMTP is off (see the class comment for what is logged where).
+   * `counted`: whether it counts against the mails of a day to its address.
+   */
   private async deliver(
     to: string,
     email: RenderedEmail,
     kind: string,
     link?: string,
+    counted = true,
   ): Promise<void> {
     if (!this.enabled) {
       if (this.config.get('NODE_ENV', { infer: true }) === 'production') {
@@ -183,7 +194,7 @@ export class MailService implements OnApplicationShutdown {
       }
       return;
     }
-    if (!this.mayBeSent(to)) {
+    if (counted && !this.mayBeSent(to)) {
       this.logger.warn(
         `${kind} mail was not sent: its address has been sent ${MAILS_PER_ADDRESS_PER_DAY} mails in the last day`,
       );

@@ -69,6 +69,21 @@ describe('rate limits by the address the web server accepted the connection from
     expect((await register('203.0.113.212')).status).toBe(201);
   });
 
+  it("keeps a stranger's asks for a reset from holding up the owner's at another address", async () => {
+    await theWebServerIsHere();
+    const owner = await aUser(t);
+    const reset = (from: string) =>
+      t
+        .http()
+        .post('/api/auth/password-reset/request')
+        .set('X-Client-Address', from)
+        .send({ email: owner.email });
+    for (let i = 0; i < 5; i += 1) expect((await reset('203.0.113.214')).status).toBe(202);
+
+    expect((await reset('203.0.113.214')).status).toBe(429);
+    expect((await reset('203.0.113.215')).status).toBe(202);
+  });
+
   it('takes no word for a shared address: behind a proxy, or on the loopback, every visitor has the gateway’s', async () => {
     await theWebServerIsHere();
     // The address a loopback port of the Compose network, or a proxy on the host, gives every connection: sign-ups

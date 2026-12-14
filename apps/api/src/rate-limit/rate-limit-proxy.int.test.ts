@@ -144,6 +144,23 @@ describe('rate limits behind one trusted proxy', () => {
       expect((await ask('203.0.113.151')).status).toBe(202);
     });
 
+    it('lets each sender ask five resets of one address in a quarter of an hour, and all of them together twenty', async () => {
+      const email = fresh();
+      const ask = (from: string) =>
+        t
+          .http()
+          .post('/api/auth/password-reset/request')
+          .set('X-Forwarded-For', from)
+          .send({ email });
+
+      for (let sender = 1; sender <= 4; sender += 1)
+        expect(await statuses(6, () => ask(`203.0.113.17${sender}`))).toEqual([
+          ...Array(5).fill(202),
+          429,
+        ]);
+      expect((await ask('203.0.113.175')).status).toBe(429);
+    });
+
     it('lets one address try ten links from mails a minute', async () => {
       const verify = (from: string, token: string) =>
         t.http().post('/api/auth/verify-email').set('X-Forwarded-For', from).send({ token });
