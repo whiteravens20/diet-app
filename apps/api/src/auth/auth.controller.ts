@@ -104,7 +104,7 @@ export class AuthController {
     return token;
   }
 
-  /** Open an account, and a session with it. An address opens at most three accounts a day, where the instance knows the client's address (`TRUST_PROXY`, or the bundled web server's word for a public one); the fourth is 429 `TOO_MANY_SIGN_UPS`. */
+  /** Open an account, and a session with it. An address tries at most three sign-ups a day that open an account or name an address that has one, where the instance knows the client's address (`TRUST_PROXY`, or the bundled web server's word for a public one); the fourth is 429 `TOO_MANY_SIGN_UPS`. */
   @Post('register')
   @Answers(AuthResponse)
   async register(
@@ -121,7 +121,9 @@ export class AuthController {
         await this.auth.register(dto, locale, sessionLabel(req.headers['user-agent'])),
       );
     } catch (err) {
-      giveBack();
+      // A sign-up refused for an address that has an account keeps its place: it told whether
+      // the address has one, and three a day is all a client is told of.
+      if (!isEmailTaken(err)) giveBack();
       throw err;
     }
   }
@@ -318,4 +320,11 @@ export class AuthController {
   ) {
     await this.auth.confirmEmailChange(dto.token);
   }
+}
+
+/** Whether a refusal is the one of an address that has an account. */
+function isEmailTaken(err: unknown): boolean {
+  if (!(err instanceof HttpException)) return false;
+  const answer = err.getResponse();
+  return typeof answer === 'object' && (answer as { error?: unknown }).error === 'EMAIL_TAKEN';
 }

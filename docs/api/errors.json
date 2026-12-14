@@ -1833,8 +1833,8 @@
       429
     ],
     "messages": {
-      "en": "This address has opened as many accounts as it may in a day. Try again later, at most a day from now.",
-      "pl": "Z tego adresu założono już tyle kont, ile można w ciągu doby. Spróbuj ponownie później, najpóźniej za dobę."
+      "en": "This address has tried to open as many accounts as it may in a day. Try again later, at most a day from now.",
+      "pl": "Z tego adresu próbowano już założyć tyle kont, ile można w ciągu doby. Spróbuj ponownie później, najpóźniej za dobę."
     }
   },
   "TRANSLATIONS_IN_PROGRESS": {

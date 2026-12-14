@@ -192,7 +192,7 @@ describe('rate limits behind one trusted proxy', () => {
     expect((await register('203.0.113.8')).status).toBe(201);
   });
 
-  it('counts only the sign-ups that opened an account', async () => {
+  it('counts a sign-up refused for an address that has an account as one that opened an account', async () => {
     const taken = await aUser(t);
     for (let i = 0; i < 3; i += 1) {
       const again = await t
@@ -203,7 +203,11 @@ describe('rate limits behind one trusted proxy', () => {
       expect(again.status).toBe(409);
     }
 
-    for (let i = 0; i < 3; i += 1) expect((await register('203.0.113.9')).status).toBe(201);
+    // Three refusals told of three addresses: the day's places of that client are used up.
+    const fourth = await register('203.0.113.9');
+    expect(fourth.status).toBe(429);
+    expect(fourth.body.error).toBe('TOO_MANY_SIGN_UPS');
+    expect((await register('203.0.113.19')).status).toBe(201);
   });
 
   it('counts the health probe for each client on its own', async () => {

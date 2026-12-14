@@ -211,7 +211,7 @@ The same list is in `errors.json`, for a client to copy: each code with its stat
 | `SHOPPING_RANGE_OUTSIDE_PLAN` | 400 | Those dates are not within the plan. Pick dates the plan covers. | Te daty nie mieszczą się w planie. Wybierz daty, które plan obejmuje. |
 | `SUBSTITUTION_MOVES_NUTRITION` | 422 | This substitution changes what a serving holds by more than a tenth. Confirm that you want it all the same. | Ta zamiana zmienia wartości porcji o więcej niż jedną dziesiątą. Potwierdź, że mimo to chcesz ją wykonać. |
 | `TOO_MANY_ATTEMPTS` | 429 | Too many failed sign-ins. Wait a moment before you try again. | Zbyt wiele nieudanych prób logowania. Odczekaj chwilę, zanim spróbujesz ponownie. |
-| `TOO_MANY_SIGN_UPS` | 429 | This address has opened as many accounts as it may in a day. Try again later, at most a day from now. | Z tego adresu założono już tyle kont, ile można w ciągu doby. Spróbuj ponownie później, najpóźniej za dobę. |
+| `TOO_MANY_SIGN_UPS` | 429 | This address has tried to open as many accounts as it may in a day. Try again later, at most a day from now. | Z tego adresu próbowano już założyć tyle kont, ile można w ciągu doby. Spróbuj ponownie później, najpóźniej za dobę. |
 | `TRANSLATIONS_IN_PROGRESS` | 409 | A run that fills a missing language is already in progress. | Uzupełnianie brakującego języka już trwa. |
 | `TURNSTILE_FAILED` | 400 | Anti-abuse check failed. Please try again. | Weryfikacja chroniąca przed nadużyciami nie powiodła się. Spróbuj ponownie. |
 | `UNAUTHORIZED` | 401 | Sign in to continue. | Zaloguj się, aby kontynuować. |

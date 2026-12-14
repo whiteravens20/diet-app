@@ -1,6 +1,8 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AuthService } from '../auth/auth.service.js';
 import { resetDatabase } from '../testing/database.js';
 import { aUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
@@ -59,7 +61,7 @@ describe('rate limits by the address the web server accepted the connection from
     expect((await login('203.0.113.202', owner.email, owner.password)).status).toBe(200);
   });
 
-  it('counts the accounts each client opens, and only those', async () => {
+  it('counts the accounts each client opens', async () => {
     await theWebServerIsHere();
     for (let i = 0; i < 3; i += 1) expect((await register('203.0.113.211')).status).toBe(201);
 
@@ -67,6 +69,29 @@ describe('rate limits by the address the web server accepted the connection from
     expect(fourth.status).toBe(429);
     expect(fourth.body.error).toBe('TOO_MANY_SIGN_UPS');
     expect((await register('203.0.113.212')).status).toBe(201);
+  });
+
+  it('counts a sign-up refused for an address that has an account, and gives back the place of one refused for anything else', async () => {
+    await theWebServerIsHere();
+    const owner = await aUser(t);
+    const named = (email: string) =>
+      t
+        .http()
+        .post('/api/auth/register')
+        .set('X-Client-Address', '203.0.113.213')
+        .send({ email, password: 'Integration-Passw0rd', displayName: 'Visitor' });
+    const refusedForAnythingElse = vi
+      .spyOn(t.app.get(AuthService), 'register')
+      .mockRejectedValue(
+        new BadRequestException({ error: 'TURNSTILE_FAILED', message: 'Check failed.' }),
+      );
+    for (let i = 0; i < 5; i += 1) expect((await register('203.0.113.213')).status).toBe(400);
+    refusedForAnythingElse.mockRestore();
+
+    for (let i = 0; i < 3; i += 1) expect((await named(owner.email)).status).toBe(409);
+    const fourth = await named('a-new-address@example.test');
+    expect(fourth.status).toBe(429);
+    expect(fourth.body.error).toBe('TOO_MANY_SIGN_UPS');
   });
 
   it("keeps a stranger's asks for a reset from holding up the owner's at another address", async () => {

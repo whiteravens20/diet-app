@@ -63,7 +63,7 @@ describe('the accounts one address may open in a day', () => {
     expect(refusal('203.0.113.7')).toBeNull();
   });
 
-  it('count only the sign-ups that opened an account: one that failed gives its place back', () => {
+  it('give its place back to a sign-up the caller says was refused for nothing that counts', () => {
     for (let i = 0; i < 10; i += 1) limit.take('203.0.113.7')();
 
     expect(refusal('203.0.113.7')).toBeNull();

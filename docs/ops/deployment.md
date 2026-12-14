@@ -194,7 +194,7 @@ anybody else's tries.
 | ------------------------------------------------------ | ------------------------------------- | --------------------------------------------------------------------- |
 | With a valid sign-in                                   | The user                              | `RATE_LIMIT_MAX` per `RATE_LIMIT_WINDOW` and route; less on AI routes |
 | Without one                                            | The client's address                  | The same; 10 a minute for sign-up                                     |
-| Sign-up                                                | The address ¹                         | 3 accounts a day; a sign-up that opened none is not counted           |
+| Sign-up                                                | The address ¹                         | 3 a day that opened an account or named an address that has one       |
 | Sign-in                                                | The account and the address together  | 10 in 15 minutes                                                      |
 |                                                        | The account, from everywhere together | 50 in 15 minutes                                                      |
 |                                                        | The address, whatever the account ¹   | 30 in 15 minutes                                                      |

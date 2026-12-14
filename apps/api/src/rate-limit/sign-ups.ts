@@ -6,7 +6,7 @@ import type { Env } from '../config/env.js';
 import { parseTrustProxy } from '../config/trust-proxy.js';
 import { countedAddress } from './client-address.js';
 
-/** The most accounts one client address may open in a day. */
+/** The most sign-ups one client address may try in a day that open an account or name an address that has one. */
 export const SIGN_UPS_PER_ADDRESS_A_DAY = 3;
 
 const DAY_MS = 86_400_000;
@@ -24,9 +24,11 @@ const MAX_ADDRESSES = 10_000;
  * is counted only where the address is the client's own, as `TRUST_PROXY` or
  * the bundled web server says: behind a proxy nobody vouches for every visitor
  * has the same address, and one visitor would keep everybody else from signing
- * up. Only
- * the sign-ups that opened an account count: a refused one (an address that
- * has an account, a password that is too short) gives its place back.
+ * up. A sign-up that opened an account counts, and so does one refused for
+ * an address that has an account: that refusal tells whether the address has
+ * one, and a client is told of three addresses a day at most. A sign-up
+ * refused for anything else (a check that a person is there that failed)
+ * gives its place back.
  *
  * Counts live in this process: an instance with several API processes allows
  * as many times the accounts, and a restart forgets them.
@@ -46,7 +48,7 @@ export class SignUps {
 
   /**
    * Take a place for an account that `address` is about to open: refused while
-   * it has opened as many in the last day. `given`: the bundled web server said
+   * it has taken as many in the last day. `given`: the bundled web server said
    * it is the client's own, a public address (`web-server.ts`). Returns what gives the place back,
    * for a sign-up that then fails.
    */
@@ -60,7 +62,7 @@ export class SignUps {
       throw new HttpException(
         {
           error: 'TOO_MANY_SIGN_UPS',
-          message: `This address has opened ${SIGN_UPS_PER_ADDRESS_A_DAY} accounts in the last day. Try again in ${Math.ceil(seconds / 3600)} hours.`,
+          message: `This address has tried ${SIGN_UPS_PER_ADDRESS_A_DAY} sign-ups in the last day. Try again in ${Math.ceil(seconds / 3600)} hours.`,
           retryAfterSeconds: seconds,
         },
         HttpStatus.TOO_MANY_REQUESTS,

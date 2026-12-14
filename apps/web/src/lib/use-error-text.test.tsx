@@ -60,7 +60,7 @@ describe('what anybody is told when a request failed', () => {
     const signUps = new ApiClientError(
       429,
       'TOO_MANY_SIGN_UPS',
-      'This address has opened 3 accounts in the last day.',
+      'This address has tried 3 sign-ups in the last day.',
       undefined,
       86_220,
     );
