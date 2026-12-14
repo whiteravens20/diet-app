@@ -2677,7 +2677,12 @@ describe('the plan page, on how a day stands against its target', () => {
       productCode: '5900512320359',
       productSource: 'open_food_facts',
       servings: null,
-      amount: { quantity: 150, unit: 'g', shown: { quantity: 150, unit: 'g' } },
+      amount: {
+        quantity: 150,
+        unit: 'g',
+        shown: { quantity: 150, unit: 'g' },
+        gramsPerPiece: null,
+      },
       nutrition: { calories: 95, protein: 6, fat: 4, carbs: 8 },
       label: null,
       labelAtLeast: [],

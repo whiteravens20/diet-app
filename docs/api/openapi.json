@@ -17867,12 +17867,25 @@
                   },
                   "shown": {
                     "$ref": "#/components/schemas/DisplayAmount"
+                  },
+                  "gramsPerPiece": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "quantity",
                   "unit",
-                  "shown"
+                  "shown",
+                  "gramsPerPiece"
                 ],
                 "additionalProperties": false
               },
@@ -33157,12 +33170,25 @@
                   },
                   "shown": {
                     "$ref": "#/components/schemas/DisplayAmount"
+                  },
+                  "gramsPerPiece": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "quantity",
                   "unit",
-                  "shown"
+                  "shown",
+                  "gramsPerPiece"
                 ],
                 "additionalProperties": false
               },

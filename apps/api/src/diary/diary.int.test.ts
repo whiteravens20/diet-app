@@ -280,12 +280,22 @@ describe('the diary of a profile', () => {
         ingredientId: rice.id,
         recipeId: null,
         servings: null,
-        amount: { quantity: 200, unit: 'g', shown: { quantity: 200, unit: 'g' } },
+        amount: {
+          quantity: 200,
+          unit: 'g',
+          shown: { quantity: 200, unit: 'g' },
+          gramsPerPiece: null,
+        },
         nutrition: { calories: 720, protein: 14, fat: 1, carbs: 158 },
       });
-      // Two eggs are 110 g.
+      // Two eggs are 110 g; the window that changes the entry says so from what a piece weighs.
       expect(ofEggs).toMatchObject({
-        amount: { quantity: 2, unit: 'piece', shown: { quantity: 2, unit: 'piece' } },
+        amount: {
+          quantity: 2,
+          unit: 'piece',
+          shown: { quantity: 2, unit: 'piece' },
+          gramsPerPiece: 55,
+        },
         nutrition: { calories: 157, protein: 14, fat: 10, carbs: 1 },
       });
     });

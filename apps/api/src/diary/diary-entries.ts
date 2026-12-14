@@ -33,6 +33,7 @@ export const entryWith = (locale: Locale) =>
       select: {
         name: true,
         displayUnit: true,
+        gramsPerPiece: true,
         translations: {
           where: { locale: { in: languages(locale) } },
           select: { locale: true, name: true },
@@ -76,6 +77,7 @@ export function entryDto(row: EntryRow, locale: Locale): DiaryEntry {
               quantity: row.quantity,
               unit: row.unit === 'piece' ? (row.ingredient?.displayUnit ?? 'piece') : row.unit,
             },
+            gramsPerPiece: row.ingredient?.gramsPerPiece ?? null,
           }
         : null,
     nutrition: wholeFigures(row),

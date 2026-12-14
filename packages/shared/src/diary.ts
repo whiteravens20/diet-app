@@ -200,9 +200,19 @@ export const DiaryEntry = z.object({
   /**
    * The amount of an ingredient or a product as it was given, and the same
    * amount in the words a person reads it in, a piece by what the ingredient
-   * calls it; null for the other kinds.
+   * calls it; null for the other kinds. `gramsPerPiece` is what a piece of the
+   * ingredient weighs, where it is counted in pieces that have a weight: the
+   * window that changes the amount says what the typed pieces weigh. Null for
+   * a product and for a food weighed or measured.
    */
-  amount: z.object({ quantity: z.number(), unit: Unit, shown: DisplayAmount }).nullable(),
+  amount: z
+    .object({
+      quantity: z.number(),
+      unit: Unit,
+      shown: DisplayAmount,
+      gramsPerPiece: z.number().positive().nullable().default(null),
+    })
+    .nullable(),
   /** What it comes to, as it was worked out when it was written. */
   nutrition: Nutrition,
   /**

@@ -48,7 +48,10 @@ export function RecentEntries({
           : item.name;
   const amount = (item: DiaryRecentItem): string =>
     item.kind === 'ingredient'
-      ? amountOf({ servings: null, amount: { ...item.amount, shown: item.amount } })
+      ? amountOf({
+          servings: null,
+          amount: { ...item.amount, shown: item.amount, gramsPerPiece: null },
+        })
       : item.kind === 'product'
         ? amountOf({
             servings: null,
@@ -56,6 +59,7 @@ export function RecentEntries({
               quantity: item.quantity,
               unit: item.product.unit,
               shown: { quantity: item.quantity, unit: item.product.unit },
+              gramsPerPiece: null,
             },
           })
         : amountOf({ servings: item.servings, amount: null });

@@ -1000,7 +1000,12 @@ describe('the diary', () => {
             kind: 'ingredient',
             name: 'Bread',
             servings: null,
-            amount: { quantity: 2.5, unit: 'piece', shown: { quantity: 2.5, unit: 'slice' } },
+            amount: {
+              quantity: 2.5,
+              unit: 'piece',
+              shown: { quantity: 2.5, unit: 'slice' },
+              gramsPerPiece: 35,
+            },
             estimated: false,
           }),
           anEntry({
@@ -1008,7 +1013,12 @@ describe('the diary', () => {
             kind: 'ingredient',
             name: 'Rice',
             servings: null,
-            amount: { quantity: 12.5, unit: 'g', shown: { quantity: 12.5, unit: 'g' } },
+            amount: {
+              quantity: 12.5,
+              unit: 'g',
+              shown: { quantity: 12.5, unit: 'g' },
+              gramsPerPiece: null,
+            },
             estimated: false,
           }),
         ],
@@ -1022,7 +1032,41 @@ describe('the diary', () => {
     await user.click(screen.getByRole('button', { name: 'Change Bread' }));
 
     const window = within(screen.getByRole('dialog', { name: texts.editTitle }));
-    expect(window.getByRole('spinbutton', { name: `${texts.quantity} (slices)` })).toHaveValue(2.5);
+    const slices = window.getByRole('spinbutton', { name: `${texts.quantity} (slices)` });
+    expect(slices).toHaveValue(2.5);
+    // What the slices weigh, under the field: 87.5 g, said as a cook's amount is.
+    expect(slices).toHaveAccessibleDescription('2.5\u00a0slices (90\u00a0g)');
+    await user.clear(slices);
+    await user.type(slices, '4');
+    expect(slices).toHaveAccessibleDescription('4\u00a0slices (140\u00a0g)');
+  });
+
+  it('says nothing beside an amount in grams when it is changed', async () => {
+    await renderPage(
+      aDay({
+        entries: [
+          anEntry({
+            kind: 'ingredient',
+            name: 'Rice',
+            servings: null,
+            amount: {
+              quantity: 12.5,
+              unit: 'g',
+              shown: { quantity: 12.5, unit: 'g' },
+              gramsPerPiece: null,
+            },
+            estimated: false,
+          }),
+        ],
+        estimated: false,
+      }),
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Change Rice' }));
+
+    const window = within(screen.getByRole('dialog', { name: texts.editTitle }));
+    expect(
+      window.getByRole('spinbutton', { name: `${texts.quantity} (g)` }),
+    ).not.toHaveAccessibleDescription();
   });
 
   it.each([
@@ -1048,7 +1092,12 @@ describe('the diary', () => {
       productCode: null,
       productSource: 'open_food_facts',
       servings: null,
-      amount: { quantity: 250, unit: 'ml', shown: { quantity: 250, unit: 'ml' } },
+      amount: {
+        quantity: 250,
+        unit: 'ml',
+        shown: { quantity: 250, unit: 'ml' },
+        gramsPerPiece: null,
+      },
       label: { fiber: null, sugars: 11.8, salt: 0.3, saturatedFat: 5.3 },
       estimated: false,
     });
@@ -1085,7 +1134,12 @@ describe('the diary', () => {
       productCode: code,
       productSource: 'open_food_facts',
       servings: null,
-      amount: { quantity: 250, unit: 'ml', shown: { quantity: 250, unit: 'ml' } },
+      amount: {
+        quantity: 250,
+        unit: 'ml',
+        shown: { quantity: 250, unit: 'ml' },
+        gramsPerPiece: null,
+      },
       label: { fiber: null, sugars: 11.8, salt: 0.3, saturatedFat: 5.3 },
       estimated: false,
     });
@@ -1170,7 +1224,12 @@ describe('the diary', () => {
       productCode: code,
       productSource: 'open_food_facts',
       servings: null,
-      amount: { quantity: 250, unit: 'ml', shown: { quantity: 250, unit: 'ml' } },
+      amount: {
+        quantity: 250,
+        unit: 'ml',
+        shown: { quantity: 250, unit: 'ml' },
+        gramsPerPiece: null,
+      },
       estimated: false,
     });
     await renderPage(aDay({ entries: [entry] }));

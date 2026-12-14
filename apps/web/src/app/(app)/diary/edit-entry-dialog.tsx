@@ -13,6 +13,7 @@ import {
   OWN_MEAL_LIMITS,
 } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
+import { useCountedWeight } from '@/lib/counted-amount';
 import { useUnitName } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
@@ -70,6 +71,14 @@ export function EditEntryDialog({
   const quantityAtFirst = String(entry.amount?.quantity ?? '');
   const [servings, setServings] = useState(servingsAtFirst);
   const [quantity, setQuantity] = useState(quantityAtFirst);
+  // What the typed pieces weigh, said under the field while they are typed: "250 handfuls (7500 g)".
+  const countedWeight = useCountedWeight('kitchen');
+  const weighs = entry.amount
+    ? countedWeight(Number(quantity), entry.amount.unit, {
+        gramsPerPiece: entry.amount.gramsPerPiece,
+        displayUnit: entry.amount.shown.unit,
+      })
+    : null;
   // A meal of one's own: its name and the figures of one serving, a macronutrient that was estimated left empty.
   const own = entry.kind === 'meal';
   const servingsNow = entry.servings ?? 1;
@@ -232,18 +241,26 @@ export function EditEntryDialog({
         )}
         {entry.amount ? (
           // The amount as it was given, in the unit it was given in.
-          <Field label={`${t('quantity')} (${unitName(entry.amount.shown.unit)})`}>
-            <Input
-              type="number"
-              inputMode="decimal"
-              required
-              min={0.01}
-              max={DIARY_QUANTITY_LIMITS[entry.amount.unit]}
-              step="any"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
-          </Field>
+          <>
+            <Field label={`${t('quantity')} (${unitName(entry.amount.shown.unit)})`}>
+              <Input
+                type="number"
+                inputMode="decimal"
+                required
+                min={0.01}
+                max={DIARY_QUANTITY_LIMITS[entry.amount.unit]}
+                step="any"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                aria-describedby={weighs ? `${id}-weight` : undefined}
+              />
+            </Field>
+            {weighs && (
+              <p id={`${id}-weight`} className="text-xs text-muted-foreground">
+                {weighs}
+              </p>
+            )}
+          </>
         ) : (
           <Field label={t('servings')}>
             <Input
