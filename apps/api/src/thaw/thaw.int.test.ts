@@ -388,8 +388,9 @@ describe('what a day takes out of the freezer, answered', () => {
     const { plan, chicken } = await chickenTomorrow();
     const stranger = await aUser(t);
     const theirs = await aProfile(t, stranger);
+    await aPlan(t, stranger, theirs, { startDate: today, durationDays: 3 });
 
-    // The stranger answers a day of its own, naming this account's plan, profile and package as taken out.
+    // The stranger answers a day of its own plan, naming this account's plan, profile and package as taken out.
     const answered = await post(
       { answer: 'taken', date: tomorrow, taken: [taken(plan.id, chicken.id)] },
       today,
@@ -405,7 +406,7 @@ describe('what a day takes out of the freezer, answered', () => {
     expect(food.parcels.map((one) => one.out)).toEqual([false]);
   });
 
-  it('takes a package out once, refuses a day gone and another account, and never freezes thawed stock', async () => {
+  it('takes a package out once, refuses a day gone, a day no plan holds and another account, and never freezes thawed stock', async () => {
     const { plan, chicken } = await chickenTomorrow();
     await post({ answer: 'taken', date: tomorrow, taken: [taken(plan.id, chicken.id)] }).expect(
       200,
@@ -420,6 +421,10 @@ describe('what a day takes out of the freezer, answered', () => {
 
     const gone = await post({ answer: 'none', date: dayAfter(today, -1) }, today).expect(409);
     expect(gone.body.error).toBe('THAW_DAY_GONE');
+    // A month on, where the plan of three days holds no day: nothing is kept for it.
+    const unplanned = await post({ answer: 'none', date: dayAfter(today, 30) }).expect(404);
+    expect(unplanned.body.error).toBe('DAY_NOT_FOUND');
+    expect(await t.prisma.thawAnswer.count({ where: { profileId: profile.id } })).toBe(1);
 
     const stranger = await aUser(t);
     await post({ answer: 'none', date: tomorrow }, today, stranger).expect(404);

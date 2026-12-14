@@ -46,6 +46,16 @@ export class ThawService {
         error: 'THAW_DAY_GONE',
         message: 'The day is over: what it took out of the freezer is not answered any more.',
       });
+    // A day no plan of the profile holds takes nothing out: no answer is kept for it, so none piles up for days to come.
+    const planned = await this.prisma.mealPlanDay.findFirst({
+      where: { date: new Date(body.date), plan: { profileId } },
+      select: { id: true },
+    });
+    if (!planned)
+      throw new NotFoundException({
+        error: 'DAY_NOT_FOUND',
+        message: 'No plan of the profile holds the day.',
+      });
     return this.prisma.$transaction(async (tx) => {
       await holdAnswers(tx, profileId);
       const was = await tx.thawAnswer.findUnique({

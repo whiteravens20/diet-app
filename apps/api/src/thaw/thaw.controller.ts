@@ -19,7 +19,8 @@ export class ThawController {
    * What a day takes out of the freezer, answered (`ThawAnswerRequest`): the packages taken out ("Wyjęte", "Wybierz
    * paczki"), or "Nic nie wyjmuję". A package of the pantry's freezer goes into the fresh stock of its food, thawed; one a
    * shopping list took, and a portion of a rest the plan froze itself, are noted; each comes out once, and the plan eats
-   * it on its day and the next alone. Answered with the day's answer. A day before the client's, 409 `THAW_DAY_GONE`.
+   * it on its day and the next alone. Answered with the day's answer. A day before the client's, 409 `THAW_DAY_GONE`; a
+   * day no plan of the profile holds, 404 `DAY_NOT_FOUND`.
    */
   @Post()
   @HttpCode(200)
