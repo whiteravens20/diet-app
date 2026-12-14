@@ -28,7 +28,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
+    "@anthropic-ai/sdk": "^1.17.0",
     "@diet-app/shared": "*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
@@ -43,8 +43,8 @@
     "bcrypt": "6.0.0",
     "express": "^5.2.1",
     "helmet": "^8.2.0",
-    "nodemailer": "10.6.2",
-    "openai": "^7.65.0",
+    "nodemailer": "10.6.4",
+    "openai": "^7.71.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "prisma": "^7.10.1",
