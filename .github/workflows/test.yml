@@ -232,7 +232,8 @@ jobs:
             echo "::error::Compose started the stack without the database's passwords."
             exit 1
           fi
-          grep -q 'POSTGRES_PASSWORD' up.log
+          # Compose names the first password it finds missing, which is either.
+          grep -qE 'POSTGRES_(APP_)?PASSWORD' up.log
 
           sed -i -e 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=diet/' -e 's/^POSTGRES_APP_PASSWORD=.*/POSTGRES_APP_PASSWORD=diet/' .env
           if stack up -d --no-build; then
