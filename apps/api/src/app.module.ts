@@ -2,7 +2,7 @@
 
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module.js';
 import { DraftsModule } from './admin/drafts/drafts.module.js';
@@ -10,6 +10,7 @@ import { LibraryModule } from './admin/library/library.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AppConfigModule } from './app-config/app-config.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { NoStoreForSessions } from './common/no-store.interceptor.js';
 import { PasswordsModule } from './common/passwords.js';
 import { Configuration } from './config/configuration.js';
 import type { Env } from './config/env.js';
@@ -79,6 +80,9 @@ import { WeightsModule } from './weights/weights.module.js';
     NotificationsModule,
     PolicyReportsModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ClientThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: ClientThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: NoStoreForSessions },
+  ],
 })
 export class AppModule {}

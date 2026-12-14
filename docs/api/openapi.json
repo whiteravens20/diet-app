@@ -12104,7 +12104,7 @@
           "users/me"
         ],
         "summary": "Everything the account holds, as one JSON file (`AccountExportService`).",
-        "description": "Everything the account holds, as one JSON file (`AccountExportService`). It reads every table the account has rows in, so it is asked for a few times an hour at most, counted against the account; and it is nothing for a cache to keep.\n\nAsked by an account.\n\nLimited to 6 in an hour, for each sender.",
+        "description": "Everything the account holds, as one JSON file (`AccountExportService`). It reads every table the account has rows in, so it is asked for a few times an hour at most, counted against the account.\n\nAsked by an account.\n\nLimited to 6 in an hour, for each sender.",
         "security": [
           {
             "account": []

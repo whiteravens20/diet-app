@@ -127,6 +127,26 @@ describe('who may ask a route', () => {
     expect(guarded().length).toBeGreaterThan(130);
   });
 
+  it('answers a session nothing for a cache to keep: every read that asks for one, and a refusal', async () => {
+    const kept: string[] = [];
+    for (const route of guarded().filter((each) => each.method === 'GET')) {
+      const path = route.path.replace(/:[A-Za-z]+/g, () => randomUUID());
+      const res = await t.http().get(path).set(session[route.asks]);
+      if (res.headers['cache-control'] !== 'no-store')
+        kept.push(`${nameOf(route)}: ${res.status} ${String(res.headers['cache-control'])}`);
+    }
+    expect(kept).toEqual([]);
+    expect(guarded().filter((each) => each.method === 'GET').length).toBeGreaterThan(60);
+
+    // Refused after the guard let it through: the header was there before the handler ran.
+    const refused = await t.http().patch('/api/users/me').set(session.account).send({});
+    expect(refused.status).toBe(400);
+    expect(refused.headers['cache-control']).toBe('no-store');
+    // What anybody may read is left to the caches.
+    for (const path of ['/api/config', '/api/health'])
+      expect((await t.http().get(path)).headers['cache-control'], path).toBeUndefined();
+  });
+
   it('refuses a request without a session on every route that asks for one', async () => {
     const wrong: string[] = [];
     for (const route of guarded()) {
