@@ -789,6 +789,7 @@ Once when it starts and every hour after that it:
 - reminds the profiles that are due to log a weight;
 - removes notifications nobody will look at again: read more than 60 days ago, or unread
   for a year;
+- removes what was said to be taken out of the freezer for a day, 60 days after that day;
 - removes personal recipes that were deleted, once nothing uses them any more;
 - removes the tokens of sessions that have ended, and links and sign-in challenges that
   were used or have expired;
