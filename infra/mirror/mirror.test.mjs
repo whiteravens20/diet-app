@@ -11,6 +11,7 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -396,6 +397,72 @@ test('pushes in a later round what the first could not, once the repository take
   assert.notEqual(theReport(instance).pushedAt, null);
   assert.equal(git(instance.remote, 'rev-list', '--count', 'main'), '1');
   assert.equal(existsSync(join(theRepository(instance), 'manifest.json')), true);
+});
+
+/**
+ * A command that leaves `ran` behind when something runs it, and where it would be seen: a hook of git's, or the
+ * monitor of the file system git asks before it looks at the files.
+ */
+function aTrap() {
+  const dir = aDirectory();
+  const ran = join(dir, 'ran');
+  const command = join(dir, 'trap.sh');
+  writeFileSync(command, `#!/bin/sh\ntouch ${ran}\n`);
+  chmodSync(command, 0o755);
+  return { ran, command };
+}
+
+test("takes of the volume only the files the instance writes, and runs nothing git's own directory there holds", () => {
+  const instance = anInstance();
+  const hook = aTrap();
+  const monitor = aTrap();
+  // What a taken-over API could put in the volume beside the instance's files.
+  mkdirSync(join(instance.files, '.git', 'hooks'), { recursive: true });
+  writeFileSync(join(instance.files, '.git', 'hooks', 'pre-commit'), readFileSync(hook.command));
+  chmodSync(join(instance.files, '.git', 'hooks', 'pre-commit'), 0o755);
+  writeFileSync(
+    join(instance.files, '.git', 'config'),
+    `[core]\n\tfsmonitor = ${monitor.command}\n`,
+  );
+  writeFileSync(join(instance.files, '.gitattributes'), '* filter=planted\n');
+  writeFileSync(join(instance.files, 'notes.txt'), 'Not a file of the instance.\n');
+  mkdirSync(join(instance.files, 'recipes', '.git'));
+  writeFileSync(join(instance.files, 'recipes', '.git', 'config'), '[core]\n');
+  mkdirSync(join(instance.files, 'recipes', 'more'));
+  writeFileSync(join(instance.files, 'recipes', 'more', 'other.json'), '[]\n');
+  symlinkSync(join(instance.state, 'known_hosts'), join(instance.files, 'recipes', 'linked.json'));
+
+  const said = aRound(instance);
+
+  assert.match(said, /pushed a commit/);
+  assert.equal(existsSync(hook.ran), false, 'the hook in the volume ran');
+  assert.equal(existsSync(monitor.ran), false, 'the monitor in the volume ran');
+  assert.deepEqual(git(theRepository(instance), 'ls-files').split('\n'), [
+    'README.md',
+    'ingredient-overrides.json',
+    'manifest.json',
+    'recipes/library.json',
+  ]);
+});
+
+test('runs no hook or monitor that a clone of an earlier round was given, and still pushes', () => {
+  const instance = anInstance();
+  aRound(instance);
+  const hook = aTrap();
+  const monitor = aTrap();
+  // The clone as a round of before could leave it, with the volume's git directory copied over its own.
+  const clone = join(instance.state, 'tree');
+  writeFileSync(join(clone, '.git', 'hooks', 'pre-commit'), readFileSync(hook.command));
+  chmodSync(join(clone, '.git', 'hooks', 'pre-commit'), 0o755);
+  git(clone, 'config', 'core.fsmonitor', monitor.command);
+  writeFileSync(join(instance.files, 'products.json'), '{"products":[]}\n');
+
+  const said = aRound(instance);
+
+  assert.match(said, /pushed a commit/);
+  assert.equal(existsSync(hook.ran), false, 'the hook in the clone ran');
+  assert.equal(existsSync(monitor.ran), false, 'the monitor in the clone ran');
+  assert.equal(existsSync(join(theRepository(instance), 'products.json')), true);
 });
 
 test("is the script the release's Compose file carries", () => {

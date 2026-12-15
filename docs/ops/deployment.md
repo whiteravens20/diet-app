@@ -723,7 +723,7 @@ from it after every ship, restore and update of the catalogue, in the volume
 `instance-data` (see
 [curation-shipping](curation-shipping.md#backing-up-what-the-instance-added)). The optional
 Compose service `mirror` keeps a copy of those files in a git repository of yours: once an
-hour it copies the volume into the repository, and commits as `<MIRROR_NAME>-mirror`, only
+hour it copies those files into the repository, and commits as `<MIRROR_NAME>-mirror`, only
 when something changed.
 
 To turn it on:
@@ -749,6 +749,15 @@ The service gets the volume read-only and the key, and nothing else: no database
 the settings of `.env` but its two, and a network of its own, from which the rest of the
 stack cannot be reached. Its root file system is read-only, and it has no capability but
 the one that lets it read the key, which is the operator's file on the host.
+
+Of the volume it copies the files the instance writes, by name (`manifest.json`,
+`ingredient-overrides.json`, `products.json` and `recipes/*.json`): no link, no directory
+of git's and no other file, and git runs there with no hooks and no file-system monitor.
+Since the API is the one writer of the volume, what an API that was taken over puts there
+runs nowhere. A clone that an earlier version of the service made could already hold what
+such an API planted: after the API was taken over, remove the service's state volume
+(`docker compose rm -sf mirror`, then `docker volume rm <project>_mirror-state`), and the
+next round clones the repository again.
 
 What the panel shows comes from a small volume of its own, `mirror-report`: after each
 round the service writes there when the round ran, how it ended (a fixed word, never what

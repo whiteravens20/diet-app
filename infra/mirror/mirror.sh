@@ -12,11 +12,14 @@
 # It reads the instance's files and the key, and writes only the clone of the
 # repository, the host key of the git server, taken on the first connection and
 # held to after it, and a report of each round for the admin panel, without the
-# repository's address or anything the git server said. A repository that holds
-# files of something else is refused: a wrong address would otherwise have them
-# deleted by the copy. An instance that holds no recipes, names or products of its own
-# leaves the repository alone: an emptied volume or database would otherwise
-# empty the copy too.
+# repository's address or anything the git server said. Of the instance's files
+# it takes those the instance writes, by name, and it runs nothing a repository
+# holds: the API, which writes that volume, has no say in what runs here.
+#
+# A repository that holds files of something else is refused: a wrong address
+# would otherwise have them deleted by the copy. An instance that holds no
+# recipes, names or products of its own leaves the repository alone: an emptied
+# volume or database would otherwise empty the copy too.
 set -u
 
 : "${MIRROR_REPO:?set MIRROR_REPO in .env: the SSH address of the repository the copy goes to}"
@@ -36,6 +39,12 @@ export GIT_AUTHOR_EMAIL="$WHO@diet-app.invalid" GIT_COMMITTER_EMAIL="$WHO@diet-a
 
 say() {
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"
+}
+
+# Git as the copy runs it: no hook and no monitor of the file system, whatever
+# the clone's configuration says.
+git() {
+  command git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
 }
 
 # What the panel shows of the copy: how the round that started at $STARTED ended,
@@ -122,6 +131,26 @@ A restore refuses files that a newer version of the application wrote, as
 EOF
 }
 
+# The files the instance writes (`instance-export.ts`), by name: its manifest,
+# the names of ingredients, the products and the files of recipes. Nothing else
+# of the volume is taken, no link and no name that begins with a dot, so that a
+# directory of git's or a hook put there never reaches the clone, and a file the
+# instance is still writing (`.writing`) is not one of its files yet.
+copy_files() {
+  for name in manifest.json ingredient-overrides.json products.json; do
+    if [ -f "$FILES/$name" ] && [ ! -L "$FILES/$name" ]; then
+      cp "$FILES/$name" "$TREE/$name"
+    fi
+  done
+  [ -d "$FILES/recipes" ] && [ ! -L "$FILES/recipes" ] || return 0
+  for file in "$FILES"/recipes/*.json; do
+    if [ -f "$file" ] && [ ! -L "$file" ]; then
+      mkdir -p "$TREE/recipes"
+      cp "$file" "$TREE/recipes/"
+    fi
+  done
+}
+
 # The repository as it is now: its history is the repository's, the files are
 # the instance's. An operator's change of the README is taken in, and a commit
 # an earlier round could not push is made again from the files.
@@ -150,9 +179,7 @@ round() {
   clone || return 1
   catch_up || return 1
   find "$TREE" -mindepth 1 -maxdepth 1 ! -name .git ! -name README.md -exec rm -rf {} +
-  cp -R "$FILES/." "$TREE/"
-  # A file the instance is in the middle of writing is not one of its files yet.
-  find "$TREE" -name '*.writing' -exec rm -f {} +
+  copy_files
   readme
   git -C "$TREE" add -A
   if git -C "$TREE" diff --cached --quiet; then
