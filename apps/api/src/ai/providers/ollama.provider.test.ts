@@ -223,4 +223,18 @@ describe('OllamaProvider', () => {
     await chat({ baseUrl: `${baseUrl}/?x=/api/pull#y` });
     expect(asked).toBe('/api/chat');
   });
+
+  it('keeps what a server answered to one line in the error, however it broke its lines', async () => {
+    const lineBreak = String.fromCharCode(10);
+    const carriageReturn = String.fromCharCode(13);
+    const lineSeparator = String.fromCharCode(0x2028);
+    respond = (_, res) => {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end(`oops${lineBreak}[Nest] 1  - ERROR forged${carriageReturn}${lineSeparator}line`);
+    };
+    const error = await failure(chat());
+    expect(error.message).toContain('oops');
+    expect(error.message).not.toMatch(/[\n\r]/);
+    expect(error.message.includes(lineSeparator)).toBe(false);
+  });
 });

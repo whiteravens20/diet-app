@@ -100,6 +100,17 @@ export class AiProviderError extends Error {
     /** What the refusal says can be done about it. */
     public readonly failure: AiFailure = 'other',
   ) {
-    super(message);
+    // What a provider answered is part of the message, and the message goes into the log: a server an account
+    // named (its own Ollama) could otherwise write lines of its choosing there with a line break.
+    super(withoutControlCharacters(message));
   }
+}
+
+/**
+ * `text` with every control character (line breaks and tabs among them, the C1 range and the Unicode line and
+ * paragraph separators) as a space: what a log line holds stays one line.
+ */
+export function withoutControlCharacters(text: string): string {
+  // eslint-disable-next-line no-control-regex -- the control characters are what this takes out.
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ');
 }
