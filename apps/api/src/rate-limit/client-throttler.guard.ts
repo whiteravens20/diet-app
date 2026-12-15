@@ -12,12 +12,15 @@ import {
   type ThrottlerRequest,
   type ThrottlerStorage,
 } from '@nestjs/throttler';
+import { ACCOUNT_AUDIENCE, TOKEN_ALGORITHM } from '../auth/token-kinds.js';
 import type { Env } from '../config/env.js';
 import { parseTrustProxy } from '../config/trust-proxy.js';
 import { addressGiven } from './web-server.js';
 import { countedAddress } from './client-address.js';
 import { REQUEST_WEIGHT, type RequestWeight } from './request-weight.js';
 import { CREDENTIAL_COUNTS, type CredentialCount } from './trackers.js';
+
+const named = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
 /**
  * The limiter in front of every route, and whom it counts a request against.
@@ -101,20 +104,22 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
 
   /**
    * The user a request is signed in as, from its access token alone: the
-   * signature and the expiry are checked, the database is not asked. This
-   * runs before the route's own guard, which decides whether the request is
-   * let in; here the token only says whose allowance the request counts
-   * against, and a token that does not verify counts against the address.
+   * token is read as the access-token guard reads it (`auth/jwt.strategy.ts`:
+   * signed in the one way, made for an account, not expired, naming a user
+   * and a session), but the database is not asked. This runs before the
+   * route's own guard, which decides whether the request is let in; here the
+   * token only says whose allowance the request counts against, and a token
+   * that does not verify counts against the address.
    */
   private signedInUser(req: Record<string, unknown>): string | null {
     const header = (req.headers as Record<string, string | undefined> | undefined)?.authorization;
     if (!header?.startsWith('Bearer ')) return null;
     try {
-      const payload = this.tokens.verify<{ sub?: unknown; kind?: unknown }>(header.slice(7));
-      // The same rule as the access-token guard: a user token has a subject and no kind.
-      return payload.kind === undefined && typeof payload.sub === 'string' && payload.sub.length > 0
-        ? payload.sub
-        : null;
+      const payload = this.tokens.verify<{ sub?: unknown; sid?: unknown }>(header.slice(7), {
+        algorithms: [TOKEN_ALGORITHM],
+        audience: ACCOUNT_AUDIENCE,
+      });
+      return named(payload.sub) && named(payload.sid) ? payload.sub : null;
     } catch {
       return null;
     }

@@ -1,6 +1,9 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { ConfigService } from '@nestjs/config';
+import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ACCOUNT_AUDIENCE, MODEL_PICK_AUDIENCE } from '../auth/token-kinds.js';
 import { resetDatabase } from '../testing/database.js';
 import { as, asAdmin, aUser, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
@@ -188,6 +191,39 @@ describe('rate limits behind a proxy that is not trusted', () => {
       // Two different made-up tokens share the allowance of the address they come from.
       const first = await probe('made.up.token');
       expect(await probe('another.made.up')).toBe(first - 1);
+    });
+
+    it.each<[string, JwtSignOptions]>([
+      ['says nothing of what it is for', { algorithm: 'HS256' }],
+      ['was made for something else', { algorithm: 'HS256', audience: MODEL_PICK_AUDIENCE }],
+      ['is signed in another way', { algorithm: 'HS512', audience: ACCOUNT_AUDIENCE }],
+    ])('is not what a token of the same key makes of its sender when it %s', async (_what, how) => {
+      const user = await aUser(t);
+      const { sid } = JSON.parse(
+        Buffer.from(user.accessToken.split('.')[1]!, 'base64url').toString('utf8'),
+      ) as { sid: string };
+      // The user and the session of a real access token, signed with its key: only what the token is
+      // for, or how it is signed, is not an access token's.
+      const forged = t.app
+        .get(JwtService, { strict: false })
+        .sign(
+          { sub: user.id, sid },
+          { ...how, secret: t.app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET') },
+        );
+      const probe = async (token: string): Promise<number> =>
+        Number(
+          (
+            await t
+              .http()
+              .get('/api/users/me')
+              .set({ Authorization: `Bearer ${token}` })
+              .expect(401)
+          ).headers['x-ratelimit-remaining'],
+        );
+
+      // Counted against the address it comes from, as a made-up token is, not against the user it names.
+      const first = await probe('made.up.token');
+      expect(await probe(forged)).toBe(first - 1);
     });
   });
 
