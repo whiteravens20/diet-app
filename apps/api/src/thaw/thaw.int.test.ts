@@ -609,8 +609,9 @@ describe('what a day takes out of the freezer, answered', () => {
   });
 
   it("goes by the day of the account's time zone, whatever day the client names", async () => {
-    // A zone where it is another day than in UTC now: twelve hours behind before noon, fourteen ahead after it.
-    const behind = new Date().getUTCHours() < 12;
+    // A zone where it is another day than in UTC now: twelve hours behind before eleven, fourteen ahead from then on.
+    // Each is another day from ten to noon, so the request has an hour either side of the switch.
+    const behind = new Date().getUTCHours() < 11;
     await t.prisma.user.update({
       where: { id: user.id },
       data: { timeZone: behind ? 'Etc/GMT+12' : 'Pacific/Kiritimati' },
