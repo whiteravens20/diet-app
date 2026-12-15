@@ -2,7 +2,7 @@
 
 Written by `npm run contract` from the source of the API and from the message catalogue (`apps/web/messages/`); a test fails when this file is not what the command writes.
 
-A refusal is an `ApiError`: its `error` is one of the 227 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
+A refusal is an `ApiError`: its `error` is one of the 228 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
 
 The same list is in `errors.json`, for a client to copy: each code with its statuses and its sentence in each language.
 
@@ -200,6 +200,7 @@ The same list is in `errors.json`, for a client to copy: each code with its stat
 | `SAME_INGREDIENT` | 400 | An ingredient cannot take its own place. Choose another one. | Składnik nie może zastąpić samego siebie. Wybierz inny. |
 | `SCALE_OUT_OF_RANGE` | 400 | That would leave a meal with less than half a serving or more than three. | Posiłek miałby wtedy mniej niż pół porcji albo więcej niż trzy. |
 | `SECOND_FACTOR_ALREADY_ON` | 409 | Two-step sign-in is switched on already. Switch it off before you set it up again. | Logowanie dwuetapowe jest już włączone. Wyłącz je, zanim skonfigurujesz je ponownie. |
+| `SECOND_FACTOR_CODE_REQUIRED` | 401 | This account has two-step sign-in on: enter the code from your authenticator app, or a recovery code, as well. | To konto ma włączone logowanie dwuetapowe: podaj też kod z aplikacji uwierzytelniającej albo kod zapasowy. |
 | `SECOND_FACTOR_NOT_FOUND` | 404 | No account with that address uses two-step sign-in. | Żadne konto z tym adresem nie używa logowania dwuetapowego. |
 | `SECOND_FACTOR_NOT_ON` | 409 | Two-step sign-in is not switched on. | Logowanie dwuetapowe nie jest włączone. |
 | `SECOND_FACTOR_SETUP_EXPIRED` | 400 | This set-up has run out. Begin again. | Ta konfiguracja wygasła. Zacznij od nowa. |

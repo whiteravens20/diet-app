@@ -31,6 +31,7 @@ import {
 import type { Env } from '../config/env.js';
 import { adminAccessOf, carryUsageOfAccount } from '../ai/ai-quota.service.js';
 import { AccountEmail } from '../auth/account-email.js';
+import { AccountSecondFactor } from '../auth/account-second-factor.service.js';
 import { MAILS_A_DAY, mailsOfTheDay, secondsUntilAPlace } from '../auth/account-mails.js';
 import { AuthService } from '../auth/auth.service.js';
 import { hashOfLink, retirePendingLinks } from '../auth/one-time-links.js';
@@ -54,6 +55,7 @@ export class UsersService {
     private readonly auth: AuthService,
     private readonly emails: AccountEmail,
     private readonly passwords: Passwords,
+    private readonly secondFactor: AccountSecondFactor,
   ) {}
 
   async getMe(userId: string): Promise<SessionUser> {
@@ -114,22 +116,26 @@ export class UsersService {
     return this.toSessionUser(user);
   }
 
-  /** The account, for whoever gave the password it has: what changes or ends an account asks for it again. */
-  private async holder(userId: string, currentPassword: string) {
+  /**
+   * The account, for whoever gave the password it has, and with the second factor on a code as well: what changes or
+   * ends an account asks for them again.
+   */
+  private async holder(userId: string, proof: { currentPassword: string; code?: string }) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user)
       throw new NotFoundException({ error: 'USER_NOT_FOUND', message: 'Account not found.' });
-    if (!(await this.passwords.matches(currentPassword, user.passwordHash))) {
+    if (!(await this.passwords.matches(proof.currentPassword, user.passwordHash))) {
       throw new UnauthorizedException({
         error: 'INVALID_PASSWORD',
         message: 'Current password is incorrect.',
       });
     }
+    await this.secondFactor.proveFactor(user, proof.code);
     return user;
   }
 
   async changePassword(userId: string, dto: ChangePasswordRequest): Promise<void> {
-    const user = await this.holder(userId, dto.currentPassword);
+    const user = await this.holder(userId, dto);
     const passwordHash = await this.passwords.hash(dto.newPassword);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { passwordHash } });
@@ -164,7 +170,7 @@ export class UsersService {
         message: 'Changing your email requires the operator to configure SMTP.',
       });
     }
-    const user = await this.holder(userId, dto.currentPassword);
+    const user = await this.holder(userId, dto);
     const newEmail = this.emails.normalise(dto.newEmail);
     const newEmailIndex = this.emails.indexOf(newEmail);
 
@@ -237,7 +243,7 @@ export class UsersService {
   }
 
   async deleteAccount(userId: string, dto: DeleteAccountRequest): Promise<void> {
-    await this.holder(userId, dto.currentPassword);
+    await this.holder(userId, dto);
     // Everything the account owns goes, in one transaction and in this order:
     // what holds a recipe before the recipes, and the account last.
     await this.prisma.$transaction(

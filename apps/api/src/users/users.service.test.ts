@@ -68,6 +68,9 @@ function makePrisma(user: ReturnType<typeof makeUser> | null, enabledProviderCou
   };
 }
 
+// An account of these tests has no second factor: what that asks is tested with the application.
+const factor = { proveFactor: async () => undefined };
+
 describe('UsersService', () => {
   let prisma: ReturnType<typeof makePrisma>;
   let service: UsersService;
@@ -81,6 +84,7 @@ describe('UsersService', () => {
       auth as any,
       new AccountEmail(config as any),
       new Passwords(config as any),
+      factor as any,
     );
   });
 
@@ -110,6 +114,7 @@ describe('UsersService', () => {
         auth as any,
         new AccountEmail(config as any),
         new Passwords(config as any),
+        factor as any,
       );
 
       expect(await service.getMe('user-1')).toMatchObject({
@@ -131,6 +136,7 @@ describe('UsersService', () => {
         auth as any,
         new AccountEmail(config as any),
         new Passwords(config as any),
+        factor as any,
       );
       await expect(service.getMe('nope')).rejects.toBeInstanceOf(NotFoundException);
     });
@@ -176,6 +182,7 @@ describe('UsersService', () => {
         auth as any,
         new AccountEmail(config as any),
         new Passwords(config as any),
+        factor as any,
       );
       await expect(service.updateSettings('user-1', { aiMode: 'byok' })).rejects.toMatchObject({
         response: expect.objectContaining({ error: 'BYOK_NO_PROVIDER' }),
@@ -192,6 +199,7 @@ describe('UsersService', () => {
         auth as any,
         new AccountEmail(config as any),
         new Passwords(config as any),
+        factor as any,
       );
       await service.updateSettings('user-1', { aiMode: 'byok' });
       expect(prisma.user.update).toHaveBeenCalledWith({

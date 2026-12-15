@@ -349,6 +349,7 @@
     "ORIGIN_NOT_ALLOWED": "To żądanie musi pochodzić z samej aplikacji. Odśwież stronę i spróbuj ponownie.",
     "INVALID_ADMIN_SESSION": "Sesja administratora wygasła. Zaloguj się ponownie.",
     "INVALID_SECOND_FACTOR_CODE": "Ten kod jest nieprawidłowy. Kody zmieniają się co pół minuty, a każdy działa tylko raz.",
+    "SECOND_FACTOR_CODE_REQUIRED": "To konto ma włączone logowanie dwuetapowe: podaj też kod z aplikacji uwierzytelniającej albo kod zapasowy.",
     "INVALID_SIGN_IN_CHALLENGE": "Logowanie trwało zbyt długo. Zaloguj się ponownie hasłem.",
     "SECOND_FACTOR_ALREADY_ON": "Logowanie dwuetapowe jest już włączone. Wyłącz je, zanim skonfigurujesz je ponownie.",
     "SECOND_FACTOR_NOT_ON": "Logowanie dwuetapowe nie jest włączone.",

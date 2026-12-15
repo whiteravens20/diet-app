@@ -15644,6 +15644,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "code": {
+            "$ref": "#/components/schemas/secondFactorCode"
           }
         },
         "required": [
@@ -15658,6 +15661,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "code": {
+            "$ref": "#/components/schemas/secondFactorCode"
           },
           "newPassword": {
             "$ref": "#/components/schemas/newPassword"
@@ -17425,6 +17431,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "code": {
+            "$ref": "#/components/schemas/secondFactorCode"
           }
         },
         "required": [
@@ -30500,9 +30509,7 @@
             "maxLength": 128
           },
           "code": {
-            "type": "string",
-            "minLength": 6,
-            "maxLength": 40
+            "$ref": "#/components/schemas/secondFactorCode"
           }
         },
         "required": [
@@ -30556,9 +30563,7 @@
             "maxLength": 200
           },
           "code": {
-            "type": "string",
-            "minLength": 6,
-            "maxLength": 40
+            "$ref": "#/components/schemas/secondFactorCode"
           }
         },
         "required": [
@@ -33290,6 +33295,11 @@
             "pattern": "[0-9]"
           }
         ]
+      },
+      "secondFactorCode": {
+        "type": "string",
+        "minLength": 6,
+        "maxLength": 40
       }
     }
   }

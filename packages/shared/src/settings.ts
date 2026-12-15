@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import * as z from './zod.js';
-import { AuthUser, emailAddress, newPassword } from './auth.js';
+import { AuthUser, emailAddress, newPassword, secondFactorCode } from './auth.js';
 import { LOCALES, PALETTES } from './options.js';
 import { TimeZone } from './weight.js';
 
@@ -89,15 +89,22 @@ export const UpdateUserSettings = z.object({
 });
 export type UpdateUserSettings = z.infer<typeof UpdateUserSettings>;
 
-export const ChangePasswordRequest = z.object({
+/**
+ * What changes or ends an account asks of whoever holds it: the password it has, and with the second factor on a code
+ * as well, of the app or a recovery code (`SECOND_FACTOR_CODE_REQUIRED` without one).
+ */
+const holderProof = {
   currentPassword: z.string().min(1).max(128),
+  code: secondFactorCode.optional(),
+};
+
+export const ChangePasswordRequest = z.object({
+  ...holderProof,
   newPassword,
 });
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;
 
-export const DeleteAccountRequest = z.object({
-  currentPassword: z.string().min(1).max(128),
-});
+export const DeleteAccountRequest = z.object(holderProof);
 export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequest>;
 
 /**
@@ -107,6 +114,6 @@ export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequest>;
  */
 export const ChangeEmailRequest = z.object({
   newEmail: emailAddress,
-  currentPassword: z.string().min(1).max(128),
+  ...holderProof,
 });
 export type ChangeEmailRequest = z.infer<typeof ChangeEmailRequest>;

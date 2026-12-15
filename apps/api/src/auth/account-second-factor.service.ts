@@ -29,6 +29,14 @@ interface Holder {
   locale: string;
 }
 
+/** What changes or ends an account with a second factor was asked without a code. */
+const codeRequired = (): UnauthorizedException =>
+  new UnauthorizedException({
+    error: 'SECOND_FACTOR_CODE_REQUIRED',
+    message:
+      'This account has two-step sign-in on: enter the code from your authenticator app, or a recovery code, as well.',
+  });
+
 const noSuchChallenge = (): UnauthorizedException =>
   new UnauthorizedException({
     error: 'INVALID_SIGN_IN_CHALLENGE',
@@ -191,6 +199,17 @@ export class AccountSecondFactor {
         where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lt: new Date() } }] },
       })
     ).count;
+  }
+
+  /**
+   * For what changes or ends the account of `holder`, who has shown its password: with the second factor on, a code as
+   * well, checked as the sign-in's second step checks one (its waits and its guard against a code used twice
+   * included); without the factor, nothing more. 401 `SECOND_FACTOR_CODE_REQUIRED` where the code is missing.
+   */
+  async proveFactor(holder: Holder, code: string | undefined): Promise<void> {
+    if (!(await this.factors.has({ userId: holder.id }))) return;
+    if (code === undefined) throw codeRequired();
+    await this.prove(holder, code, codeRequired);
   }
 
   /** Pass with a code for the second factor of `holder`, or throw: `none` where the account has no second factor. */

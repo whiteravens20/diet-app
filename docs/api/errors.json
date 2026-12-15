@@ -1729,6 +1729,15 @@
       "pl": "Logowanie dwuetapowe jest już włączone. Wyłącz je, zanim skonfigurujesz je ponownie."
     }
   },
+  "SECOND_FACTOR_CODE_REQUIRED": {
+    "statuses": [
+      401
+    ],
+    "messages": {
+      "en": "This account has two-step sign-in on: enter the code from your authenticator app, or a recovery code, as well.",
+      "pl": "To konto ma włączone logowanie dwuetapowe: podaj też kod z aplikacji uwierzytelniającej albo kod zapasowy."
+    }
+  },
   "SECOND_FACTOR_NOT_FOUND": {
     "statuses": [
       404

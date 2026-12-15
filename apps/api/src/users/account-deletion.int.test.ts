@@ -4,6 +4,7 @@ import type { MealPlan, Profile } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AiQuotaService } from '../ai/ai-quota.service.js';
 import { sealKey } from '../ai/key-cipher.js';
+import { aSecondFactor, anAuthenticator, type Authenticator } from '../testing/authenticator.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import {
@@ -25,15 +26,19 @@ interface Everything {
   /** Every id that belongs to the account: its own, its profiles', its plans', its recipes'. */
   ids: string[];
   recipes: { variant: string; submitted: string; sharedMaking: string };
+  /** The secret its authenticator app was given: it signs in in two steps, and its removal asks a code too. */
+  secret: string;
 }
 
 describe('deleting an account', () => {
   let t: TestApp;
+  let app: Authenticator;
   let leaving: Everything;
   let staying: Everything;
 
   beforeAll(async () => {
     t = await createTestApp();
+    app = anAuthenticator(t);
     await resetDatabase(t.prisma);
     await seedCatalogue(t.prisma);
   });
@@ -240,15 +245,9 @@ describe('deleting an account', () => {
         expiresAt: hour,
       },
     });
-    // A second factor with a recovery code and a sign-in that waits for its code; the session the account holds has passed it.
-    const factor = await t.prisma.secondFactor.create({
-      data: {
-        userId: user.id,
-        secretEncrypted: 'x',
-        lastStep: 0,
-        recoveryCodes: { create: [{ codeHash: `${name}-recovery` }] },
-      },
-    });
+    // A second factor with its recovery codes and a sign-in that waits for its code; the session the account holds has passed it.
+    const { secret } = await aSecondFactor(t, user, app);
+    const factor = await t.prisma.secondFactor.findUniqueOrThrow({ where: { userId: user.id } });
     await t.prisma.signInChallenge.create({
       data: { userId: user.id, tokenHash: `${name}-challenge`, expiresAt: hour },
     });
@@ -276,6 +275,7 @@ describe('deleting an account', () => {
         ...plans.flatMap((p) => [p.id, ...p.days.map((day) => day.id)]),
       ],
       recipes: { variant: variant.id, submitted: submitted.id, sharedMaking: sharedMaking.id },
+      secret,
     };
   }
 
@@ -296,7 +296,11 @@ describe('deleting an account', () => {
   }
 
   const remove = (who: Everything, password = who.user.password) =>
-    t.http().delete('/api/users/me').set(as(who.user)).send({ currentPassword: password });
+    t
+      .http()
+      .delete('/api/users/me')
+      .set(as(who.user))
+      .send({ currentPassword: password, code: app.code(who.secret) });
   const countOf = async (who: Everything) => ({
     profiles: await t.prisma.profile.count({ where: { userId: who.user.id } }),
     plans: await t.prisma.mealPlan.count({ where: { profile: { userId: who.user.id } } }),

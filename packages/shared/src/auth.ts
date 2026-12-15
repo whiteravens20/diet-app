@@ -133,7 +133,7 @@ export type AuthResponse = z.infer<typeof AuthResponse>;
  * app shows, or, where the account has them, a recovery code in their place.
  * Spaces and dashes in it do not count.
  */
-const secondFactorCode = z.string().trim().min(6).max(40);
+export const secondFactorCode = z.string().trim().min(6).max(40);
 
 /** The six digits an authenticator app shows, and nothing in their place. */
 const appCode = z.string().trim().min(6).max(12);
