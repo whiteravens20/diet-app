@@ -35,11 +35,13 @@ import { RequestLocale } from '../common/request-locale.decorator.js';
 import { Answers } from '../common/answers.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { Env } from '../config/env.js';
+import { NETWORK_SHARE } from '../rate-limit/client-address.js';
 import { SignUps } from '../rate-limit/sign-ups.js';
 import { addressGiven } from '../rate-limit/web-server.js';
 import {
   byAccount,
   byAccountAndAddress,
+  byAccountAndNetwork,
   byRefreshToken,
   byToken,
   TriesCredential,
@@ -135,14 +137,17 @@ export class AuthController {
    */
   // Ten tries in a quarter of an hour at one account from one address: whoever
   // guesses uses up their own tries, not those of the owner at another
-  // address. Fifty from everywhere together, so that changing address does not
-  // buy unlimited guesses at one password; five addresses have to work
-  // together before that keeps the owner out.
+  // address. Thirty from one network, an IPv6 client's /56, which one sender
+  // holds whole: counted before the account's own, so that what the network is
+  // refused uses up none of those. Fifty from everywhere together, so that
+  // changing address does not buy unlimited guesses at one password; two
+  // networks have to work together before that keeps the owner out.
   @Post('login')
   @HttpCode(200)
   @Throttle({ default: { limit: 30, ttl: QUARTER_HOUR } })
   @TriesCredential(
     { by: byAccountAndAddress, limit: 10, ttl: QUARTER_HOUR },
+    { by: byAccountAndNetwork, limit: 10 * NETWORK_SHARE, ttl: QUARTER_HOUR },
     { by: byAccount, limit: 50, ttl: QUARTER_HOUR },
   )
   @Answers(LoginResponse)
@@ -280,12 +285,14 @@ export class AuthController {
   // from everywhere together is no way to flood a mailbox. Counted by the
   // account and where the requests come from, so that a stranger at one
   // address uses up their own tries and not those of the owner, who sits at
-  // another; the day's mails are counted alike (`AuthService.requestPasswordReset`).
+  // another, and at one network (an IPv6 client's /56) three times as many;
+  // the day's mails are counted alike (`AuthService.requestPasswordReset`).
   @Post('password-reset/request')
   @HttpCode(202)
   @Throttle({ default: { limit: 15, ttl: QUARTER_HOUR } })
   @TriesCredential(
     { by: byAccountAndAddress, limit: 5, ttl: QUARTER_HOUR },
+    { by: byAccountAndNetwork, limit: 5 * NETWORK_SHARE, ttl: QUARTER_HOUR },
     { by: byAccount, limit: 20, ttl: QUARTER_HOUR },
   )
   async requestReset(

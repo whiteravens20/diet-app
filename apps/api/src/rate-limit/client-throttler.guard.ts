@@ -16,7 +16,7 @@ import { ACCOUNT_AUDIENCE, TOKEN_ALGORITHM } from '../auth/token-kinds.js';
 import type { Env } from '../config/env.js';
 import { parseTrustProxy } from '../config/trust-proxy.js';
 import { addressGiven } from './web-server.js';
-import { countedAddress } from './client-address.js';
+import { countedAddress, countedNetwork, NETWORK_SHARE } from './client-address.js';
 import { REQUEST_WEIGHT, type RequestWeight } from './request-weight.js';
 import { CREDENTIAL_COUNTS, type CredentialCount } from './trackers.js';
 
@@ -26,7 +26,9 @@ const named = (value: unknown): value is string => typeof value === 'string' && 
  * The limiter in front of every route, and whom it counts a request against.
  *
  * Every request is counted against its sender: the signed-in user when it
- * carries a valid access token, otherwise the client's address. A route that
+ * carries a valid access token, otherwise the client's address, and for an
+ * IPv6 client its /56 as well, at three times the sender's allowance
+ * (`countedNetwork`). A route that
  * tries a credential is counted by that credential on top (see `trackers.ts`:
  * the account and the address together for a sign-in, the token for a
  * refresh), so that guessing at one account uses up nobody else's tries.
@@ -72,24 +74,32 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
       CREDENTIAL_COUNTS,
       [context.getHandler(), context.getClass()],
     );
-    // A request that is the work of several (`@CountsAs`) is counted as many times: the last count over the limit refuses it.
     const weigh = this.reflector.getAllAndOverride<RequestWeight | undefined>(REQUEST_WEIGHT, [
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!counts && weigh) {
-      const times = Math.max(1, Math.floor(weigh(this.getRequestResponse(context).req)));
-      for (let count = 1; count < times; count += 1) await super.handleRequest(request);
-      return super.handleRequest(request);
-    }
-    if (!counts) return super.handleRequest(request);
-
     const { req } = this.getRequestResponse(context);
-    const sender = await this.getTracker(req);
-    // Not an address that everybody behind the proxy shares: see above.
-    if (this.addressKnown || addressGiven(req) || sender.startsWith('user:')) {
+    const sender = await request.getTracker(req, context);
+    const network = sender.startsWith('addr:') ? countedNetwork(req.ip) : null;
+    // The sender's network first and the sender last: the answer's headers say what the sender has left.
+    const countSender = async (): Promise<void> => {
+      if (network)
+        await super.handleRequest({
+          ...request,
+          limit: request.limit * NETWORK_SHARE,
+          getTracker: () => `net:${network}`,
+        });
       await super.handleRequest({ ...request, getTracker: () => sender });
+    };
+    if (!counts) {
+      // A request that is the work of several (`@CountsAs`) is counted as many times: the last count over the limit refuses it.
+      const times = weigh ? Math.max(1, Math.floor(weigh(req))) : 1;
+      for (let count = 0; count < times; count += 1) await countSender();
+      return true;
     }
+
+    // Not an address that everybody behind the proxy shares: see above.
+    if (this.addressKnown || addressGiven(req) || sender.startsWith('user:')) await countSender();
     for (const count of counts) {
       await super.handleRequest({
         ...request,

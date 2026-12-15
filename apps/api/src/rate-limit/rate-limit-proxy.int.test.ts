@@ -95,6 +95,22 @@ describe('rate limits behind one trusted proxy', () => {
       const other = await aUser(t);
       expect((await login('203.0.113.120', other.email, other.password)).status).toBe(200);
     });
+
+    it("counts the tries at one account from all of an IPv6 /56 together, before the account's own, so that its /64s cannot keep the owner out", async () => {
+      const owner = await aUser(t);
+      const seen: number[] = [];
+      for (let network = 1; network <= 6; network += 1)
+        for (let i = 0; i < 10; i += 1)
+          seen.push(
+            (await login(`2001:db8:5:${network}::1`, owner.email, 'not-the-password')).status,
+          );
+
+      // Thirty from the /56, and the rest refused before the account's fifty see them.
+      expect(seen).toEqual([...Array(30).fill(401), ...Array(30).fill(429)]);
+      expect((await login('2001:db8:6:1::1', owner.email, owner.password)).status).toBe(200);
+      // A sender in the same /56 waits with it.
+      expect((await login('2001:db8:5:99::1', owner.email, owner.password)).status).toBe(429);
+    });
   });
 
   describe('a route that tries a credential', () => {
@@ -161,6 +177,44 @@ describe('rate limits behind one trusted proxy', () => {
       expect((await ask('203.0.113.175')).status).toBe(429);
     });
 
+    it('counts the requests of all of an IPv6 /56 together, at three times what one sender may, and says what the sender has left', async () => {
+      // The headers of a route that tries no credential are the sender's own count, not its network's.
+      const health = await t.http().get('/api/health').set('X-Forwarded-For', '2001:db8:d:1::1');
+      expect(Number(health.headers['x-ratelimit-limit'])).toBe(100_000);
+      expect(Number(health.headers['x-ratelimit-remaining'])).toBe(99_999);
+
+      const ask = (from: string) =>
+        t
+          .http()
+          .post('/api/auth/password-reset/request')
+          .set('X-Forwarded-For', from)
+          .send({ email: fresh() });
+      const seen: number[] = [];
+      for (let network = 1; network <= 4; network += 1)
+        for (let i = 0; i < 12; i += 1) seen.push((await ask(`2001:db8:d:${network}::1`)).status);
+
+      // Fifteen a quarter of an hour from one sender, none of whom sent so many, and forty-five from its /56.
+      expect(seen.slice(0, 45)).toEqual(Array(45).fill(202));
+      expect(seen.slice(45)).toEqual([429, 429, 429]);
+    });
+
+    it('lets the senders of one IPv6 /56 together ask three times what one may of one address', async () => {
+      const email = fresh();
+      const ask = (from: string) =>
+        t
+          .http()
+          .post('/api/auth/password-reset/request')
+          .set('X-Forwarded-For', from)
+          .send({ email });
+
+      for (let network = 1; network <= 3; network += 1)
+        expect(await statuses(5, () => ask(`2001:db8:7:${network}::1`))).toEqual(
+          Array(5).fill(202),
+        );
+      expect((await ask('2001:db8:7:4::1')).status).toBe(429);
+      expect((await ask('2001:db8:8:1::1')).status).toBe(202);
+    });
+
     it('lets one address try ten links from mails a minute', async () => {
       const verify = (from: string, token: string) =>
         t.http().post('/api/auth/verify-email').set('X-Forwarded-For', from).send({ token });
@@ -190,6 +244,16 @@ describe('rate limits behind one trusted proxy', () => {
     // Until the first of the three is a day old.
     expect(held).toBeGreaterThan(86_000);
     expect((await register('203.0.113.8')).status).toBe(201);
+  });
+
+  it('gives all of an IPv6 /56 together three times the accounts one address opens in a day', async () => {
+    const opened: number[] = [];
+    for (let network = 1; network <= 4; network += 1)
+      for (let i = 0; i < 3; i += 1)
+        opened.push((await register(`2001:db8:9:${network}::1`)).status);
+
+    expect(opened).toEqual([...Array(9).fill(201), ...Array(3).fill(429)]);
+    expect((await register('2001:db8:a:1::1')).status).toBe(201);
   });
 
   it('counts a sign-up refused for an address that has an account as one that opened an account', async () => {

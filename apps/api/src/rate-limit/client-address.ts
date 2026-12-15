@@ -19,3 +19,18 @@ export function countedAddress(address: unknown): string {
   if (typeof address !== 'string' || isIP(address.split('%')[0]!) === 0) return 'unknown';
   return normalizeIp(address);
 }
+
+/** How many times a client's allowance its network has (`countedNetwork`). */
+export const NETWORK_SHARE = 3;
+
+/**
+ * The network a client is counted in as well, at `NETWORK_SHARE` times the
+ * allowance of the client: the /56 of an IPv6 client. A provider hands a
+ * household, or a rented server, a /56 or more, so that one sender holds its
+ * 256 networks of /64; counted by the /64 alone they would be 256 allowances.
+ * Null for every other client (an IPv4 address, the loopback, `unknown`),
+ * which is counted as itself alone.
+ */
+export function countedNetwork(address: unknown): string | null {
+  return countedAddress(address).endsWith('/64') ? normalizeIp(address as string, 56) : null;
+}

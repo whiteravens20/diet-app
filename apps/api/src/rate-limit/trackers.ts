@@ -5,7 +5,7 @@ import { SetMetadata } from '@nestjs/common';
 import type { ThrottlerGetTrackerFunction } from '@nestjs/throttler';
 import { REFRESH_COOKIE } from '../auth/session-cookies.js';
 import { readCookie } from '../common/cookies.js';
-import { countedAddress } from './client-address.js';
+import { countedAddress, countedNetwork } from './client-address.js';
 
 /**
  * What a route that tries a credential is counted by: the credential that is
@@ -67,6 +67,16 @@ export const byAccount: ThrottlerGetTrackerFunction = (req) => digest('account',
  */
 export const byAccountAndAddress: ThrottlerGetTrackerFunction = (req) =>
   digest('account+address', `${account(req)}\n${countedAddress(req.ip)}`);
+
+/**
+ * The account a request names, as tried from the network the request comes
+ * from (`countedNetwork`): the /56 of an IPv6 client, whose /64s would
+ * otherwise each try the account as often as one address may. A client of no
+ * such network is counted by its address alone, as `byAccountAndAddress`
+ * counts it, never with other clients of none.
+ */
+export const byAccountAndNetwork: ThrottlerGetTrackerFunction = (req) =>
+  digest('account+network', `${account(req)}\n${countedNetwork(req.ip) ?? countedAddress(req.ip)}`);
 
 /** The token a request presents in its body: one from a link in a mail. */
 export const byToken =

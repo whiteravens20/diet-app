@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { countedAddress } from './client-address.js';
+import { countedAddress, countedNetwork, NETWORK_SHARE } from './client-address.js';
 
 /** The wrong sign-in in a row after which a client has to wait. */
 const ATTEMPTS_BEFORE_WAIT = 5;
@@ -31,6 +31,8 @@ interface Attempts {
  *
  * A client is its address as every limit counts it (`countedAddress`): an
  * IPv6 network is one client, and so is everything that is not an address.
+ * An IPv6 client's /56 is counted as well (`countedNetwork`), and waits after
+ * three times as many wrong sign-ins in a row from all of it.
  * Behind the web server with `TRUST_PROXY` off that is one address for
  * everybody: guessing then also keeps the real administrator waiting. The log
  * says so, and the remedy is `TRUST_PROXY`.
@@ -47,17 +49,20 @@ export class SignInGate {
   now: () => number = Date.now;
 
   /**
-   * Refuse a client that has to wait, before its credential is looked at:
-   * while it waits, a right guess is worth as little as a wrong one.
+   * Refuse a client that has to wait, or whose network has to, before its
+   * credential is looked at: while it waits, a right guess is worth as little
+   * as a wrong one.
    */
   assertOpen(
     door: string,
     client: string,
     res?: { setHeader(name: string, value: string): void },
   ): void {
-    const entry = this.clients.get(`${door}:${countedAddress(client)}`);
-    if (!entry) return;
-    const wait = entry.blockedUntil - this.now();
+    const now = this.now();
+    const wait = Math.max(
+      0,
+      ...countsOf(door, client).map(({ key }) => (this.clients.get(key)?.blockedUntil ?? 0) - now),
+    );
     if (wait <= 0) return;
     const seconds = Math.ceil(wait / 1000);
     res?.setHeader('Retry-After', String(seconds));
@@ -70,29 +75,38 @@ export class SignInGate {
     );
   }
 
-  /** Count a wrong sign-in, and say so in the log. */
+  /** Count a wrong sign-in, of the client and of its network, and say so in the log. */
   failed(door: string, client: string): void {
     const now = this.now();
     this.forgetOld(now);
-    const name = countedAddress(client);
-    const key = `${door}:${name}`;
-    const entry = this.clients.get(key) ?? { failures: 0, lastFailure: now, blockedUntil: 0 };
-    entry.failures += 1;
-    entry.lastFailure = now;
-    const beyond = entry.failures - ATTEMPTS_BEFORE_WAIT;
-    if (beyond >= 0)
-      entry.blockedUntil = now + Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** beyond);
-    // Re-inserted, so that the map stays ordered by the latest failure.
-    this.clients.delete(key);
-    this.clients.set(key, entry);
-    const wait =
-      beyond >= 0 ? `; next attempt in ${Math.ceil((entry.blockedUntil - now) / 1000)} s` : '';
-    this.logger.warn(`failed ${door} sign-in from ${name} (${entry.failures} in a row${wait})`);
+    const [own, ...network] = countsOf(door, client).map(({ key, name, attempts }) => {
+      const entry = this.clients.get(key) ?? { failures: 0, lastFailure: now, blockedUntil: 0 };
+      entry.failures += 1;
+      entry.lastFailure = now;
+      const beyond = entry.failures - attempts;
+      if (beyond >= 0)
+        entry.blockedUntil = now + Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** beyond);
+      // Re-inserted, so that the map stays ordered by the latest failure.
+      this.clients.delete(key);
+      this.clients.set(key, entry);
+      return { name, entry, waits: beyond >= 0 };
+    });
+    const waiting = [own!, ...network].filter((one) => one.waits);
+    // The network is named where it is what makes the client wait.
+    const of = network
+      .filter((one) => one.waits)
+      .map((one) => `, ${one.entry.failures} in ${one.name}`)
+      .join('');
+    const until = Math.max(...waiting.map((one) => one.entry.blockedUntil));
+    const wait = waiting.length > 0 ? `; next attempt in ${Math.ceil((until - now) / 1000)} s` : '';
+    this.logger.warn(
+      `failed ${door} sign-in from ${own!.name} (${own!.entry.failures} in a row${of}${wait})`,
+    );
   }
 
-  /** A correct sign-in: the client starts from nothing. */
+  /** A correct sign-in: the client, and its network, start from nothing. */
   succeeded(door: string, client: string): void {
-    this.clients.delete(`${door}:${countedAddress(client)}`);
+    for (const { key } of countsOf(door, client)) this.clients.delete(key);
   }
 
   private forgetOld(now: number): void {
@@ -101,4 +115,22 @@ export class SignInGate {
       this.clients.delete(key);
     }
   }
+}
+
+/** What a client's sign-ins at `door` are counted as: itself, and the /56 of an IPv6 client at three times as many. */
+function countsOf(door: string, client: string): { key: string; name: string; attempts: number }[] {
+  const name = countedAddress(client);
+  const network = countedNetwork(client);
+  return [
+    { key: `${door}:${name}`, name, attempts: ATTEMPTS_BEFORE_WAIT },
+    ...(network
+      ? [
+          {
+            key: `${door}:net:${network}`,
+            name: network,
+            attempts: ATTEMPTS_BEFORE_WAIT * NETWORK_SHARE,
+          },
+        ]
+      : []),
+  ];
 }

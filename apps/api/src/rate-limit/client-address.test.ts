@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { countedAddress } from './client-address.js';
+import { countedAddress, countedNetwork } from './client-address.js';
 
 describe('the client an address is counted as', () => {
   it('is the address itself for IPv4, however it is written', () => {
@@ -36,4 +36,22 @@ describe('the client an address is counted as', () => {
   ])('is one unknown client for %j, which is not an address', (value) => {
     expect(countedAddress(value)).toBe('unknown');
   });
+});
+
+describe('the network an address is counted in as well', () => {
+  it('is the /56 for IPv6, which holds 256 networks of /64', () => {
+    const network = countedNetwork('2001:db8:1:2:3:4:5:6');
+
+    expect(network).toBe('2001:db8:1::/56');
+    expect(countedNetwork('2001:db8:1:ff::1')).toBe(network);
+    expect(countedNetwork('2001:DB8:1:0:ffff::1')).toBe(network);
+    expect(countedNetwork('2001:db8:1:100::1')).not.toBe(network);
+  });
+
+  it.each(['203.0.113.7', '::ffff:203.0.113.7', '::1', '127.0.0.1', 'made up', undefined, ''])(
+    'is none for %j: an address of IPv4, the loopback and what is no address are counted as themselves alone',
+    (value) => {
+      expect(countedNetwork(value)).toBeNull();
+    },
+  );
 });

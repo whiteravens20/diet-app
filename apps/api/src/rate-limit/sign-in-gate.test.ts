@@ -128,6 +128,26 @@ describe('the gate that slows down wrong sign-ins', () => {
     );
   });
 
+  it('makes every /64 of an IPv6 /56 wait once the /56 has failed fifteen times in a row, and names it in the log', () => {
+    // Four from each of three /64s and three from a fourth: none of them is held up on its own.
+    for (const network of [1, 2, 3]) fail(4, 'admin', `2001:db8:9:${network}::1`);
+    fail(3, 'admin', '2001:db8:9:4::1');
+    expect(wait('admin', '2001:db8:9:4::1')).toBe(30);
+    expect(wait('admin', '2001:db8:9:50::1')).toBe(30);
+    expect(wait('admin', '2001:db8:a:1::1')).toBe(0);
+    expect(logged.at(-1)).toBe(
+      'failed admin sign-in from 2001:db8:9:4::/64 (3 in a row, 15 in 2001:db8:9::/56; next attempt in 30 s)',
+    );
+    expect(logged.at(-2)).toBe('failed admin sign-in from 2001:db8:9:4::/64 (2 in a row)');
+
+    // A right sign-in from one of its /64s: the /64 and the /56 start from nothing.
+    time += 30_000;
+    gate.succeeded('admin', '2001:db8:9:4::1');
+    expect(wait('admin', '2001:db8:9:1::1')).toBe(0);
+    fail(1, 'admin', '2001:db8:9:1::1');
+    expect(wait('admin', '2001:db8:9:1::1')).toBe(30);
+  });
+
   it('keeps no more clients in memory than its bound', () => {
     const address = (i: number): string => `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`;
     for (let i = 0; i < 10_050; i += 1) gate.failed('admin', address(i));

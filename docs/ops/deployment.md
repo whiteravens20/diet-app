@@ -241,10 +241,13 @@ anybody else's tries.
 | With a valid sign-in                                   | The user                              | `RATE_LIMIT_MAX` per `RATE_LIMIT_WINDOW` and route; less on AI routes |
 | Without one                                            | The client's address                  | The same; 10 a minute for sign-up                                     |
 | Sign-up                                                | The address ¹                         | 3 a day that opened an account or named an address that has one       |
+|                                                        | The network ¹                         | 9 a day                                                               |
 | Sign-in                                                | The account and the address together  | 10 in 15 minutes                                                      |
+|                                                        | The account and the network together  | 30 in 15 minutes                                                      |
 |                                                        | The account, from everywhere together | 50 in 15 minutes                                                      |
 |                                                        | The address, whatever the account ¹   | 30 in 15 minutes                                                      |
 | Password-reset request                                 | The account and the address together  | 5 in 15 minutes                                                       |
+|                                                        | The account and the network together  | 15 in 15 minutes                                                      |
 |                                                        | The account, from everywhere together | 20 in 15 minutes                                                      |
 |                                                        | The address, whatever the account ¹   | 15 in 15 minutes                                                      |
 | Token refresh, sign-out                                | The token presented                   | 10 a minute                                                           |
@@ -261,12 +264,16 @@ unhindered. An instance that is open to the internet needs `TRUST_PROXY`.
 
 Wrong passwords for one account never slow down sign-in to another account. With
 `TRUST_PROXY` set they do not keep the owner out either: the ten tries are those of the
-address that guessed, and the owner sits at another one. Only five addresses guessing
+address that guessed, and the owner sits at another one. Only two networks guessing
 together reach the fifty an account allows from everywhere, which is what stops somebody
 with many addresses from guessing without end. Without `TRUST_PROXY` ten wrong passwords
 close the account to its owner too, for up to a quarter of an hour.
 
-An IPv6 client is counted as its /64 network: one machine has that many addresses.
+An IPv6 client is counted as its /64 network: one machine has that many addresses. Its
+/56, which a provider hands to one household or one rented server, is counted as well,
+at three times every limit by address in this section (the network in the table): one
+sender holding a /56 would otherwise be 256 clients. On a mobile network many subscribers
+may share one /56, and share its three times too.
 
 No route is left out, the health probe and the public configuration included. The
 container's own health check comes from inside the container and has an allowance of its
@@ -280,7 +287,7 @@ for everybody once ten were tried in a minute.
 The administrator's and the reviewers' passwords have no account to count attempts
 against. After five wrong ones in a row from one address, that address waits 30 seconds
 before its next attempt is looked at, then twice as long after every further failure, up
-to 15 minutes. Each failure is logged as `failed admin sign-in from <address>`. Without
+to 15 minutes; an IPv6 /56 waits the same way after fifteen in a row from all of it. Each failure is logged as `failed admin sign-in from <address>`. Without
 `TRUST_PROXY` an attacker's failures also make the real administrator wait: one more
 reason to set it. These counts, like the limits above, are kept in the memory of each
 API process: see [More than one API process](#more-than-one-api-process).
