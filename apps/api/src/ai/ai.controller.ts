@@ -4,6 +4,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Param,
@@ -86,6 +87,10 @@ export class AiController {
    * request to a user-named provider (including a user-supplied Ollama base URL,
    * bounded by the SSRF policy), so it's an abuse / cost / probe vector if left
    * at the loose 120/min global limit.
+   *
+   * A probe of the operator's own Ollama, with no address or with its host, is
+   * for the accounts the operator lets use the instance's AI: 403
+   * `AI_NOT_PERMITTED` for any other.
    */
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('test')
@@ -94,6 +99,16 @@ export class AiController {
     @CurrentUser() user: RequestUser,
     @Body(new ZodValidationPipe(AiTestConnectionRequest)) dto: AiTestConnectionRequest,
   ): Promise<AiTestConnectionResponse> {
+    if (
+      dto.provider === 'ollama' &&
+      this.test.ollamaAimsAtOperator(dto.baseUrl) &&
+      !(await this.quota.mayUseOperatorAi(user.id))
+    ) {
+      throw new ForbiddenException({
+        error: 'AI_NOT_PERMITTED',
+        message: "This instance's AI is not open to this account.",
+      });
+    }
     if (dto.apiKey || dto.provider === 'ollama') return this.test.test(dto);
     const saved = await this.keys.savedKey(user.id, dto.provider);
     return this.test.test({ ...dto, apiKey: saved ?? undefined });

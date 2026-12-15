@@ -222,6 +222,12 @@ export class AiQuotaService {
     });
   }
 
+  /** Whether the account may use the instance's own AI, by the access the operator chose (`AI_ADMIN_ACCESS`). */
+  async mayUseOperatorAi(userId: string): Promise<boolean> {
+    const asker = await this.asker(this.prisma, userId);
+    return asker !== null && adminAccessOf(this.access(), asker) === 'granted';
+  }
+
   /**
    * Snapshot the user's quota — what the app-shell chip and Settings card
    * render. `limit` is the operator's env-configured monthly cap and is

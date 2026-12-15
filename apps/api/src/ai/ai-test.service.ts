@@ -8,6 +8,7 @@ import type { Env } from '../config/env.js';
 import { outboundRequest } from '../common/outbound-http.js';
 import {
   assertAllowedOllamaUrl,
+  isOperatorOllama,
   ollamaEndpoint,
   OllamaUrlError,
   originOf,
@@ -59,6 +60,15 @@ export class AiTestService {
     null;
 
   constructor(private readonly config: ConfigService<Env, true>) {}
+
+  /**
+   * Whether a probe of Ollama would ask the operator's own server: no address named (the probe of the instance's
+   * own), or the host and port of `OLLAMA_BASE_URL`. Such a probe is for the accounts the operator lets use it.
+   */
+  ollamaAimsAtOperator(baseUrl: string | undefined): boolean {
+    const operator = this.config.get('OLLAMA_BASE_URL', { infer: true });
+    return baseUrl === undefined || isOperatorOllama(baseUrl, operator);
+  }
 
   async test(dto: AiTestConnectionRequest): Promise<AiTestConnectionResponse> {
     const [probe, noRetentionProviders] = await Promise.all([

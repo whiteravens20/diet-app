@@ -74,6 +74,24 @@ describe("who may use the operator's provider, as an instance is set up by defau
       );
     });
 
+    it("may not probe the operator's own Ollama, by no address or by its host, until it is approved", async () => {
+      for (const probe of [{ provider: 'ollama' }, { provider: 'ollama', baseUrl: t.model.url }]) {
+        const refused = await t.http().post('/api/ai/test').set(as(user)).send(probe);
+        expect(refused.status).toBe(403);
+        expect(refused.body).toMatchObject({ error: 'AI_NOT_PERMITTED' });
+      }
+
+      await approve(user.email).expect(204);
+      const allowed = await t
+        .http()
+        .post('/api/ai/test')
+        .set(as(user))
+        .send({ provider: 'ollama', baseUrl: t.model.url });
+
+      expect(allowed.status).toBe(201);
+      expect(allowed.body).toMatchObject({ ok: true });
+    });
+
     it("in the operator's mode already, is refused before the provider is asked, and is told why", async () => {
       await inAdminMode(user);
 
