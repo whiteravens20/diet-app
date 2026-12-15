@@ -191,6 +191,18 @@ describe('validateEnv', () => {
     );
   });
 
+  it('takes the address the footer links to for support only over https, and none when it is left out', () => {
+    expect(validateEnv(valid({ SUPPORT_URL: 'https://example.org/support' })).SUPPORT_URL).toBe(
+      'https://example.org/support',
+    );
+    expect(validateEnv(valid({ SUPPORT_URL: '' })).SUPPORT_URL).toBeUndefined();
+    // A page every visitor is sent to from the footer: over plain http it could be changed on the way.
+    expect(() => validateEnv(valid({ SUPPORT_URL: 'http://example.org/support' }))).toThrow(
+      /SUPPORT_URL/,
+    );
+    expect(() => validateEnv(valid({ SUPPORT_URL: 'javascript:alert(1)' }))).toThrow(/SUPPORT_URL/);
+  });
+
   it('times the statements of the database only when it is told from how many milliseconds one is slow', () => {
     expect(validateEnv(valid({ SLOW_QUERY_MS: '50' })).SLOW_QUERY_MS).toBe(50);
     expect(validateEnv(valid({ SLOW_QUERY_MS: '' })).SLOW_QUERY_MS).toBeUndefined();

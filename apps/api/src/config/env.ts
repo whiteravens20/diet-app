@@ -167,8 +167,8 @@ export const envSchema = z.object({
 
   // What the operator publishes about the instance. Served by GET /api/config,
   // so a change takes effect on restart, without rebuilding the web app.
-  // Where the footer's "support us" link points; unset uses the project's page.
-  SUPPORT_URL: z.string().url().optional(),
+  // Where the footer's "support us" link points, an https address; unset uses the project's page.
+  SUPPORT_URL: z.string().url().startsWith('https://').optional(),
   // An e-mail address shown on the terms page; unset shows that none was published.
   OPERATOR_CONTACT: z.string().email().max(200).optional(),
   // Where the landing page's card about the Android app leads: the page the app is
