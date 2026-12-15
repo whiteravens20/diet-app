@@ -178,8 +178,25 @@ describe('everything an account holds, as one file', () => {
     await t.prisma.favoriteSet.create({
       data: { profileId: profile.id, label: 'Workday', slots: { lunch: shared.id } },
     });
+    // Fresh rice that a package taken out went into, and a package still in the freezer.
     await t.prisma.inventoryItem.create({
-      data: { profileId: profile.id, ingredientId: rice.id, quantity: 500, unit: 'g' },
+      data: {
+        profileId: profile.id,
+        ingredientId: rice.id,
+        quantity: 500,
+        unit: 'g',
+        thawedOn: new Date(`${plan.days[0]!.date}T00:00:00Z`),
+      },
+    });
+    await t.prisma.inventoryItem.create({
+      data: {
+        profileId: profile.id,
+        ingredientId: rice.id,
+        quantity: 165,
+        unit: 'g',
+        frozen: true,
+        parcel: 3,
+      },
     });
     await t.prisma.aiProviderConfig.create({
       data: {
@@ -316,8 +333,24 @@ describe('everything an account holds, as one file', () => {
         createdAt: expect.any(String),
       },
     ]);
-    expect(file.pantry).toEqual([
-      expect.objectContaining({ ingredientSlug: 'white-rice', quantity: 500, unit: 'g' }),
+    // Each row with its package's number and the day a package taken out went into it.
+    expect([...file.pantry].sort((a, b) => Number(a.frozen) - Number(b.frozen))).toEqual([
+      expect.objectContaining({
+        ingredientSlug: 'white-rice',
+        quantity: 500,
+        unit: 'g',
+        frozen: false,
+        parcel: 0,
+        thawedOn: plan.days[0]!.date,
+      }),
+      expect.objectContaining({
+        ingredientSlug: 'white-rice',
+        quantity: 165,
+        unit: 'g',
+        frozen: true,
+        parcel: 3,
+        thawedOn: null,
+      }),
     ]);
     expect(file.markedRecipes).toEqual([
       expect.objectContaining({

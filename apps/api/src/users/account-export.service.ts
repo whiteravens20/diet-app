@@ -251,6 +251,10 @@ export class AccountExportService {
         // Said to be still good past its best-before day ("Nadal dobre").
         keptPastDate: row.keptPastDate,
         frozen: row.frozen,
+        // The package's number in the freezer, as the answers of what was taken out name it; 0 for what is fresh.
+        parcel: row.parcel,
+        // The day a package taken out of the freezer went into this fresh row ("Wyjęte").
+        thawedOn: day(row.thawedOn),
         updatedAt: row.updatedAt.toISOString(),
       }),
     );
