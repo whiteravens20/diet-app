@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionUser } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import messages from '../../../../messages/en.json';
-import { DangerZoneCard, PasswordCard } from './account-cards';
+import { DangerZoneCard, EmailCard, PasswordCard } from './account-cards';
 
 function renderCard(card: ReactNode = <PasswordCard />) {
   render(
@@ -75,5 +75,99 @@ describe('deleting the account', () => {
     expect(remove).toHaveBeenCalledWith('/users/me', { currentPassword: 'Owner-Passw0rd-123' });
     expect(password()).toHaveAttribute('type', 'password');
     expect(password()).toHaveValue('Owner-Passw0rd-123');
+  });
+});
+
+describe('what changes or ends an account that signs in in two steps', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const twoStepOn = () =>
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      path === '/users/me/second-factor'
+        ? Promise.resolve({
+            enabled: true,
+            since: '2026-12-01T10:00:00.000Z',
+            recoveryCodesLeft: 10,
+          })
+        : new Promise(() => {}),
+    );
+
+  it('asks a code of the second step beside the password, and sends it with a new password', async () => {
+    twoStepOn();
+    const post = vi.spyOn(api, 'post').mockReturnValue(new Promise(() => {}));
+    renderCard();
+
+    await userEvent.type(await screen.findByLabelText(messages.secondFactor.code), '123456');
+    await change('Old-Passw0rd-123', 'New-Passw0rd-456', 'New-Passw0rd-456');
+
+    expect(post).toHaveBeenCalledWith('/users/me/password', {
+      currentPassword: 'Old-Passw0rd-123',
+      newPassword: 'New-Passw0rd-456',
+      code: '123456',
+    });
+  });
+
+  it('takes a recovery code in its place, for a new address', async () => {
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      path === '/users/me/second-factor'
+        ? Promise.resolve({ enabled: true, since: null, recoveryCodesLeft: 3 })
+        : path === '/config'
+          ? Promise.resolve({ email: { enabled: true, confirmationUnlocksAi: false } })
+          : new Promise(() => {}),
+    );
+    const post = vi.spyOn(api, 'post').mockReturnValue(new Promise(() => {}));
+    renderCard(
+      <EmailCard me={{ email: 'owner@example.test', emailVerified: true } as SessionUser} />,
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: messages.settings.changeEmail }),
+    );
+    await userEvent.type(
+      screen.getByLabelText(messages.settings.changeEmailNew),
+      'new@example.test',
+    );
+    await userEvent.type(
+      screen.getByLabelText(messages.settings.currentPassword),
+      'Owner-Passw0rd-123',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: messages.secondFactor.useRecoveryCode }),
+    );
+    await userEvent.type(screen.getByLabelText(messages.secondFactor.recoveryCode), 'ABCD-EFGH');
+    await userEvent.click(
+      screen.getByRole('button', { name: messages.settings.changeEmailSubmit }),
+    );
+
+    expect(post).toHaveBeenCalledWith('/users/me/email', {
+      newEmail: 'new@example.test',
+      currentPassword: 'Owner-Passw0rd-123',
+      code: 'ABCD-EFGH',
+    });
+  });
+
+  it('ends the account only once the code is given too, and sends it with the password', async () => {
+    twoStepOn();
+    const remove = vi.spyOn(api, 'delete').mockReturnValue(new Promise(() => {}));
+    renderCard(<DangerZoneCard me={{ email: 'owner@example.test' } as SessionUser} />);
+    await userEvent.click(screen.getByRole('button', { name: messages.settings.deleteAccount }));
+    await userEvent.type(
+      screen.getByLabelText(messages.settings.deleteAccountTypeEmail),
+      'owner@example.test',
+    );
+    await userEvent.type(
+      screen.getByLabelText(messages.settings.deleteAccountTypePassword),
+      'Owner-Passw0rd-123',
+    );
+    const confirm = screen.getByRole('button', { name: messages.settings.deleteAccountConfirm });
+    expect(confirm).toBeDisabled();
+
+    await userEvent.type(await screen.findByLabelText(messages.secondFactor.code), '654321');
+    await userEvent.click(confirm);
+
+    expect(remove).toHaveBeenCalledWith('/users/me', {
+      currentPassword: 'Owner-Passw0rd-123',
+      code: '654321',
+    });
   });
 });

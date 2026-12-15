@@ -3,10 +3,10 @@
 'use client';
 
 /** An account's password and address, and its end. */
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
-import { type SessionUser } from '@diet-app/shared';
+import { type SecondFactorState, type SessionUser } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
 import { session as browserSession } from '@/lib/session';
@@ -15,8 +15,25 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { PasswordField } from '@/components/ui/password-field';
+import { SecondStepCode } from '@/components/second-step-code';
 import { cn } from '@/lib/utils';
 import { DOT } from '@/lib/figure-line';
+
+/**
+ * Whether the account signs in in two steps: then a new password, a new address and the account's end ask a code of
+ * the second step as well. The card of the second factor asks the same.
+ */
+function useTwoStep(): boolean {
+  const state = useQuery({
+    queryKey: ['second-factor'],
+    queryFn: () => api.get<SecondFactorState>('/users/me/second-factor'),
+  });
+  return state.data?.enabled ?? false;
+}
+
+/** The code a form holds, where the account signs in in two steps: nothing to send where it does not. */
+const codeOf = (form: FormData, twoStep: boolean): { code?: string } =>
+  twoStep ? { code: String(form.get('code') ?? '') } : {};
 
 export function PasswordCard() {
   const t = useTranslations('settings');
@@ -25,8 +42,9 @@ export function PasswordCard() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [mismatch, setMismatch] = useState(false);
+  const twoStep = useTwoStep();
   const change = useMutation({
-    mutationFn: (body: { currentPassword: string; newPassword: string }) =>
+    mutationFn: (body: { currentPassword: string; newPassword: string; code?: string }) =>
       api.post<void>('/users/me/password', body),
     onSuccess: () => {
       setDone(true);
@@ -47,6 +65,7 @@ export function PasswordCard() {
     change.mutate({
       currentPassword: String(f.get('currentPassword') ?? ''),
       newPassword: String(f.get('newPassword') ?? ''),
+      ...codeOf(f, twoStep),
     });
   }
   return (
@@ -65,6 +84,11 @@ export function PasswordCard() {
               autoComplete="current-password"
             />
           </div>
+          {twoStep && (
+            <div className="sm:col-span-2">
+              <SecondStepCode />
+            </div>
+          )}
           <PasswordField
             label={t('newPasswordLabel')}
             name="newPassword"
@@ -106,9 +130,10 @@ export function EmailCard({ me }: { me: SessionUser }) {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [resendDone, setResendDone] = useState(false);
+  const twoStep = useTwoStep();
 
   const change = useMutation({
-    mutationFn: (body: { newEmail: string; currentPassword: string }) =>
+    mutationFn: (body: { newEmail: string; currentPassword: string; code?: string }) =>
       api.post<void>('/users/me/email', body),
     onSuccess: () => {
       setSent(true);
@@ -130,6 +155,7 @@ export function EmailCard({ me }: { me: SessionUser }) {
     change.mutate({
       newEmail: String(f.get('newEmail') ?? '').trim(),
       currentPassword: String(f.get('currentPassword') ?? ''),
+      ...codeOf(f, twoStep),
     });
   }
 
@@ -190,6 +216,11 @@ export function EmailCard({ me }: { me: SessionUser }) {
                 required
                 autoComplete="current-password"
               />
+              {twoStep && (
+                <div className="sm:col-span-2">
+                  <SecondStepCode />
+                </div>
+              )}
               <div className="flex items-center gap-2 sm:col-span-2">
                 <Button type="submit" disabled={change.isPending}>
                   {change.isPending ? t('changeEmailSending') : t('changeEmailSubmit')}
@@ -231,20 +262,31 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const twoStep = useTwoStep();
   // Each confirmation starts the password's field again, hidden: there is no form here whose sending would hide it,
   // so that the Enter key of a field never starts a deletion.
   const [attempt, setAttempt] = useState(0);
 
   const remove = useMutation({
-    mutationFn: () => api.delete<void>('/users/me', { currentPassword: password }),
+    mutationFn: () =>
+      api.delete<void>('/users/me', { currentPassword: password, ...(twoStep ? { code } : {}) }),
     onMutate: () => setError(null),
     // The account is gone, and its session with it.
     onSuccess: () => browserSession.end('/'),
-    onError: (err) => setError(errorText(err, t('deleteFailed'))),
+    onError: (err) => {
+      // A code is typed afresh after a refusal: a right one works once, and the app shows a new one every half minute.
+      setCode('');
+      setError(errorText(err, t('deleteFailed')));
+    },
   });
+  const ready =
+    email.trim().toLowerCase() === me.email.toLowerCase() &&
+    Boolean(password) &&
+    (!twoStep || Boolean(code));
 
   function confirm() {
-    if (email.trim().toLowerCase() !== me.email.toLowerCase() || !password) return;
+    if (!ready) return;
     setAttempt((count) => count + 1);
     remove.mutate();
   }
@@ -280,16 +322,17 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
               />
+              {twoStep && (
+                <div className="sm:col-span-2">
+                  <SecondStepCode value={code} onChange={setCode} />
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="destructive"
-                disabled={
-                  remove.isPending ||
-                  email.trim().toLowerCase() !== me.email.toLowerCase() ||
-                  !password
-                }
+                disabled={remove.isPending || !ready}
                 onClick={confirm}
               >
                 {remove.isPending ? t('deleting') : t('deleteAccountConfirm')}
@@ -301,6 +344,7 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
                   setOpen(false);
                   setEmail('');
                   setPassword('');
+                  setCode('');
                   setError(null);
                 }}
               >

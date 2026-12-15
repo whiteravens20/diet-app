@@ -9,9 +9,19 @@ import { Field, Input } from '@/components/ui/input';
 /**
  * The code of the second step, named `code` in its form: the six digits of
  * the authenticator app, typed on a number pad, or a recovery code of letters
- * and digits, which the link under the field turns it into, and back.
+ * and digits, which the link under the field turns it into, and back. Where
+ * there is no form to read it from, `value` and `onChange` hold it, and a turn
+ * to the other kind of code starts it empty.
  */
-export function SecondStepCode({ autoFocus = false }: { autoFocus?: boolean }) {
+export function SecondStepCode({
+  autoFocus = false,
+  value,
+  onChange,
+}: {
+  autoFocus?: boolean;
+  value?: string;
+  onChange?: (code: string) => void;
+}) {
   const t = useTranslations('secondFactor');
   const [recovery, setRecovery] = useState(false);
   const [switched, setSwitched] = useState(false);
@@ -28,6 +38,7 @@ export function SecondStepCode({ autoFocus = false }: { autoFocus?: boolean }) {
           autoComplete={recovery ? 'off' : 'one-time-code'}
           autoCapitalize={recovery ? 'characters' : 'off'}
           maxLength={40}
+          {...(onChange ? { value, onChange: (event) => onChange(event.target.value) } : {})}
         />
       </Field>
       <button
@@ -36,6 +47,7 @@ export function SecondStepCode({ autoFocus = false }: { autoFocus?: boolean }) {
         onClick={() => {
           setRecovery((was) => !was);
           setSwitched(true);
+          onChange?.('');
         }}
       >
         {t(recovery ? 'useAppCode' : 'useRecoveryCode')}
