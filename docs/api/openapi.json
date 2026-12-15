@@ -10040,7 +10040,7 @@
           "profiles"
         ],
         "summary": "What a day takes out of the freezer, answered (`ThawAnswerRequest`): the packages taken out (\"Wyjęte\", \"Wybierz paczki\"), or \"Nic nie wyjmuję\".",
-        "description": "What a day takes out of the freezer, answered (`ThawAnswerRequest`): the packages taken out (\"Wyjęte\", \"Wybierz paczki\"), or \"Nic nie wyjmuję\". A package of the pantry's freezer goes into the fresh stock of its food, thawed; one a shopping list took, and a portion of a rest the plan froze itself, are noted; each comes out once, and the plan eats it on its day and the next alone. A portion of a rest is kept only as often as the plan's packs take one out for the day, and a day's answer names no more than one answer may (`MAX_THAW_TAKEN`): what it does not name is left out. Answered with the day's answer. A day before the client's, 409 `THAW_DAY_GONE`; a day no plan of the profile holds, 404 `DAY_NOT_FOUND`. Counted once for each plan whose rests it names.\n\nAsked by an account.\n\nLimited to 30 in a minute, for each sender.",
+        "description": "What a day takes out of the freezer, answered (`ThawAnswerRequest`): the packages taken out (\"Wyjęte\", \"Wybierz paczki\"), or \"Nic nie wyjmuję\". A package of the pantry's freezer goes into the fresh stock of its food, thawed; one a shopping list took, and a portion of a rest the plan froze itself, are noted; each comes out once, and the plan eats it on its day and the next alone. A portion of a rest is kept only as often as the plan's packs take one out for the day, and a day's answer names no more than one answer may (`MAX_THAW_TAKEN`): what it does not name is left out. Answered with the day's answer. The day is the account's, in its time zone (in UTC for an account that has none), whatever the client names: a day before it, 409 `THAW_DAY_GONE`; a day no plan of the profile holds, 404 `DAY_NOT_FOUND`. Counted once for each plan whose rests it names.\n\nAsked by an account.\n\nLimited to 30 in a minute, for each sender.",
         "security": [
           {
             "account": []
@@ -10054,16 +10054,6 @@
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
-          },
-          {
-            "name": "X-Client-Date",
-            "in": "header",
-            "required": false,
-            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
-            "schema": {
-              "type": "string",
-              "format": "date"
             }
           }
         ],
@@ -10105,7 +10095,7 @@
           "profiles"
         ],
         "summary": "\"Cofnij\": the answer of the day taken back, and what it took out of the pantry's freezer back in it, with its numbers and days.",
-        "description": "\"Cofnij\": the answer of the day taken back, and what it took out of the pantry's freezer back in it, with its numbers and days. Only before the day: on it, 409 `THAW_ANSWER_KEPT`.\n\nAsked by an account.\n\nLimited to 30 in a minute, for each sender.",
+        "description": "\"Cofnij\": the answer of the day taken back, and what it took out of the pantry's freezer back in it, with its numbers and days. Only before the day, the account's as for the answer: on it, 409 `THAW_ANSWER_KEPT`.\n\nAsked by an account.\n\nLimited to 30 in a minute, for each sender.",
         "security": [
           {
             "account": []
@@ -10128,16 +10118,6 @@
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
-          },
-          {
-            "name": "X-Client-Date",
-            "in": "header",
-            "required": false,
-            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
-            "schema": {
-              "type": "string",
-              "format": "date"
             }
           }
         ],

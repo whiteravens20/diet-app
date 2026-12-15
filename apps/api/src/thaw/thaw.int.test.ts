@@ -128,6 +128,12 @@ describe('what a day takes out of the freezer, answered', () => {
       orderBy: [{ frozen: 'asc' }, { parcel: 'asc' }],
     });
   const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
+  const undo = (date: string, clientDay = today) =>
+    t
+      .http()
+      .delete(`/api/profiles/${profile.id}/thaw/${date}`)
+      .set(as(user))
+      .set('X-Client-Date', clientDay);
   const stored = async (date: string) =>
     (
       await t.prisma.thawAnswer.findUniqueOrThrow({
@@ -232,7 +238,7 @@ describe('what a day takes out of the freezer, answered', () => {
     ]);
   });
 
-  it('joins fresh stock of the food on the earlier of the two days; "Cofnij" before the day puts both back as they were, and on the day keeps them', async () => {
+  it('joins fresh stock of the food on the earlier of the two days; "Cofnij" before the day puts both back as they were', async () => {
     const { plan, chicken, frozen } = await chickenTomorrow();
     await t.prisma.inventoryItem.create({
       data: {
@@ -252,21 +258,7 @@ describe('what a day takes out of the freezer, answered', () => {
     // Fresh stock going off tomorrow, before the thawed food's last day: the joined row keeps tomorrow.
     expect(day(joined[0]!.bestBefore)).toBe(tomorrow);
 
-    // On the day itself nothing is taken back.
-    const kept = await t
-      .http()
-      .delete(`/api/profiles/${profile.id}/thaw/${tomorrow}`)
-      .set(as(user))
-      .set('X-Client-Date', tomorrow)
-      .expect(409);
-    expect(kept.body.error).toBe('THAW_ANSWER_KEPT');
-
-    await t
-      .http()
-      .delete(`/api/profiles/${profile.id}/thaw/${tomorrow}`)
-      .set(as(user))
-      .set('X-Client-Date', today)
-      .expect(204);
+    await undo(tomorrow).expect(204);
     const back = await pantry(chicken.id);
     expect(back).toHaveLength(2);
     expect(back[0]).toMatchObject({ frozen: false, quantity: 100, thawedOn: null });
@@ -614,5 +606,39 @@ describe('what a day takes out of the freezer, answered', () => {
     // Thirty-one plans are more than a minute of answers allows.
     const refused = await post({ answer: 'taken', date: tomorrow, taken: rests(31) }).expect(429);
     expect(refused.body.error).toBe('RATE_LIMITED');
+  });
+
+  it("goes by the day of the account's time zone, whatever day the client names", async () => {
+    // A zone where it is another day than in UTC now: twelve hours behind before noon, fourteen ahead after it.
+    const behind = new Date().getUTCHours() < 12;
+    await t.prisma.user.update({
+      where: { id: user.id },
+      data: { timeZone: behind ? 'Etc/GMT+12' : 'Pacific/Kiritimati' },
+    });
+    await chickenTomorrow();
+
+    if (behind) {
+      // Yesterday still where the account is: today's answer is taken back, though the client names today.
+      await post({ answer: 'none', date: today }, today).expect(200);
+      await undo(today, today).expect(204);
+    } else {
+      // Tomorrow already where the account is: today is gone, and tomorrow's answer is kept, though the client names today.
+      expect((await post({ answer: 'none', date: today }, today).expect(409)).body.error).toBe(
+        'THAW_DAY_GONE',
+      );
+      await post({ answer: 'none', date: tomorrow }, today).expect(200);
+      expect((await undo(tomorrow, today).expect(409)).body.error).toBe('THAW_ANSWER_KEPT');
+    }
+  });
+
+  it('goes by the day in UTC for an account without a time zone, whatever day the client names', async () => {
+    await chickenTomorrow();
+    await post({ answer: 'none', date: today }, today).expect(200);
+
+    // The client names yesterday: today's answer is kept on the day itself.
+    expect((await undo(today, dayAfter(today, -1)).expect(409)).body.error).toBe(
+      'THAW_ANSWER_KEPT',
+    );
+    await undo(tomorrow, dayAfter(today, -1)).expect(204);
   });
 });

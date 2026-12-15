@@ -5,6 +5,7 @@ import {
   dayAfter,
   MAX_THAW_TAKEN,
   THAWED_KEEPS_DAYS,
+  TimeZone,
   type ThawAnswer,
   type ThawAnswerRequest,
 } from '@diet-app/shared';
@@ -16,6 +17,7 @@ import { isoDate } from '../meal-plans/plan-days.js';
 import { packsOfPlan } from '../meal-plans/plan-packs-store.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockStockRows } from '../shopping-lists/shopping-lists.service.js';
+import { dayIn } from '../weights/weight-days.js';
 import { pinKey, pinsOf, readThawAnswers, StoredThawTaken, type ThawMove } from './thaw-store.js';
 
 type Tx = Prisma.TransactionClient;
@@ -30,21 +32,15 @@ const NOTHING = 1e-6;
  * frozen again. A package a shopping list took for its plan, and a portion of a rest the plan froze itself, have no
  * row: they are noted. A package taken out is eaten by its plan on its day and the next alone (`thawedFromFreezer`).
  * An answer names what the plan names: a portion of a rest as often as the plan's packs take one out for the day, and
- * no more than one answer may name in all (`MAX_THAW_TAKEN`).
+ * no more than one answer may name in all (`MAX_THAW_TAKEN`). The day is the account's (`accountDay`).
  */
 @Injectable()
 export class ThawService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Answer the day `body.date` of the profile `profileId`; the day's answer as it is then. */
-  async answer(
-    userId: string,
-    profileId: string,
-    body: ThawAnswerRequest,
-    clientToday: string | null,
-  ): Promise<ThawAnswer> {
-    await this.ownedProfile(userId, profileId);
-    const today = clientToday ?? isoDate(new Date());
+  async answer(userId: string, profileId: string, body: ThawAnswerRequest): Promise<ThawAnswer> {
+    const today = await this.accountDay(userId, profileId);
     if (body.date < today)
       throw new ConflictException({
         error: 'THAW_DAY_GONE',
@@ -104,14 +100,8 @@ export class ThawService {
    * freezer goes back into it with its number and its day, the fresh stock as it was. On the day itself, 409
    * `THAW_ANSWER_KEPT`.
    */
-  async undo(
-    userId: string,
-    profileId: string,
-    date: string,
-    clientToday: string | null,
-  ): Promise<void> {
-    await this.ownedProfile(userId, profileId);
-    const today = clientToday ?? isoDate(new Date());
+  async undo(userId: string, profileId: string, date: string): Promise<void> {
+    const today = await this.accountDay(userId, profileId);
     if (date <= today)
       throw new ConflictException({
         error: 'THAW_ANSWER_KEPT',
@@ -230,13 +220,20 @@ export class ThawService {
     return added;
   }
 
-  private async ownedProfile(userId: string, profileId: string): Promise<void> {
+  /**
+   * The day it is for the account of the profile `profileId` (404 `PROFILE_NOT_FOUND` for a profile of another): the
+   * day of the account's time zone, which both clients keep as their device's, or of UTC where it has none (or one this
+   * runtime does not know). Not the day a client names: the rules of the day hold whatever it says.
+   */
+  private async accountDay(userId: string, profileId: string): Promise<string> {
     const profile = await this.prisma.profile.findFirst({
       where: { id: profileId, userId },
-      select: { id: true },
+      select: { user: { select: { timeZone: true } } },
     });
     if (!profile)
       throw new NotFoundException({ error: 'PROFILE_NOT_FOUND', message: 'Profile not found.' });
+    const zone = profile.user.timeZone;
+    return dayIn(zone !== null && TimeZone.safeParse(zone).success ? zone : 'UTC')(new Date());
   }
 }
 

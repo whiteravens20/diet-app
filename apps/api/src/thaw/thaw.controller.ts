@@ -5,7 +5,6 @@ import { Throttle } from '@nestjs/throttler';
 import { ThawAnswer, ThawAnswerRequest } from '@diet-app/shared';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { Answers } from '../common/answers.decorator.js';
-import { ClientDate } from '../common/client-date.decorator.js';
 import { CurrentUser, type RequestUser } from '../common/current-user.decorator.js';
 import { requiredDate, requiredUuid, ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CountsAs, type RequestWeight } from '../rate-limit/request-weight.js';
@@ -33,8 +32,9 @@ export class ThawController {
    * shopping list took, and a portion of a rest the plan froze itself, are noted; each comes out once, and the plan eats
    * it on its day and the next alone. A portion of a rest is kept only as often as the plan's packs take one out for the
    * day, and a day's answer names no more than one answer may (`MAX_THAW_TAKEN`): what it does not name is left out.
-   * Answered with the day's answer. A day before the client's, 409 `THAW_DAY_GONE`; a day no plan of the profile holds,
-   * 404 `DAY_NOT_FOUND`. Counted once for each plan whose rests it names.
+   * Answered with the day's answer. The day is the account's, in its time zone (in UTC for an account that has none),
+   * whatever the client names: a day before it, 409 `THAW_DAY_GONE`; a day no plan of the profile holds, 404
+   * `DAY_NOT_FOUND`. Counted once for each plan whose rests it names.
    */
   @Post()
   @HttpCode(200)
@@ -44,15 +44,14 @@ export class ThawController {
   answer(
     @CurrentUser() user: RequestUser,
     @Param('profileId', requiredUuid) profileId: string,
-    @ClientDate() today: string | null,
     @Body(new ZodValidationPipe(ThawAnswerRequest)) dto: ThawAnswerRequest,
   ) {
-    return this.thaw.answer(user.id, profileId, dto, today);
+    return this.thaw.answer(user.id, profileId, dto);
   }
 
   /**
    * "Cofnij": the answer of the day taken back, and what it took out of the pantry's freezer back in it, with its
-   * numbers and days. Only before the day: on it, 409 `THAW_ANSWER_KEPT`.
+   * numbers and days. Only before the day, the account's as for the answer: on it, 409 `THAW_ANSWER_KEPT`.
    */
   @Delete(':date')
   @HttpCode(204)
@@ -61,8 +60,7 @@ export class ThawController {
     @CurrentUser() user: RequestUser,
     @Param('profileId', requiredUuid) profileId: string,
     @Param('date', requiredDate) date: string,
-    @ClientDate() today: string | null,
   ) {
-    return this.thaw.undo(user.id, profileId, date, today);
+    return this.thaw.undo(user.id, profileId, date);
   }
 }
