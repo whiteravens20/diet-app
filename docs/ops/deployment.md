@@ -179,6 +179,10 @@ A request that asks an AI model can take up to 60 seconds before the API answers
 timeout above that — 90 seconds matches the web front-end's own. Traefik has none by
 default; nginx stops at 60 seconds unless `proxy_read_timeout` is raised.
 
+The application opens no WebSocket and no other upgraded connection, so the proxy need not
+pass `Upgrade` on to it: the web server answers a request that asks to upgrade its
+connection with `400 Bad Request`.
+
 ### Telling the API who the client is
 
 The API never sees a visitor's own connection: requests reach it from the web server, or
