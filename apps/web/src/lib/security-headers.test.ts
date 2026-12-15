@@ -32,10 +32,6 @@ describe('the headers every response of the web application carries', () => {
     expect(byKey.get('permissions-policy')).toContain('camera=()');
   });
 
-  it("keep a window of another site from the page's own: neither one that opened it nor one it opens", () => {
-    expect(byKey.get('cross-origin-opener-policy')).toBe('same-origin');
-  });
-
   it('hold nothing that depends on the request or the instance: no policy with a nonce, no header for https alone', () => {
     expect(
       [...byKey.keys()].filter(

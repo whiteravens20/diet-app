@@ -20,15 +20,10 @@ export interface HeaderEntry {
   readonly value: string;
 }
 
-/**
- * Sent with every response, whatever the instance. They limit framing, sniffing, what a referrer tells and what a
- * window of another site can reach of a page of this one.
- */
+/** Sent with every response, whatever the instance. They limit framing, sniffing and what a referrer tells. */
 export const SECURITY_HEADERS: readonly HeaderEntry[] = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
-  // A page of another site that opened this one, or that this one opens, gets no hold of its window.
-  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   {
     key: 'Permissions-Policy',
