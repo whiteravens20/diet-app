@@ -2,18 +2,22 @@
 
 import { ForbiddenException } from '@nestjs/common';
 import type { AuthResponse } from '@diet-app/shared';
+import { earlierCookieTakenAway, hostCookieName } from '../common/cookies.js';
 
 /**
  * How a browser holds its session. It asks for this at sign-in with the
  * header `X-Session-Transport: cookie`. Its refresh token then lives in a
- * cookie that no script can read and that is sent to the routes of this
- * controller alone, and is never part of an answer: a script that got into
- * the page finds nothing to carry off that outlasts the page. A client that
- * keeps its own tokens (an app) does not ask, and gets them in the answer.
+ * cookie that no script can read, never sent along with a request another
+ * site caused, and never part of an answer: a script that got into the page
+ * finds nothing to carry off that outlasts the page. Over http the cookie is
+ * sent to the routes of this controller alone; over https it is
+ * `__Host-diet_refresh` (`hostCookieName`), which goes with every path of the
+ * origin, as such a name asks. A client that keeps its own tokens (an app)
+ * does not ask, and gets them in the answer.
  */
 const SESSION_TRANSPORT_HEADER = 'x-session-transport';
 
-/** The refresh token of a browser's session. */
+/** The refresh token of a browser's session, as an instance over http names it (`refreshCookieName`). */
 export const REFRESH_COOKIE = 'diet_refresh';
 
 /**
@@ -23,6 +27,13 @@ export const REFRESH_COOKIE = 'diet_refresh';
 const SESSION_MARKER_COOKIE = 'diet_session';
 
 const REFRESH_PATH = '/api/auth';
+
+/** The refresh cookie's name on the instance at `appUrl`. */
+export const refreshCookieName = (appUrl: string): string => hostCookieName(REFRESH_COOKIE, appUrl);
+
+/** Its path: over http the routes that use it; over https every path, as a `__Host-` cookie has. */
+const refreshPath = (appUrl: string): string =>
+  appUrl.startsWith('https://') ? '/' : REFRESH_PATH;
 
 export function asksForCookies(headers: Record<string, string | string[] | undefined>): boolean {
   return headers[SESSION_TRANSPORT_HEADER] === 'cookie';
@@ -47,29 +58,35 @@ function cookie(
   ].join('; ');
 }
 
-/** The cookies of a session that goes on: both last as long as the refresh token does. */
+/**
+ * The cookies of a session that goes on: both last as long as the refresh token does. `brought`: the request's
+ * cookies, of which a refresh cookie of the earlier name is taken away (`earlierCookieTakenAway`).
+ */
 export function sessionCookies(
   tokens: { refreshToken?: string; refreshExpiresIn: number },
   appUrl: string,
+  brought: string | undefined,
 ): string[] {
   return [
     cookie(
-      REFRESH_COOKIE,
+      refreshCookieName(appUrl),
       tokens.refreshToken ?? '',
       tokens.refreshExpiresIn,
-      REFRESH_PATH,
+      refreshPath(appUrl),
       appUrl,
       true,
     ),
     cookie(SESSION_MARKER_COOKIE, '1', tokens.refreshExpiresIn, '/', appUrl, false),
+    ...earlierCookieTakenAway(brought, REFRESH_COOKIE, REFRESH_PATH, appUrl),
   ];
 }
 
-/** The cookies of a session that has ended: both are taken away. */
-export function noSessionCookies(appUrl: string): string[] {
+/** The cookies of a session that has ended: both are taken away, and one of the earlier name that `brought` holds. */
+export function noSessionCookies(appUrl: string, brought: string | undefined): string[] {
   return [
-    cookie(REFRESH_COOKIE, '', 0, REFRESH_PATH, appUrl, true),
+    cookie(refreshCookieName(appUrl), '', 0, refreshPath(appUrl), appUrl, true),
     cookie(SESSION_MARKER_COOKIE, '', 0, '/', appUrl, false),
+    ...earlierCookieTakenAway(brought, REFRESH_COOKIE, REFRESH_PATH, appUrl),
   ];
 }
 

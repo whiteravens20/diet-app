@@ -320,13 +320,15 @@ export function openApiDocument(routes: readonly Route[], version: string): Json
           type: 'apiKey',
           in: 'cookie',
           name: ADMIN_COOKIE,
-          description: "The administrator's session (`POST /api/admin/session`).",
+          description:
+            "The administrator's session (`POST /api/admin/session`): `__Host-admin_session` on an instance served over https.",
         },
         reviewer: {
           type: 'apiKey',
           in: 'cookie',
           name: REVIEWER_COOKIE_NAME,
-          description: "A reviewer's session (`POST /api/review/auth`).",
+          description:
+            "A reviewer's session (`POST /api/review/auth`): `__Host-reviewer_session` on an instance served over https.",
         },
       },
       responses: {

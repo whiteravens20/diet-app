@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resetDatabase } from '../testing/database.js';
 import { aSession, aUser, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
-import { sessionCookies } from './session-cookies.js';
+import { noSessionCookies, sessionCookies } from './session-cookies.js';
 import { SessionsService } from './sessions.service.js';
 
 // The address the test application is reached at by browsers.
@@ -209,14 +209,54 @@ describe('the cookies of a session', () => {
   const tokens = { refreshToken: 'ab'.repeat(48), refreshExpiresIn: 3600 };
 
   it('are sent over an encrypted connection only where the application is served over one', () => {
-    for (const line of sessionCookies(tokens, 'https://diet.example.test'))
+    for (const line of sessionCookies(tokens, 'https://diet.example.test', undefined))
       expect(line.split('; ')).toContain('Secure');
-    for (const line of sessionCookies(tokens, 'http://192.0.2.10:3000'))
+    for (const line of sessionCookies(tokens, 'http://192.0.2.10:3000', undefined))
       expect(line.split('; ')).not.toContain('Secure');
   });
 
   it('last as long as the refresh token does', () => {
-    for (const line of sessionCookies(tokens, 'https://diet.example.test'))
+    for (const line of sessionCookies(tokens, 'https://diet.example.test', undefined))
       expect(line.split('; ')).toContain('Max-Age=3600');
+  });
+
+  it('name the refresh token `__Host-` over https, for every path and no domain, and keep the names of before over http', () => {
+    const over = (appUrl: string) =>
+      Object.fromEntries(
+        sessionCookies(tokens, appUrl, undefined).map((line) => {
+          const [pair, ...attributes] = line.split('; ');
+          return [pair!.slice(0, pair!.indexOf('=')), attributes];
+        }),
+      );
+
+    const https = over('https://diet.example.test');
+    expect(Object.keys(https)).toEqual(['__Host-diet_refresh', 'diet_session']);
+    expect(https['__Host-diet_refresh']).toEqual(
+      expect.arrayContaining(['Path=/', 'HttpOnly', 'SameSite=Strict', 'Secure']),
+    );
+    expect(https['__Host-diet_refresh']!.some((attribute) => attribute.startsWith('Domain'))).toBe(
+      false,
+    );
+    expect(Object.keys(over('http://192.0.2.10:3000'))).toEqual(['diet_refresh', 'diet_session']);
+    expect(over('http://192.0.2.10:3000').diet_refresh).toContain('Path=/api/auth');
+  });
+
+  it('take away a refresh cookie of the earlier name that a request to an instance over https brings, and none else', () => {
+    const brought = 'diet_session=1; diet_refresh=old';
+    const taken = (appUrl: string, cookies: string | undefined) =>
+      [...sessionCookies(tokens, appUrl, cookies), ...noSessionCookies(appUrl, cookies)].filter(
+        (line) => line.startsWith('diet_refresh='),
+      );
+
+    expect(taken('https://diet.example.test', brought)).toEqual(
+      Array(2).fill('diet_refresh=; Path=/api/auth; HttpOnly; SameSite=Strict; Secure; Max-Age=0'),
+    );
+    expect(taken('https://diet.example.test', 'diet_session=1')).toEqual([]);
+    // Over http the name is the same: the cookie is the session's own.
+    expect(
+      sessionCookies(tokens, 'http://192.0.2.10:3000', brought).filter((line) =>
+        line.startsWith('diet_refresh=;'),
+      ),
+    ).toEqual([]);
   });
 });

@@ -183,6 +183,14 @@ The application opens no WebSocket and no other upgraded connection, so the prox
 pass `Upgrade` on to it: the web server answers a request that asks to upgrade its
 connection with `400 Bad Request`.
 
+Where `APP_URL` is https, the cookies of the sessions (a browser's, the administrator's and
+the reviewers') are named `__Host-diet_refresh`, `__Host-admin_session` and
+`__Host-reviewer_session`: a browser keeps them for the instance's host alone, sends them
+over TLS only, and never takes one that another host of the domain set in their place.
+Over http they keep their plain names. An instance served over https that updates from a
+version before these names, or moves from http to https, signs every browser in once
+more: the cookies of the earlier names are not read, and are taken away.
+
 ### Telling the API who the client is
 
 The API never sees a visitor's own connection: requests reach it from the web server, or

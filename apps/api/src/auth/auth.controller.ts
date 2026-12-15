@@ -53,7 +53,7 @@ import {
   asksForCookies,
   assertFromTheApplication,
   noSessionCookies,
-  REFRESH_COOKIE,
+  refreshCookieName,
   sessionCookies,
   withoutRefreshToken,
 } from './session-cookies.js';
@@ -91,18 +91,23 @@ export class AuthController {
   /** Hand a new session to the client in the way it asked for: in cookies to a browser, in the answer to any other. */
   private begun(req: Request, res: Response, answer: AuthResponse): AuthResponse {
     if (!asksForCookies(req.headers)) return answer;
-    res.setHeader('Set-Cookie', sessionCookies(answer.tokens, this.appUrl));
+    res.setHeader('Set-Cookie', sessionCookies(answer.tokens, this.appUrl, req.headers.cookie));
     return withoutRefreshToken(answer);
   }
 
-  /** The refresh token of a browser's session, from its cookie, for a request that comes from the application's own pages. */
-  private cookieOf(req: Request): string {
-    const token = readCookie(req.headers.cookie, REFRESH_COOKIE);
-    if (!token)
+  /**
+   * The refresh token of a browser's session, from its cookie, for a request that comes from the application's own
+   * pages. A browser that brings none is left no cookies of a session, those of an earlier name included.
+   */
+  private cookieOf(req: Request, res: Response): string {
+    const token = readCookie(req.headers.cookie, refreshCookieName(this.appUrl));
+    if (!token) {
+      res.setHeader('Set-Cookie', noSessionCookies(this.appUrl, req.headers.cookie));
       throw new UnauthorizedException({
         error: 'INVALID_REFRESH',
         message: 'Refresh token rejected.',
       });
+    }
     assertFromTheApplication(req.headers.origin, this.appUrl);
     return token;
   }
@@ -199,15 +204,15 @@ export class AuthController {
     // A client that keeps its own tokens sends one, and gets the next in the answer.
     if (dto.refreshToken) return this.sessions.refresh(dto.refreshToken);
 
-    const token = this.cookieOf(req);
+    const token = this.cookieOf(req, res);
     try {
       const answer = await this.sessions.refresh(token);
-      res.setHeader('Set-Cookie', sessionCookies(answer.tokens, this.appUrl));
+      res.setHeader('Set-Cookie', sessionCookies(answer.tokens, this.appUrl, req.headers.cookie));
       return withoutRefreshToken(answer);
     } catch (err) {
       // A session that has ended leaves no cookies behind; one that another tab just refreshed keeps the ones that tab was given.
       if (err instanceof HttpException && err.getStatus() === 401)
-        res.setHeader('Set-Cookie', noSessionCookies(this.appUrl));
+        res.setHeader('Set-Cookie', noSessionCookies(this.appUrl, req.headers.cookie));
       throw err;
     }
   }
@@ -224,8 +229,8 @@ export class AuthController {
   ) {
     if (dto.refreshToken) return this.sessions.end(dto.refreshToken);
 
-    await this.sessions.end(this.cookieOf(req));
-    res.setHeader('Set-Cookie', noSessionCookies(this.appUrl));
+    await this.sessions.end(this.cookieOf(req, res));
+    res.setHeader('Set-Cookie', noSessionCookies(this.appUrl, req.headers.cookie));
   }
 
   /**
@@ -274,10 +279,10 @@ export class AuthController {
     assertFromTheApplication(req.headers.origin, this.appUrl);
     const answer = await this.browsers.signIn(
       dto.code,
-      readCookie(req.headers.cookie, REFRESH_COOKIE),
+      readCookie(req.headers.cookie, refreshCookieName(this.appUrl)),
       sessionLabel(req.headers['user-agent']),
     );
-    res.setHeader('Set-Cookie', sessionCookies(answer.tokens, this.appUrl));
+    res.setHeader('Set-Cookie', sessionCookies(answer.tokens, this.appUrl, req.headers.cookie));
     return withoutRefreshToken(answer);
   }
 

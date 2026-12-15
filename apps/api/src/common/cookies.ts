@@ -22,3 +22,28 @@ export function readCookie(cookieHeader: string | undefined, name: string): stri
   }
   return undefined;
 }
+
+/**
+ * The name a cookie of a session goes by on the instance at `appUrl`. Over https it is `__Host-` and the name: a
+ * browser keeps such a cookie only as this origin set it, sent over TLS alone and for every path, and never in the place
+ * of one that another host of the domain, or a page over plain http, set. Over http (development, an instance for tests)
+ * the name alone.
+ */
+export function hostCookieName(name: string, appUrl: string): string {
+  return appUrl.startsWith('https://') ? `__Host-${name}` : name;
+}
+
+/**
+ * What takes away a cookie of a session that still goes by the name it had before `hostCookieName` (`name` at `path`)
+ * when a request to an instance over https brings one: the `Set-Cookie` that ends it, or nothing. Such a cookie is
+ * never read; the browser signs in once more.
+ */
+export function earlierCookieTakenAway(
+  brought: string | undefined,
+  name: string,
+  path: string,
+  appUrl: string,
+): string[] {
+  if (!appUrl.startsWith('https://') || readCookie(brought, name) === undefined) return [];
+  return [`${name}=; Path=${path}; HttpOnly; SameSite=Strict; Secure; Max-Age=0`];
+}

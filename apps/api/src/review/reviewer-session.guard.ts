@@ -31,7 +31,7 @@ import { readCookie } from '../common/cookies.js';
 import type { Env } from '../config/env.js';
 import { InstanceSettingsService } from '../instance-settings/instance-settings.service.js';
 import {
-  REVIEWER_COOKIE_NAME,
+  reviewerCookieName,
   resolveReviewerSecret,
   verifyReviewerCookie,
   type ReviewerSession,
@@ -63,7 +63,7 @@ export class ReviewerSessionGuard implements CanActivate {
     const cookieHeader = req.headers['cookie'];
     const token = readCookie(
       typeof cookieHeader === 'string' ? cookieHeader : undefined,
-      REVIEWER_COOKIE_NAME,
+      reviewerCookieName(this.config.get('APP_URL', { infer: true })),
     );
     if (!token) {
       throw new UnauthorizedException({

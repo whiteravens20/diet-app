@@ -11,10 +11,16 @@
 import type { ConfigService } from '@nestjs/config';
 import type { JwtService } from '@nestjs/jwt';
 import { REVIEWER_AUDIENCE, TOKEN_ALGORITHM } from '../auth/token-kinds.js';
+import { earlierCookieTakenAway, hostCookieName } from '../common/cookies.js';
 import { deriveKey } from '../common/crypto.js';
 import type { Env } from '../config/env.js';
 
+/** A reviewer's cookie, as an instance over http names it (`reviewerCookieName`). */
 export const REVIEWER_COOKIE_NAME = 'reviewer_session';
+
+/** A reviewer's cookie's name on the instance at `appUrl` (`hostCookieName`). */
+export const reviewerCookieName = (appUrl: string): string =>
+  hostCookieName(REVIEWER_COOKIE_NAME, appUrl);
 
 /**
  * Secret the reviewer cookie is signed and verified with: the dedicated
@@ -91,25 +97,29 @@ export function verifyReviewerCookie(
 }
 
 /**
- * Build a `Set-Cookie` header value for the reviewer session. `clear=true`
- * emits a cookie with `Max-Age=0` that overwrites the current one.
+ * The `Set-Cookie`s of a reviewer's session: its cookie (`clear=true` ends it with `Max-Age=0`), named by the
+ * instance's address (`reviewerCookieName`), and the end of one of the earlier name that `brought` holds.
  */
 export function buildReviewerSetCookie(opts: {
   token: string | null;
   maxAgeSeconds: number;
   clear?: boolean;
-  /** Set to `true` behind HTTPS so the browser only sends it over TLS. */
-  secure: boolean;
-}): string {
+  /** The instance's address: over https the cookie is `Secure`, sent over TLS alone, and named `__Host-`. */
+  appUrl: string;
+  brought: string | undefined;
+}): string[] {
   const value = opts.clear ? '' : (opts.token ?? '');
   const segments = [
-    `${REVIEWER_COOKIE_NAME}=${encodeURIComponent(value)}`,
+    `${reviewerCookieName(opts.appUrl)}=${encodeURIComponent(value)}`,
     'Path=/',
     'HttpOnly',
     // Never sent along with a request that another site caused.
     'SameSite=Strict',
   ];
-  if (opts.secure) segments.push('Secure');
+  if (opts.appUrl.startsWith('https://')) segments.push('Secure');
   segments.push(`Max-Age=${opts.clear ? 0 : opts.maxAgeSeconds}`);
-  return segments.join('; ');
+  return [
+    segments.join('; '),
+    ...earlierCookieTakenAway(opts.brought, REVIEWER_COOKIE_NAME, '/', opts.appUrl),
+  ];
 }

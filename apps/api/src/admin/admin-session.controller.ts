@@ -33,8 +33,8 @@ import { type Env, isAdminEnabled } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SignInGate } from '../rate-limit/sign-in-gate.js';
 import {
-  ADMIN_COOKIE,
   adminCookie,
+  adminCookieName,
   isAdminSession,
   isAdministrator,
   sameText,
@@ -66,7 +66,7 @@ export class AdminSessionController {
     const enabled = isAdminEnabled({
       ADMIN_PASSWORD: this.config.get('ADMIN_PASSWORD', { infer: true }),
     });
-    const token = readCookie(req.headers.cookie, ADMIN_COOKIE);
+    const token = readCookie(req.headers.cookie, adminCookieName(this.appUrl));
     const signedIn =
       enabled &&
       Boolean(token) &&
@@ -117,7 +117,11 @@ export class AdminSessionController {
     this.gate.succeeded('admin', client);
     res.setHeader(
       'Set-Cookie',
-      adminCookie(signAdminSession(this.config, await adminSessionEpoch(this.prisma)), this.appUrl),
+      adminCookie(
+        signAdminSession(this.config, await adminSessionEpoch(this.prisma)),
+        this.appUrl,
+        req.headers.cookie,
+      ),
     );
   }
 
@@ -214,7 +218,7 @@ export class AdminSessionController {
   @HttpCode(204)
   signOut(@Req() req: Request, @Res({ passthrough: true }) res: Response): void {
     assertFromTheApplication(req.headers.origin, this.appUrl);
-    res.setHeader('Set-Cookie', adminCookie(null, this.appUrl));
+    res.setHeader('Set-Cookie', adminCookie(null, this.appUrl, req.headers.cookie));
   }
 
   /** End every admin session there is, this one too: for when a session may be in the wrong hands. */

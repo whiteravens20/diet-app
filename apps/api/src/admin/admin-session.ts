@@ -18,11 +18,16 @@ import { scryptSync, timingSafeEqual } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { ADMIN_AUDIENCE, TOKEN_ALGORITHM } from '../auth/token-kinds.js';
+import { earlierCookieTakenAway, hostCookieName } from '../common/cookies.js';
 import { deriveKey } from '../common/crypto.js';
 import type { Env } from '../config/env.js';
 
+/** The administrator's cookie, as an instance over http names it (`adminCookieName`). */
 export const ADMIN_COOKIE = 'admin_session';
 const ADMIN_PATH = '/api/admin';
+
+/** The administrator's cookie's name on the instance at `appUrl` (`hostCookieName`). */
+export const adminCookieName = (appUrl: string): string => hostCookieName(ADMIN_COOKIE, appUrl);
 const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
 
 const jwt = new JwtService({});
@@ -119,15 +124,23 @@ export function isAdminSession(
   }
 }
 
-/** The `Set-Cookie` of a session that begins, or with `null` of one that ends. */
-export function adminCookie(token: string | null, appUrl: string): string {
+/**
+ * The `Set-Cookie`s of a session that begins, or with `null` of one that ends: its cookie, sent to the panel's routes
+ * over http and to every path over https (`hostCookieName`), and the end of one of the earlier name that `brought`
+ * holds. A route behind the panel's guard has none to take away: the sign-in took it.
+ */
+export function adminCookie(token: string | null, appUrl: string, brought?: string): string[] {
+  const https = appUrl.startsWith('https://');
   return [
-    `${ADMIN_COOKIE}=${encodeURIComponent(token ?? '')}`,
-    `Path=${ADMIN_PATH}`,
-    'HttpOnly',
-    // Never sent along with a request that another site caused.
-    'SameSite=Strict',
-    ...(appUrl.startsWith('https://') ? ['Secure'] : []),
-    `Max-Age=${token === null ? 0 : ADMIN_SESSION_SECONDS}`,
-  ].join('; ');
+    [
+      `${adminCookieName(appUrl)}=${encodeURIComponent(token ?? '')}`,
+      `Path=${https ? '/' : ADMIN_PATH}`,
+      'HttpOnly',
+      // Never sent along with a request that another site caused.
+      'SameSite=Strict',
+      ...(https ? ['Secure'] : []),
+      `Max-Age=${token === null ? 0 : ADMIN_SESSION_SECONDS}`,
+    ].join('; '),
+    ...earlierCookieTakenAway(brought, ADMIN_COOKIE, ADMIN_PATH, appUrl),
+  ];
 }

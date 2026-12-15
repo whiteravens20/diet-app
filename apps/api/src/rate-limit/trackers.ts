@@ -94,12 +94,13 @@ export const byToken =
 
 /**
  * The refresh token a request presents: in its body, or for a browser in its
- * cookie. Without the cookie every browser would be counted as one.
+ * cookie, of either name (`refreshCookieName`). Without the cookie every
+ * browser would be counted as one.
  */
 export const byRefreshToken: ThrottlerGetTrackerFunction = (req) => {
   const headers = req.headers as Record<string, string | undefined> | undefined;
-  return digest(
-    'token',
-    field(req, 'refreshToken') || (readCookie(headers?.cookie, REFRESH_COOKIE) ?? ''),
-  );
+  const cookie =
+    readCookie(headers?.cookie, `__Host-${REFRESH_COOKIE}`) ??
+    readCookie(headers?.cookie, REFRESH_COOKIE);
+  return digest('token', field(req, 'refreshToken') || (cookie ?? ''));
 };

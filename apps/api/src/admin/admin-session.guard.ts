@@ -18,7 +18,7 @@ import { assertFromTheApplication } from '../auth/session-cookies.js';
 import { readCookie } from '../common/cookies.js';
 import { ADMIN_PASSWORD_PLACEHOLDER, type Env, isAdminEnabled } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ADMIN_COOKIE, isAdminSession } from './admin-session.js';
+import { adminCookieName, isAdminSession } from './admin-session.js';
 
 /**
  * The epoch an admin session has to be of to count. Read without writing:
@@ -59,7 +59,10 @@ export class AdminSessionGuard implements CanActivate {
     const req = ctx
       .switchToHttp()
       .getRequest<{ method: string; headers: Record<string, string | undefined> }>();
-    const token = readCookie(req.headers['cookie'], ADMIN_COOKIE);
+    const token = readCookie(
+      req.headers['cookie'],
+      adminCookieName(this.config.get('APP_URL', { infer: true })),
+    );
     if (!token) {
       throw new UnauthorizedException({
         error: 'AUTH_REQUIRED',

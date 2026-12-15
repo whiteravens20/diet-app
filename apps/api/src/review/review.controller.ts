@@ -73,8 +73,8 @@ import { InstanceSettingsService } from '../instance-settings/instance-settings.
 import { SignInGate } from '../rate-limit/sign-in-gate.js';
 import { ReviewerSessionGuard, type ReviewerRequest } from './reviewer-session.guard.js';
 import {
-  REVIEWER_COOKIE_NAME,
   buildReviewerSetCookie,
+  reviewerCookieName,
   resolveReviewerSecret,
   signReviewerCookie,
   verifyReviewerCookie,
@@ -151,18 +151,14 @@ export class ReviewController {
     });
     res.setHeader(
       'Set-Cookie',
-      buildReviewerSetCookie({
-        token,
-        maxAgeSeconds,
-        secure: appUrl.startsWith('https://'),
-      }),
+      buildReviewerSetCookie({ token, maxAgeSeconds, appUrl, brought: req.headers.cookie }),
     );
   }
 
   /** End the reviewer's session. */
   @Post('auth/logout')
   @HttpCode(204)
-  logout(@Res({ passthrough: true }) res: Response): void {
+  logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): void {
     const appUrl = this.config.get('APP_URL', { infer: true });
     res.setHeader(
       'Set-Cookie',
@@ -170,7 +166,8 @@ export class ReviewController {
         token: null,
         maxAgeSeconds: 0,
         clear: true,
-        secure: appUrl.startsWith('https://'),
+        appUrl,
+        brought: req.headers.cookie,
       }),
     );
   }
@@ -190,7 +187,7 @@ export class ReviewController {
     const cookieHeader = req.headers['cookie'];
     const token = readCookie(
       typeof cookieHeader === 'string' ? cookieHeader : undefined,
-      REVIEWER_COOKIE_NAME,
+      reviewerCookieName(this.config.get('APP_URL', { infer: true })),
     );
     if (!token) return { session: null };
     const secret = resolveReviewerSecret(this.config);
