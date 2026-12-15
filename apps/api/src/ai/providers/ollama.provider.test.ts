@@ -9,8 +9,11 @@ import { OllamaProvider } from './ollama.provider.js';
 /** What the stub server does with the next request; each test sets it. */
 let respond: (body: string, res: ServerResponse) => void;
 let baseUrl: string;
+/** The path and query the last request asked for. */
+let asked = '';
 
 const server = createServer((req, res) => {
+  asked = req.url ?? '';
   const chunks: Buffer[] = [];
   req.on('data', (chunk: Buffer) => chunks.push(chunk));
   req.on('end', () => respond(Buffer.concat(chunks).toString('utf8'), res));
@@ -205,5 +208,19 @@ describe('OllamaProvider', () => {
     expect(flood.message).toContain('more than');
     // The server was cut off after a few megabytes, not left to fill the memory.
     expect(written).toBeLessThan(50_000_000);
+  });
+
+  it('asks the chat route of the server, and of the path an operator gave a proxy in front of it', async () => {
+    respond = (_, res) => json(res, 200, { message: { content: 'ok' } });
+    await chat();
+    expect(asked).toBe('/api/chat');
+    await chat({ baseUrl: `${baseUrl}/ollama/` });
+    expect(asked).toBe('/ollama/api/chat');
+  });
+
+  it('never lets what an address holds past its path decide the route', async () => {
+    respond = (_, res) => json(res, 200, { message: { content: 'ok' } });
+    await chat({ baseUrl: `${baseUrl}/?x=/api/pull#y` });
+    expect(asked).toBe('/api/chat');
   });
 });

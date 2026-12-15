@@ -16,6 +16,7 @@ import {
   assertAllowedOllamaUrl,
   isOperatorOllama,
   OllamaUrlError,
+  originOf,
   parseAllowedHosts,
 } from './ollama-url.js';
 
@@ -106,7 +107,8 @@ export class AiKeyService {
       model: input.model,
       priority: input.priority,
       enabled: input.enabled,
-      baseUrl,
+      // The guard let a server alone through; it is kept as its origin, the trailing slash of how it was typed left out.
+      baseUrl: baseUrl === null ? null : originOf(baseUrl),
       // Left out, as by a client that does not know it, a new configuration
       // takes the column's default and a saved one keeps what it has.
       ...(input.provider === 'openrouter' && input.dataPolicy
@@ -204,7 +206,9 @@ export class AiKeyService {
           priority: r.priority,
           apiKey: opened?.ok ? opened.key : null,
           keyUnreadable: opened !== null && !opened.ok,
-          baseUrl: r.baseUrl,
+          // Read as the server it names: a configuration saved with a path before addresses were held to a server
+          // alone is never asked at that path.
+          baseUrl: r.provider === 'ollama' && r.baseUrl ? originOf(r.baseUrl) : r.baseUrl,
           dataPolicy: r.dataPolicy,
           owner: 'user' as const,
           mode:
@@ -266,7 +270,7 @@ export class AiKeyService {
       hasKey: row.encryptedKey !== null,
       keyUnreadable:
         row.encryptedKey !== null && !openKey(row.encryptedKey, this.encKey, row.userId).ok,
-      baseUrl: row.baseUrl,
+      baseUrl: row.provider === 'ollama' && row.baseUrl ? originOf(row.baseUrl) : row.baseUrl,
       dataPolicy: row.provider === 'openrouter' ? row.dataPolicy : null,
     };
   }

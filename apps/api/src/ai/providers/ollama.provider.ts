@@ -2,6 +2,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { outboundRequest, OutboundRequestError } from '../../common/outbound-http.js';
+import { ollamaEndpoint } from '../ollama-url.js';
 import {
   AiProviderError,
   type AiProviderAdapter,
@@ -40,21 +41,23 @@ export class OllamaProvider implements AiProviderAdapter {
   readonly kind = 'ollama' as const;
 
   async chat(messages: ChatMessage[], opts: CompletionOptions): Promise<CompletionResult> {
-    const host = (opts.baseUrl ?? 'http://localhost:11434').replace(/\/$/, '');
     try {
-      const res = await outboundRequest(`${host}/api/chat`, {
-        method: 'POST',
-        body: {
-          model: opts.model,
-          messages,
-          stream: false,
-          ...(opts.json ? { format: 'json' } : {}),
-          options: { temperature: opts.temperature, num_predict: opts.maxTokens },
+      const res = await outboundRequest(
+        ollamaEndpoint(opts.baseUrl ?? 'http://localhost:11434', 'api/chat'),
+        {
+          method: 'POST',
+          body: {
+            model: opts.model,
+            messages,
+            stream: false,
+            ...(opts.json ? { format: 'json' } : {}),
+            options: { temperature: opts.temperature, num_predict: opts.maxTokens },
+          },
+          timeoutMs: opts.timeoutMs,
+          maxBytes: MAX_RESPONSE_BYTES,
+          publicOnly: opts.publicOnly ?? false,
         },
-        timeoutMs: opts.timeoutMs,
-        maxBytes: MAX_RESPONSE_BYTES,
-        publicOnly: opts.publicOnly ?? false,
-      });
+      );
       if (res.status < 200 || res.status >= 300) {
         throw new AiProviderError(
           'ollama',

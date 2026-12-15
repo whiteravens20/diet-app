@@ -6,7 +6,13 @@ import { z } from 'zod';
 import type { AiTestConnectionRequest, AiTestConnectionResponse } from '@diet-app/shared';
 import type { Env } from '../config/env.js';
 import { outboundRequest } from '../common/outbound-http.js';
-import { assertAllowedOllamaUrl, OllamaUrlError, parseAllowedHosts } from './ollama-url.js';
+import {
+  assertAllowedOllamaUrl,
+  ollamaEndpoint,
+  OllamaUrlError,
+  originOf,
+  parseAllowedHosts,
+} from './ollama-url.js';
 
 /** Hard ceiling on a single provider probe — a slow/hostile endpoint must not
  *  hold a request slot open for the OS TCP timeout. */
@@ -166,8 +172,9 @@ export class AiTestService {
         throw err;
       }
     }
-    const root = baseUrl ?? defaultBaseUrl;
-    const res = await outboundRequest(`${root.replace(/\/$/, '')}/api/tags`, {
+    // A user's address has passed the guard, so it is a server alone; it is asked by its origin all the same.
+    const root = baseUrl === undefined ? defaultBaseUrl : originOf(baseUrl);
+    const res = await outboundRequest(ollamaEndpoint(root, 'api/tags'), {
       method: 'GET',
       timeoutMs: PROBE_TIMEOUT_MS,
       maxBytes: PROBE_MAX_BYTES,

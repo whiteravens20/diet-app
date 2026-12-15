@@ -496,7 +496,9 @@ function ProviderForm({
             name="baseUrl"
             type="url"
             required
-            pattern="https?://.+"
+            // The server alone, as the API takes it: scheme, host and port, and nothing after but a slash. Browsers
+            // read the pattern with the `v` flag, where a slash inside a class has to be escaped.
+            pattern="https?://[^\/?#@\s]+/?"
             title={t('aiOllamaUrlInvalid')}
             placeholder="http://localhost:11434"
             value={baseUrl}

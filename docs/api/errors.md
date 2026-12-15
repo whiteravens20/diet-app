@@ -2,7 +2,7 @@
 
 Written by `npm run contract` from the source of the API and from the message catalogue (`apps/web/messages/`); a test fails when this file is not what the command writes.
 
-A refusal is an `ApiError`: its `error` is one of the 226 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
+A refusal is an `ApiError`: its `error` is one of the 227 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
 
 The same list is in `errors.json`, for a client to copy: each code with its statuses and its sentence in each language.
 
@@ -138,6 +138,7 @@ The same list is in `errors.json`, for a client to copy: each code with its stat
 | `NO_VALID_DRAFTS` | 409 | None of the approved drafts can ship as they are. | Żaden z zatwierdzonych szkiców nie może zostać wysłany w obecnej postaci. |
 | `OFFER_INVALID` | 400 | This offer is no longer good for what it was made for. Ask for another. | Ta propozycja nie pasuje już do tego, dla czego powstała. Poproś o nową. |
 | `OFF_DIET_FAVORITE_NOT_ALLOWED` | 400 | That favourite can't go into this slot: it doesn't fit the meal or the diet, or the profile's allergens, skipped ingredients or avoid mark rule it out. | Tego ulubionego przepisu nie można tu wstawić: nie pasuje do posiłku lub diety albo wykluczają go alergeny, pomijane składniki lub oznaczenie do unikania. |
+| `OLLAMA_ADDRESS_NOT_AN_ORIGIN` | 400 | Give only the Ollama server's address, such as http://192.168.1.10:11434, without a path, a query or a user name. | Podaj sam adres serwera Ollama, np. http://192.168.1.10:11434, bez ścieżki, zapytania ani nazwy użytkownika. |
 | `OLLAMA_HOST_NOT_ALLOWED` | 400 | That Ollama address isn't allowed on this instance. Ask the operator to add it to OLLAMA_ALLOWED_HOSTS. | Ten adres Ollama nie jest dozwolony na tej instancji. Poproś operatora o dodanie go do OLLAMA_ALLOWED_HOSTS. |
 | `OLLAMA_USER_DISABLED` | 400 | Bring-your-own Ollama is turned off on this instance. | Własny serwer Ollama jest wyłączony na tej instancji. |
 | `ORIGIN_NOT_ALLOWED` | 403 | This request has to come from the application itself. Reload the page and try again. | To żądanie musi pochodzić z samej aplikacji. Odśwież stronę i spróbuj ponownie. |

@@ -128,6 +128,45 @@ describe('AiKeyService.upsert', () => {
     );
   });
 
+  it.each([
+    'http://ollama:11434/api/pull?x=',
+    'http://ollama:11434/api/pull',
+    'http://ollama:11434/?x=1',
+    'http://ollama:11434/#x',
+    'http://someone@ollama:11434',
+  ])(
+    "refuses %s, which names more than the operator's server, and saves nothing",
+    async (baseUrl) => {
+      const service = makeService(prisma);
+      await expect(
+        service.upsert('user-1', {
+          provider: 'ollama',
+          model: 'llama3.1:8b',
+          baseUrl,
+          priority: 0,
+          enabled: true,
+        } as never),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'OLLAMA_ADDRESS_NOT_AN_ORIGIN' }),
+      });
+      expect(prisma.aiProviderConfig.upsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps an allowed Ollama address as the server it names, without the slash it was typed with', async () => {
+    const service = makeService(prisma);
+    await service.upsert('user-1', {
+      provider: 'ollama',
+      model: 'llama3.1:8b',
+      baseUrl: 'http://ollama:11434/',
+      priority: 0,
+      enabled: true,
+    } as never);
+    expect(prisma.aiProviderConfig.upsert.mock.calls[0][0].create.baseUrl).toBe(
+      'http://ollama:11434',
+    );
+  });
+
   it('rejects an internal Ollama baseUrl under the default allowlist policy (SSRF)', async () => {
     const service = makeService(prisma);
     await expect(
@@ -398,6 +437,24 @@ describe('AiKeyService.resolveChain', () => {
       // An entry without an address is dialled at the operator's.
       ['no-address', 'user', 'admin'],
     ]);
+  });
+
+  it('reads an Ollama entry saved with a path as the server it names, so that the path is never asked', async () => {
+    const prisma = makePrisma();
+    prisma.aiProviderConfig.findMany = vi.fn().mockResolvedValue([
+      {
+        provider: 'ollama',
+        model: 'own',
+        priority: 0,
+        encryptedKey: null,
+        baseUrl: 'http://gpu-box:11434/api/pull?x=',
+      },
+    ]);
+    const service = makeService(prisma);
+
+    const chain = await service.resolveChain('user-1', 'byok');
+
+    expect(chain.map((entry) => entry.baseUrl)).toEqual(['http://gpu-box:11434']);
   });
 
   it('admin mode builds a single-entry chain from env provider+model', async () => {

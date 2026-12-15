@@ -20,10 +20,17 @@
  * `OLLAMA_BASE_URL` host; calls made that way are the operator's to pay for
  * and count against the monthly allowance like any other.
  *
- * A URL only names a host. Under `public` the name is checked here by its
- * shape, and the addresses it resolves to are checked again when the
- * connection is made (see `common/outbound-http.ts`), so a public name that
- * points at an internal address is refused as well.
+ * A user's address names a server and nothing more: its scheme, host and
+ * port. A path, a query, a fragment or a user name is refused, and the
+ * application joins the routes of Ollama's API onto the server itself
+ * (`ollamaEndpoint`). Otherwise the address decides which route of the server
+ * is asked: `http://ollama:11434/api/pull?x=` would turn a chat into a pull of
+ * a model the account names, on the operator's own server.
+ *
+ * Under `public` the host is checked here by its shape, and the addresses it
+ * resolves to are checked again when the connection is made (see
+ * `common/outbound-http.ts`), so a public name that points at an internal
+ * address is refused as well.
  */
 import { isIP } from 'node:net';
 import type { OllamaUserPolicy } from '@diet-app/shared';
@@ -31,7 +38,8 @@ import { isPublicAddress } from '../common/public-address.js';
 
 export type { OllamaUserPolicy };
 
-export type OllamaUrlErrorCode = 'OLLAMA_USER_DISABLED' | 'OLLAMA_HOST_NOT_ALLOWED';
+export type OllamaUrlErrorCode =
+  'OLLAMA_USER_DISABLED' | 'OLLAMA_HOST_NOT_ALLOWED' | 'OLLAMA_ADDRESS_NOT_AN_ORIGIN';
 
 export class OllamaUrlError extends Error {
   constructor(
@@ -104,6 +112,35 @@ function endpointOf(url: URL): string {
   return `${hostnameOf(url)}:${url.port || (url.protocol === 'https:' ? '443' : '80')}`;
 }
 
+/**
+ * The address of a route of Ollama's API (`api/chat`, `api/tags`) on the server `base` names. The operator's
+ * `OLLAMA_BASE_URL` may carry a path of its own (an Ollama behind a proxy, under `/ollama/`): the route is joined
+ * onto it. A user's address is a server alone (`assertAllowedOllamaUrl`). Whatever the base holds past its path (a
+ * query, a fragment, a user name) is left out, so that it never decides where the request goes.
+ */
+export function ollamaEndpoint(base: string, route: 'api/chat' | 'api/tags'): string {
+  const url = new URL(base);
+  url.username = '';
+  url.password = '';
+  url.search = '';
+  url.hash = '';
+  if (!url.pathname.endsWith('/')) url.pathname = `${url.pathname}/`;
+  return new URL(route, url).toString();
+}
+
+/**
+ * The server a user's Ollama address names: its scheme, host and port. A configuration saved before addresses were
+ * held to that is read this way, so that a path it was saved with is never asked. A value that is no address is
+ * handed back as it is, for the guard to refuse.
+ */
+export function originOf(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return rawUrl;
+  }
+}
+
 /** True when `rawUrl` names the host and port of the operator's own Ollama. */
 export function isOperatorOllama(rawUrl: string, defaultBaseUrl: string): boolean {
   try {
@@ -153,8 +190,34 @@ export function assertAllowedOllamaUrl(rawUrl: string, opts: OllamaGuardOptions)
       'OLLAMA_USER_DISABLED',
     );
   }
+  return { url, ...serverOf(url, rawUrl, opts) };
+}
+
+/**
+ * Whether the host of a user's address may be dialled, and on what terms; then that the address names the server
+ * alone. The host decides first, as the more telling refusal; the shape is held to for every host that passes, the
+ * operator's own included: naming that host with a route of its API was the way to ask it for something else than a
+ * chat.
+ */
+function serverOf(url: URL, rawUrl: string, opts: OllamaGuardOptions): Omit<OllamaTarget, 'url'> {
+  const terms = admittedHost(url, rawUrl, opts);
+  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new OllamaUrlError(
+      `An Ollama address names the server alone (${url.origin}): no path, query, fragment or user name.`,
+      'OLLAMA_ADDRESS_NOT_AN_ORIGIN',
+    );
+  }
+  return terms;
+}
+
+/** Whether the host of a user's address may be dialled under the policy, and on what terms. */
+function admittedHost(
+  url: URL,
+  rawUrl: string,
+  opts: OllamaGuardOptions,
+): Omit<OllamaTarget, 'url'> {
   if (isOperatorOllama(rawUrl, opts.defaultBaseUrl)) {
-    return { url, operatorHost: true, publicOnly: false };
+    return { operatorHost: true, publicOnly: false };
   }
 
   const hostname = hostnameOf(url);
@@ -164,12 +227,12 @@ export function assertAllowedOllamaUrl(rawUrl: string, opts: OllamaGuardOptions)
         `Ollama host "${url.host}" is an internal/private address and is not allowed.`,
       );
     }
-    return { url, operatorHost: false, publicOnly: true };
+    return { operatorHost: false, publicOnly: true };
   }
 
   const allow = buildAllowlist(opts.allowedHosts);
   if (allow.hostsWithPort.has(hostWithPortOf(url)) || allow.bareHosts.has(hostname)) {
-    return { url, operatorHost: false, publicOnly: false };
+    return { operatorHost: false, publicOnly: false };
   }
   throw new OllamaUrlError(
     `Ollama host "${url.host}" is not allowed. It must match OLLAMA_BASE_URL ` +

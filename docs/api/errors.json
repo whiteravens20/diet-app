@@ -1170,6 +1170,15 @@
       "pl": "Tego ulubionego przepisu nie można tu wstawić: nie pasuje do posiłku lub diety albo wykluczają go alergeny, pomijane składniki lub oznaczenie do unikania."
     }
   },
+  "OLLAMA_ADDRESS_NOT_AN_ORIGIN": {
+    "statuses": [
+      400
+    ],
+    "messages": {
+      "en": "Give only the Ollama server's address, such as http://192.168.1.10:11434, without a path, a query or a user name.",
+      "pl": "Podaj sam adres serwera Ollama, np. http://192.168.1.10:11434, bez ścieżki, zapytania ani nazwy użytkownika."
+    }
+  },
   "OLLAMA_HOST_NOT_ALLOWED": {
     "statuses": [
       400

@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   assertAllowedOllamaUrl,
   isOperatorOllama,
+  ollamaEndpoint,
   OllamaUrlError,
+  originOf,
   parseAllowedHosts,
   type OllamaUserPolicy,
 } from './ollama-url.js';
@@ -47,7 +49,8 @@ describe("the operator's own instance in a user's configuration", () => {
   it.each(['allowlist', 'public'] as const)(
     'is allowed under "%s" and marked as the operator\'s to pay for',
     (policy) => {
-      expect(assertAllowedOllamaUrl('http://ollama:11434/api/tags', opts(policy))).toMatchObject({
+      // Named as the server alone: with a route of its API after it, it is refused (below).
+      expect(assertAllowedOllamaUrl('http://ollama:11434', opts(policy))).toMatchObject({
         operatorHost: true,
         publicOnly: false,
       });
@@ -214,5 +217,65 @@ describe('under every policy', () => {
   it('refuses a malformed URL', () => {
     refused('not a url', 'allowlist');
     refused('http://999.1.1.1', 'public');
+  });
+});
+
+describe("a user's address names the server alone", () => {
+  it.each(['http://ollama:11434', 'http://ollama:11434/', 'http://OLLAMA:11434'])(
+    "takes %s, the operator's server",
+    (url) => {
+      expect(assertAllowedOllamaUrl(url, opts('allowlist')).operatorHost).toBe(true);
+    },
+  );
+
+  it.each([
+    // The operator's own host with a route of its API: the way a chat became a pull of a model.
+    'http://ollama:11434/api/pull?x=',
+    'http://ollama:11434/api/tags',
+    'http://ollama:11434/api/pull',
+    'http://ollama:11434/api/delete#',
+    'http://ollama:11434/../api/pull',
+    'http://ollama:11434/?x=1',
+    'http://ollama:11434/#x',
+    'http://someone:secret@ollama:11434',
+  ])('refuses %s, under the allowlist as under public', (url) => {
+    expect(refused(url, 'allowlist').code).toBe('OLLAMA_ADDRESS_NOT_AN_ORIGIN');
+    const elsewhere = url.replace('ollama:11434', 'ollama.example.org');
+    expect(refused(elsewhere, 'public').code).toBe('OLLAMA_ADDRESS_NOT_AN_ORIGIN');
+  });
+
+  it('says first that the instance takes no Ollama of a user, where it takes none', () => {
+    expect(refused('http://ollama:11434/api/pull?x=', 'off').code).toBe('OLLAMA_USER_DISABLED');
+  });
+});
+
+describe('the route of the API on a server', () => {
+  it("joins the route onto a user's server", () => {
+    expect(ollamaEndpoint('http://gpu-box:11434', 'api/chat')).toBe(
+      'http://gpu-box:11434/api/chat',
+    );
+    expect(ollamaEndpoint('http://gpu-box:11434/', 'api/tags')).toBe(
+      'http://gpu-box:11434/api/tags',
+    );
+  });
+
+  it("keeps the path of the operator's address, an Ollama behind a proxy", () => {
+    expect(ollamaEndpoint('https://proxy.lan/ollama', 'api/chat')).toBe(
+      'https://proxy.lan/ollama/api/chat',
+    );
+    expect(ollamaEndpoint('https://proxy.lan/ollama/', 'api/chat')).toBe(
+      'https://proxy.lan/ollama/api/chat',
+    );
+  });
+
+  it('leaves out whatever an address holds past its path, so that it never decides where the request goes', () => {
+    expect(ollamaEndpoint('http://u:p@proxy.lan/ollama?x=/api/pull#y', 'api/tags')).toBe(
+      'http://proxy.lan/ollama/api/tags',
+    );
+  });
+
+  it('reads an address as the server it names, and hands back what is no address', () => {
+    expect(originOf('http://gpu-box:11434/api/pull?x=')).toBe('http://gpu-box:11434');
+    expect(originOf('not a url')).toBe('not a url');
   });
 });
