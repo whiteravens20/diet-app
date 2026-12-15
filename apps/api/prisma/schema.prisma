@@ -258,6 +258,8 @@ enum AccountMailKind {
   address_change
   // The link that sets a new password.
   password_reset
+  // To the owner: fifty wrong passwords in a quarter of an hour hold the account's sign-ins.
+  sign_in_held
 }
 
 // ── Profiles ──────────────────────────────────────────────────────────────────

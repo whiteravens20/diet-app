@@ -255,6 +255,22 @@ export const recoveryCodeUsedEmail: Builder<{ left: number }> = {
 };
 
 /** To an account whose password was right and whose code was then wrong so often that codes have to wait. */
+/** To the owner: fifty wrong passwords in a quarter of an hour hold the account's sign-ins, from everywhere. */
+export const signInsHeldEmail: Builder<Record<string, never>> = {
+  en: () =>
+    notice(
+      'Wrong passwords were tried for your Diet App account',
+      'Someone entered a wrong password for your Diet App account fifty times within a quarter of an hour. Signing in to the account now waits until that quarter of an hour is over, from every address, yours too.',
+      "If this was you, wait and try again. If it wasn't, your password still keeps the account closed. The second step of signing in and a long password you use nowhere else make it safer still.",
+    ),
+  pl: () =>
+    notice(
+      'Ktoś próbował haseł do Twojego konta w Diet App',
+      'Ktoś w ciągu kwadransa pięćdziesiąt razy wpisał błędne hasło do Twojego konta w Diet App. Logowanie do konta jest teraz wstrzymane do końca tego kwadransa, z każdego adresu, także dla Ciebie.',
+      'Jeśli to Ty, odczekaj i spróbuj ponownie. Jeśli nie, hasło nadal chroni Twoje konto. Jeszcze bezpieczniej będzie z drugim etapem logowania i z długim hasłem, którego nie używasz nigdzie indziej.',
+    ),
+};
+
 export const secondFactorFailedEmail: Builder<Record<string, never>> = {
   en: () =>
     notice(

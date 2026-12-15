@@ -10,6 +10,7 @@ import { AccountEmail } from './account-email.js';
 import { AccountSecondFactor } from './account-second-factor.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { HeldSignIns } from './held-sign-ins.js';
 import { BrowserSignIn } from './browser-sign-in.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
 import { SecondFactors } from './second-factors.js';
@@ -30,6 +31,7 @@ import { TurnstileService } from './turnstile.service.js';
     TurnstileService,
     SignUps,
     ResetSenders,
+    HeldSignIns,
   ],
   exports: [
     AuthService,

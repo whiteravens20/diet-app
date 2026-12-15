@@ -266,7 +266,10 @@ Wrong passwords for one account never slow down sign-in to another account. With
 `TRUST_PROXY` set they do not keep the owner out either: the ten tries are those of the
 address that guessed, and the owner sits at another one. Only two networks guessing
 together reach the fifty an account allows from everywhere, which is what stops somebody
-with many addresses from guessing without end. Without `TRUST_PROXY` ten wrong passwords
+with many addresses from guessing without end. When the fifty are used up, sign-in to the
+account waits for the rest of the quarter of an hour, from everywhere, and the owner is told
+by mail, once a day; the API's log says `fifty wrong passwords for one account` once a
+wait, naming neither the account nor an address. Without `TRUST_PROXY` ten wrong passwords
 close the account to its owner too, for up to a quarter of an hour.
 
 An IPv6 client is counted as its /64 network: one machine has that many addresses. Its

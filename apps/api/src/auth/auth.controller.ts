@@ -47,6 +47,7 @@ import {
   TriesCredential,
 } from '../rate-limit/trackers.js';
 import { AuthService } from './auth.service.js';
+import { HeldSignIns } from './held-sign-ins.js';
 import { BrowserSignIn } from './browser-sign-in.service.js';
 import {
   asksForCookies,
@@ -141,14 +142,15 @@ export class AuthController {
   // holds whole: counted before the account's own, so that what the network is
   // refused uses up none of those. Fifty from everywhere together, so that
   // changing address does not buy unlimited guesses at one password; two
-  // networks have to work together before that keeps the owner out.
+  // networks have to work together before that keeps the owner out, who is
+  // told by mail (`HeldSignIns`).
   @Post('login')
   @HttpCode(200)
   @Throttle({ default: { limit: 30, ttl: QUARTER_HOUR } })
   @TriesCredential(
     { by: byAccountAndAddress, limit: 10, ttl: QUARTER_HOUR },
     { by: byAccountAndNetwork, limit: 10 * NETWORK_SHARE, ttl: QUARTER_HOUR },
-    { by: byAccount, limit: 50, ttl: QUARTER_HOUR },
+    { by: byAccount, limit: 50, ttl: QUARTER_HOUR, usedUp: HeldSignIns },
   )
   @Answers(LoginResponse)
   async login(

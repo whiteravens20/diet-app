@@ -1,6 +1,9 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { HeldSignIns } from '../auth/held-sign-ins.js';
+import { MailService } from '../mail/mail.service.js';
 import { resetDatabase } from '../testing/database.js';
 import { asAdmin, aUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
@@ -110,6 +113,57 @@ describe('rate limits behind one trusted proxy', () => {
       expect((await login('2001:db8:6:1::1', owner.email, owner.password)).status).toBe(200);
       // A sender in the same /56 waits with it.
       expect((await login('2001:db8:5:99::1', owner.email, owner.password)).status).toBe(429);
+    });
+
+    it("tells the owner by mail once a day, and the log once a wait, when the account's fifty are used up", async () => {
+      const owner = await aUser(t);
+      const mail = t.app.get(MailService);
+      const notice = vi.spyOn(mail, 'sendSignInsHeldNotice');
+      const lines: string[] = [];
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation((message: unknown) => {
+        lines.push(String(message));
+      });
+      const held = () => lines.filter((line) => line.startsWith('fifty wrong passwords'));
+      try {
+        const fifty = async (email: string) => {
+          for (let address = 1; address <= 5; address += 1)
+            for (let i = 0; i < 10; i += 1)
+              await login(`198.51.100.${address}`, email, 'not-the-password');
+        };
+        await fifty(owner.email);
+        for (let i = 0; i < 3; i += 1)
+          expect((await login(`198.51.100.${20 + i}`, owner.email, owner.password)).status).toBe(
+            429,
+          );
+        await mail.idle();
+        expect(notice).toHaveBeenCalledTimes(1);
+        expect(notice).toHaveBeenCalledWith(owner.email, 'en');
+        expect(held()).toHaveLength(1);
+        expect(held()[0]).not.toContain(owner.email);
+        expect(held()[0]).not.toContain('198.51.100');
+
+        // The next wait, later the same day: the log says so again, and the owner is not mailed again.
+        const gate = t.app.get(HeldSignIns);
+        gate.now = () => Date.now() + 16 * 60_000;
+        expect((await login('198.51.100.30', owner.email, owner.password)).status).toBe(429);
+        await mail.idle();
+        expect(notice).toHaveBeenCalledTimes(1);
+        expect(held()).toHaveLength(2);
+        expect(
+          await t.prisma.accountMail.count({ where: { userId: owner.id, kind: 'sign_in_held' } }),
+        ).toBe(1);
+        gate.now = Date.now;
+
+        // An address that has no account is held as well, and nobody is mailed.
+        await fifty('nobody-held@example.test');
+        expect((await login('198.51.100.40', 'nobody-held@example.test', 'x')).status).toBe(429);
+        await mail.idle();
+        expect(notice).toHaveBeenCalledTimes(1);
+        expect(held()).toHaveLength(3);
+      } finally {
+        warn.mockRestore();
+        notice.mockRestore();
+      }
     });
   });
 

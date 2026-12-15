@@ -1,12 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Reflector } from '@nestjs/core';
+import { ModuleRef, Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import {
   InjectThrottlerOptions,
   InjectThrottlerStorage,
+  ThrottlerException,
   ThrottlerGuard,
   type ThrottlerModuleOptions,
   type ThrottlerRequest,
@@ -43,6 +44,7 @@ const named = (value: unknown): value is string => typeof value === 'string' && 
  */
 @Injectable()
 export class ClientThrottlerGuard extends ThrottlerGuard {
+  private readonly refusals = new Logger('RateLimit');
   private readonly tokens: JwtService;
   /** Whether the address of a request is its sender's: the operator said which proxies write it. */
   private readonly addressKnown: boolean;
@@ -52,6 +54,7 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
     @InjectThrottlerStorage() storage: ThrottlerStorage,
     reflector: Reflector,
     config: ConfigService<Env, true>,
+    private readonly modules: ModuleRef,
   ) {
     super(options, storage, reflector);
     this.tokens = new JwtService({ secret: config.get('JWT_ACCESS_SECRET', { infer: true }) });
@@ -101,15 +104,29 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
     // Not an address that everybody behind the proxy shares: see above.
     if (this.addressKnown || addressGiven(req) || sender.startsWith('user:')) await countSender();
     for (const count of counts) {
-      await super.handleRequest({
-        ...request,
-        limit: count.limit,
-        ttl: count.ttl,
-        blockDuration: count.ttl,
-        getTracker: count.by,
-      });
+      try {
+        await super.handleRequest({
+          ...request,
+          limit: count.limit,
+          ttl: count.ttl,
+          blockDuration: count.ttl,
+          getTracker: count.by,
+        });
+      } catch (err) {
+        if (count.usedUp && err instanceof ThrottlerException) this.tell(count.usedUp, req);
+        throw err;
+      }
     }
     return true;
+  }
+
+  /** Tell `told` of a request a count refused; what it does is never in the way of the refusal. */
+  private tell(told: NonNullable<CredentialCount['usedUp']>, req: Record<string, unknown>): void {
+    try {
+      this.modules.get(told, { strict: false }).usedUp(req);
+    } catch (err) {
+      this.refusals.error(`what a refused count tells was not told: ${String(err)}`);
+    }
   }
 
   /**

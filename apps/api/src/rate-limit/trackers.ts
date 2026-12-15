@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { createHash } from 'node:crypto';
-import { SetMetadata } from '@nestjs/common';
+import { SetMetadata, type Type } from '@nestjs/common';
 import type { ThrottlerGetTrackerFunction } from '@nestjs/throttler';
 import { REFRESH_COOKIE } from '../auth/session-cookies.js';
 import { readCookie } from '../common/cookies.js';
@@ -17,6 +17,12 @@ import { countedAddress, countedNetwork } from './client-address.js';
  * never stored and never sent anywhere.
  */
 
+/** What is told of a count that refused a request (`CredentialCount.usedUp`). */
+export interface CountUsedUp {
+  /** Called with the request, every time the count refuses one; never in the way of the refusal. */
+  usedUp(req: Record<string, unknown>): void;
+}
+
 /** One count of a route that tries a credential. */
 export interface CredentialCount {
   /** What the request is counted by. */
@@ -25,6 +31,8 @@ export interface CredentialCount {
   limit: number;
   /** Milliseconds. Whoever passes the limit waits as long. */
   ttl: number;
+  /** A provider of the application told of every request the count refuses. */
+  usedUp?: Type<CountUsedUp>;
 }
 
 export const CREDENTIAL_COUNTS = 'rate-limit:credential-counts';
