@@ -7,6 +7,7 @@ import { pruneLinks } from './auth/one-time-links.js';
 import { SessionsService } from './auth/sessions.service.js';
 import { pruneIdempotencyKeys } from './common/idempotency.js';
 import { pruneLimitLogs } from './common/limit-logs.js';
+import { pruneSignOuts } from './common/panel-sign-outs.js';
 import { runAlone } from './common/job-lock.js';
 import { NotificationsService } from './notifications/notifications.service.js';
 import { CookingReminderService } from './notifications/cooking-reminder.service.js';
@@ -67,12 +68,12 @@ export function workerJobs(app: INestApplicationContext, logger: Logger): Job[] 
     [
       'removal of ended sessions and of links that can no longer be followed',
       async () => {
-        const tokens = await sessions.prune();
+        const tokens = (await sessions.prune()) + (await pruneSignOuts(prisma));
         const links =
           (await pruneLinks(prisma)) + (await secondFactor.prune()) + (await browsers.prune());
         if (tokens + links > 0)
           logger.log(
-            `Removed ${tokens} token(s) of ended sessions and ${links} used or expired link(s), sign-in challenge(s) and browser code(s).`,
+            `Removed ${tokens} token(s) and sign-out(s) of ended sessions and ${links} used or expired link(s), sign-in challenge(s) and browser code(s).`,
           );
       },
     ],

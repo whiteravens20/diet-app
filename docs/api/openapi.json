@@ -2528,8 +2528,8 @@
         "tags": [
           "admin"
         ],
-        "summary": "Sign out of this browser.",
-        "description": "Sign out of this browser.\n\nAsked by anyone.",
+        "summary": "Sign out of this browser: its session ends on the server too, so that a copy of its cookie opens nothing.",
+        "description": "Sign out of this browser: its session ends on the server too, so that a copy of its cookie opens nothing.\n\nAsked by anyone.",
         "security": [],
         "responses": {
           "204": {
@@ -10884,8 +10884,8 @@
         "tags": [
           "review"
         ],
-        "summary": "End the reviewer's session.",
-        "description": "End the reviewer's session.\n\nAsked by anyone.",
+        "summary": "End the reviewer's session, on the server too: a copy of its cookie opens nothing after it.",
+        "description": "End the reviewer's session, on the server too: a copy of its cookie opens nothing after it.\n\nAsked by anyone.",
         "security": [],
         "responses": {
           "204": {

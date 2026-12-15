@@ -1829,6 +1829,17 @@ model SeedMeta {
   substitutions Int      @default(0)
 }
 
+/// A session of a panel (the administrator's, a reviewer's) signed out of before its cookie ran out: a copy of the
+/// cookie taken before the sign-out is refused after it. Removed by the worker once the token would have run out.
+model PanelSignOut {
+  /// The session's id in its token (`jti`).
+  sessionId String   @id
+  /// When the token would have run out.
+  until     DateTime
+
+  @@index([until])
+}
+
 /// What a profile answered to what a day takes out of the freezer (`ThawAnswerRequest`): the packages it took out
 /// ("Wyjęte", "Wybierz paczki"), each with what that did to the pantry, so that "Cofnij" undoes it before the day, or
 /// "Nic nie wyjmuję". A package taken out is eaten by its plan on its day and the next only. Removed by the worker

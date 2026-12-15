@@ -68,13 +68,16 @@ import { requiredUuid, ZodValidationPipe } from '../common/zod-validation.pipe.j
 import { assertFromTheApplication } from '../auth/session-cookies.js';
 import { Passwords } from '../common/passwords.js';
 import { readCookie } from '../common/cookies.js';
+import { isSignedOut, noteSignOut } from '../common/panel-sign-outs.js';
 import type { Env } from '../config/env.js';
 import { InstanceSettingsService } from '../instance-settings/instance-settings.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { SignInGate } from '../rate-limit/sign-in-gate.js';
 import { ReviewerSessionGuard, type ReviewerRequest } from './reviewer-session.guard.js';
 import {
   buildReviewerSetCookie,
   reviewerCookieName,
+  reviewerSessionOf,
   resolveReviewerSecret,
   signReviewerCookie,
   verifyReviewerCookie,
@@ -90,6 +93,7 @@ export class ReviewController {
     private readonly drafts: DraftService,
     private readonly passwords: Passwords,
     private readonly productReview: ProductReviewService,
+    private readonly prisma: PrismaService,
   ) {}
 
   // ── Auth ────────────────────────────────────────────────────────────────────
@@ -155,11 +159,18 @@ export class ReviewController {
     );
   }
 
-  /** End the reviewer's session. */
+  /** End the reviewer's session, on the server too: a copy of its cookie opens nothing after it. */
   @Post('auth/logout')
   @HttpCode(204)
-  logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): void {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     const appUrl = this.config.get('APP_URL', { infer: true });
+    const token = readCookie(req.headers.cookie, reviewerCookieName(appUrl));
+    if (token) {
+      const { reviewerSessionEpoch } = await this.settings.readReviewerCredentials();
+      const secret = resolveReviewerSecret(this.config);
+      const session = reviewerSessionOf(this.jwt, secret, token, reviewerSessionEpoch);
+      if (session) await noteSignOut(this.prisma, session);
+    }
     res.setHeader(
       'Set-Cookie',
       buildReviewerSetCookie({
@@ -192,6 +203,8 @@ export class ReviewController {
     if (!token) return { session: null };
     const secret = resolveReviewerSecret(this.config);
     const parsedSession = verifyReviewerCookie(this.jwt, secret, token, reviewerSessionEpoch);
+    const signedIn = reviewerSessionOf(this.jwt, secret, token, reviewerSessionEpoch);
+    if (!signedIn || (await isSignedOut(this.prisma, signedIn.id))) return { session: null };
     return { session: parsedSession };
   }
 

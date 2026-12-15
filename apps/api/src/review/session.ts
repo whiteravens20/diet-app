@@ -8,11 +8,13 @@
  * the reviewer panel (its audience says so): it is no access token of an
  * account, and an access token is no reviewer session.
  */
+import { randomUUID } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import type { JwtService } from '@nestjs/jwt';
 import { REVIEWER_AUDIENCE, TOKEN_ALGORITHM } from '../auth/token-kinds.js';
 import { earlierCookieTakenAway, hostCookieName } from '../common/cookies.js';
 import { deriveKey } from '../common/crypto.js';
+import { panelSessionOf, type PanelSession } from '../common/panel-sign-outs.js';
 import type { Env } from '../config/env.js';
 
 /** A reviewer's cookie, as an instance over http names it (`reviewerCookieName`). */
@@ -64,6 +66,8 @@ export function signReviewerCookie(
       expiresIn: REVIEWER_COOKIE_TTL_SECONDS,
       algorithm: TOKEN_ALGORITHM,
       audience: REVIEWER_AUDIENCE,
+      // The session's own id, which its sign-out notes (`PanelSignOut`).
+      jwtid: randomUUID(),
     },
   );
   return { token, maxAgeSeconds: REVIEWER_COOKIE_TTL_SECONDS };
@@ -94,6 +98,20 @@ export function verifyReviewerCookie(
   } catch {
     return null;
   }
+}
+
+/**
+ * The session a reviewer's cookie of the epoch `epoch` holds (`verifyReviewerCookie`) as its sign-out names it: its id
+ * and when its token runs out; null for any other cookie, or one made before sessions had an id.
+ */
+export function reviewerSessionOf(
+  jwt: JwtService,
+  secret: string,
+  token: string,
+  epoch: number,
+): PanelSession | null {
+  if (verifyReviewerCookie(jwt, secret, token, epoch) === null) return null;
+  return panelSessionOf(jwt.decode<{ jti?: unknown; exp?: unknown }>(token));
 }
 
 /**

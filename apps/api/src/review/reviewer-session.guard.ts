@@ -28,10 +28,13 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { assertFromTheApplication } from '../auth/session-cookies.js';
 import { readCookie } from '../common/cookies.js';
+import { isSignedOut } from '../common/panel-sign-outs.js';
 import type { Env } from '../config/env.js';
 import { InstanceSettingsService } from '../instance-settings/instance-settings.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import {
   reviewerCookieName,
+  reviewerSessionOf,
   resolveReviewerSecret,
   verifyReviewerCookie,
   type ReviewerSession,
@@ -47,6 +50,7 @@ export class ReviewerSessionGuard implements CanActivate {
     private readonly config: ConfigService<Env, true>,
     private readonly jwt: JwtService,
     private readonly settings: InstanceSettingsService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -74,7 +78,9 @@ export class ReviewerSessionGuard implements CanActivate {
 
     const secret = resolveReviewerSecret(this.config);
     const session = verifyReviewerCookie(this.jwt, secret, token, reviewerSessionEpoch);
-    if (!session) {
+    const signedIn = reviewerSessionOf(this.jwt, secret, token, reviewerSessionEpoch);
+    // A session signed out of is over, though a copy of its cookie has not run out yet.
+    if (!session || !signedIn || (await isSignedOut(this.prisma, signedIn.id))) {
       throw new UnauthorizedException({
         error: 'INVALID_REVIEWER_SESSION',
         message: 'Reviewer session is invalid or expired.',

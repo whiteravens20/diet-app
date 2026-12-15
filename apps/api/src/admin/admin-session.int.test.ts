@@ -8,6 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { resetDatabase } from '../testing/database.js';
 import { aUser, asAdmin } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
+import { pruneSignOuts } from '../common/panel-sign-outs.js';
 import { signAdminSession } from './admin-session.js';
 
 const WEB = 'http://localhost:3000';
@@ -186,6 +187,22 @@ describe("the administrator's way in", () => {
 
       expect(String(res.headers['set-cookie'])).toContain('admin_session=;');
       expect(String(res.headers['set-cookie'])).toContain('Max-Age=0');
+    });
+
+    it('ends the session on the server when it is signed out of: a copy of its cookie opens nothing, and another session goes on', async () => {
+      // Two sessions, as two sign-ins leave them (the door itself takes five a minute).
+      const [copied, other] = [signedWith({}), signedWith({})];
+      await stats(copied).expect(200);
+
+      await t.http().delete('/api/admin/session').set({ Origin: WEB, Cookie: copied }).expect(204);
+
+      await stats(copied).expect(401);
+      expect((await state(copied).expect(200)).body).toMatchObject({ signedIn: false });
+      await stats(other).expect(200);
+      // Kept until the token would have run out, and removed after it.
+      const signedOut = await t.prisma.panelSignOut.findFirstOrThrow();
+      expect(signedOut.until.getTime()).toBeGreaterThan(Date.now() + 7 * 3_600_000);
+      expect(await pruneSignOuts(t.prisma, new Date(signedOut.until.getTime() + 1000))).toBe(1);
     });
 
     it('can be ended everywhere at once: every session there is stops, and a new sign-in works', async () => {

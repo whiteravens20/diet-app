@@ -14,12 +14,13 @@
  * with the session key, that says nothing about them) or when the
  * administrator ends every session (the epoch moves on).
  */
-import { scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { ADMIN_AUDIENCE, TOKEN_ALGORITHM } from '../auth/token-kinds.js';
 import { earlierCookieTakenAway, hostCookieName } from '../common/cookies.js';
 import { deriveKey } from '../common/crypto.js';
+import { panelSessionOf, type PanelSession } from '../common/panel-sign-outs.js';
 import type { Env } from '../config/env.js';
 
 /** The administrator's cookie, as an instance over http names it (`adminCookieName`). */
@@ -98,29 +99,36 @@ export function signAdminSession(
       expiresIn: lifetimeSeconds,
       algorithm: TOKEN_ALGORITHM,
       audience: ADMIN_AUDIENCE,
+      // The session's own id, which its sign-out notes (`PanelSignOut`).
+      jwtid: randomUUID(),
     },
   );
 }
 
-/** Whether a cookie holds a session that counts: signed here, not run out, of this epoch, and begun with the credentials the instance has now. */
-export function isAdminSession(
+/**
+ * The session a cookie holds, where it is one that counts: signed here, not run out, of this epoch, begun with the
+ * credentials the instance has now, and with an id of its own; null otherwise. Whether it was signed out of is the
+ * caller's to ask (`isSignedOut`).
+ */
+export function adminSessionOf(
   config: ConfigService<Env, true>,
   token: string,
   epoch: number,
-): boolean {
+): PanelSession | null {
   try {
-    const claims = jwt.verify<{ epoch?: unknown; credentials?: unknown }>(token, {
-      secret: keyOf(config),
-      algorithms: [TOKEN_ALGORITHM],
-      audience: ADMIN_AUDIENCE,
-    });
-    return (
-      claims.epoch === epoch &&
+    const claims = jwt.verify<{
+      epoch?: unknown;
+      credentials?: unknown;
+      jti?: unknown;
+      exp?: unknown;
+    }>(token, { secret: keyOf(config), algorithms: [TOKEN_ALGORITHM], audience: ADMIN_AUDIENCE });
+    return claims.epoch === epoch &&
       typeof claims.credentials === 'string' &&
       sameText(claims.credentials, credentialsMark(config))
-    );
+      ? panelSessionOf(claims)
+      : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

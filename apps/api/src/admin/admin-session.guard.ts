@@ -18,7 +18,8 @@ import { assertFromTheApplication } from '../auth/session-cookies.js';
 import { readCookie } from '../common/cookies.js';
 import { ADMIN_PASSWORD_PLACEHOLDER, type Env, isAdminEnabled } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { adminCookieName, isAdminSession } from './admin-session.js';
+import { isSignedOut } from '../common/panel-sign-outs.js';
+import { adminCookieName, adminSessionOf } from './admin-session.js';
 
 /**
  * The epoch an admin session has to be of to count. Read without writing:
@@ -69,7 +70,9 @@ export class AdminSessionGuard implements CanActivate {
         message: 'Authentication required.',
       });
     }
-    if (!isAdminSession(this.config, token, await adminSessionEpoch(this.prisma))) {
+    const session = adminSessionOf(this.config, token, await adminSessionEpoch(this.prisma));
+    // A session signed out of is over, though a copy of its cookie has not run out yet.
+    if (!session || (await isSignedOut(this.prisma, session.id))) {
       throw new UnauthorizedException({
         error: 'INVALID_ADMIN_SESSION',
         message: 'The admin session is invalid or has ended.',

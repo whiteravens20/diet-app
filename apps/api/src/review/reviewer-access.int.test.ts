@@ -1,9 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resetDatabase } from '../testing/database.js';
 import { aReviewerSession, asAdmin } from '../testing/factories.js';
+import { resolveReviewerSecret } from './session.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 
 const WEB = 'http://localhost:3000';
@@ -148,6 +151,43 @@ describe("the reviewers' way in", () => {
       expect(
         (await t.http().get('/api/review/session').set('Cookie', cookie).expect(200)).body.session,
       ).toBeNull();
+    });
+
+    it('ends on the server when it is signed out of: a copy of its cookie opens nothing, and another session goes on', async () => {
+      const [copied, other] = [await signIn(), await signIn()];
+      await drafts(copied).expect(200);
+
+      await t
+        .http()
+        .post('/api/review/auth/logout')
+        .set({ Origin: WEB, Cookie: copied })
+        .expect(204);
+
+      expect((await drafts(copied).expect(401)).body.error).toBe('INVALID_REVIEWER_SESSION');
+      expect(
+        (await t.http().get('/api/review/session').set('Cookie', copied).expect(200)).body.session,
+      ).toBeNull();
+      await drafts(other).expect(200);
+    });
+
+    it('is no session without an id of its own, as a cookie made before sessions had one', async () => {
+      const real = await signIn();
+      const claims = JSON.parse(
+        Buffer.from(real.slice(real.indexOf('=') + 1).split('.')[1]!, 'base64url').toString(),
+      ) as Record<string, unknown>;
+      expect(typeof claims.jti).toBe('string');
+      // The same session, signed as it was before sessions had an id.
+      const before = { label: claims.label, epoch: claims.epoch };
+      const withoutId = t.app.get(JwtService, { strict: false }).sign(before, {
+        secret: resolveReviewerSecret(t.app.get(ConfigService)),
+        algorithm: 'HS256',
+        audience: 'diet-app/reviewer',
+        expiresIn: 3600,
+      });
+
+      expect((await drafts(`reviewer_session=${withoutId}`).expect(401)).body.error).toBe(
+        'INVALID_REVIEWER_SESSION',
+      );
     });
   });
 

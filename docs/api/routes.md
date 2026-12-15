@@ -35,7 +35,7 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | `POST /api/admin/products/queue/:id/reject` | the administrator | Turn a product down, with what its author is told. | `RejectProductRequest` | 204 | 60 in a minute |
 | `GET /api/admin/session` | anyone | What the admin pages ask first. Says nothing but whether a panel exists, whether this browser is in, and whether signing in takes a code. |  | 200 `AdminSessionState` |  |
 | `POST /api/admin/session` | anyone | Sign the administrator in: the password, and a code where the second factor is on. The session is a cookie. | `AdminSignInRequest` | 204 | 10 in a minute |
-| `DELETE /api/admin/session` | anyone | Sign out of this browser. |  | 204 |  |
+| `DELETE /api/admin/session` | anyone | Sign out of this browser: its session ends on the server too, so that a copy of its cookie opens nothing. |  | 204 |  |
 | `POST /api/admin/session/end-all` | the administrator | End every admin session there is, this one too: for when a session may be in the wrong hands. |  | 204 |  |
 | `POST /api/admin/session/second-factor` | the administrator | The first code: signing in to the panel takes one from now on. Every admin session there is began with the password alone and ends; this browser, which has shown the code, gets a new one. | `SecondFactorConfirmRequest` | 204 | 10 in a minute |
 | `DELETE /api/admin/session/second-factor` | the administrator | Switch the second factor off: the panel opens with the password alone again. | `AdminSecondFactorOffRequest` | 204 | 5 in a minute |
@@ -306,7 +306,7 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | Route | Asked by | What it does | Takes | Answers | Limit |
 |---|---|---|---|---|---|
 | `POST /api/review/auth` | anyone | Sign a reviewer in with the reviewers' password and the name they review under. The session is a cookie. | `ReviewerLoginBody` | 204 | 5 in a minute |
-| `POST /api/review/auth/logout` | anyone | End the reviewer's session. |  | 204 |  |
+| `POST /api/review/auth/logout` | anyone | End the reviewer's session, on the server too: a copy of its cookie opens nothing after it. |  | 204 |  |
 | `GET /api/review/drafts/ingredient-names` | a reviewer | The names of ingredients that wait for a review in a language, a page at a time. | query `ReviewQueueQuery` | 200 `IngredientNameReviewSlicePage` |  |
 | `GET /api/review/drafts/ingredient-names/:id` | a reviewer | One of those names: the text in the language beside the English. | query `TargetLocaleQuery` | 200 `IngredientNameReviewSlice` |  |
 | `PATCH /api/review/drafts/ingredient-names/:id` | a reviewer | Change the text of a name in the language. | `IngredientNameReviewPatchBody`, query `TargetLocaleQuery` | 200 `IngredientNameReviewSlice` |  |

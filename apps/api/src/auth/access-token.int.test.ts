@@ -274,7 +274,15 @@ describe('the token of a reviewer session', () => {
     const { token } = signReviewerCookie(jwt, secret, { label: 'translator', epoch: 3 });
 
     expect(verifyReviewerCookie(jwt, secret, token, 3)).toMatchObject({ label: 'translator' });
-    expect(Object.keys(claimsOf(token)).sort()).toEqual(['aud', 'epoch', 'exp', 'iat', 'label']);
+    // Its id is what a sign-out names (`PanelSignOut`).
+    expect(Object.keys(claimsOf(token)).sort()).toEqual([
+      'aud',
+      'epoch',
+      'exp',
+      'iat',
+      'jti',
+      'label',
+    ]);
     // A changed password or a closed panel begins another epoch: the sessions of the one before are over.
     expect(verifyReviewerCookie(jwt, secret, token, 4)).toBeNull();
   });

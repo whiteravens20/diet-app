@@ -27,6 +27,7 @@ import {
 import { alreadyOn, notOn, SecondFactors, wrongCode } from '../auth/second-factors.js';
 import { assertFromTheApplication } from '../auth/session-cookies.js';
 import { readCookie } from '../common/cookies.js';
+import { isSignedOut, noteSignOut } from '../common/panel-sign-outs.js';
 import { Answers } from '../common/answers.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { type Env, isAdminEnabled } from '../config/env.js';
@@ -35,7 +36,7 @@ import { SignInGate } from '../rate-limit/sign-in-gate.js';
 import {
   adminCookie,
   adminCookieName,
-  isAdminSession,
+  adminSessionOf,
   isAdministrator,
   sameText,
   signAdminSession,
@@ -67,10 +68,11 @@ export class AdminSessionController {
       ADMIN_PASSWORD: this.config.get('ADMIN_PASSWORD', { infer: true }),
     });
     const token = readCookie(req.headers.cookie, adminCookieName(this.appUrl));
-    const signedIn =
-      enabled &&
-      Boolean(token) &&
-      isAdminSession(this.config, token!, await adminSessionEpoch(this.prisma));
+    const session =
+      enabled && token
+        ? adminSessionOf(this.config, token, await adminSessionEpoch(this.prisma))
+        : null;
+    const signedIn = session !== null && !(await isSignedOut(this.prisma, session.id));
     return {
       enabled,
       signedIn,
@@ -213,11 +215,16 @@ export class AdminSessionController {
     });
   }
 
-  /** Sign out of this browser. */
+  /** Sign out of this browser: its session ends on the server too, so that a copy of its cookie opens nothing. */
   @Delete()
   @HttpCode(204)
-  signOut(@Req() req: Request, @Res({ passthrough: true }) res: Response): void {
+  async signOut(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     assertFromTheApplication(req.headers.origin, this.appUrl);
+    const token = readCookie(req.headers.cookie, adminCookieName(this.appUrl));
+    const session = token
+      ? adminSessionOf(this.config, token, await adminSessionEpoch(this.prisma))
+      : null;
+    if (session) await noteSignOut(this.prisma, session);
     res.setHeader('Set-Cookie', adminCookie(null, this.appUrl, req.headers.cookie));
   }
 

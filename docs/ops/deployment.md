@@ -191,6 +191,10 @@ Over http they keep their plain names. An instance served over https that update
 version before these names, or moves from http to https, signs every browser in once
 more: the cookies of the earlier names are not read, and are taken away.
 
+Signing out of the panel, or of the reviewers' page, ends that session on the server as
+well: a copy of its cookie taken before the sign-out opens nothing after it, while the
+other sessions go on.
+
 ### Telling the API who the client is
 
 The API never sees a visitor's own connection: requests reach it from the web server, or
