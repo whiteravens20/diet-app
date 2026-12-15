@@ -3,6 +3,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   dayAfter,
+  MAX_THAW_TAKEN,
   THAWED_KEEPS_DAYS,
   type ThawAnswer,
   type ThawAnswerRequest,
@@ -12,6 +13,7 @@ import { z } from 'zod';
 import { assertRoomInPantry, lockPantries } from '../inventory/pantry-store.js';
 import { listsTookFromFreezer } from '../meal-plans/freezer-repick.js';
 import { isoDate } from '../meal-plans/plan-days.js';
+import { packsOfPlan } from '../meal-plans/plan-packs-store.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockStockRows } from '../shopping-lists/shopping-lists.service.js';
 import { pinKey, pinsOf, readThawAnswers, StoredThawTaken, type ThawMove } from './thaw-store.js';
@@ -27,6 +29,8 @@ const NOTHING = 1e-6;
  * unit, dated the earlier of its own day and the last day thawed food keeps, and marked thawed, so that it is never
  * frozen again. A package a shopping list took for its plan, and a portion of a rest the plan froze itself, have no
  * row: they are noted. A package taken out is eaten by its plan on its day and the next alone (`thawedFromFreezer`).
+ * An answer names what the plan names: a portion of a rest as often as the plan's packs take one out for the day, and
+ * no more than one answer may name in all (`MAX_THAW_TAKEN`).
  */
 @Injectable()
 export class ThawService {
@@ -61,7 +65,7 @@ export class ThawService {
       const was = await tx.thawAnswer.findUnique({
         where: { profileId_date: { profileId, date: new Date(body.date) } },
       });
-      const kept = z
+      const stored = z
         .array(StoredThawTaken)
         .catch([])
         .parse(was?.taken ?? []);
@@ -71,9 +75,20 @@ export class ThawService {
           create: { profileId, date: new Date(body.date), none: true },
           update: { none: true },
         });
-        return toAnswer(body.date, row.none, kept);
+        return toAnswer(body.date, row.none, stored);
       }
-      const added = await this.takeOut(tx, userId, body.date, body.taken, today);
+      // A row longer than one answer may name was written before an answer was held to the plan's packs: it keeps what
+      // took a package out and what a list took, and of the portions of rests those the packs name.
+      const long = stored.length > MAX_THAW_TAKEN;
+      const named = await restsNamed(tx, profileId, userId, body.date, [
+        ...body.taken,
+        ...(long ? stored : []),
+      ]);
+      const kept = long ? withRestsNamed(stored, named) : stored;
+      const added = await this.takeOut(tx, userId, body.date, body.taken, today, {
+        rests: restsLeft(named, kept),
+        room: MAX_THAW_TAKEN - kept.length,
+      });
       const taken = [...kept, ...added];
       const row = await tx.thawAnswer.upsert({
         where: { profileId_date: { profileId, date: new Date(body.date) } },
@@ -118,8 +133,10 @@ export class ThawService {
 
   /**
    * Take out the packages `asked` for the day `date`: each of a plan of the account, a package of a freezer of that
-   * plan's kitchen or a portion of a rest the plan froze itself, once. A package taken out already, or gone from its
-   * freezer and from the lists of its plans, is left out. What each did to the pantry is answered with it.
+   * plan's kitchen once, or a portion of a rest the plan froze itself as often as `day.rests` still names one. A package
+   * taken out already, or gone from its freezer and from the lists of its plans, is left out, and so is what does not
+   * fit in the `day.room` the day's answer has left: it stays in its freezer. What each did to the pantry is answered
+   * with it.
    */
   private async takeOut(
     tx: Tx,
@@ -127,6 +144,7 @@ export class ThawService {
     date: string,
     asked: readonly StoredThawTaken[],
     today: string,
+    day: { rests: Map<string, number>; room: number },
   ): Promise<StoredThawTaken[]> {
     const plans = await tx.mealPlan.findMany({
       where: { id: { in: [...new Set(asked.map((one) => one.planId))] }, profile: { userId } },
@@ -149,8 +167,10 @@ export class ThawService {
       ];
     };
     const owners = [...new Set([...plans, ...partners].map((plan) => plan.profileId))];
-    // A package comes out once: one taken out for any day of the kitchen's profiles is left as it is.
-    const out = pinsOf(await readThawAnswers(tx, owners, '1970-01-01', '9999-12-31'));
+    // A package comes out once: one taken out for a day of the kitchen's plans is left as it is. A package of a freezer
+    // that was taken out has left it, so only one a list took is known by an answer alone, and a list is of a plan.
+    const [from, to] = await spanOf(tx, [...plans, ...partners], date);
+    const out = pinsOf(await readThawAnswers(tx, owners, from, to));
     const took = await listsTookFromFreezer(
       tx,
       [...plans, ...partners].map((plan) => plan.id),
@@ -160,7 +180,11 @@ export class ThawService {
       const kitchen = kitchenOf(one.planId);
       if (kitchen.length === 0) continue;
       if (one.parcel === null) {
-        if (one.profileId === null) wanted.push({ ...one });
+        const left = day.rests.get(restKey(one)) ?? 0;
+        if (one.profileId === null && left > 0) {
+          day.rests.set(restKey(one), left - 1);
+          wanted.push({ ...one });
+        }
         continue;
       }
       const owner = kitchen.find((plan) => plan.profileId === one.profileId);
@@ -172,6 +196,7 @@ export class ThawService {
     const eatBy = dayAfter(date, THAWED_KEEPS_DAYS - 1);
     const added: StoredThawTaken[] = [];
     for (const one of wanted) {
+      if (added.length >= day.room) break;
       if (one.parcel === null || one.profileId === null) {
         added.push(one);
         continue;
@@ -213,6 +238,89 @@ export class ThawService {
     if (!profile)
       throw new NotFoundException({ error: 'PROFILE_NOT_FOUND', message: 'Profile not found.' });
   }
+}
+
+/** A portion of a rest a plan froze itself, by its plan and its food: how an answer counts them. */
+const restKey = (one: { planId: string; ingredientId: string }): string =>
+  `${one.planId}:${one.ingredientId}`;
+
+/**
+ * The portions of the rests that the plans named with one in `taken` froze themselves and take out for the day `date`,
+ * by `restKey`, with how many of each the day takes out: what an answer may say of rests. Only a plan of the profile
+ * `profileId` that holds the day is read, the plans both clients answer from, and each costs a count of its packs: the
+ * route counts an answer once for each plan it names with a rest.
+ */
+async function restsNamed(
+  tx: Tx,
+  profileId: string,
+  userId: string,
+  date: string,
+  taken: readonly StoredThawTaken[],
+): Promise<Map<string, number>> {
+  const named = new Map<string, number>();
+  const asked = [...new Set(taken.filter((one) => one.parcel === null).map((one) => one.planId))];
+  if (asked.length === 0) return named;
+  const plans = await tx.mealPlan.findMany({
+    where: { id: { in: asked }, profileId, days: { some: { date: new Date(date) } } },
+    select: { id: true },
+  });
+  for (const plan of plans) {
+    const day = (await packsOfPlan(tx, userId, plan.id, 'en'))?.thaw.find(
+      (one) => one.date === date,
+    );
+    for (const food of day?.foods ?? []) {
+      const portions = food.parcels.filter((one) => one.parcel === null).length;
+      if (portions > 0)
+        named.set(restKey({ planId: plan.id, ingredientId: food.ingredientId }), portions);
+    }
+  }
+  return named;
+}
+
+/** `stored` with no more portions of a rest than `named` says, the first of each kept; every package as it is. */
+function withRestsNamed(
+  stored: readonly StoredThawTaken[],
+  named: ReadonlyMap<string, number>,
+): StoredThawTaken[] {
+  const left = new Map(named);
+  return stored.filter((one) => {
+    if (one.parcel !== null) return true;
+    const room = left.get(restKey(one)) ?? 0;
+    if (one.profileId !== null || room === 0) return false;
+    left.set(restKey(one), room - 1);
+    return true;
+  });
+}
+
+/** How many portions of each rest of `named` the day's answer `kept` does not name yet. */
+function restsLeft(
+  named: ReadonlyMap<string, number>,
+  kept: readonly StoredThawTaken[],
+): Map<string, number> {
+  const left = new Map(named);
+  for (const one of kept)
+    if (one.parcel === null && left.has(restKey(one)))
+      left.set(restKey(one), left.get(restKey(one))! - 1);
+  return left;
+}
+
+/**
+ * The first and the last day of the plans `plans`, with `date` between them: the days whose answers can name a
+ * package of theirs.
+ */
+async function spanOf(
+  tx: Tx,
+  plans: readonly { id: string }[],
+  date: string,
+): Promise<[string, string]> {
+  const span = await tx.mealPlanDay.aggregate({
+    where: { planId: { in: plans.map((plan) => plan.id) } },
+    _min: { date: true },
+    _max: { date: true },
+  });
+  const first = span._min.date ? isoDate(span._min.date) : date;
+  const last = span._max.date ? isoDate(span._max.date) : date;
+  return [first < date ? first : date, last > date ? last : date];
 }
 
 /**
