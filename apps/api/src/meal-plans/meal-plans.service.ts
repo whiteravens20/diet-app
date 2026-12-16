@@ -1253,9 +1253,9 @@ export class MealPlansService {
    * Mark a planned meal eaten or not eaten. An eaten meal is pinned out of the
    * rebalance set (scaling an already-eaten portion is meaningless), and the
    * day is sized again, as every change of a plan sizes its day, unless the
-   * user's own choice holds its portions (`MealPlanDay.keptChoice`, an undo or a
-   * spread): the mark is no change of his to the day, and leaves that choice as
-   * it is. Another plan of the profile, whose day counts what was eaten here, is
+   * user's own choice holds its portions (`MealPlanDay.keptChoice`, a spread):
+   * the mark is no change of his to the day, and leaves that choice as it is.
+   * Another plan of the profile, whose day counts what was eaten here, is
    * sized the same way (`followEatenElsewhere`). Asking for the state the meal is
    * already in changes nothing, so a repeated request is safe.
    */

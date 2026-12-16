@@ -412,7 +412,7 @@ export class AccountExportService {
           calorieTarget: planned.calorieTarget,
           overrides: planned.overrides,
           // The account's own choice of the day's portions, which changes it did not make of the day left as they
-          // were: `undo`, `spread` or `kept`, and when it was made.
+          // were (`spread`), and when it was made; the portions held are the meals' `portionHeld`.
           keptChoice: planned.keptChoice,
           keptAt: planned.keptAt?.toISOString() ?? null,
           // Of a day before a change of the plan's diet, split or base target: the plan's as they were, which it goes on
