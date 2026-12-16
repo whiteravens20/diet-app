@@ -45,7 +45,7 @@ const aHistory = (over: Partial<DayHistory> = {}): DayHistory => ({
   date: '2026-11-25',
   revision: 7,
   kept: null,
-  holds: { ownMeals: [], eatenMeals: [], leftovers: [], rests: [], diaryEntries: 0 },
+  holds: { ownMeals: [], eatenMeals: [], leftovers: [], rests: [], diaryEntries: 0, heldMeals: [] },
   events: [anEvent()],
   undo: {
     kind: 'restore',
@@ -100,6 +100,7 @@ describe("a day's history", () => {
           leftovers: [],
           rests: ['Chicken breast'],
           diaryEntries: 2,
+          heldMeals: [],
         },
       }),
     );

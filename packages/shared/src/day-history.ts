@@ -33,6 +33,8 @@ export const DayEventCause = z.enum([
   'day-variant',
   'leftover',
   'leftover-undo',
+  // Every hold of the day's portions taken off ("Odblokuj porcje dnia"), or one ("Odblokuj porcję"), and the day sized.
+  'released',
   'favorite-set',
   'reroll',
   'retarget',
@@ -48,9 +50,10 @@ export const DayEventCause = z.enum([
 export type DayEventCause = z.infer<typeof DayEventCause>;
 
 /**
- * The user's own choice of a day's portions, which the changes they do not make of the day leave as they are: `undo`
- * (an undo of a sizing put them back), `spread` (a spread over the rest of the plan gave them) or `kept` ("Zostaw
- * porcje jak są"). Their own change of the day ends it.
+ * The user's own choice of a day's portions, which the changes they do not make of the day leave as they are: `spread`
+ * (a spread over the rest of the plan gave them). Their own change of the day ends it. `undo` (an undo of a sizing put
+ * them back) and `kept` ("Zostaw porcje jak są") are what days chose before those became holds on their meals
+ * (`PlannedMeal.portionHeld`): the history of those days still names them.
  */
 export const KeptChoice = z.enum(['undo', 'spread', 'kept']);
 export type KeptChoice = z.infer<typeof KeptChoice>;
@@ -135,6 +138,8 @@ export const DayHistory = z.object({
     /** The foods whose rests of packs its meals finish. */
     rests: z.array(z.string()).max(MAX_MEALS_ON_A_PLAN_DAY),
     diaryEntries: z.number().int().min(0),
+    /** The meals whose portions the user holds ("Zablokuj porcję"). */
+    heldMeals: z.array(z.string()).max(MAX_MEALS_ON_A_PLAN_DAY),
   }),
   events: z.array(DayEvent).max(MAX_DAY_EVENTS),
   undo: DayEventUndo.nullable(),
@@ -142,8 +147,9 @@ export const DayHistory = z.object({
 export type DayHistory = z.infer<typeof DayHistory>;
 
 /**
- * "Zostaw porcje jak są": the day's portions as they are become the user's choice (`KeptChoice` `kept`), which only
- * their own change of the day ends. Made from the plan at `revision`; another change since answers 409 `PLAN_CHANGED`.
+ * "Zostaw porcje jak są": every meal of the day a sizing could move gets the user's hold on its portion ("Zablokuj
+ * porcję"), which no sizing moves until it is taken off. Made from the plan at `revision`; another change since
+ * answers 409 `PLAN_CHANGED`.
  */
 export const KeepDayRequest = z.object({ revision: z.number().int().min(0).max(2_147_483_647) });
 export type KeepDayRequest = z.infer<typeof KeepDayRequest>;

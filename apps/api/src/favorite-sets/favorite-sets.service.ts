@@ -247,9 +247,11 @@ export class FavoriteSetsService {
                 servings,
                 swapHistory: [recipeId],
                 quantityScale: 1,
-                // The set is the user's own choice of what to eat.
+                // The set is the user's own choice of what to eat; a hold on the portion of the dish it replaces goes
+                // with that dish.
                 modelPicked: false,
                 modelReason: null,
+                portionHeld: false,
                 source: 'CATALOGUE',
                 customName: null,
                 customMacros: Prisma.JsonNull,

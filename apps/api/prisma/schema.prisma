@@ -1236,6 +1236,8 @@ model PlannedMeal {
   estimated   Boolean     @default(false)
   // Mark-eaten: a checked meal is pinned (excluded from the rebalance set).
   eatenAt     DateTime?
+  // The user's hold on the portion ("Zablokuj porcję"): no sizing of its day moves it until it is taken off.
+  portionHeld Boolean     @default(false)
   // What was taken off the pantry for it once it was eaten, on a day no list covered, as the user confirmed
   // ("Zdejmij ze spiżarni to, co zjedzono"): by ingredient, the moves made (`PantryMove`). Giving it back undoes them;
   // while they stand, eating it takes nothing again.

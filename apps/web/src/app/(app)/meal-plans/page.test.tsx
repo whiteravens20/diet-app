@@ -141,6 +141,7 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
           servings: 1,
           quantityScale: 1,
           eatenAt: null,
+          portionHeld: false,
           dietOverride: false,
           restrictionConflicts: [],
           dislikedIngredientIds: [],

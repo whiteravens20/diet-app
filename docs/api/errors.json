@@ -314,6 +314,15 @@
       "pl": "Nie znaleziono dnia w tym planie."
     }
   },
+  "DAY_PORTIONS_HELD": {
+    "statuses": [
+      409
+    ],
+    "messages": {
+      "en": "Every portion of this day that could be adjusted is held: take a hold off first.",
+      "pl": "Wszystkie porcje tego dnia, które można dopasować, są zablokowane: najpierw zdejmij blokadę."
+    }
+  },
   "DAY_SKIPPED": {
     "statuses": [
       409

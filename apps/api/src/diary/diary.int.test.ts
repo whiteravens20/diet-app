@@ -1136,7 +1136,7 @@ describe('the diary of a profile', () => {
         expect((await dayOf(day(0))).plan).toMatchObject({ offTarget: 'over', resizes: false });
       });
 
-      it('says, of a day put past its target whose sizing was taken back, that sizing it again moves its meals, and of a day gone that it is not offered', async () => {
+      it('says, of a day put past its target whose sizing was taken back, that sizing it again moves its meals once their holds are off, and of a day gone that it is not offered', async () => {
         // Today for the plans as for the diary: yesterday is a day gone for both.
         plansTodayIs(day(0));
         const written = (await write(meal(900)).expect(201)).body as WrittenDiaryEntry;
@@ -1150,9 +1150,22 @@ describe('the diary of a profile', () => {
         });
         await write({ ...meal(900), date: day(-1) }).expect(201);
 
+        // The portions put back are held: sizing the day again moves none of them.
         const shown = await planOf(plan.id);
-        expect(planDay(shown, day(0))).toMatchObject({ offTarget: 'over', resizes: true });
+        expect(planDay(shown, day(0))).toMatchObject({ offTarget: 'over', resizes: false });
         expect(planDay(shown, day(-1))).toMatchObject({ offTarget: 'over', resizes: false });
+        expect((await dayOf(day(0))).plan).toMatchObject({ offTarget: 'over', resizes: false });
+        expect((await dayOf(day(-1))).plan).toMatchObject({ offTarget: 'over', resizes: false });
+
+        // Their holds off, it moves them: on today, not on a day gone.
+        await t.prisma.plannedMeal.updateMany({
+          where: { day: { planId: plan.id } },
+          data: { portionHeld: false },
+        });
+        expect(planDay(await planOf(plan.id), day(0))).toMatchObject({
+          offTarget: 'over',
+          resizes: true,
+        });
         expect((await dayOf(day(0))).plan).toMatchObject({ offTarget: 'over', resizes: true });
         expect((await dayOf(day(-1))).plan).toMatchObject({ offTarget: 'over', resizes: false });
       });
@@ -1336,7 +1349,7 @@ describe('the diary of a profile', () => {
       expect((await dayOf(day(0))).plan).toMatchObject({ offTarget: 'over', resizes: false });
     });
 
-    it('says, of a day put past its target whose sizing was taken back, that sizing it again changes it', async () => {
+    it('says, of a day put past its target whose sizing was taken back, that sizing it again changes it once its holds are off', async () => {
       plansTodayIs(day(0));
       const written = (await write(meal(900)).expect(201)).body as WrittenDiaryEntry;
       await t
@@ -1354,6 +1367,15 @@ describe('the diary of a profile', () => {
         })
         .expect(201);
 
+      // The portions put back are held: sizing the day again changes none of them.
+      expect(planDay(await planOf(plan.id), day(0))).toMatchObject({
+        offTarget: 'over',
+        resizes: false,
+      });
+      await t.prisma.plannedMeal.updateMany({
+        where: { day: { planId: plan.id } },
+        data: { portionHeld: false },
+      });
       expect(planDay(await planOf(plan.id), day(0))).toMatchObject({
         offTarget: 'over',
         resizes: true,

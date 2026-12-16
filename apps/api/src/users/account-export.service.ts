@@ -440,6 +440,8 @@ export class AccountExportService {
             ownName: meal.customName,
             ownNutrition: meal.customMacros,
             eatenAt: meal.eatenAt?.toISOString() ?? null,
+            // The account's hold on the portion ("Zablokuj porcję"): no sizing moved it.
+            portionHeld: meal.portionHeld,
             // A meal both plans of a joint plan hold: the other's meal has the same id here, and it is cooked apart or in one pot.
             sharedMealId: meal.sharedMealId,
             cookedApart: meal.shared?.apart ?? null,

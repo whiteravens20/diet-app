@@ -134,6 +134,7 @@ export async function dayHistoryOf(
           customName: true,
           eatenAt: true,
           leftoverFromDate: true,
+          portionHeld: true,
           rests: true,
         },
       },
@@ -237,6 +238,17 @@ export async function dayHistoryOf(
         )
         .filter((name): name is string => name !== undefined),
       diaryEntries: entries,
+      // A hold matters on a meal a sizing could move: an eaten one is pinned by its mark, and keeps its hold for when it
+      // is not.
+      heldMeals: names(
+        day.meals.filter(
+          (meal) =>
+            meal.portionHeld &&
+            meal.eatenAt === null &&
+            meal.source !== 'USER_CUSTOM' &&
+            meal.leftoverFromDate === null,
+        ),
+      ),
     },
     events,
     undo: await undoOf(db, planId, dayId, day.plan, stored[0] ?? null),

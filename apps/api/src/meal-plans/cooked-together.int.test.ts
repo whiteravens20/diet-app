@@ -125,6 +125,19 @@ describe('a dish cooked for two meals', () => {
       expect(second(after).cookAhead).toBe('cooked');
     });
 
+    it('takes the hold off the portion of the dish it carries the new one into, on the other day', async () => {
+      await t.prisma.plannedMeal.update({
+        where: { id: second().id },
+        data: { portionHeld: true },
+      });
+      const offered = await offer(first());
+
+      const after = (await take(first(), offered, true)).body.plan as MealPlan;
+
+      expect(second(after).recipe!.id).toBe(offered.recipe.id);
+      expect(second(after).portionHeld).toBe(false);
+    });
+
     it('changes from the second day as well, for the first', async () => {
       const offered = await offer(second());
 

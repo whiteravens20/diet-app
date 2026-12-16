@@ -1132,6 +1132,74 @@ export class MealPlansService {
   }
 
   /**
+   * "Zablokuj porcję" (`held`): the user holds the portion of a planned meal, which no sizing of its day then moves; or
+   * "Odblokuj porcję": the hold comes off, and the day is sized as a change of it sizes it. A meal no sizing moves anyway
+   * (one's own, eaten, a leftover) takes no hold. Asking for the state the meal is in changes nothing.
+   */
+  async holdPortion(
+    userId: string,
+    locale: Locale,
+    planId: string,
+    mealId: string,
+    held: boolean,
+    clientToday: string | null = null,
+  ): Promise<RebalanceResult> {
+    const meal = await this.loadPlannedMeal(userId, planId, mealId);
+    const today = clientToday ?? this.today();
+    if (
+      held &&
+      (meal.source === 'USER_CUSTOM' || meal.eatenAt !== null || meal.leftoverFromDate !== null)
+    )
+      throw new BadRequestException({
+        error: 'MEAL_NOT_REBALANCEABLE',
+        message: 'Custom, eaten and leftover meals are never sized: they take no hold.',
+      });
+    if (meal.portionHeld === held)
+      return this.buildRebalanceResult(userId, locale, planId, 'day', null, null);
+    const revision = meal.day.plan.revision;
+    // A hold moves no portion, so it leaves the day's history as it was; taking it off sizes the day.
+    const cause = held ? 'kept' : 'released';
+    const summary = await writePlan(this.prisma, planId, revision, today, cause, async (tx) => {
+      await tx.plannedMeal.update({ where: { id: mealId }, data: { portionHeld: held } });
+      return held ? null : this.rebalanceDayInternal(meal.dayId, tx, today);
+    });
+    return this.buildRebalanceResult(userId, locale, planId, 'day', summary, revision);
+  }
+
+  /** "Odblokuj porcje dnia": every hold of the day's portions comes off, and the day is sized as a change of it sizes it. */
+  async releaseDay(
+    userId: string,
+    locale: Locale,
+    planId: string,
+    dayId: string,
+    clientToday: string | null = null,
+  ): Promise<RebalanceResult> {
+    const day = await this.prisma.mealPlanDay.findFirst({
+      where: { id: dayId, planId, plan: { profile: { userId } } },
+      select: { plan: { select: { revision: true } } },
+    });
+    if (!day)
+      throw new NotFoundException({ error: 'DAY_NOT_FOUND', message: 'Plan day not found.' });
+    const today = clientToday ?? this.today();
+    const revision = day.plan.revision;
+    const summary = await writePlan(
+      this.prisma,
+      planId,
+      revision,
+      today,
+      'released',
+      async (tx) => {
+        await tx.plannedMeal.updateMany({
+          where: { dayId, portionHeld: true },
+          data: { portionHeld: false },
+        });
+        return this.rebalanceDayInternal(dayId, tx, today);
+      },
+    );
+    return this.buildRebalanceResult(userId, locale, planId, 'day', summary, revision);
+  }
+
+  /**
    * Mark a planned meal eaten or not eaten. An eaten meal is pinned out of the
    * rebalance set (scaling an already-eaten portion is meaningless), and the
    * day is sized again, as every change of a plan sizes its day, unless the
@@ -1647,6 +1715,23 @@ export class MealPlansService {
 
     // The contract refuses a single day without its date before it gets here.
     const day = await this.loadDay(userId, planId, req.date!);
+    // "Dopasuj porcje dnia" moves the meals not held; a day whose every meal it could move is held says a hold has to
+    // come off first.
+    if (cause === 'resize') {
+      const [free, held] = await Promise.all([
+        this.prisma.plannedMeal.count({
+          where: { dayId: day.id, ...SIZED_MEAL, portionHeld: false },
+        }),
+        this.prisma.plannedMeal.count({
+          where: { dayId: day.id, ...SIZED_MEAL, portionHeld: true },
+        }),
+      ]);
+      if (free === 0 && held > 0)
+        throw new ConflictException({
+          error: 'DAY_PORTIONS_HELD',
+          message: 'Every portion of this day a sizing could move is held: take a hold off first.',
+        });
+    }
     const summary = await writePlan(
       this.prisma,
       planId,
@@ -2477,12 +2562,11 @@ export class MealPlansService {
     const changes = await this.persistScales(allRows, scales, tx);
     await keepHeld(tx, heldAtPots(allRows, scales, free));
     // A spread is the user's choice: the days it moves keep their part of it (`keptChoice`) until he changes them.
-    await keepChoice(
+    await keepSpread(
       tx,
       dayRows
         .filter((d) => d.rows.some((r) => changes.some((c) => c.mealId === r.id)))
         .map((d) => d.id),
-      'spread',
     );
     const macrosAfter = rowsMacros(counted, (r) => scales.get(r.id) ?? r.quantityScale);
     return {
@@ -2691,6 +2775,8 @@ export class MealPlansService {
             : [...meal.swapHistory, meal.recipeId],
           modelPicked: picked !== null,
           modelReason: picked?.reason ?? null,
+          // A hold on the portion of the dish it replaces goes with that dish.
+          portionHeld: false,
         },
       });
     // Each keeps the rests of packs its new dish holds the ingredients of.
@@ -3055,18 +3141,14 @@ export class MealPlansService {
       }
     }
     const now = new Date();
+    // The portions put back are the user's choice: each is held ("Zablokuj porcję"), so that no sizing moves it until
+    // he takes the hold off.
     for (const r of restore) {
       await tx.plannedMeal.update({
         where: { id: r.mealId },
-        data: { quantityScale: r.scale, lastRebalanceAt: now },
+        data: { quantityScale: r.scale, lastRebalanceAt: now, portionHeld: true },
       });
     }
-    // The portions put back are the user's choice: a change he does not make of their days leaves them as they are.
-    const days = await tx.plannedMeal.findMany({
-      where: { id: { in: restore.map((r) => r.mealId) } },
-      select: { dayId: true },
-    });
-    await keepChoice(tx, [...new Set(days.map((meal) => meal.dayId))], 'undo');
   }
 
   /** A day of the plan and its changes ("Historia dnia", `dayHistoryOf`); 404 where the plan or the day is not the user's. */
@@ -3083,8 +3165,8 @@ export class MealPlansService {
   }
 
   /**
-   * "Zostaw porcje jak są": the day's portions as they are become the user's choice (`keptChoice` `kept`), which the
-   * changes they do not make of the day leave as they are; written from the plan at `revision`, answered as the day's
+   * "Zostaw porcje jak są": every meal of the day a sizing could move gets the user's hold on its portion ("Zablokuj
+   * porcję"), which no sizing moves until he takes it off; written from the plan at `revision`, answered as the day's
    * history.
    */
   async keepDay(
@@ -3097,7 +3179,7 @@ export class MealPlansService {
   ): Promise<DayHistory> {
     await this.dayHistory(userId, locale, planId, dayId);
     await writePlan(this.prisma, planId, req.revision, clientToday ?? this.today(), 'kept', (tx) =>
-      keepChoice(tx, [dayId], 'kept'),
+      tx.plannedMeal.updateMany({ where: { dayId, ...SIZED_MEAL }, data: { portionHeld: true } }),
     );
     return this.dayHistory(userId, locale, planId, dayId);
   }
@@ -3316,6 +3398,7 @@ export class MealPlansService {
             servings: m.servings,
             quantityScale: m.quantityScale,
             eatenAt,
+            portionHeld: m.portionHeld,
             dietOverride: false,
             restrictionConflicts: [],
             dislikedIngredientIds: [],
@@ -3353,6 +3436,7 @@ export class MealPlansService {
           servings: m.servings,
           quantityScale: m.quantityScale,
           eatenAt,
+          portionHeld: m.portionHeld,
           // A meal the plan's diet does not admit: a favourite swapped in on
           // purpose, or a recipe whose ingredients turned out not to qualify.
           dietOverride: !fitsDiet(m.recipe.dietTags, aimed.dietType),
@@ -3692,6 +3776,8 @@ interface PlanWithRelations {
       rests: unknown;
       plate: unknown;
       eatenAt: Date | null;
+      /** The user's hold on its portion: no sizing moves it. */
+      portionHeld: boolean;
       /** The dishes the person swapped this meal from: one at least where it was swapped by hand. */
       swapHistory: string[];
       modelPicked: boolean;
@@ -4129,6 +4215,8 @@ const StoredSwapMeal = z.object({
   rests: z.unknown().optional(),
   // Left out by a swap remembered before its plates were put back.
   plate: z.unknown().optional(),
+  // Left out by a swap remembered before portions could be held.
+  portionHeld: z.boolean().optional(),
 });
 type StoredSwapMeal = z.infer<typeof StoredSwapMeal>;
 
@@ -4145,6 +4233,7 @@ const NOTED_MEAL = {
   toppingAmount: true,
   rests: true,
   plate: true,
+  portionHeld: true,
 } as const;
 
 /** What the days a swap changed held before it, for the revision of the plan it left. */
@@ -4229,18 +4318,21 @@ export function cookingChange(
   };
 }
 
-/** Note the user's own choice of the portions of `days` (`MealPlanDay.keptChoice`): an undo, a spread or "Zostaw". */
-async function keepChoice(
-  tx: Prisma.TransactionClient,
-  days: readonly string[],
-  choice: 'undo' | 'spread' | 'kept',
-): Promise<void> {
+/** Note that a spread over the rest of the plan gave `days` their portions (`MealPlanDay.keptChoice` `spread`). */
+async function keepSpread(tx: Prisma.TransactionClient, days: readonly string[]): Promise<void> {
   if (days.length === 0) return;
   await tx.mealPlanDay.updateMany({
     where: { id: { in: [...days] } },
-    data: { keptChoice: choice, keptAt: new Date() },
+    data: { keptChoice: 'spread', keptAt: new Date() },
   });
 }
+
+/** The meals a sizing of their day could move, as a filter: none of one's own, none eaten, no leftover. */
+const SIZED_MEAL = {
+  source: { not: 'USER_CUSTOM' },
+  eatenAt: null,
+  leftoverFromDate: null,
+} satisfies Prisma.PlannedMealWhereInput;
 
 interface RebalanceSummary {
   feasibility: 'in-window' | 'best-effort';
@@ -4344,6 +4436,8 @@ export type RebalanceMealRow = {
   plate: unknown;
   eatenAt: Date | null;
   leftoverFromDate: Date | null;
+  /** The user's hold on its portion: no sizing moves it. */
+  portionHeld: boolean;
   servings: number;
   quantityScale: number;
   recipe: {
@@ -4404,8 +4498,13 @@ function toRebalanceRow(m: RebalanceMealRow): RebalanceRow {
     },
     servings: m.servings,
     quantityScale: m.quantityScale,
-    // Pinned out of the rebalance set: user-owned custom macros, already eaten, or a leftover, which is food there is.
-    locked: m.source === 'USER_CUSTOM' || m.eatenAt != null || m.leftoverFromDate != null,
+    // Pinned out of the rebalance set: user-owned custom macros, already eaten, a leftover, which is food there is, or a
+    // portion the user holds.
+    locked:
+      m.source === 'USER_CUSTOM' ||
+      m.eatenAt != null ||
+      m.leftoverFromDate != null ||
+      m.portionHeld,
     slot: m.mealType as MealType,
   };
 }

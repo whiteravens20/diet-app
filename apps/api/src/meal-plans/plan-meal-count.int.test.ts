@@ -85,24 +85,22 @@ describe("a running plan, once its profile's number of meals a day moved", () =>
     await save(profile, { mealCount: 4 });
     const told = await read(before);
     expect(told.mealCountMoved).toEqual({ profileCount: 4, planCount: 3 });
-    // The day of its own number holds portions the user chose: it keeps them, and the choice.
+    // The day of its own number holds a portion the user chose: it keeps it, and its hold.
     const ownDay = told.days.find((day) => day.date === own)!;
-    await t.prisma.mealPlanDay.update({
-      where: { id: ownDay.id },
-      data: { keptChoice: 'kept', keptAt: new Date() },
-    });
     await t.prisma.plannedMeal.update({
       where: { id: ownDay.meals[0]!.id },
-      data: { quantityScale: 1.37 },
+      data: { quantityScale: 1.37, portionHeld: true },
     });
 
     const after = await take(told);
     const kept = await t.prisma.mealPlanDay.findUniqueOrThrow({
       where: { id: ownDay.id },
-      select: { keptChoice: true, meals: { select: { id: true, quantityScale: true } } },
+      select: { meals: { select: { id: true, quantityScale: true, portionHeld: true } } },
     });
-    expect(kept.keptChoice).toBe('kept');
-    expect(kept.meals.find((meal) => meal.id === ownDay.meals[0]!.id)!.quantityScale).toBe(1.37);
+    expect(kept.meals.find((meal) => meal.id === ownDay.meals[0]!.id)).toMatchObject({
+      quantityScale: 1.37,
+      portionHeld: true,
+    });
     expect(after.mealCountMoved).toBeNull();
     for (const [index, day] of after.days.entries()) {
       const was = dishes(told.days[index]!);

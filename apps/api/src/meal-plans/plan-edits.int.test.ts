@@ -101,7 +101,7 @@ describe('editing a plan', () => {
     expect(eatenAt(undone.body)).toBeNull();
   });
 
-  it("sizes a day off its target at an eaten mark, unless the user's own choice holds its portions, which his change ends", async () => {
+  it('sizes a day off its target at an eaten mark; an undone sizing holds the portions it put back until their holds come off', async () => {
     const day = plan.days[0]!;
     const portions = async () =>
       Object.fromEntries(
@@ -112,8 +112,15 @@ describe('editing a plan', () => {
           })
         ).map((meal) => [meal.id, meal.quantityScale]),
       );
-    const choice = async () =>
-      (await t.prisma.mealPlanDay.findUniqueOrThrow({ where: { id: day.id } })).keptChoice;
+    const held = async () =>
+      new Set(
+        (
+          await t.prisma.plannedMeal.findMany({
+            where: { dayId: day.id, portionHeld: true },
+            select: { id: true },
+          })
+        ).map((meal) => meal.id),
+      );
     // A day off its target: its first dish a good deal larger.
     await t.prisma.plannedMeal.update({
       where: { id: day.meals[0]!.id },
@@ -128,7 +135,7 @@ describe('editing a plan', () => {
     expect(changes.length).toBeGreaterThan(0);
     expect(await portions()).not.toEqual(off);
 
-    // Undone, the portions are the user's choice: taking the mark off leaves them as they are.
+    // Undone, the portions put back are held.
     await t
       .http()
       .post(`/api/meal-plans/${plan.id}/rebalance`)
@@ -136,16 +143,26 @@ describe('editing a plan', () => {
       .send({ scope: 'day', restore: changes.map((c) => ({ mealId: c.mealId, scale: c.before })) })
       .expect(201);
     expect(await portions()).toEqual(off);
-    expect(await choice()).toBe('undo');
-    const notEaten = await t.http().patch(path).set(as(user)).send({ eaten: false }).expect(200);
-    expect(notEaten.body.rebalance).toBeNull();
-    expect(await portions()).toEqual(off);
-    expect(await choice()).toBe('undo');
+    const heldIds = new Set(changes.map((c) => c.mealId));
+    expect(await held()).toEqual(heldIds);
+    const ofHeld = (all: Record<string, number>) =>
+      Object.fromEntries(Object.entries(all).filter(([id]) => heldIds.has(id)));
 
-    // His own change of the day ends the choice: "Dopasuj porcje dnia" sizes it.
-    const sized = await plans.rebalance(user.id, 'en', plan.id, { scope: 'day', date: day.date });
-    expect(sized.rebalance?.changes.length).toBeGreaterThan(0);
-    expect(await choice()).toBeNull();
+    // Taking the mark off sizes the day around them, and so does "Dopasuj porcje dnia": the held portions stay.
+    await t.http().patch(path).set(as(user)).send({ eaten: false }).expect(200);
+    expect(ofHeld(await portions())).toEqual(ofHeld(off));
+    await plans.rebalance(user.id, 'en', plan.id, { scope: 'day', date: day.date });
+    expect(ofHeld(await portions())).toEqual(ofHeld(off));
+    expect(await held()).toEqual(heldIds);
+
+    // "Odblokuj porcje dnia": the holds come off, and the day is sized.
+    const released = await t
+      .http()
+      .post(`/api/meal-plans/${plan.id}/days/${day.id}/release`)
+      .set(as(user))
+      .expect(200);
+    expect(released.body.rebalance.changes.length).toBeGreaterThan(0);
+    expect(await held()).toEqual(new Set());
   });
 
   it('ends eaten when two requests to mark a meal eaten overlap', async () => {
@@ -260,6 +277,17 @@ describe('editing a plan', () => {
         include: { ingredients: true },
       });
     }
+
+    it('takes the hold off the portion of the dish its variant replaces', async () => {
+      const mealId = await planned('tofu-rice-bowl');
+      await t.prisma.plannedMeal.update({ where: { id: mealId }, data: { portionHeld: true } });
+
+      await substitute(mealId, 'firm-tofu', 'chicken-breast');
+
+      expect(
+        (await t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: mealId } })).portionHeld,
+      ).toBe(false);
+    });
 
     it('gives the variant the diets of its own ingredients, not those of the recipe it came from', async () => {
       const source = await t.prisma.recipe.findUniqueOrThrow({ where: { slug: 'tofu-rice-bowl' } });

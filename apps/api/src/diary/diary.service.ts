@@ -232,6 +232,7 @@ export class DiaryService {
               plate: true,
               eatenAt: true,
               leftoverFromDate: true,
+              portionHeld: true,
               toppingKey: true,
               toppingAmount: true,
               // Shared and cooked in one pot: the portion is a split's, near what the plan says.

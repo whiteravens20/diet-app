@@ -263,7 +263,8 @@ export class IngredientSwapService {
         // The recipe is the user's own change now: what a model had to do with it, the recipe says itself.
         await tx.plannedMeal.updateMany({
           where: { id: { in: [req.plannedMealId, ...together.map((other) => other.id)] } },
-          data: { recipeId: variantId, modelPicked: false, modelReason: null },
+          // A hold on the portion of the dish the variant replaces goes with that dish.
+          data: { recipeId: variantId, modelPicked: false, modelReason: null, portionHeld: false },
         });
         // A rest of a pack of the ingredient that gave place goes with it.
         await settleNewRecipes(tx, [req.plannedMealId, ...together.map((other) => other.id)]);

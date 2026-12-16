@@ -225,6 +225,23 @@ describe('favourite sets', () => {
     const recipeOf = (p: MealPlan, date: string, mealType: string) =>
       day(p, date).meals.find((m) => m.mealType === mealType)?.recipe?.id;
 
+    it('takes the hold off the portion of a dish it puts its own in the place of', async () => {
+      const breakfast = day(plan, '2026-01-06').meals.find((m) => m.mealType === 'breakfast')!;
+      await t
+        .http()
+        .patch(`/api/meal-plans/${plan.id}/meals/${breakfast.id}/hold`)
+        .set(as(user))
+        .send({ held: true })
+        .expect(200);
+
+      const after = (await apply({ planId: plan.id, dayDates: ['2026-01-06'] }).expect(201))
+        .body as MealPlan;
+
+      const now = day(after, '2026-01-06').meals.find((m) => m.mealType === 'breakfast')!;
+      expect(now.recipe!.id).toBe(slots().breakfast);
+      expect(now.portionHeld).toBe(false);
+    });
+
     it('puts its recipes into the slots of the days named, sized to the day, and leaves the other days alone', async () => {
       const res = await apply({ planId: plan.id, dayDates: ['2026-01-06', '2026-01-08'] }).expect(
         201,

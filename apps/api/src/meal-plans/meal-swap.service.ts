@@ -559,7 +559,8 @@ export class MealSwapService {
         }
         await tx.plannedMeal.update({
           where: { id: req.plannedMealId },
-          // A fresh recipe is a new baseline for the rebalancer, and says who chose it.
+          // A fresh recipe is a new baseline for the rebalancer, and says who chose it; a hold on the portion of the
+          // dish it replaces goes with that dish.
           data: {
             recipeId: replacementId,
             servings,
@@ -567,6 +568,7 @@ export class MealSwapService {
             quantityScale: 1,
             modelPicked: picked !== null,
             modelReason: picked?.reason ?? null,
+            portionHeld: false,
           },
         });
         // The meal keeps the rests of packs its new dish holds the ingredients of.

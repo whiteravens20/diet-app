@@ -53,6 +53,7 @@ import {
   RegenerateRequest,
   RerollPreview,
   SetMealEatenRequest,
+  HoldPortionRequest,
   SetCookApartRequest,
   SetSharedMealRequest,
   RemoveMealQuery,
@@ -297,7 +298,7 @@ export class MealPlansController {
     return this.plans.dayHistory(user.id, locale, id, dayId);
   }
 
-  /** "Zostaw porcje jak są": the day's portions as they are become the user's choice, which only their own change of the day ends. */
+  /** "Zostaw porcje jak są": every meal of the day a sizing could move gets the user's hold on its portion. */
   @Post(':id/days/:dayId/keep')
   @HttpCode(200)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
@@ -311,6 +312,21 @@ export class MealPlansController {
     @ClientDate() today: string | null,
   ) {
     return this.plans.keepDay(user.id, locale, id, dayId, dto, today);
+  }
+
+  /** "Odblokuj porcje dnia": take every hold of a day's portions off, and size the day. */
+  @Post(':id/days/:dayId/release')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Answers(RebalanceResult)
+  releaseDay(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @Param('id', requiredUuid) id: string,
+    @Param('dayId', requiredUuid) dayId: string,
+    @ClientDate() today: string | null,
+  ) {
+    return this.plans.releaseDay(user.id, locale, id, dayId, today);
   }
 
   /**
@@ -549,6 +565,23 @@ export class MealPlansController {
     @ClientDate() today: string | null,
   ) {
     return this.plans.setEaten(user.id, locale, id, mealId, dto.eaten, today, dto.forAll);
+  }
+
+  /**
+   * "Zablokuj porcję" / "Odblokuj porcję": hold a planned meal's portion, which no sizing of its day then moves, or
+   * take the hold off, which sizes the day.
+   */
+  @Patch(':id/meals/:mealId/hold')
+  @Answers(RebalanceResult)
+  holdPortion(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @Param('id', requiredUuid) id: string,
+    @Param('mealId', requiredUuid) mealId: string,
+    @Body(new ZodValidationPipe(HoldPortionRequest)) dto: HoldPortionRequest,
+    @ClientDate() today: string | null,
+  ) {
+    return this.plans.holdPortion(user.id, locale, id, mealId, dto.held, today);
   }
 
   /**

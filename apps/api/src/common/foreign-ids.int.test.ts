@@ -178,6 +178,11 @@ const ASKS: Ask[] = [
     () => ({ revision: 0 }),
   ],
   [
+    'take the holds of the portions of a day of a plan off',
+    'post',
+    (ids) => `/api/meal-plans/${ids.plan}/days/${ids.day}/release`,
+  ],
+  [
     'ask what a change of the settings of a day would do',
     'post',
     (ids) => `/api/meal-plans/${ids.plan}/days/${ids.day}/settings/preview`,
@@ -235,6 +240,12 @@ const ASKS: Ask[] = [
     'patch',
     (ids) => `/api/meal-plans/${ids.plan}/meals/${ids.meal}/eaten`,
     () => ({ eaten: true }),
+  ],
+  [
+    'hold the portion of a meal',
+    'patch',
+    (ids) => `/api/meal-plans/${ids.plan}/meals/${ids.meal}/hold`,
+    () => ({ held: true }),
   ],
   [
     'see what eating a meal takes off the pantry',

@@ -825,9 +825,14 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       (await restsOfPlan(plan.id))
         .filter((rest) => dayTwo().has(rest.meal))
         .reduce((sum, rest) => sum + rest.amount, 0);
-    const choiceOf = async (index: number) =>
-      (await t.prisma.mealPlanDay.findUniqueOrThrow({ where: { id: plan.days[index]!.id } }))
-        .keptChoice;
+    /** The meals of a day whose portions are held. */
+    const heldOf = async (index: number) =>
+      (
+        await t.prisma.plannedMeal.findMany({
+          where: { dayId: plan.days[index]!.id, portionHeld: true },
+          select: { id: true },
+        })
+      ).map((meal) => meal.id);
     const sizeDayOne = () =>
       service().rebalance(user.id, 'en', plan.id, { scope: 'day', date: '2026-02-02' }, BEFORE);
 
@@ -885,7 +890,10 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       );
       expect(await portions()).toEqual(before);
       expect(await restOfDayTwo()).toBeCloseTo(20);
-      expect([await choiceOf(0), await choiceOf(1)]).toEqual(['undo', 'undo']);
+      // The portions put back are held, on both days.
+      expect(new Set([...(await heldOf(0)), ...(await heldOf(1))])).toEqual(
+        new Set(changes.map((change) => change.mealId)),
+      );
     });
 
     it("keeps the change in each day's history: the user's own on the day changed, of that day on the other", async () => {
@@ -936,7 +944,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       expect(await restOfDayTwo()).toBeCloseTo(20);
     });
 
-    it("leaves the other day as the user's choice holds it, its rest moving", async () => {
+    it("leaves the other day's held portions as they are, its rest moving", async () => {
       const sized = await sizeDayOne();
       const changes = sized.rebalance?.changes ?? [];
       await service().rebalance(
@@ -951,10 +959,12 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       );
       const kept = await portions();
 
-      // The first day sized again: the user's change of it, which ends its choice; the second keeps its own.
-      const again = await sizeDayOne();
-      expect(await choiceOf(0)).toBeNull();
-      expect(await choiceOf(1)).toBe('undo');
+      // The first day's holds taken off, which sizes it; the second keeps its own.
+      const heldOnDayTwo = await heldOf(1);
+      expect(heldOnDayTwo.length).toBeGreaterThan(0);
+      const again = await service().releaseDay(user.id, 'en', plan.id, plan.days[0]!.id, BEFORE);
+      expect(await heldOf(0)).toEqual([]);
+      expect(await heldOf(1)).toEqual(heldOnDayTwo);
       expect(
         (again.rebalance?.changes ?? []).filter((change) => dayTwo().has(change.mealId)),
       ).toEqual([]);

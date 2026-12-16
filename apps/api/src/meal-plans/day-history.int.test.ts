@@ -123,8 +123,19 @@ describe("a day's history", () => {
     expect(await scales()).toEqual(before);
     const after = await history();
     expect(after.events.map((one) => one.cause)).toEqual(['undo', 'resize']);
-    expect(after.events[0]!.choice).toEqual({ before: null, after: 'undo' });
-    expect(after.kept?.choice).toBe('undo');
+    // The portions put back are held: no sizing moves them until the user takes the holds off.
+    expect(after.events[0]!.choice).toBeNull();
+    expect(after.kept).toBeNull();
+    expect(new Set(after.holds.heldMeals)).toEqual(
+      new Set(event!.meals.map((meal) => meal.before!.name)),
+    );
+    const held = await t.prisma.plannedMeal.findMany({
+      where: { dayId: dayOne().id, portionHeld: true },
+      select: { id: true },
+    });
+    expect(new Set(held.map((meal) => meal.id))).toEqual(
+      new Set(changes.map((change) => change.mealId)),
+    );
     // An undo is not undone again from the history.
     expect(after.undo).toBeNull();
   });
@@ -261,9 +272,9 @@ describe("a day's history", () => {
     expect(meal.eatenAt).toBeNull();
   });
 
-  it("makes the day's portions the user's choice by keeping them, which an eaten mark leaves as it is", async () => {
+  it('holds every portion of the day a sizing could move by keeping them, which an eaten mark leaves as it is', async () => {
     await offTarget();
-    const { revision } = await history();
+    const { revision, events } = await history();
 
     const kept = DayHistory.parse(
       (
@@ -275,13 +286,12 @@ describe("a day's history", () => {
           .expect(200)
       ).body,
     );
-    expect(kept.kept?.choice).toBe('kept');
-    expect(kept.events[0]).toMatchObject({
-      cause: 'kept',
-      own: true,
-      meals: [],
-      choice: { before: null, after: 'kept' },
-    });
+    expect(kept.kept).toBeNull();
+    expect(new Set(kept.holds.heldMeals)).toEqual(
+      new Set(dayOne().meals.map((meal) => meal.recipe!.title)),
+    );
+    // A hold moves no portion: the day's changes stay as they were.
+    expect(kept.events).toEqual(events);
     expect(kept.revision).toBe(revision + 1);
 
     // Asked from the plan as it was before: another change came meanwhile.
@@ -296,7 +306,14 @@ describe("a day's history", () => {
     const portions = await scales();
     await plans.setEaten(user.id, 'en', plan.id, dayOne().meals[1]!.id, true, TODAY);
     expect(await scales()).toEqual(portions);
-    expect((await history()).kept?.choice).toBe('kept');
+    // The meal eaten is pinned by the mark; the others stay held.
+    expect(new Set((await history()).holds.heldMeals)).toEqual(
+      new Set(
+        dayOne()
+          .meals.filter((_, index) => index !== 1)
+          .map((meal) => meal.recipe!.title),
+      ),
+    );
   });
 
   it('keeps the latest changes of a day, as many as it keeps', async () => {

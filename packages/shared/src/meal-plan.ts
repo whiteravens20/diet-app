@@ -454,6 +454,8 @@ export const PlannedMeal = z.object({
   quantityScale: z.number(),
   /** Mark-eaten timestamp, or null. An eaten meal is pinned from rebalancing. */
   eatenAt: z.string().datetime().nullable(),
+  /** The user's hold on its portion ("Zablokuj porcję"): no sizing of its day moves it until it is taken off. */
+  portionHeld: z.boolean(),
   /**
    * True when the user swapped in a favourite that does not match the
    * plan's diet type. Derived (recipe.dietTags omits plan.dietType); the UI
@@ -2095,6 +2097,10 @@ export const SetMealEatenRequest = z.object({
   forAll: z.boolean().default(false),
 });
 export type SetMealEatenRequest = z.infer<typeof SetMealEatenRequest>;
+
+/** "Zablokuj porcję" (`held`) or "Odblokuj porcję": the user's hold on a planned meal's portion, on or off. */
+export const HoldPortionRequest = z.object({ held: z.boolean() });
+export type HoldPortionRequest = z.infer<typeof HoldPortionRequest>;
 
 /**
  * Taking a meal off its day: `forAll`, of a shared meal, takes the other
