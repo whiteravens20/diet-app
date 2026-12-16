@@ -26,6 +26,7 @@ export function ApplyFavoriteSetButton({
   profileId,
   disabled,
   listedDates,
+  heldDates,
   onApplied,
 }: {
   /** The plan as a list shows it: its days are worked out from where it begins and how long it is. */
@@ -34,6 +35,8 @@ export function ApplyFavoriteSetButton({
   disabled?: boolean;
   /** The days a shopping list covers, where the plan's days are read. */
   listedDates?: readonly string[];
+  /** The days that hold a locked portion, where the plan's days are read: the set replaces those meals too. */
+  heldDates?: readonly string[];
   /** Told what putting the set on the days came to: the plan as it left it, and the days it was put on. */
   onApplied?: (changed: ChangedPlan, dates: string[]) => void;
 }) {
@@ -165,6 +168,9 @@ export function ApplyFavoriteSetButton({
       </div>
       {days.length === 0 && <p className="mt-2 text-sm">{t('applyNoDays')}</p>}
       <p className="mt-2 text-xs text-muted-foreground">{t('applyOwnMealNote')}</p>
+      {[...selectedDays].some((date) => heldDates?.includes(date)) && (
+        <p className="mt-2 text-xs text-muted-foreground">{t('applyHeldNote')}</p>
+      )}
       <ListNote
         className="mt-2"
         days={selectedDays.size > 1 ? 'several' : 'one'}

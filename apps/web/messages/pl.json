@@ -808,6 +808,7 @@
     "entryUseOwnVersion": "Użyj jej w tym wpisie"
   },
   "favoriteSets": {
+    "applyHeldNote": "Niektóre z\u00a0wybranych dni mają zablokowane porcje: zestaw zastąpi też zablokowane posiłki w\u00a0swoich porach dnia.",
     "title": "Zestawy ulubionych",
     "subtitle": "Zapisz posiłki jednego dnia jako szablon i wstaw go do planu jednym kliknięciem.",
     "empty": "Nie ma jeszcze zestawów. Złóż posiłki na dzień ze swoich ulubionych.",
@@ -1806,6 +1807,8 @@
     "dropLockAndRetry": "Usuń to przypięcie i spróbuj ponownie",
     "includePastAndRetry": "Ułóż ponownie także dni, które już minęły",
     "reroll": {
+      "heldDay": "Ten dzień ma zablokowane porcje: ułożenie go od nowa zastąpi też zablokowane posiłki.",
+      "heldDays": "Niektóre z\u00a0tych dni mają zablokowane porcje: ułożenie ich od nowa zastąpi też zablokowane posiłki.",
       "forWhom": "Dla kogo",
       "forAll": "Dla obu osób: Ty i\u00a0{name}",
       "forMe": "Tylko dla mnie",
@@ -2089,6 +2092,7 @@
       "errLoad": "Nie udało się poszukać zamian."
     },
     "variations": {
+      "held": "Ten dzień ma zablokowane porcje: inny wariant zastąpi też zablokowane posiłki.",
       "title": "Inne warianty dnia {date}",
       "intro": "Każdy z nich to dzień, który planer ułożyłby dla tego planu: w jego limitach, wokół tego, co w dniu zostaje. Nic się nie zmienia, dopóki żadnego nie wybierzesz.",
       "loading": "Układam inne warianty…",

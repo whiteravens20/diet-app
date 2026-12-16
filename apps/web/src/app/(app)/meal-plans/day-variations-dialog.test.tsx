@@ -77,7 +77,8 @@ async function opened(
     weighed,
     aiEnabled = true,
     listed = false,
-  }: { weighed?: DayVariations; aiEnabled?: boolean; listed?: boolean } = {},
+    held = false,
+  }: { weighed?: DayVariations; aiEnabled?: boolean; listed?: boolean; held?: boolean } = {},
 ) {
   const post = vi.spyOn(api, 'post').mockImplementation((path: string, body?: unknown) => {
     if (path === `${PATH}/take`) return Promise.resolve(TAKEN as never);
@@ -95,7 +96,7 @@ async function opened(
       >
         <DayVariationsDialog
           planId={PLAN}
-          day={{ ...DAY, listed }}
+          day={{ ...DAY, listed, held }}
           aiEnabled={aiEnabled}
           aiOffNote="why-off"
           mealName={(type) => type}
@@ -129,6 +130,16 @@ describe('the window that offers other ways to fill a day', () => {
     const unlisted = await opened(theWays([aWay('one', 'Soup')]));
     await unlisted.dialog.findByText(/Soup/);
     expect(unlisted.dialog.queryByText(messages.mealPlans.listOutOfDateDay)).toBeNull();
+  });
+
+  it('says that another way replaces its locked meals too where the day holds a locked portion, and nothing where not', async () => {
+    const held = await opened(theWays([aWay('one', 'Soup')]), { held: true });
+    expect(await held.dialog.findByText(messages.mealPlans.variations.held)).toBeInTheDocument();
+    cleanup();
+
+    const free = await opened(theWays([aWay('one', 'Soup')]));
+    await free.dialog.findByText(/Soup/);
+    expect(free.dialog.queryByText(messages.mealPlans.variations.held)).toBeNull();
   });
 
   it('says that its figures count what the diary holds for the day, and says nothing of it where it holds nothing', async () => {

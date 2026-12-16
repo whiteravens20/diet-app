@@ -710,6 +710,29 @@ describe('the plan page, where a plan does not fit inside its limits', () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
+  it('says, before a plan is made again, that the locked portions of its days are replaced too', async () => {
+    onTheDay('2026-01-05');
+    const base = aPlan();
+    const plan = {
+      ...base,
+      days: base.days.map((day, index) =>
+        index === 0
+          ? { ...day, meals: day.meals.map((meal) => ({ ...meal, portionHeld: true })) }
+          : day,
+      ),
+    };
+    await renderPage(aSupply(), [plan]);
+    answering(() => aPreview({ kept: { ...aPreview().kept, past: 0 }, days: 1, replaced: 1 }));
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: messages.mealPlans.recalculate }),
+    );
+
+    expect(
+      (await rerollWindow()).getByText(messages.mealPlans.reroll.heldDays),
+    ).toBeInTheDocument();
+  });
+
   it('asks the same of a plan that is made again, on top of what the plan may let give way already', async () => {
     onTheDay('2026-01-05');
     const plan = aPlan({ options: { ...aPlan().options, allowRelaxations: ['variety_floor'] } });

@@ -34,7 +34,7 @@ export function DayVariationsDialog({
 }: {
   planId: string;
   /** The day, and whether a shopping list covers it. */
-  day: { id: string; date: string; listed?: boolean };
+  day: { id: string; date: string; listed?: boolean; held?: boolean };
   aiEnabled: boolean;
   /** The line that says why what asks a model is off, for the button that is. */
   aiOffNote?: string;
@@ -122,6 +122,8 @@ export function DayVariationsDialog({
                 {t('diaryCounted', { kcal: shown.diary.calories })}
               </p>
             )}
+            {/* Locked portions are replaced with the dishes of the way taken: said where the day holds one. */}
+            {day.held && <p className="text-xs text-muted-foreground">{t('held')}</p>}
             <ListNote listed={day.listed === true} />
             <div className="text-xs">
               <CookingNote

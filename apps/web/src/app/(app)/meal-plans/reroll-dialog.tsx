@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CookingNote } from './cooking';
 import { askedOf, levelOf, WasteLevelChoice, type WasteLevel } from './less-waste';
 import { type Reroll, type RerollScope } from './reroll';
+import { holdsPortions } from './held';
 import { ListNote } from './list-note';
 
 /** What the window opens on: how much of the plan, which day for one day, and whether every limit is to hold. */
@@ -458,6 +459,21 @@ function RerollForm({
               <p>{t('keptNothing')}</p>
             )}
             {diaryCounts && <p>{t('diaryCounts')}</p>}
+            {/* Locked portions are replaced with their dishes: said where a day made again holds one. */}
+            {shown.days > 0 &&
+              days.some(
+                (one) =>
+                  holdsPortions(one) &&
+                  !one.skipped &&
+                  (includePast || one.date >= today) &&
+                  (scope === 'day'
+                    ? one.date === day
+                    : scope === 'range'
+                      ? one.date >= from && one.date <= to
+                      : scope === 'from_today'
+                        ? one.date >= today
+                        : true),
+              ) && <p>{t(scope === 'day' ? 'heldDay' : 'heldDays')}</p>}
             {shown.days > 0 && (
               <ListNote
                 days={scope === 'day' ? 'one' : 'several'}

@@ -808,6 +808,7 @@
     "entryUseOwnVersion": "Use it in this entry"
   },
   "favoriteSets": {
+    "applyHeldNote": "Some of the chosen days have locked portions: the set replaces the locked meals at its times of day too.",
     "title": "Favourite sets",
     "subtitle": "Save a day's meals as a reusable template and drop it onto plan days in one click.",
     "empty": "No sets yet. Put a day's meals together from your favourites.",
@@ -1806,6 +1807,8 @@
     "dropLockAndRetry": "Drop that lock and try again",
     "includePastAndRetry": "Make the days that have passed again too",
     "reroll": {
+      "heldDay": "This day has locked portions: making it again replaces the locked meals too.",
+      "heldDays": "Some of these days have locked portions: making them again replaces the locked meals too.",
       "forWhom": "For whom",
       "forAll": "For both: you and {name}",
       "forMe": "For me only",
@@ -2089,6 +2092,7 @@
       "errLoad": "Could not look for swaps."
     },
     "variations": {
+      "held": "This day has locked portions: another way of it replaces the locked meals too.",
       "title": "Other ways to fill {date}",
       "intro": "Each of these is a day the planner would make for this plan: inside its limits, around what stays on the day. Nothing changes until you take one.",
       "loading": "Working out other ways…",

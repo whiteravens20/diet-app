@@ -434,7 +434,7 @@ export function PlanCard({
   // What the window a plan is made again in opens on, while it is open.
   const [reroll, setReroll] = useState<RerollStart | null>(null);
   // The day whose other ways are on offer in a window, while it is open.
-  const [waysFor, setWaysFor] = useState<{ id: string; date: string } | null>(null);
+  const [waysFor, setWaysFor] = useState<{ id: string; date: string; held: boolean } | null>(null);
   // The day whose settings are open in a window, while it is open.
   const [settingsFor, setSettingsFor] = useState<MealPlanDay | null>(null);
   // The day off its target whose question is open, with the ways it has.
@@ -726,7 +726,9 @@ export function PlanCard({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => setWaysFor({ id: day.id, date: day.date })}
+                        onClick={() =>
+                          setWaysFor({ id: day.id, date: day.date, held: holdsPortions(day) })
+                        }
                         disabled={busy}
                       >
                         {t('otherWays')}
@@ -1909,6 +1911,7 @@ export function PlanCard({
             profileId={summary.profileId}
             disabled={busy}
             listedDates={plan?.days.filter((day) => day.listed).map((day) => day.date)}
+            heldDates={plan?.days.filter(holdsPortions).map((day) => day.date)}
             onApplied={(changed, dates) =>
               onChanged({ plan: changed, cause: 'favorite-set', date: dates[0] ?? null })
             }
@@ -2174,7 +2177,8 @@ export function PlanCard({
           joint={Boolean(plan?.joint)}
           busy={busy}
           onVariants={() => {
-            setWaysFor(helpFor);
+            const day = plan?.days.find((one) => one.id === helpFor.id);
+            setWaysFor({ ...helpFor, held: day ? holdsPortions(day) : false });
             setHelpFor(null);
           }}
           onReroll={() => {

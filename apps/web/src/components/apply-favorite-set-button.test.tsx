@@ -47,6 +47,27 @@ describe('a set put on days of a plan', () => {
     vi.restoreAllMocks();
   });
 
+  it('says that the set replaces locked meals too where a chosen day holds a locked portion', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue([] as never);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <ApplyFavoriteSetButton
+            plan={plan}
+            profileId="6f1c2b1e-7a52-4a3a-9d0e-0a1b2c3d4e5f"
+            heldDates={[dayAfter(localDate(), 1)]}
+          />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: messages.favoriteSets.apply }));
+
+    expect(await screen.findByText(messages.favoriteSets.applyHeldNote)).toBeInTheDocument();
+  });
+
   it('tells the page what it came to, and the days it was put on', async () => {
     const set = { id: '66666666-6666-4666-8666-666666666666', label: 'Weekday' };
     vi.spyOn(api, 'get').mockResolvedValue([set] as never);
