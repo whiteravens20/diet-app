@@ -3615,7 +3615,7 @@
       "notifications": "Powiadomienia: przeczytane 60 dni, nieprzeczytane rok.",
       "thaw": "Zapis, co wyjęto z\u00a0zamrażarki na dany dzień: 60\u00a0dni po tym dniu.",
       "ai": "Zapis wywołań AI: rok.",
-      "limits": "Zapis, kiedy zapisano lub wysłano produkt, kiedy zapytano o kod kreskowy (bez samego kodu) i kiedy instancja wysłała ci link (bez samego linku): doba.",
+      "limits": "Zapis, kiedy zapisano lub wysłano produkt, kiedy zapytano o kod kreskowy (bez samego kodu) i kiedy instancja wysłała ci mail w sprawie konta (bez jego treści): doba.",
       "recipe": "Usunięty własny przepis: 7 dni."
     },
     "out": {
