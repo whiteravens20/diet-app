@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionUser } from '@diet-app/shared';
 import { api } from '@/lib/api';
+import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { DangerZoneCard, EmailCard, PasswordCard } from './account-cards';
 
@@ -166,6 +167,76 @@ describe('what changes or ends an account that signs in in two steps', () => {
     await userEvent.click(confirm);
 
     expect(remove).toHaveBeenCalledWith('/users/me', {
+      currentPassword: 'Owner-Passw0rd-123',
+      code: '654321',
+    });
+  });
+
+  it('shows the field once a refusal asks for the code, where the state of two-step sign-in did not come', async () => {
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      path === '/users/me/second-factor'
+        ? Promise.reject(new ApiClientError(0, 'NETWORK', 'Nothing answered.'))
+        : new Promise(() => {}),
+    );
+    const post = vi
+      .spyOn(api, 'post')
+      .mockRejectedValueOnce(
+        new ApiClientError(401, 'SECOND_FACTOR_CODE_REQUIRED', 'A code is required as well.'),
+      )
+      .mockReturnValue(new Promise(() => {}));
+    renderCard();
+
+    await change('Old-Passw0rd-123', 'New-Passw0rd-456', 'New-Passw0rd-456');
+    expect(post).toHaveBeenCalledWith('/users/me/password', {
+      currentPassword: 'Old-Passw0rd-123',
+      newPassword: 'New-Passw0rd-456',
+    });
+
+    await userEvent.type(await screen.findByLabelText(messages.secondFactor.code), '123456');
+    await userEvent.click(screen.getByRole('button', { name: messages.settings.changePassword }));
+
+    expect(post).toHaveBeenLastCalledWith('/users/me/password', {
+      currentPassword: 'Old-Passw0rd-123',
+      newPassword: 'New-Passw0rd-456',
+      code: '123456',
+    });
+  });
+
+  it('asks the code for the removal too once it is refused without one, two-step sign-in switched on since the state came', async () => {
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      path === '/users/me/second-factor'
+        ? Promise.resolve({ enabled: false, since: null, recoveryCodesLeft: 0 })
+        : new Promise(() => {}),
+    );
+    const remove = vi
+      .spyOn(api, 'delete')
+      .mockRejectedValueOnce(
+        new ApiClientError(401, 'SECOND_FACTOR_CODE_REQUIRED', 'A code is required as well.'),
+      )
+      .mockReturnValue(new Promise(() => {}));
+    renderCard(<DangerZoneCard me={{ email: 'owner@example.test' } as SessionUser} />);
+    await userEvent.click(screen.getByRole('button', { name: messages.settings.deleteAccount }));
+    await userEvent.type(
+      screen.getByLabelText(messages.settings.deleteAccountTypeEmail),
+      'owner@example.test',
+    );
+    await userEvent.type(
+      screen.getByLabelText(messages.settings.deleteAccountTypePassword),
+      'Owner-Passw0rd-123',
+    );
+    expect(screen.queryByLabelText(messages.secondFactor.code)).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: messages.settings.deleteAccountConfirm }),
+    );
+    expect(remove).toHaveBeenCalledWith('/users/me', { currentPassword: 'Owner-Passw0rd-123' });
+
+    const confirm = screen.getByRole('button', { name: messages.settings.deleteAccountConfirm });
+    const code = await screen.findByLabelText(messages.secondFactor.code);
+    expect(confirm).toBeDisabled();
+    await userEvent.type(code, '654321');
+    await userEvent.click(confirm);
+
+    expect(remove).toHaveBeenLastCalledWith('/users/me', {
       currentPassword: 'Owner-Passw0rd-123',
       code: '654321',
     });

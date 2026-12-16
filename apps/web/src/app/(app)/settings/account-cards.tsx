@@ -3,11 +3,12 @@
 'use client';
 
 /** An account's password and address, and its end. */
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import { type SecondFactorState, type SessionUser } from '@diet-app/shared';
 import { api } from '@/lib/api';
+import { ApiClientError } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
 import { session as browserSession } from '@/lib/session';
 import { useConfig } from '@/lib/use-config';
@@ -20,15 +21,25 @@ import { cn } from '@/lib/utils';
 import { DOT } from '@/lib/figure-line';
 
 /**
- * Whether the account signs in in two steps: then a new password, a new address and the account's end ask a code of
- * the second step as well. The card of the second factor asks the same.
+ * Whether the account signs in in two steps (`on`): then a new password, a new address and the account's end ask a code
+ * of the second step as well. The card of the second factor asks the same. A refusal that asks for the code (`refused`)
+ * turns it on too, where the account's state did not come or came before two-step sign-in was switched on elsewhere.
  */
-function useTwoStep(): boolean {
+function useTwoStep(): { on: boolean; refused: (err: unknown) => void } {
+  const qc = useQueryClient();
+  const [asked, setAsked] = useState(false);
   const state = useQuery({
     queryKey: ['second-factor'],
     queryFn: () => api.get<SecondFactorState>('/users/me/second-factor'),
   });
-  return state.data?.enabled ?? false;
+  return {
+    on: asked || (state.data?.enabled ?? false),
+    refused: (err) => {
+      if (!(err instanceof ApiClientError) || err.code !== 'SECOND_FACTOR_CODE_REQUIRED') return;
+      setAsked(true);
+      void qc.invalidateQueries({ queryKey: ['second-factor'] });
+    },
+  };
 }
 
 /** The code a form holds, where the account signs in in two steps: nothing to send where it does not. */
@@ -51,7 +62,10 @@ export function PasswordCard() {
       // Every session of the account ended with the password, this one too: the reader reads that it worked, and signs in again.
       window.setTimeout(() => browserSession.end('/login'), 1200);
     },
-    onError: (err) => setError(errorText(err, t('passwordFailed'))),
+    onError: (err) => {
+      twoStep.refused(err);
+      setError(errorText(err, t('passwordFailed')));
+    },
   });
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,7 +79,7 @@ export function PasswordCard() {
     change.mutate({
       currentPassword: String(f.get('currentPassword') ?? ''),
       newPassword: String(f.get('newPassword') ?? ''),
-      ...codeOf(f, twoStep),
+      ...codeOf(f, twoStep.on),
     });
   }
   return (
@@ -84,7 +98,7 @@ export function PasswordCard() {
               autoComplete="current-password"
             />
           </div>
-          {twoStep && (
+          {twoStep.on && (
             <div className="sm:col-span-2">
               <SecondStepCode />
             </div>
@@ -139,7 +153,10 @@ export function EmailCard({ me }: { me: SessionUser }) {
       setSent(true);
       setEditing(false);
     },
-    onError: (err) => setError(errorText(err, t('changeEmailFailed'))),
+    onError: (err) => {
+      twoStep.refused(err);
+      setError(errorText(err, t('changeEmailFailed')));
+    },
   });
 
   const resend = useMutation({
@@ -155,7 +172,7 @@ export function EmailCard({ me }: { me: SessionUser }) {
     change.mutate({
       newEmail: String(f.get('newEmail') ?? '').trim(),
       currentPassword: String(f.get('currentPassword') ?? ''),
-      ...codeOf(f, twoStep),
+      ...codeOf(f, twoStep.on),
     });
   }
 
@@ -216,7 +233,7 @@ export function EmailCard({ me }: { me: SessionUser }) {
                 required
                 autoComplete="current-password"
               />
-              {twoStep && (
+              {twoStep.on && (
                 <div className="sm:col-span-2">
                   <SecondStepCode />
                 </div>
@@ -270,20 +287,24 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
 
   const remove = useMutation({
     mutationFn: () =>
-      api.delete<void>('/users/me', { currentPassword: password, ...(twoStep ? { code } : {}) }),
+      api.delete<void>('/users/me', {
+        currentPassword: password,
+        ...(twoStep.on ? { code } : {}),
+      }),
     onMutate: () => setError(null),
     // The account is gone, and its session with it.
     onSuccess: () => browserSession.end('/'),
     onError: (err) => {
       // A code is typed afresh after a refusal: a right one works once, and the app shows a new one every half minute.
       setCode('');
+      twoStep.refused(err);
       setError(errorText(err, t('deleteFailed')));
     },
   });
   const ready =
     email.trim().toLowerCase() === me.email.toLowerCase() &&
     Boolean(password) &&
-    (!twoStep || Boolean(code));
+    (!twoStep.on || Boolean(code));
 
   function confirm() {
     if (!ready) return;
@@ -322,7 +343,7 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
               />
-              {twoStep && (
+              {twoStep.on && (
                 <div className="sm:col-span-2">
                   <SecondStepCode value={code} onChange={setCode} />
                 </div>
