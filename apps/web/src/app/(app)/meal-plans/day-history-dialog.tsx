@@ -33,10 +33,11 @@ export interface HistoryOf {
 
 /**
  * The history of a day of a plan ("Historia dnia"), opened from the plan's day, from the diary of its date and from the
- * card after a change: what holds the day (the user's own choice of its portions, and what no sizing moves), the
- * changes of the day, the latest first, each with its time, its cause and the meals it moved, and what can be done:
- * the last change taken back where the plan has not changed since, the day sized again where that would move a meal,
- * and its portions kept as they are.
+ * card after a change: what holds the day (the user's own choice of its portions, the portions held, and what no
+ * sizing moves), the changes of the day, the latest first, each with its time, its cause and the meals it moved, and
+ * what can be done: the last change taken back where the plan has not changed since, the day sized again where that
+ * would move a meal, every portion of it held ("Zostaw porcje jak są"), and the holds taken off ("Odblokuj porcje
+ * dnia").
  */
 export function DayHistoryDialog({
   of,
@@ -63,8 +64,9 @@ export function DayHistoryDialog({
     queryFn: () => api.get<DayHistory>(`/meal-plans/${of.planId}/days/${of.dayId}/history`),
   });
   const act = useMutation({
-    mutationFn: (what: 'undo' | 'resize' | 'keep') => {
+    mutationFn: (what: 'undo' | 'resize' | 'keep' | 'release') => {
       const day = history.data!;
+      if (what === 'release') return api.post(`/meal-plans/${of.planId}/days/${of.dayId}/release`);
       if (what === 'keep')
         return api.post(`/meal-plans/${of.planId}/days/${of.dayId}/keep`, {
           revision: day.revision,
@@ -173,8 +175,12 @@ export function DayHistoryDialog({
         t('leftovers', { names: fmt.list(holds.leftovers.map(fmt.text)) }),
       holds.rests.length > 0 && t('rests', { names: fmt.list(holds.rests.map(fmt.text)) }),
       holds.diaryEntries > 0 && t('diaryEntries', { count: holds.diaryEntries }),
+      holds.heldMeals.length > 0 &&
+        t('heldMeals', { names: fmt.list(holds.heldMeals.map(fmt.text)) }),
     ].filter((line): line is string => typeof line === 'string');
-  const keepable = of.date >= today && kept?.choice !== 'kept';
+  // "Zostaw porcje jak są" holds the portions of a day none are held of yet; one that holds some has them taken off.
+  const keepable = of.date >= today && holds !== undefined && holds.heldMeals.length === 0;
+  const releasable = of.date >= today && holds !== undefined && holds.heldMeals.length > 0;
 
   return (
     <Dialog open onClose={onClose} label={t('title')} className="max-w-lg">
@@ -212,7 +218,7 @@ export function DayHistoryDialog({
                 </>
               )}
             </section>
-            {(day.undo || of.resizes || keepable) && (
+            {(day.undo || of.resizes || keepable || releasable) && (
               <section className="space-y-2">
                 {day.undo && (
                   <div className="space-y-1">
@@ -274,6 +280,23 @@ export function DayHistoryDialog({
                     </Button>
                     <p id={`${of.dayId}-keep`} className="text-xs text-muted-foreground">
                       {t('keepNote')}
+                    </p>
+                  </div>
+                )}
+                {releasable && (
+                  <div className="space-y-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={act.isPending}
+                      aria-describedby={`${of.dayId}-release`}
+                      onClick={() => act.mutate('release')}
+                    >
+                      {t('release')}
+                    </Button>
+                    <p id={`${of.dayId}-release`} className="text-xs text-muted-foreground">
+                      {t('releaseNote')}
                     </p>
                   </div>
                 )}

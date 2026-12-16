@@ -328,8 +328,8 @@
       409
     ],
     "messages": {
-      "en": "Every portion of this day that could be adjusted is held: take a hold off first.",
-      "pl": "Wszystkie porcje tego dnia, które można dopasować, są zablokowane: najpierw zdejmij blokadę."
+      "en": "Every portion of this day that could be adjusted is locked: unlock one of them first.",
+      "pl": "Wszystkie porcje tego dnia, które można dopasować, są zablokowane: najpierw odblokuj którąś z nich."
     }
   },
   "DAY_SKIPPED": {

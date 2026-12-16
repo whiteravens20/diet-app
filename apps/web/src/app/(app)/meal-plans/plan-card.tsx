@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronRight, Lock, Sparkles } from 'lucide-react';
 import {
   fitsDiet,
   type AddCustomMealRequest,
@@ -46,6 +46,7 @@ import {
   type MealPortion,
   type PotPortions,
 } from './cooking';
+import { holdsPortions } from './held';
 import { DayVariationsDialog } from './day-variations-dialog';
 import type { CookedMeal } from './split-dialog';
 import { RerollDialog, type RerollAsked, type RerollStart } from './reroll-dialog';
@@ -246,6 +247,7 @@ export function PlanCard({
   onIngredientSwapped,
   onAddCustomMeal,
   onRemoveMeal,
+  onHoldPortion,
   onOfferFor,
   onSetApart,
   onSetCookApart,
@@ -305,6 +307,8 @@ export function PlanCard({
   onAddCustomMeal: (date: string, body: AddCustomMealRequest) => void;
   /** Take a meal off its day; `forAll`, of a shared meal, off the other person's day as well. */
   onRemoveMeal: (mealId: string, forAll?: boolean) => void;
+  /** "Zablokuj porcję" (`held`) or "Odblokuj porcję" of a meal a sizing could move. */
+  onHoldPortion: (mealId: string, held: boolean) => void;
   /** Ask the offer for a shared meal again, for both people or for this one alone. */
   onOfferFor: (forAll: boolean) => void;
   /** Say how a shared meal is cooked: each portion apart, or in one pot. */
@@ -339,6 +343,7 @@ export function PlanCard({
   ) => void;
 }) {
   const t = useTranslations('mealPlans');
+  const tHistory = useTranslations('dayHistory');
   const tHelp = useTranslations('mealPlans.dayHelp');
   const tCommon = useTranslations('common');
   const fmt = useFormat();
@@ -857,15 +862,18 @@ export function PlanCard({
                     {t(day.offTarget === 'over' ? 'dayOver' : 'dayUnder')}
                   </span>
                   <span>
-                    {t(
-                      day.diary
-                        ? day.offTarget === 'over'
-                          ? 'dayOverDiaryHint'
-                          : 'dayUnderDiaryHint'
-                        : day.offTarget === 'over'
-                          ? 'dayOverHint'
-                          : 'dayUnderHint',
-                    )}
+                    {/* Held portions leave sizing nothing to move: a hold has to come off first. */}
+                    {holdsPortions(day)
+                      ? tHistory('heldOff')
+                      : t(
+                          day.diary
+                            ? day.offTarget === 'over'
+                              ? 'dayOverDiaryHint'
+                              : 'dayUnderDiaryHint'
+                            : day.offTarget === 'over'
+                              ? 'dayOverHint'
+                              : 'dayUnderHint',
+                        )}
                   </span>
                 </p>
               ))}
@@ -1136,6 +1144,13 @@ export function PlanCard({
                                 {cookWords.leftoverChip(m)}
                               </span>
                             )}
+                            {/* A portion the user holds: no sizing of the day moves it until the hold comes off. */}
+                            {m.portionHeld && swappable && (
+                              <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-2xs text-foreground">
+                                <Lock aria-hidden className="mr-0.5 inline h-3 w-3 align-[-2px]" />
+                                {t('heldChip')}
+                              </span>
+                            )}
                             {/* In a plan made together, whether both eat the dish, and how it is cooked; or that it is one person's alone. */}
                             {(m.shared || plan.joint) && (
                               <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-2xs text-foreground">
@@ -1218,6 +1233,24 @@ export function PlanCard({
                               />
                               {t('cookApart')}
                             </label>
+                          )}
+                          {swappable && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={named(
+                                t(m.portionHeld ? 'releasePortion' : 'holdPortion'),
+                              )}
+                              aria-pressed={m.portionHeld}
+                              onClick={() => {
+                                changing.current = mealAnchor(m.id);
+                                onHoldPortion(m.id, !m.portionHeld);
+                              }}
+                              disabled={busy}
+                            >
+                              {t(m.portionHeld ? 'releasePortion' : 'holdPortion')}
+                            </Button>
                           )}
                           {swappable && parted && dayBefore && (
                             <Button

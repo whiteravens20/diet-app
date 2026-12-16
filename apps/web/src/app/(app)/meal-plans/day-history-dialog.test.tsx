@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -236,14 +236,30 @@ describe("a day's history", () => {
     expect(post).toHaveBeenCalledWith(`/meal-plans/${PLAN}/days/${DAY}/keep`, { revision: 7 });
   });
 
-  it("says the user's choice that holds the day, and offers no keeping of portions kept already", async () => {
-    shown(aHistory({ kept: { choice: 'kept', at: '2026-11-25T08:00:00.000Z' }, undo: null }));
+  it("says the user's choice that holds the day: a spread over the rest of the plan", async () => {
+    shown(aHistory({ kept: { choice: 'spread', at: '2026-11-25T08:00:00.000Z' }, undo: null }));
 
     expect(
-      await screen.findByText(/^Your choice of portions: “Keep the portions as they are”/),
+      await screen.findByText(/^Your choice of portions: spread over the rest of the plan/),
     ).toBeInTheDocument();
     expect(screen.getByText(texts.keptNote)).toBeInTheDocument();
+  });
+
+  it('says the portions held, and offers to take the holds off, not to hold the day again', async () => {
+    const day = aHistory({ undo: null });
+    const { post, changed } = shown({
+      ...day,
+      holds: { ...day.holds, heldMeals: ['Oat porridge'] },
+    });
+
+    expect(await screen.findByText('Locked portions: Oat porridge.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: texts.keep })).toBeNull();
+    const release = screen.getByRole('button', { name: texts.release });
+    expect(release).toHaveAccessibleDescription(texts.releaseNote);
+    await userEvent.click(release);
+
+    expect(post).toHaveBeenCalledWith(`/meal-plans/${PLAN}/days/${DAY}/release`);
+    await waitFor(() => expect(changed).toHaveBeenCalledWith(PLAN));
   });
 
   it('offers to size the day again only where that would move a meal', async () => {

@@ -515,6 +515,15 @@ function MealPlansContent() {
         : null,
     );
   };
+  // "Zablokuj porcję" / "Odblokuj porcję": taking a hold off sizes the day, which the card then says.
+  const holdPortion = useMutation({
+    mutationFn: (v: { planId: string; mealId: string; held: boolean }) =>
+      api.patch<RebalanceResult>(`/meal-plans/${v.planId}/meals/${v.mealId}/hold`, {
+        held: v.held,
+      }),
+    onSuccess: (res, v) => showRebalance(v.planId, res),
+    onError: fail(t('errHold')),
+  });
   const undoSwap = useMutation({
     mutationFn: (v: { planId: string; revision: number }) =>
       api.post<RebalanceResult>('/meal-plans/swap-meal/undo', v),
@@ -1254,6 +1263,10 @@ function MealPlansContent() {
               onRemoveMeal={(mealId, forAll) => {
                 setError(null);
                 removeMeal.mutate({ planId: plan.id, mealId, forAll });
+              }}
+              onHoldPortion={(mealId, held) => {
+                setError(null);
+                holdPortion.mutate({ planId: plan.id, mealId, held });
               }}
               onOfferFor={(forAll) => offer && askFor({ ...offer.asked, forAll })}
               onSetApart={(sharedMealId, apart) => {

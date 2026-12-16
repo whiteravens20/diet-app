@@ -4318,6 +4318,71 @@ describe('the plan page, on how a plan reads', () => {
     expect(screen.queryByRole('button', { name: ofAMeal(messages.mealPlans.swap) })).toBeNull();
   });
 
+  it('locks the portion of a meal from its changes, and says a locked one with a way to unlock it', async () => {
+    onTheDay('2026-01-05');
+    const plan = daysLong(1);
+    await open(plan);
+    const meal = plan.days[0]!.meals[0]!;
+    const patch = vi
+      .spyOn(api, 'patch')
+      .mockResolvedValue({ plan, rebalance: null, undo: null } as never);
+
+    await unfoldMeal();
+    await userEvent.click(
+      screen.getByRole('button', { name: ofAMeal(messages.mealPlans.holdPortion) }),
+    );
+
+    await vi.waitFor(() =>
+      expect(patch).toHaveBeenCalledWith(`/meal-plans/${plan.id}/meals/${meal.id}/hold`, {
+        held: true,
+      }),
+    );
+  });
+
+  it('says a locked portion by its meal, and unlocks it from the same place', async () => {
+    onTheDay('2026-01-05');
+    const plan = daysLong(1);
+    const meal = plan.days[0]!.meals[0]!;
+    await open({
+      ...plan,
+      days: [{ ...plan.days[0]!, meals: [{ ...meal, portionHeld: true }] }],
+    });
+
+    expect(screen.getByText(messages.mealPlans.heldChip)).toBeInTheDocument();
+    const patch = vi
+      .spyOn(api, 'patch')
+      .mockResolvedValue({ plan, rebalance: null, undo: null } as never);
+    await unfoldMeal();
+    const unlock = screen.getByRole('button', { name: ofAMeal(messages.mealPlans.releasePortion) });
+    expect(unlock).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(unlock);
+
+    await vi.waitFor(() =>
+      expect(patch).toHaveBeenCalledWith(`/meal-plans/${plan.id}/meals/${meal.id}/hold`, {
+        held: false,
+      }),
+    );
+  });
+
+  it('says, of a day off its target that its held portions leave nothing to size, that a hold has to come off', async () => {
+    onTheDay('2026-01-05');
+    const plan = daysLong(1);
+    const day = plan.days[0]!;
+    await open({
+      ...plan,
+      days: [
+        {
+          ...day,
+          offTarget: 'under',
+          resizes: false,
+          meals: day.meals.map((meal) => ({ ...meal, portionHeld: true })),
+        },
+      ],
+    });
+
+    expect(screen.getByText(messages.dayHistory.heldOff)).toBeInTheDocument();
+  });
+
   describe('once a meal was changed', () => {
     const rowOf = (plan: MealPlan): HTMLElement =>
       document.getElementById(`meal-${plan.days[0]!.meals[0]!.id}`)!;

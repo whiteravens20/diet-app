@@ -7,6 +7,7 @@ import type { MealPlanDay } from '@diet-app/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useFormat } from '@/lib/use-format';
+import { holdsPortions } from './held';
 import { ListNote } from './list-note';
 
 /** What can be done of a day off its target, and where its parts are taken from. */
@@ -21,7 +22,9 @@ export interface OffTargetWays {
 /**
  * The question a day off its target asks, opened from the mark on the day: how far off it is, why, and the ways
  * the plan has to close it, each with what it does said before it is pressed. Sizing the day again is offered where
- * it would move a meal, spreading where another day from today on can take a part.
+ * it would move a meal (where held portions leave it none to move, its button stays off and says to take a hold off
+ * first),
+ * spreading where another day from today on can take a part.
  */
 export function DayOffTargetDialog({
   ways,
@@ -38,8 +41,11 @@ export function DayOffTargetDialog({
 }) {
   const t = useTranslations('mealPlans');
   const tCommon = useTranslations('common');
+  const tHistory = useTranslations('dayHistory');
   const fmt = useFormat();
   const { day, spreads, listed } = ways;
+  // Where held portions leave sizing nothing to move, a hold has to come off first.
+  const held = holdsPortions(day);
   const over = day.offTarget === 'over';
   const question = t(over ? 'offTargetQuestionOver' : 'offTargetQuestionUnder', {
     kcal: Math.abs(Math.round(day.calorieDelta)),
@@ -67,20 +73,23 @@ export function DayOffTargetDialog({
       </div>
       <div className="space-y-4 p-4 text-sm">
         <p className="text-muted-foreground">{hint}</p>
-        {day.resizes && (
+        {/* Where held portions leave sizing nothing to move, the button stays and says a hold has to come off first. */}
+        {(day.resizes || held) && (
           <div className="space-y-1">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onResize}
-              disabled={busy}
+              disabled={busy || !day.resizes}
               aria-describedby={`${day.id}-resize`}
             >
               {t('resizeDay')}
             </Button>
             <p id={`${day.id}-resize`} className="text-xs text-muted-foreground">
-              {t(day.diary ? 'resizeDayNote' : 'resizeDayNotePlain')}
+              {day.resizes
+                ? t(day.diary ? 'resizeDayNote' : 'resizeDayNotePlain')
+                : tHistory('heldOff')}
             </p>
           </div>
         )}
