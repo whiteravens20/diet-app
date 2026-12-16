@@ -40,7 +40,7 @@ describe('an instance started with ADMIN_SECOND_FACTOR_RESET on', () => {
     expect(await t.prisma.secondFactor.count()).toBe(0);
     expect((await t.http().get('/api/admin/session').expect(200)).body).toMatchObject({
       enabled: true,
-      secondFactor: false,
+      secondFactor: null,
     });
     await t
       .http()

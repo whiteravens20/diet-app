@@ -3,7 +3,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, TriangleExclamationPoint } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -45,6 +45,12 @@ export function AdminPanel() {
   const [loginError, setLoginError] = useState<string | null>(null);
   // Whether signing in takes a code from an authenticator app as well.
   const [needsCode, setNeedsCode] = useState(false);
+  // Why the field for a code is there, once a right password asked for one; and the field, which takes the focus then.
+  const [codeAsked, setCodeAsked] = useState<string | null>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (codeAsked) codeField.current?.focus();
+  }, [codeAsked]);
   const [unreachableDetail, setUnreachableDetail] = useState<string | null>(null);
 
   /** Load the first numbers. Resolves to null when that worked, else to what went wrong. */
@@ -75,9 +81,10 @@ export function AdminPanel() {
         setView('disabled');
         return;
       }
-      // Whether this browser holds an administrator's session, as far as the API says.
+      // Whether this browser holds an administrator's session, as far as the API says; and, where it does, whether
+      // signing in takes a code. Before a right password the form learns that from the sign-in's answer.
       const session = await adminApi.session();
-      setNeedsCode(session.secondFactor);
+      setNeedsCode(session.secondFactor === true);
       if (session.signedIn) {
         await loadStats();
       } else {
@@ -115,14 +122,15 @@ export function AdminPanel() {
       )
       .then(loadStats, (err: unknown) => err);
     if (failure === null) return;
-    if (failure instanceof ApiClientError && failure.status === 401) {
-      // A second factor that was set up since this page was loaded: the form then shows its field.
-      const takesCode = await adminApi.session().then(
-        (session) => session.secondFactor,
-        () => needsCode,
-      );
-      setNeedsCode(takesCode);
-      setLoginError(t(takesCode ? 'invalidCredsOrCode' : 'invalidCreds'));
+    if (failure instanceof ApiClientError && failure.code === 'ADMIN_SECOND_FACTOR_CODE_REQUIRED') {
+      // The password was right and the panel takes a code: the form shows its field, the password kept, and says
+      // why under it. No error: nothing went wrong.
+      setNeedsCode(true);
+      setCodeAsked(errorText(failure));
+    } else if (failure instanceof ApiClientError && failure.code === 'INVALID_SECOND_FACTOR_CODE') {
+      setLoginError(errorText(failure));
+    } else if (failure instanceof ApiClientError && failure.status === 401) {
+      setLoginError(t('invalidCreds'));
     } else {
       // Held up after wrong passwords or wrong codes, this says for how long.
       setLoginError(errorText(failure, t('loadStatsFailed')));
@@ -134,11 +142,9 @@ export function AdminPanel() {
     await end().catch(() => undefined);
     setStats(null);
     setView('login');
-    // What signing in takes now, for the form.
-    await adminApi.session().then(
-      (session) => setNeedsCode(session.secondFactor),
-      () => undefined,
-    );
+    // Whether signing in takes a code is said after a right password: the form asks for one then.
+    setNeedsCode(false);
+    setCodeAsked(null);
   }
 
   if (view === 'loading') {
@@ -203,8 +209,9 @@ export function AdminPanel() {
               autoComplete="current-password"
             />
             {needsCode && (
-              <Field label={t('code')}>
+              <Field label={t('code')} hint={codeAsked ?? undefined}>
                 <Input
+                  ref={codeField}
                   name="code"
                   required
                   inputMode="numeric"

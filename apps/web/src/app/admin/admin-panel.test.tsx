@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIET_TYPES, MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { adminApi, type AdminHealth, type AdminOverview, type AdminStats } from '@/lib/admin-api';
+import { ApiClientError } from '@/lib/http';
 import en from '../../../messages/en.json';
 import pl from '../../../messages/pl.json';
 import { AdminPanel } from './admin-panel';
@@ -46,6 +47,68 @@ describe("the administrator's panel on an instance without an admin password", (
       expect(session).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("the panel's sign-in", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const open = async () => {
+    vi.spyOn(adminApi, 'status').mockResolvedValue({ enabled: true } as never);
+    // Before a right password the API says nothing of a code.
+    vi.spyOn(adminApi, 'session').mockResolvedValue({
+      enabled: true,
+      signedIn: false,
+      secondFactor: null,
+    } as never);
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <AdminPanel />
+      </NextIntlClientProvider>,
+    );
+    await screen.findByLabelText(en.admin.adminPassword);
+  };
+
+  it('asks for the code after a right password, the password kept, and says a wrong code and a wrong password apart', async () => {
+    const user = userEvent.setup();
+    const signIn = vi
+      .spyOn(adminApi, 'signIn')
+      .mockRejectedValueOnce(new ApiClientError(401, 'ADMIN_SECOND_FACTOR_CODE_REQUIRED', 'Code.'))
+      .mockRejectedValueOnce(new ApiClientError(401, 'INVALID_SECOND_FACTOR_CODE', 'Wrong code.'))
+      .mockRejectedValueOnce(
+        new ApiClientError(401, 'INVALID_CREDENTIALS', 'Invalid credentials.'),
+      );
+    await open();
+    // The field of the code is named by its label, and once asked for, by why as well.
+    const codeField = () => screen.getByLabelText(en.admin.code, { exact: false });
+    expect(screen.queryByLabelText(en.admin.code, { exact: false })).toBeNull();
+
+    await user.type(screen.getByLabelText(en.admin.adminPassword), 'the-password');
+    await user.click(screen.getByRole('button', { name: en.admin.signIn }));
+
+    expect(
+      await screen.findByText(plain(en.errors.ADMIN_SECOND_FACTOR_CODE_REQUIRED)),
+    ).toBeInTheDocument();
+    expect(signIn).toHaveBeenLastCalledWith('admin', 'the-password', undefined);
+    expect(screen.getByLabelText(en.admin.adminPassword)).toHaveValue('the-password');
+    // Asked for, the code is no error: said under its field, which takes the focus.
+    expect(screen.getByText(plain(en.errors.ADMIN_SECOND_FACTOR_CODE_REQUIRED))).not.toHaveClass(
+      'text-destructive',
+    );
+    await waitFor(() => expect(codeField()).toHaveFocus());
+
+    await user.type(codeField(), '123456');
+    await user.click(screen.getByRole('button', { name: en.admin.signIn }));
+
+    expect(
+      await screen.findByText(plain(en.errors.INVALID_SECOND_FACTOR_CODE)),
+    ).toBeInTheDocument();
+    expect(signIn).toHaveBeenLastCalledWith('admin', 'the-password', '123456');
+
+    await user.click(screen.getByRole('button', { name: en.admin.signIn }));
+    expect(await screen.findByText(en.admin.invalidCreds)).toBeInTheDocument();
+  });
 });
 
 const byDietAndMeal = Object.fromEntries(

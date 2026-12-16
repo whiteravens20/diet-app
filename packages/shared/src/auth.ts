@@ -264,12 +264,14 @@ export type AdminSignInRequest = z.infer<typeof AdminSignInRequest>;
 
 /**
  * What the admin pages ask first: whether there is a panel at all, whether
- * this browser is signed in to it, and whether signing in takes a code.
+ * this browser is signed in to it, and, to a browser that is, whether signing
+ * in takes a code (null before a right password: the sign-in answers
+ * `ADMIN_SECOND_FACTOR_CODE_REQUIRED` where it does).
  */
 export const AdminSessionState = z.object({
   enabled: z.boolean(),
   signedIn: z.boolean(),
-  secondFactor: z.boolean(),
+  secondFactor: z.boolean().nullable(),
 });
 export type AdminSessionState = z.infer<typeof AdminSessionState>;
 

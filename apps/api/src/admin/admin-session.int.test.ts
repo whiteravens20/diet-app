@@ -166,11 +166,11 @@ describe("the administrator's way in", () => {
         ? t.http().get('/api/admin/session').set('Cookie', cookie)
         : t.http().get('/api/admin/session');
 
-    it('is told to the admin pages: whether there is a panel, and whether this browser is in', async () => {
+    it('is told to the admin pages: whether there is a panel, whether this browser is in, and to one that is, whether signing in takes a code', async () => {
       expect((await state().expect(200)).body).toEqual({
         enabled: true,
         signedIn: false,
-        secondFactor: false,
+        secondFactor: null,
       });
       expect((await state(asAdmin.Cookie).expect(200)).body).toEqual({
         enabled: true,
@@ -179,7 +179,7 @@ describe("the administrator's way in", () => {
       });
       expect(
         (await state(signedWith({ ADMIN_PASSWORD: 'the-password-of-before' })).expect(200)).body,
-      ).toEqual({ enabled: true, signedIn: false, secondFactor: false });
+      ).toEqual({ enabled: true, signedIn: false, secondFactor: null });
     });
 
     it('is signed out of by taking the cookie away', async () => {

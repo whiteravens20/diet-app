@@ -2474,7 +2474,7 @@
           "admin"
         ],
         "summary": "What the admin pages ask first.",
-        "description": "What the admin pages ask first. Says nothing but whether a panel exists, whether this browser is in, and whether signing in takes a code.\n\nAsked by anyone.",
+        "description": "What the admin pages ask first. Says nothing but whether a panel exists, whether this browser is in, and, to a browser that is in, whether signing in takes a code: before a right password nobody learns that.\n\nAsked by anyone.",
         "security": [],
         "responses": {
           "200": {
@@ -14094,7 +14094,10 @@
             "type": "boolean"
           },
           "secondFactor": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [

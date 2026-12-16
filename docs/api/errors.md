@@ -2,13 +2,14 @@
 
 Written by `npm run contract` from the source of the API and from the message catalogue (`apps/web/messages/`); a test fails when this file is not what the command writes.
 
-A refusal is an `ApiError`: its `error` is one of the 230 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
+A refusal is an `ApiError`: its `error` is one of the 231 codes below, and its `message` an English sentence for a log. What a person is shown is the sentence of their language: `errors.<code>` in the catalogue of that language, which has one for every code. A text in braces is filled in from the `details` of the answer where the code has any. The status is the one the source gives beside the code; a code that is handed on to whatever throws it is listed without one.
 
 The same list is in `errors.json`, for a client to copy: each code with its statuses and its sentence in each language.
 
 | Code | Status | In English | In Polish |
 |---|---|---|---|
 | `ADMIN_DISABLED` | 403 | The admin panel is disabled on this instance. | Panel administracyjny jest wyłączony na tej instancji. |
+| `ADMIN_SECOND_FACTOR_CODE_REQUIRED` | 401 | The panel has two-step sign-in on: enter the code from your authenticator app as well. | Panel ma włączone logowanie dwuetapowe: podaj też kod z aplikacji uwierzytelniającej. |
 | `ADMIN_SECOND_FACTOR_RESET_SET` | 409 | ADMIN_SECOND_FACTOR_RESET is on: a second step would be removed at the next start. Switch it off and restart the API first. | ADMIN_SECOND_FACTOR_RESET jest włączone: drugi etap zostałby usunięty przy następnym starcie. Najpierw wyłącz tę opcję i zrestartuj API. |
 | `AI_CONFIG_NOT_FOUND` | 404 | AI provider configuration not found. | Nie znaleziono konfiguracji dostawcy AI. |
 | `AI_DATA_POLICY_REFUSED` | 409 | OpenRouter refused: no provider of the model meets your choice of providers or the privacy settings of your OpenRouter account — change the choice or the model in the AI settings. | OpenRouter odmówił: żaden dostawca modelu nie spełnia Twojego wyboru dostawców ani ustawień prywatności Twojego konta OpenRouter — zmień wybór albo model w ustawieniach AI. |

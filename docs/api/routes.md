@@ -33,7 +33,7 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | `GET /api/admin/products/queue` | the administrator | The products accounts sent to the base, the longest waiting first. |  | 200 `ProductQueue` |  |
 | `POST /api/admin/products/queue/:id/accept` | the administrator | Take a product into the base, as it was read. | `AcceptProductRequest` | 204 | 60 in a minute |
 | `POST /api/admin/products/queue/:id/reject` | the administrator | Turn a product down, with what its author is told. | `RejectProductRequest` | 204 | 60 in a minute |
-| `GET /api/admin/session` | anyone | What the admin pages ask first. Says nothing but whether a panel exists, whether this browser is in, and whether signing in takes a code. |  | 200 `AdminSessionState` |  |
+| `GET /api/admin/session` | anyone | What the admin pages ask first. Says nothing but whether a panel exists, whether this browser is in, and, to a browser that is in, whether signing in takes a code: before a right password nobody learns that. |  | 200 `AdminSessionState` |  |
 | `POST /api/admin/session` | anyone | Sign the administrator in: the password, and a code where the second factor is on. The session is a cookie. | `AdminSignInRequest` | 204 | 10 in a minute |
 | `DELETE /api/admin/session` | anyone | Sign out of this browser: its session ends on the server too, so that a copy of its cookie opens nothing. |  | 204 |  |
 | `POST /api/admin/session/end-all` | the administrator | End every admin session there is, this one too: for when a session may be in the wrong hands. |  | 204 |  |

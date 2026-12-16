@@ -95,7 +95,9 @@ describe("the administrator's second factor", () => {
       expect(decodeURIComponent(new URL(setup.uri).pathname)).toBe(
         '/Diet App admin (localhost):admin',
       );
-      expect(await state()).toMatchObject({ secondFactor: false });
+      // Not yet on, and said to the administrator signed in alone.
+      expect(await state(asAdmin.Cookie)).toMatchObject({ secondFactor: false });
+      expect(await state()).toMatchObject({ signedIn: false, secondFactor: null });
     });
 
     it('by the first code, which ends every admin session there was and gives this browser a new one', async () => {
@@ -163,7 +165,8 @@ describe("the administrator's second factor", () => {
       await stats(cookieOf(res)).expect(200);
     });
 
-    it('and a missing or a wrong code is answered as a wrong password is', async () => {
+    it('after the right password alone, as an account asks for its second step; before it nothing says the panel takes one', async () => {
+      expect(await state()).toMatchObject({ signedIn: false, secondFactor: null });
       const wrongPassword = await signIn({
         user: USER,
         password: 'not-the-password',
@@ -179,11 +182,14 @@ describe("the administrator's second factor", () => {
         401,
       );
 
-      for (const refused of [noCode, wrongCode, noDigits]) {
-        expect(refused.body).toEqual(wrongPassword.body);
-        expect(refused.headers['set-cookie']).toBeUndefined();
-      }
       expect(wrongPassword.body.error).toBe('INVALID_CREDENTIALS');
+      expect(noCode.body.error).toBe('ADMIN_SECOND_FACTOR_CODE_REQUIRED');
+      expect(wrongCode.body.error).toBe('INVALID_SECOND_FACTOR_CODE');
+      expect(noDigits.body.error).toBe('INVALID_SECOND_FACTOR_CODE');
+      for (const refused of [wrongPassword, noCode, wrongCode, noDigits])
+        expect(refused.headers['set-cookie']).toBeUndefined();
+      // A code asked for is no wrong guess, nor is one too long to guess: the wrong one from the app alone counts.
+      expect((await factor()).failures).toBe(1);
     });
 
     it('with a code that is good once', async () => {
@@ -237,7 +243,7 @@ describe("the administrator's second factor", () => {
       ).toBe('INVALID_SECOND_FACTOR_CODE');
       await switchOff({ password: PASSWORD, code: app.code(secret) }, cookie).expect(204);
 
-      expect(await state()).toMatchObject({ secondFactor: false });
+      expect(await state(cookie)).toMatchObject({ secondFactor: false });
       await signIn({ user: USER, password: PASSWORD }).expect(204);
     });
 

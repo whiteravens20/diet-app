@@ -59,7 +59,8 @@ export class AdminSessionController {
 
   /**
    * What the admin pages ask first. Says nothing but whether a panel exists,
-   * whether this browser is in, and whether signing in takes a code.
+   * whether this browser is in, and, to a browser that is in, whether signing
+   * in takes a code: before a right password nobody learns that.
    */
   @Get()
   @Answers(AdminSessionState)
@@ -76,7 +77,7 @@ export class AdminSessionController {
     return {
       enabled,
       signedIn,
-      secondFactor: enabled && (await this.factors.has('administrator')),
+      secondFactor: signedIn ? await this.factors.has('administrator') : null,
     };
   }
 
@@ -86,9 +87,10 @@ export class AdminSessionController {
   // sign-in gate makes the client wait, thirty seconds at first and up to a
   // quarter of an hour.
   //
-  // Where the administrator has a second factor, the code goes with the
-  // password, and a wrong one answers as a wrong password does: without the
-  // code nobody learns whether a password they tried was right.
+  // Where the administrator has a second factor, a right password without a
+  // code is answered `ADMIN_SECOND_FACTOR_CODE_REQUIRED`, as an account's
+  // sign-in asks for its second step: whether the panel takes a code is said
+  // after a right password alone. A wrong code counts as a wrong password does.
   @Post()
   @HttpCode(204)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -103,19 +105,17 @@ export class AdminSessionController {
     const client = req.ip ?? 'unknown';
     // A client that guessed wrong too often waits before its next guess is looked at, right or wrong.
     this.gate.assertOpen('admin', client, res);
-    // The code is looked at only for the right password: wrong codes are
-    // counted for everybody together, and a stranger must not be able to
-    // run that count up.
-    if (
-      !isAdministrator(this.config, body.user, body.password) ||
-      !(await this.passesSecondStep(body.code))
-    ) {
+    if (!isAdministrator(this.config, body.user, body.password)) {
       this.gate.failed('admin', client);
       throw new UnauthorizedException({
         error: 'INVALID_CREDENTIALS',
         message: 'Invalid credentials.',
       });
     }
+    // The code is looked at only for the right password: wrong codes are
+    // counted for everybody together, and a stranger must not be able to
+    // run that count up.
+    await this.passSecondStep(body.code, client);
     this.gate.succeeded('admin', client);
     res.setHeader(
       'Set-Cookie',
@@ -127,10 +127,20 @@ export class AdminSessionController {
     );
   }
 
-  private async passesSecondStep(code: string | undefined): Promise<boolean> {
-    if (code === undefined) return !(await this.factors.has('administrator'));
+  /** Pass with the code where the administrator has a second factor, or throw. */
+  private async passSecondStep(code: string | undefined, client: string): Promise<void> {
+    if (code === undefined) {
+      if (!(await this.factors.has('administrator'))) return;
+      throw new UnauthorizedException({
+        error: 'ADMIN_SECOND_FACTOR_CODE_REQUIRED',
+        message:
+          'The panel has two-step sign-in on: enter the code from your authenticator app as well.',
+      });
+    }
     const check = await this.factors.check('administrator', code);
-    return check === null || check.accepted;
+    if (check === null || check.accepted) return;
+    this.gate.failed('admin', client);
+    throw wrongCode();
   }
 
   /** A secret to set an authenticator app up with. It counts from the first code on (`POST second-factor`). */

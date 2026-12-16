@@ -8,6 +8,15 @@
       "pl": "Panel administracyjny jest wyłączony na tej instancji."
     }
   },
+  "ADMIN_SECOND_FACTOR_CODE_REQUIRED": {
+    "statuses": [
+      401
+    ],
+    "messages": {
+      "en": "The panel has two-step sign-in on: enter the code from your authenticator app as well.",
+      "pl": "Panel ma włączone logowanie dwuetapowe: podaj też kod z aplikacji uwierzytelniającej."
+    }
+  },
   "ADMIN_SECOND_FACTOR_RESET_SET": {
     "statuses": [
       409
