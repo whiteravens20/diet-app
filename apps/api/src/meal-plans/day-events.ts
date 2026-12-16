@@ -15,7 +15,8 @@ import {
   MealType,
   PlanChangeEffects,
   PlanOptions,
-  type DayEventCause,
+  DayEventCause,
+  type ChangeUndo,
 } from '@diet-app/shared';
 import { levelOf } from '../engine/waste-levels.js';
 import {
@@ -484,6 +485,8 @@ export interface StoredUndo {
   day: { before: StoredDay; after: StoredDay } | null;
   /** The plan's columns of `PLAN_UNDONE_COLUMNS`, where the change moved one of them. */
   plan: { before: Record<string, unknown>; after: Record<string, unknown> } | null;
+  /** Whether the change moved days of another plan as well (a joint plan's): such a change is not taken back whole. */
+  across: boolean;
 }
 
 /** A day's columns the undo of a whole change writes back. */
@@ -578,15 +581,18 @@ export function standsAsLeft(
  * eaten, no pantry take, no rest of a meal, no meal shared with another plan.
  */
 export function takenBackWhole(undo: StoredUndo): boolean {
-  return undo.meals.every(
-    ({ before, after }) =>
-      before === null ||
-      after !== null ||
-      (before.eatenAt === null &&
-        asJson(before.pantryMoves) === '[]' &&
-        before.leftoverFromDate === null &&
-        before.givenLeftoverId === null &&
-        before.sharedMealId === null),
+  return (
+    !undo.across &&
+    undo.meals.every(
+      ({ before, after }) =>
+        before === null ||
+        after !== null ||
+        (before.eatenAt === null &&
+          asJson(before.pantryMoves) === '[]' &&
+          before.leftoverFromDate === null &&
+          before.givenLeftoverId === null &&
+          before.sharedMealId === null),
+    )
   );
 }
 
@@ -741,6 +747,7 @@ export async function keepEvents(
     .sort();
   const change = randomUUID();
   const days = [...changed].filter((dayId) => now.days.has(dayId));
+  const across = new Set(days.map((dayId) => now.days.get(dayId)!.planId)).size > 1;
   const rows = days.map((dayId) => {
     const was = marked.marks.days.get(dayId);
     const is = now.days.get(dayId)!;
@@ -762,6 +769,7 @@ export async function keepEvents(
               ? { before: storedDay(was), after: storedDay(is) }
               : null,
           plan: planMoved(marked.marks, now, is.planId),
+          across,
         }
       : null;
     return Prisma.sql`(${randomUUID()}, ${dayId}, ${change}, ${cause}, ${mine},
@@ -794,20 +802,34 @@ export async function keepEvents(
 }
 
 /**
- * What the change that left the plan `planId` at `revision` did to the lists and the freezer (`keepEvents`), as the
- * answer to it says it; null where it did nothing to them, or moved none of the plan's days.
+ * What the answer to the change that left the plan `planId` at `revision` says of it, in one read of its events
+ * (`keepEvents`): what it did to the lists and the freezer (null where nothing, or it moved none of the plan's days),
+ * and its undo where it is one taken back whole (`ChangeUndo`): just written, it is its days' newest and they stand as
+ * it left them, so what is left to ask is what `takenBackWhole` asks.
  */
-export async function effectsOf(
+export async function changeAnswerOf(
   db: Pick<Tx, 'planDayEvent'>,
   planId: string,
   revision: number,
-): Promise<PlanChangeEffects | null> {
-  const event = await db.planDayEvent.findFirst({
+): Promise<{ effects: PlanChangeEffects | null; undo: ChangeUndo | null }> {
+  const events = await db.planDayEvent.findMany({
     where: { revision, day: { planId } },
-    select: { effects: true },
+    orderBy: [{ day: { date: 'asc' } }, { id: 'asc' }],
+    select: { id: true, dayId: true, cause: true, own: true, effects: true, undo: true },
   });
-  const effects = PlanChangeEffects.safeParse(event?.effects ?? null);
-  if (!effects.success) return null;
-  const { lists, thaw, freeze } = effects.data;
-  return lists.length + thaw.length + freeze.length > 0 ? effects.data : null;
+  const said = PlanChangeEffects.safeParse(events[0]?.effects ?? null);
+  const effects =
+    said.success && said.data.lists.length + said.data.thaw.length + said.data.freeze.length > 0
+      ? said.data
+      : null;
+  const own = events.find((event) => event.own);
+  const cause = DayEventCause.safeParse(own?.cause);
+  const whole =
+    own !== undefined &&
+    cause.success &&
+    WHOLE_UNDO.has(cause.data) &&
+    events.every(
+      (event) => event.undo !== null && takenBackWhole(event.undo as unknown as StoredUndo),
+    );
+  return { effects, undo: whole ? { dayId: own.dayId, eventId: own.id } : null };
 }

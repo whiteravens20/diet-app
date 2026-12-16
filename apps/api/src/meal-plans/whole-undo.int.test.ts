@@ -203,6 +203,21 @@ describe('a change of a day taken back whole', () => {
     ).toBe('spread');
   });
 
+  it("is named in the change's answer, as its card offers it, and not in a sizing's", async () => {
+    const removed = await removeSnack();
+    expect(removed.undo).toEqual({ dayId: day(0).id, eventId: (await history()).undo!.eventId });
+
+    const sized = await plans.rebalance(
+      user.id,
+      'en',
+      plan.id,
+      { scope: 'day', date: TODAY },
+      TODAY,
+    );
+
+    expect(sized.undo).toBeNull();
+  });
+
   it('keeps a hold put on after the change', async () => {
     await removeSnack();
     const offered = (await history()).undo!;

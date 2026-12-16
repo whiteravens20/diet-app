@@ -15909,6 +15909,24 @@
           "newPassword"
         ]
       },
+      "ChangeUndo": {
+        "type": "object",
+        "properties": {
+          "dayId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "dayId",
+          "eventId"
+        ],
+        "additionalProperties": false
+      },
       "ChangedPlan": {
         "type": "object",
         "properties": {
@@ -16144,6 +16162,16 @@
                 "type": "null"
               }
             ]
+          },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeUndo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -16173,7 +16201,8 @@
           "revision",
           "createdAt",
           "joint",
-          "effects"
+          "effects",
+          "undo"
         ],
         "additionalProperties": false
       },
@@ -28777,12 +28806,23 @@
                 "type": "null"
               }
             ]
+          },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeUndo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "plan",
           "effects",
-          "rebalance"
+          "rebalance",
+          "undo"
         ],
         "additionalProperties": false
       },
@@ -31827,6 +31867,16 @@
               }
             ]
           },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeUndo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "aiMeta": {
             "anyOf": [
               {
@@ -31842,6 +31892,7 @@
           "plan",
           "effects",
           "rebalance",
+          "undo",
           "aiMeta"
         ],
         "additionalProperties": false

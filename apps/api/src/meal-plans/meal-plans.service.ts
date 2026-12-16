@@ -178,7 +178,12 @@ import {
   targetOfPlanDay,
   whyMacrosOff,
 } from './plan-days.js';
-import { effectsOf, PLAN_UNDONE_COLUMNS, UNDONE_COLUMNS, type StoredUndo } from './day-events.js';
+import {
+  changeAnswerOf,
+  PLAN_UNDONE_COLUMNS,
+  UNDONE_COLUMNS,
+  type StoredUndo,
+} from './day-events.js';
 import {
   heldAtPots,
   keepHeld,
@@ -3243,7 +3248,9 @@ export class MealPlansService {
     const plan = await this.get(userId, locale, planId, clientToday);
     return {
       ...plan,
-      effects: written === null ? null : await effectsOf(this.prisma, planId, written + 1),
+      ...(written === null
+        ? { effects: null, undo: null }
+        : await changeAnswerOf(this.prisma, planId, written + 1)),
     };
   }
 
@@ -3259,7 +3266,9 @@ export class MealPlansService {
     const plan = await this.get(userId, locale, planId);
     return {
       plan,
-      effects: written === null ? null : await effectsOf(this.prisma, planId, written + 1),
+      ...(written === null
+        ? { effects: null, undo: null }
+        : await changeAnswerOf(this.prisma, planId, written + 1)),
       rebalance: summary
         ? {
             scope,

@@ -2259,8 +2259,16 @@ export type PlanChangeEffects = z.infer<typeof PlanChangeEffects>;
  * week evened, of the profile's target taken, of days made again or taken from a model's variation, and of a set
  * put on days.
  */
+/**
+ * "Cofnij" of a change's card: the change taken back whole (`UndoChangeRequest`), named by the day of its own whose
+ * history offers it and that day's event of it. Null where the change is not one taken back whole, or its days moved.
+ */
+export const ChangeUndo = z.object({ dayId: z.string().uuid(), eventId: z.string().uuid() });
+export type ChangeUndo = z.infer<typeof ChangeUndo>;
+
 export const ChangedPlan = MealPlan.extend({
   effects: PlanChangeEffects.nullable(),
+  undo: ChangeUndo.nullable(),
 });
 export type ChangedPlan = z.infer<typeof ChangedPlan>;
 
@@ -2285,6 +2293,8 @@ export const RebalanceResult = z.object({
       macrosAfter: Nutrition,
     })
     .nullable(),
+  /** The change taken back whole, where it is one (`ChangeUndo`): its card offers that, not the portions alone. */
+  undo: ChangeUndo.nullable(),
 });
 export type RebalanceResult = z.infer<typeof RebalanceResult>;
 
