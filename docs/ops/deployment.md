@@ -167,7 +167,8 @@ stack running, before the new compose file and images:
 
 A service of your own that reaches the database over its network with the owner's password,
 such as a backup that runs `pg_dump` from another container, takes the new one from `.env`
-once it is started again.
+once it is started again. The database is on the internal network alone (`diet-app-internal`):
+such a service joins that network, as `diet-app` reaches the web server and the API only.
 
 ## Development
 
