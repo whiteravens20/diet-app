@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { Scale } from 'lucide-react';
 import type {
   ChangedPlan,
+  ChangeUndo,
   DayEventCause,
   MealPlanDay,
   MealType,
@@ -27,6 +28,8 @@ export interface PlanWord {
   swap: boolean;
   /** The day it changed, as it stands now. */
   day: MealPlanDay | null;
+  /** The change taken back whole, where it is one (`ChangeUndo`): the card offers that, not its portions alone. */
+  undo?: ChangeUndo | null;
   rebalance: RebalanceResult['rebalance'];
   /** What it did to the shopping lists and the freezer; null where it did nothing to them. */
   effects: PlanChangeEffects | null;
@@ -66,10 +69,10 @@ const listHref = (list: PlanChangeEffects['lists'][number]): string =>
 /**
  * A card at the bottom right, the whole width on a phone, that says what a change came to: what the day holds now,
  * what was sized again, what the change did to the shopping lists and the freezer, and what can be done about it. A
- * swap can be taken back with its portions; a sizing, its portions alone; a change of another kind (a day's settings,
- * days made again, a set put on them) is named as the day's history names it and only says what it did to the lists
- * and the freezer. Spreading is offered with what it
- * does said beside it where the day is off its target, as the day itself offers it. After a swap of an ingredient
+ * change its answer names an undo of (`undo`: a meal taken off or put in, a set, a day made again, its settings) is
+ * taken back whole; a swap with its portions; a sizing, its portions alone. A change of another kind is named as the
+ * day's history names it and says what it did to the lists and the freezer. Spreading is offered with what it does
+ * said beside it where the day is off its target, as the day itself offers it. After a swap of an ingredient
  * whose text no model worded, the recipe's words can be corrected. The day's history is a link away. Goes by itself
  * after some seconds, and with the next change; a card that speaks of a list or the freezer stays until it is closed.
  */
@@ -78,6 +81,7 @@ export function RebalanceToast({
   busy,
   onUndo,
   onUndoSwap,
+  onUndoChange,
   onRebalanceRest,
   onReword,
   onHistory,
@@ -89,6 +93,8 @@ export function RebalanceToast({
   onUndo: () => void;
   /** Where the card can speak of a swap at all. */
   onUndoSwap?: () => void;
+  /** Takes the change back whole (`PlanWord.undo`). */
+  onUndoChange?: (undo: ChangeUndo) => void;
   onRebalanceRest: () => void;
   onReword?: (recipeId: string) => void;
   /** Opens the history of the day the change was of. */
@@ -247,7 +253,17 @@ export function RebalanceToast({
           </p>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
-          {cause ? null : swap ? (
+          {word.undo && onUndoChange ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onUndoChange(word.undo!)}
+              disabled={busy}
+            >
+              {t('undoChange')}
+            </Button>
+          ) : cause ? null : swap ? (
             <Button type="button" variant="outline" size="sm" onClick={onUndoSwap} disabled={busy}>
               {t('undoSwap')}
             </Button>

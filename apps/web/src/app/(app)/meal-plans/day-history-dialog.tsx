@@ -35,9 +35,9 @@ export interface HistoryOf {
  * The history of a day of a plan ("Historia dnia"), opened from the plan's day, from the diary of its date and from the
  * card after a change: what holds the day (the user's own choice of its portions, the portions held, and what no
  * sizing moves), the changes of the day, the latest first, each with its time, its cause and the meals it moved, and
- * what can be done: the last change taken back where the plan has not changed since, the day sized again where that
- * would move a meal, every portion of it held ("Zostaw porcje jak są"), and the holds taken off ("Odblokuj porcje
- * dnia").
+ * what can be done: the last change taken back (whole, while the day stands as it left it; a swap or a sizing by
+ * their own undos), the day sized again where that would move a meal, every portion of it held ("Zostaw porcje jak
+ * są"), and the holds taken off ("Odblokuj porcje dnia").
  */
 export function DayHistoryDialog({
   of,
@@ -73,6 +73,10 @@ export function DayHistoryDialog({
         });
       if (what === 'resize')
         return api.post(`/meal-plans/${of.planId}/rebalance`, { scope: 'day', date: of.date });
+      if (day.undo!.kind === 'change')
+        return api.post(`/meal-plans/${of.planId}/days/${of.dayId}/undo`, {
+          eventId: day.undo!.eventId,
+        });
       return day.undo!.kind === 'swap'
         ? api.post('/meal-plans/swap-meal/undo', { planId: of.planId, revision: day.revision })
         : api.post(`/meal-plans/${of.planId}/rebalance`, {
@@ -235,6 +239,7 @@ export function DayHistoryDialog({
                     <p id={`${of.dayId}-undo`} className="text-xs text-muted-foreground">
                       {[
                         ...(day.undo.kind === 'restore' ? [t('undoPortions')] : []),
+                        ...(day.undo.kind === 'change' ? [t('undoChangeNote')] : []),
                         ...(day.undo.alsoDays.length > 0
                           ? [
                               t('undoAlso', {

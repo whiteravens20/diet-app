@@ -40,6 +40,7 @@ function shown(over: Partial<PlanWord> = {}) {
     rest: vi.fn(),
     undo: vi.fn(),
     undoSwap: vi.fn(),
+    undoChange: vi.fn(),
     reword: vi.fn(),
     history: vi.fn(),
     showDay: vi.fn(),
@@ -60,6 +61,7 @@ function shown(over: Partial<PlanWord> = {}) {
         busy={false}
         onUndo={spy.undo}
         onUndoSwap={spy.undoSwap}
+        onUndoChange={spy.undoChange}
         onRebalanceRest={spy.rest}
         onReword={spy.reword}
         onHistory={spy.history}
@@ -75,6 +77,20 @@ describe('the card that says what a change of a plan came to', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('takes a change back whole where its answer names that undo, in the place of its portions alone', async () => {
+    const undo = {
+      dayId: '55555555-5555-4555-8555-555555555555',
+      eventId: '66666666-6666-4666-8666-666666666666',
+    };
+    const spy = shown({ undo });
+
+    expect(screen.queryByRole('button', { name: texts.rebalanceUndo })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: texts.undoChange }));
+
+    expect(spy.undoChange).toHaveBeenCalledWith(undo);
+    expect(spy.undo).not.toHaveBeenCalled();
   });
 
   it('says which shopping list the change made stop matching its plan, and leads to it', () => {

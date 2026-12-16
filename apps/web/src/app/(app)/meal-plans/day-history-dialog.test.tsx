@@ -262,6 +262,19 @@ describe("a day's history", () => {
     await waitFor(() => expect(changed).toHaveBeenCalledWith(PLAN));
   });
 
+  it('takes a change back whole, where the day offers that', async () => {
+    const undo = { kind: 'change' as const, eventId: anEvent().id, restore: [], alsoDays: [] };
+    const { post } = shown(aHistory({ undo }));
+
+    const button = await screen.findByRole('button', { name: texts.undo });
+    expect(button).toHaveAccessibleDescription(texts.undoChangeNote);
+    await userEvent.click(button);
+
+    expect(post).toHaveBeenCalledWith(`/meal-plans/${PLAN}/days/${DAY}/undo`, {
+      eventId: anEvent().id,
+    });
+  });
+
   it('offers to size the day again only where that would move a meal', async () => {
     shown(aHistory(), { resizes: true });
 

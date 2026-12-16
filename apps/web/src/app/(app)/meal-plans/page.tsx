@@ -20,6 +20,7 @@ import {
   type AddCustomMealRequest,
   type CalorieCalculation,
   type ChangedPlan,
+  type ChangeUndo,
   type DietType,
   type FavoriteSet,
   type GeneratePlanRequest,
@@ -481,11 +482,12 @@ function MealPlansContent() {
     const resized = res.rebalance && res.rebalance.changes.length > 0;
     const about = swapped ?? res.rebalance?.changes[0]?.mealId;
     setRebalanceToast(
-      swapped || resized || toldEffects(res.effects)
+      swapped || resized || toldEffects(res.effects) || res.undo
         ? {
             planId,
             revision: res.plan.revision,
             swap: swapped !== null,
+            undo: res.undo,
             day:
               res.plan.days.find(
                 (day) => day.date === date || day.meals.some((meal) => meal.id === about),
@@ -501,11 +503,12 @@ function MealPlansContent() {
   const showChange = (planId: string, { plan, cause, date, same = [] }: PlanChange) => {
     void invalidateEdited(planId);
     setRebalanceToast(
-      toldEffects(plan.effects) || same.length > 0
+      toldEffects(plan.effects) || same.length > 0 || plan.undo
         ? {
             planId,
             revision: plan.revision,
             swap: false,
+            undo: plan.undo,
             day: plan.days.find((day) => day.date === date) ?? null,
             rebalance: null,
             effects: plan.effects,
@@ -515,6 +518,21 @@ function MealPlansContent() {
         : null,
     );
   };
+  // "Cofnij zmianę": a change its answer names an undo of, taken back whole.
+  const undoChange = useMutation({
+    mutationFn: (v: { planId: string; undo: ChangeUndo }) =>
+      api.post<RebalanceResult>(`/meal-plans/${v.planId}/days/${v.undo.dayId}/undo`, {
+        eventId: v.undo.eventId,
+      }),
+    onSuccess: (_res, v) => {
+      setRebalanceToast(null);
+      void invalidateEdited(v.planId);
+    },
+    onError: (e: unknown) => {
+      setRebalanceToast(null);
+      fail(t('errUndoChange'))(e);
+    },
+  });
   // "Zablokuj porcję" / "Odblokuj porcję": taking a hold off sizes the day, which the card then says.
   const holdPortion = useMutation({
     mutationFn: (v: { planId: string; mealId: string; held: boolean }) =>
@@ -1486,7 +1504,7 @@ function MealPlansContent() {
         <RebalanceToast
           key={rebalanceToast.revision}
           word={rebalanceToast}
-          busy={rebalance.isPending || undoSwap.isPending}
+          busy={rebalance.isPending || undoSwap.isPending || undoChange.isPending}
           onUndo={() =>
             rebalance.mutate({
               planId: rebalanceToast.planId,
@@ -1503,6 +1521,7 @@ function MealPlansContent() {
               revision: rebalanceToast.revision,
             })
           }
+          onUndoChange={(undo) => undoChange.mutate({ planId: rebalanceToast.planId, undo })}
           onRebalanceRest={() => rebalance.mutate({ planId: rebalanceToast.planId, scope: 'plan' })}
           onReword={(recipeId) => {
             setRewording({ planId: rebalanceToast.planId, recipeId });

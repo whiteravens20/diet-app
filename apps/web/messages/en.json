@@ -1939,6 +1939,8 @@
     "daySkipped": "Skipped",
     "dayBelowFloor": "The target of this day is under the lowest a calculated plan goes.",
     "rebalanceUndo": "Undo last rebalance",
+    "undoChange": "Undo the change",
+    "errUndoChange": "Could not undo the change.",
     "holdPortion": "Lock the portion",
     "releasePortion": "Unlock the portion",
     "heldChip": "Portion locked",
@@ -2391,7 +2393,7 @@
       "affectsDiary": "What the diary holds for the day counts as eaten: the new dishes fill what is left of the target.",
       "affectsCooking": "A dish cooked together with another meal (for 2\u00a0days or 2\u00a0meals) changes there too; the window says so before the change.",
       "affectsJoint": "In a joint plan you choose whether the day is made again for both of you or only for you.",
-      "affectsUndo": "A day made again cannot be undone. “Other ways…” lets you compare days before anything changes."
+      "affectsUndo": "A day made again can be undone with “Undo the change” until the day changes again. “Other ways…” lets you compare days before anything changes."
     },
     "planAverageOver": "On average a day of this plan holds more than a tenth over its target.",
     "planAverageUnder": "On average a day of this plan holds more than a tenth under its target.",
@@ -2455,6 +2457,7 @@
     "undo": "Undo this change",
     "undoAlso": "{count, plural, one {It also undoes the change of {days}.} other {It also undoes the changes of {days}.}}",
     "undoPortions": "The portions from before this change come back, locked. Diary entries and meals marked as eaten stay.",
+    "undoChangeNote": "The day comes back as it was before this change: its meals and their portions.",
     "keep": "Keep the portions as they are",
     "release": "Unlock the day's portions",
     "releaseNote": "The portions are adjusted to the day's target again.",

@@ -1939,6 +1939,8 @@
     "daySkipped": "Pominięty",
     "dayBelowFloor": "Cel tego dnia jest niższy niż najniższy, jaki wylicza plan.",
     "rebalanceUndo": "Cofnij ostatnie przeliczenie",
+    "undoChange": "Cofnij zmianę",
+    "errUndoChange": "Nie udało się cofnąć zmiany.",
     "holdPortion": "Zablokuj porcję",
     "releasePortion": "Odblokuj porcję",
     "heldChip": "Porcja zablokowana",
@@ -2391,7 +2393,7 @@
       "affectsDiary": "Wpisy w\u00a0dzienniku z\u00a0tego dnia liczą się jako zjedzone: nowe dania wypełniają to, co zostaje z\u00a0celu.",
       "affectsCooking": "Danie ugotowane razem z\u00a0innym posiłkiem (na 2\u00a0dni albo na 2\u00a0posiłki) zmienia się także tam; okno mówi o\u00a0tym przed zmianą.",
       "affectsJoint": "W\u00a0planie wspólnym wybierasz, czy dzień ułożyć ponownie dla obu osób, czy tylko dla siebie.",
-      "affectsUndo": "Ponownego ułożenia dnia nie da się cofnąć. „Inne warianty…” pozwalają porównać dni, zanim coś się zmieni."
+      "affectsUndo": "Ułożenie dnia od nowa cofniesz przyciskiem „Cofnij zmianę”, dopóki ten dzień się nie zmieni. „Inne warianty…” pozwalają porównać dni, zanim coś się zmieni."
     },
     "planAverageOver": "Średnio dzień tego planu ma o ponad jedną dziesiątą więcej kalorii niż cel.",
     "planAverageUnder": "Średnio dzień tego planu ma o ponad jedną dziesiątą mniej kalorii niż cel.",
@@ -2455,6 +2457,7 @@
     "undo": "Cofnij tę zmianę",
     "undoAlso": "{count, plural, one {Cofnie też zmianę dnia {days}.} few {Cofnie też zmiany dni {days}.} many {Cofnie też zmiany dni {days}.} other {Cofnie też zmiany dni {days}.}}",
     "undoPortions": "Wrócą porcje sprzed tej zmiany i\u00a0zostaną zablokowane. Wpisy w\u00a0dzienniku i\u00a0zaznaczenia „zjedzone” zostają.",
+    "undoChangeNote": "Wróci dzień taki, jak przed tą zmianą: jego posiłki i\u00a0porcje.",
     "keep": "Zostaw porcje jak są",
     "release": "Odblokuj porcje dnia",
     "releaseNote": "Porcje znów dopasują się do celu dnia.",
