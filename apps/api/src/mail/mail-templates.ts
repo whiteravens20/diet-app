@@ -271,6 +271,21 @@ export const signInsHeldEmail: Builder<Record<string, never>> = {
     ),
 };
 
+export const passwordChecksHeldEmail: Builder<Record<string, never>> = {
+  en: () =>
+    notice(
+      "Wrong passwords were entered in your Diet App account's settings",
+      'Someone signed in to your Diet App account entered a wrong current password five times in a row where the settings ask for it: to change the password or the address, to set up or switch off the second step of signing in, or to delete the account. The next try now has to wait.',
+      "If this was you, wait and try again. If it wasn't, somebody is signed in to your account: sign out everywhere in the settings and change your password.",
+    ),
+  pl: () =>
+    notice(
+      'Ktoś wpisywał błędne hasło w ustawieniach Twojego konta w Diet App',
+      'Ktoś zalogowany na Twoje konto w Diet App pięć razy z rzędu wpisał błędne obecne hasło tam, gdzie ustawienia o nie pytają: przy zmianie hasła lub adresu, przy włączaniu lub wyłączaniu drugiego etapu logowania albo przy usuwaniu konta. Przed kolejną próbą trzeba teraz odczekać.',
+      'Jeśli to Ty, odczekaj i spróbuj ponownie. Jeśli nie, ktoś jest zalogowany na Twoje konto: wyloguj się wszędzie w ustawieniach i zmień hasło.',
+    ),
+};
+
 export const secondFactorFailedEmail: Builder<Record<string, never>> = {
   en: () =>
     notice(

@@ -13,10 +13,10 @@ import {
   type SecondFactorState,
 } from '@diet-app/shared';
 import { storedLocale } from '../common/stored-settings.js';
-import { Passwords } from '../common/passwords.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AccountEmail } from './account-email.js';
+import { CurrentPasswords } from './current-passwords.js';
 import { alreadyOn, notOn, SecondFactors, wrongCode } from './second-factors.js';
 
 /** How long an account has for its code once its password was right. */
@@ -59,7 +59,7 @@ export class AccountSecondFactor {
   constructor(
     private readonly prisma: PrismaService,
     private readonly factors: SecondFactors,
-    private readonly passwords: Passwords,
+    private readonly currentPasswords: CurrentPasswords,
     private readonly emails: AccountEmail,
     private readonly mail: MailService,
   ) {}
@@ -231,17 +231,12 @@ export class AccountSecondFactor {
     }
   }
 
-  /** The account, for whoever shows its password. */
+  /** The account, for whoever shows its password: wrong ones are counted for the account (`CurrentPasswords`). */
   private async holderOf(userId: string, password: string) {
     const holder = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!holder)
       throw new NotFoundException({ error: 'USER_NOT_FOUND', message: 'Account not found.' });
-    if (!(await this.passwords.matches(password, holder.passwordHash))) {
-      throw new UnauthorizedException({
-        error: 'INVALID_PASSWORD',
-        message: 'Current password is incorrect.',
-      });
-    }
+    await this.currentPasswords.prove(holder, password);
     return holder;
   }
 

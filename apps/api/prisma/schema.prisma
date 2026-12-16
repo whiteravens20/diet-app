@@ -260,6 +260,8 @@ enum AccountMailKind {
   password_reset
   // To the owner: fifty wrong passwords in a quarter of an hour hold the account's sign-ins.
   sign_in_held
+  // To the owner: five wrong current passwords in a row in the account's settings make its next try wait.
+  password_checks_held
 }
 
 // ── Profiles ──────────────────────────────────────────────────────────────────

@@ -25,6 +25,7 @@ export const MAILS_A_DAY: Record<AccountMailKind, number> = {
   address_change: 3,
   password_reset: 20,
   sign_in_held: 1,
+  password_checks_held: 1,
 };
 
 /** When the account was sent each mail of `kind` in the day before `now`, the earliest first. */

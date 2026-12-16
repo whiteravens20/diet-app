@@ -1900,6 +1900,15 @@
       "pl": "Zbyt wiele nieudanych prób logowania. Odczekaj chwilę, zanim spróbujesz ponownie."
     }
   },
+  "TOO_MANY_PASSWORD_CHECKS": {
+    "statuses": [
+      429
+    ],
+    "messages": {
+      "en": "Too many wrong passwords. Wait a moment before you try again.",
+      "pl": "Zbyt wiele błędnych haseł. Odczekaj chwilę, zanim spróbujesz ponownie."
+    }
+  },
   "TOO_MANY_SIGN_UPS": {
     "statuses": [
       429

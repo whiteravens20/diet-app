@@ -16,6 +16,7 @@ import {
   passwordChangedEmail,
   passwordResetEmail,
   signInsHeldEmail,
+  passwordChecksHeldEmail,
   recoveryCodeUsedEmail,
   type RenderedEmail,
   secondFactorFailedEmail,
@@ -153,6 +154,11 @@ export class MailService implements OnApplicationShutdown {
   /** To the owner: fifty wrong passwords hold the account's sign-ins for a quarter of an hour. */
   sendSignInsHeldNotice(to: string, locale: Locale): void {
     this.send(to, signInsHeldEmail[locale]({}), 'held-sign-ins notice');
+  }
+
+  /** To the owner: five wrong current passwords in a row in the account's settings make its next try wait. */
+  sendPasswordChecksHeldNotice(to: string, locale: Locale): void {
+    this.send(to, passwordChecksHeldEmail[locale]({}), 'wrong-passwords notice');
   }
 
   /**

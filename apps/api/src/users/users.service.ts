@@ -8,7 +8,6 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -32,6 +31,7 @@ import type { Env } from '../config/env.js';
 import { adminAccessOf, carryUsageOfAccount } from '../ai/ai-quota.service.js';
 import { AccountEmail } from '../auth/account-email.js';
 import { AccountSecondFactor } from '../auth/account-second-factor.service.js';
+import { CurrentPasswords } from '../auth/current-passwords.js';
 import { MAILS_A_DAY, mailsOfTheDay, secondsUntilAPlace } from '../auth/account-mails.js';
 import { AuthService } from '../auth/auth.service.js';
 import { hashOfLink, retirePendingLinks } from '../auth/one-time-links.js';
@@ -56,6 +56,7 @@ export class UsersService {
     private readonly emails: AccountEmail,
     private readonly passwords: Passwords,
     private readonly secondFactor: AccountSecondFactor,
+    private readonly currentPasswords: CurrentPasswords,
   ) {}
 
   async getMe(userId: string): Promise<SessionUser> {
@@ -124,12 +125,8 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user)
       throw new NotFoundException({ error: 'USER_NOT_FOUND', message: 'Account not found.' });
-    if (!(await this.passwords.matches(proof.currentPassword, user.passwordHash))) {
-      throw new UnauthorizedException({
-        error: 'INVALID_PASSWORD',
-        message: 'Current password is incorrect.',
-      });
-    }
+    // Wrong ones are counted for the account, and its tries wait after the fifth in a row.
+    await this.currentPasswords.prove(user, proof.currentPassword);
     await this.secondFactor.proveFactor(user, proof.code);
     return user;
   }

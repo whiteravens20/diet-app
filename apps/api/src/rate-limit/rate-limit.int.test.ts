@@ -150,13 +150,15 @@ describe('rate limits behind a proxy that is not trusted', () => {
 
       // Same address, another user: their own count.
       expect((await changePassword(other)).status).toBe(401);
-      // And the guesser's other password routes each have their own five.
+      // The guesser's other password routes each have their own five a minute, and the account one count of wrong
+      // passwords: after its fifth in a row the next waits, wherever it is tried.
       const deletion = await t
         .http()
         .delete('/api/users/me')
         .set(as(guesser))
         .send({ currentPassword: 'not-the-password' });
-      expect(deletion.status).toBe(401);
+      expect(deletion.status).toBe(429);
+      expect(deletion.body.error).toBe('TOO_MANY_PASSWORD_CHECKS');
     });
 
     it('is counted on their own on every route, not with everybody at the same address', async () => {

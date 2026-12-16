@@ -351,6 +351,7 @@
     "INVALID_ADMIN_SESSION": "The admin session has ended. Sign in again.",
     "INVALID_SECOND_FACTOR_CODE": "That code is not right. Codes change every half a minute, and each works once.",
     "ADMIN_SECOND_FACTOR_CODE_REQUIRED": "The panel has two-step sign-in on: enter the code from your authenticator app as well.",
+    "TOO_MANY_PASSWORD_CHECKS": "Too many wrong passwords. Wait a moment before you try again.",
     "SECOND_FACTOR_CODE_REQUIRED": "This account has two-step sign-in on: enter the code from your authenticator app, or a recovery code, as well.",
     "INVALID_SIGN_IN_CHALLENGE": "This sign-in took too long. Sign in with your password again.",
     "SECOND_FACTOR_ALREADY_ON": "Two-step sign-in is switched on already. Switch it off before you set it up again.",

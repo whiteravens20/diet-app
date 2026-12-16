@@ -12,6 +12,7 @@ import { BadRequestException, NotFoundException, UnauthorizedException } from '@
 import * as bcrypt from 'bcrypt';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { AccountEmail } from '../auth/account-email.js';
+import { CurrentPasswords } from '../auth/current-passwords.js';
 import { Passwords } from '../common/passwords.js';
 import { deriveKey, encrypt, pepperPassword } from '../common/crypto.js';
 import { UsersService } from './users.service.js';
@@ -85,6 +86,12 @@ describe('UsersService', () => {
       new AccountEmail(config as any),
       new Passwords(config as any),
       factor as any,
+      new CurrentPasswords(
+        prisma as any,
+        new Passwords(config as any),
+        mail as any,
+        new AccountEmail(config as any),
+      ),
     );
   });
 
@@ -115,6 +122,12 @@ describe('UsersService', () => {
         new AccountEmail(config as any),
         new Passwords(config as any),
         factor as any,
+        new CurrentPasswords(
+          prisma as any,
+          new Passwords(config as any),
+          mail as any,
+          new AccountEmail(config as any),
+        ),
       );
 
       expect(await service.getMe('user-1')).toMatchObject({
@@ -137,6 +150,12 @@ describe('UsersService', () => {
         new AccountEmail(config as any),
         new Passwords(config as any),
         factor as any,
+        new CurrentPasswords(
+          prisma as any,
+          new Passwords(config as any),
+          mail as any,
+          new AccountEmail(config as any),
+        ),
       );
       await expect(service.getMe('nope')).rejects.toBeInstanceOf(NotFoundException);
     });
@@ -183,6 +202,12 @@ describe('UsersService', () => {
         new AccountEmail(config as any),
         new Passwords(config as any),
         factor as any,
+        new CurrentPasswords(
+          prisma as any,
+          new Passwords(config as any),
+          mail as any,
+          new AccountEmail(config as any),
+        ),
       );
       await expect(service.updateSettings('user-1', { aiMode: 'byok' })).rejects.toMatchObject({
         response: expect.objectContaining({ error: 'BYOK_NO_PROVIDER' }),
@@ -200,6 +225,12 @@ describe('UsersService', () => {
         new AccountEmail(config as any),
         new Passwords(config as any),
         factor as any,
+        new CurrentPasswords(
+          prisma as any,
+          new Passwords(config as any),
+          mail as any,
+          new AccountEmail(config as any),
+        ),
       );
       await service.updateSettings('user-1', { aiMode: 'byok' });
       expect(prisma.user.update).toHaveBeenCalledWith({
