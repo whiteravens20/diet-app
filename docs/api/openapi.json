@@ -16694,6 +16694,12 @@
           }
         ]
       },
+      "DayChoice": {
+        "type": "string",
+        "enum": [
+          "spread"
+        ]
+      },
       "DayEvent": {
         "type": "object",
         "properties": {
@@ -16984,7 +16990,7 @@
                 "type": "object",
                 "properties": {
                   "choice": {
-                    "$ref": "#/components/schemas/KeptChoice"
+                    "$ref": "#/components/schemas/DayChoice"
                   },
                   "at": {
                     "type": "string",

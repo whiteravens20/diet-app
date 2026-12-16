@@ -60,6 +60,10 @@ export type DayEventCause = z.infer<typeof DayEventCause>;
 export const KeptChoice = z.enum(['undo', 'spread', 'kept']);
 export type KeptChoice = z.infer<typeof KeptChoice>;
 
+/** The user's own choice of a day's portions as a day holds it now: a spread over the rest of the plan alone. */
+export const DayChoice = z.enum(['spread']);
+export type DayChoice = z.infer<typeof DayChoice>;
+
 /** A meal as a change of its day found it, or left it. */
 export const DayEventMealState = z.object({
   /** Its dish, in the reader's language, or the name of a meal of one's own; null for a recipe gone from the catalogue. */
@@ -132,7 +136,7 @@ export const DayHistory = z.object({
   /** The plan's revision as it was read: "Zostaw porcje jak są" sends it (`KeepDayRequest`). */
   revision: z.number().int().min(0),
   /** The user's choice of the day's portions, and when it was made; null where every change sizes the day. */
-  kept: z.object({ choice: KeptChoice, at: z.string().datetime() }).nullable(),
+  kept: z.object({ choice: DayChoice, at: z.string().datetime() }).nullable(),
   /** What no sizing of the day moves: its meals of one's own, the meals marked eaten, leftovers, the rests of packs it finishes and the entries of its diary. */
   holds: z.object({
     ownMeals: z.array(z.string()).max(MAX_MEALS_ON_A_PLAN_DAY),

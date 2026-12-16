@@ -7,8 +7,8 @@
  */
 import type { Prisma } from '@prisma/client';
 import {
+  DayChoice,
   DayEventCause,
-  KeptChoice,
   MAX_DAY_EVENTS,
   MealType,
   PlanChangeEffects,
@@ -186,7 +186,8 @@ export async function dayHistoryOf(
   });
   const names = (meals: typeof day.meals) =>
     meals.map((meal) => nameOf(meal)).filter((name): name is string => name !== null);
-  const kept = KeptChoice.safeParse(day.keptChoice);
+  // Only a spread is a day's own choice now: a choice of another kind names none.
+  const kept = DayChoice.safeParse(day.keptChoice);
 
   const state = (meal: StoredEventMeal['before']): DayEventMealState | null =>
     meal && {

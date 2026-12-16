@@ -163,12 +163,8 @@ export function DayHistoryDialog({
   const day = history.data;
   const holds = day?.holds;
   const kept = day?.kept;
-  const keptLine = kept
-    ? t(
-        kept.choice === 'undo' ? 'keptUndo' : kept.choice === 'spread' ? 'keptSpread' : 'keptKept',
-        { at: fmt.moment(kept.at) },
-      )
-    : null;
+  // The day's own choice of its portions: a spread over the rest of the plan.
+  const keptLine = kept ? t('keptSpread', { at: fmt.moment(kept.at) }) : null;
   const held =
     holds &&
     [

@@ -272,6 +272,23 @@ describe("a day's history", () => {
     expect(meal.eatenAt).toBeNull();
   });
 
+  it("names the day's own choice of its portions where it is a spread, and none of the kinds days chose before their holds", async () => {
+    const at = new Date('2026-01-05T08:00:00.000Z');
+    await t.prisma.mealPlanDay.update({
+      where: { id: dayOne().id },
+      data: { keptChoice: 'spread', keptAt: at },
+    });
+    expect((await history()).kept).toEqual({ choice: 'spread', at: at.toISOString() });
+
+    for (const before of ['undo', 'kept']) {
+      await t.prisma.mealPlanDay.update({
+        where: { id: dayOne().id },
+        data: { keptChoice: before, keptAt: at },
+      });
+      expect((await history()).kept).toBeNull();
+    }
+  });
+
   it('holds every portion of the day a sizing could move by keeping them, which an eaten mark leaves as it is', async () => {
     await offTarget();
     const { revision, events } = await history();
