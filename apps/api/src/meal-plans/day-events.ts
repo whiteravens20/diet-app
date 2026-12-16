@@ -59,6 +59,11 @@ interface MarkRow {
   proteinPerServing: number | null;
   fatPerServing: number | null;
   carbsPerServing: number | null;
+  /** The meal's whole row, which the undo of a whole change keeps of the meals it moved. */
+  row: Record<string, unknown> | null;
+  aim: unknown;
+  /** The plan's whole row, which the undo of a whole change keeps where the change moved it. */
+  planRow: Record<string, unknown>;
 }
 
 /** A meal as a mark holds it. */
@@ -75,6 +80,8 @@ interface MealMark {
   print: string;
   /** What it comes to, its topping with it; null in a mark taken without figures. */
   calories: number | null;
+  /** Its whole row, as `to_jsonb` reads it. */
+  row: Record<string, unknown>;
 }
 
 /** A day as a mark holds it. */
@@ -84,6 +91,8 @@ interface DayMark {
   target: number;
   overrides: string;
   kept: KeptChoice | null;
+  /** What a day gone aims at, kept as the plan was (`keepDayAims`), as JSON's text. */
+  aim: string;
 }
 
 interface Marks {
@@ -91,6 +100,8 @@ interface Marks {
   meals: Map<string, MealMark>;
   /** The revision of each plan as the mark was taken. */
   revisions: Map<string, number>;
+  /** The whole row of each plan as the mark was taken. */
+  plans: Map<string, Record<string, unknown>>;
 }
 
 /** What a plan says to take out of the freezer, and to put in it, by the day it says it: what is said, as one string. */
@@ -147,10 +158,11 @@ const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.m
 async function marksOf(tx: Tx, planIds: readonly string[], figures: boolean): Promise<Marks> {
   const rows = await tx.$queryRaw<MarkRow[]>`
     SELECT day."id" AS "dayId", day."planId", plan."revision", day."date", day."calorieTarget", day."overrides",
-      day."keptChoice", meal."id", meal."mealType", meal."recipeId", meal."source"::text AS "source",
+      day."keptChoice", day."aim", to_jsonb(plan) AS "planRow", meal."id", meal."mealType", meal."recipeId", meal."source"::text AS "source",
       meal."customName", meal."customMacros", meal."servings", meal."quantityScale", meal."eatenAt",
       meal."leftoverFromDate", meal."toppingKey", meal."toppingAmount", meal."rests", meal."plate",
-      recipe."caloriesPerServing", recipe."proteinPerServing", recipe."fatPerServing", recipe."carbsPerServing"
+      recipe."caloriesPerServing", recipe."proteinPerServing", recipe."fatPerServing", recipe."carbsPerServing",
+      to_jsonb(meal) AS "row"
     FROM "MealPlanDay" AS day
     JOIN "MealPlan" AS plan ON plan."id" = day."planId"
     LEFT JOIN "PlannedMeal" AS meal ON meal."dayId" = day."id"
@@ -187,9 +199,15 @@ async function marksOf(tx: Tx, planIds: readonly string[], figures: boolean): Pr
     : new Map();
   const foods =
     figures && meals.some((meal) => meal.toppingKey !== null) ? await toppingFoodsOf(tx) : null;
-  const marks: Marks = { days: new Map(), meals: new Map(), revisions: new Map() };
+  const marks: Marks = {
+    days: new Map(),
+    meals: new Map(),
+    revisions: new Map(),
+    plans: new Map(),
+  };
   for (const row of rows) {
     marks.revisions.set(row.planId, row.revision);
+    marks.plans.set(row.planId, row.planRow);
     if (marks.days.has(row.dayId)) continue;
     const kept = KeptChoice.safeParse(row.keptChoice);
     marks.days.set(row.dayId, {
@@ -198,6 +216,7 @@ async function marksOf(tx: Tx, planIds: readonly string[], figures: boolean): Pr
       target: row.calorieTarget,
       overrides: JSON.stringify(row.overrides ?? null),
       kept: kept.success ? kept.data : null,
+      aim: JSON.stringify(row.aim ?? null),
     });
   }
   for (const meal of meals) {
@@ -220,6 +239,7 @@ async function marksOf(tx: Tx, planIds: readonly string[], figures: boolean): Pr
         meal.rests ?? null,
       ]),
       calories: figures ? mealNutrition(pieced(meal, uses)).calories + topping : null,
+      row: meal.row ?? {},
     });
   }
   return marks;
@@ -437,6 +457,177 @@ export interface StoredEventMeal {
   after: StoredMealState | null;
 }
 
+/** The changes of a day that its history takes back whole (`PlanDayEvent.undo`), not by their portions alone. */
+export const WHOLE_UNDO: ReadonlySet<DayEventCause> = new Set([
+  'meal-removed',
+  'own-meal',
+  'favorite-set',
+  'day-variant',
+  'reroll',
+  'day-settings',
+  'meal-count',
+  'week-evened',
+  'retarget',
+]);
+
+/**
+ * What `PlanDayEvent.undo` keeps of a change of a day that is taken back whole: the rows of the meals it moved, as they
+ * were (null for one it put in) and as it left them (null for one it took off), and the day's target and overrides
+ * where it moved them.
+ */
+export interface StoredUndo {
+  meals: {
+    id: string;
+    before: Record<string, unknown> | null;
+    after: Record<string, unknown> | null;
+  }[];
+  day: { before: StoredDay; after: StoredDay } | null;
+  /** The plan's columns of `PLAN_UNDONE_COLUMNS`, where the change moved one of them. */
+  plan: { before: Record<string, unknown>; after: Record<string, unknown> } | null;
+}
+
+/** A day's columns the undo of a whole change writes back. */
+interface StoredDay {
+  target: number;
+  overrides: unknown;
+  aim: unknown;
+  /** The user's choice of its portions (`MealPlanDay.keptChoice`). */
+  kept: KeptChoice | null;
+}
+
+/** A plan's columns the undo of a whole change writes back: what it was made with and what it says of itself. */
+export const PLAN_UNDONE_COLUMNS = [
+  'dietType',
+  'calorieTarget',
+  'macroSplit',
+  'weekKinds',
+  'reuseScore',
+  'options',
+  'report',
+  'seed',
+] as const;
+
+/** The plan's columns of `PLAN_UNDONE_COLUMNS` as a row holds them. */
+const planColumns = (row: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(PLAN_UNDONE_COLUMNS.map((column) => [column, row[column] ?? null]));
+
+/**
+ * A meal's columns the undo of a whole change writes back, and finds as the change left them before it does: what
+ * makes the meal the dish and the portion it is. Never what was eaten of it or what the pantry gave for it.
+ */
+export const UNDONE_COLUMNS = [
+  'recipeId',
+  'mealType',
+  'servings',
+  'swapHistory',
+  'source',
+  'customName',
+  'customMacros',
+  'estimated',
+  'quantityScale',
+  'wholePieces',
+  'keptPieces',
+  'modelPicked',
+  'modelReason',
+  'toppingKey',
+  'toppingAmount',
+  'plate',
+  'rests',
+  'cookedServings',
+  'potHeld',
+  'sharedMealId',
+] as const;
+
+const asJson = (value: unknown): string => JSON.stringify(value ?? null);
+
+/**
+ * Whether what a change moved stands as it left it: its meals (`rows` are those there now, by id), its day's target,
+ * overrides and aims (`day`, as it is now), and the plan's columns it moved (`plan`, the plan's row as it is now).
+ */
+export function standsAsLeft(
+  undo: StoredUndo,
+  rows: ReadonlyMap<string, Record<string, unknown>>,
+  day: { calorieTarget: number; overrides: unknown; aim: unknown } | null,
+  plan: Record<string, unknown> | null,
+): boolean {
+  const meals = undo.meals.every(({ id, after }) => {
+    const now = rows.get(id);
+    if (after === null) return now === undefined;
+    return (
+      now !== undefined &&
+      UNDONE_COLUMNS.every((column) => asJson(now[column]) === asJson(after[column]))
+    );
+  });
+  const dayStands =
+    undo.day === null ||
+    (day !== null &&
+      day.calorieTarget === undo.day.after.target &&
+      asJson(day.overrides) === asJson(undo.day.after.overrides) &&
+      asJson(day.aim) === asJson(undo.day.after.aim));
+  const planStands =
+    undo.plan === null ||
+    (plan !== null &&
+      PLAN_UNDONE_COLUMNS.every(
+        (column) => asJson(plan[column]) === asJson(undo.plan!.after[column]),
+      ));
+  return meals && dayStands && planStands;
+}
+
+/**
+ * Whether a change can be taken back whole: a meal it took off is made again only where nothing else hangs on it — not
+ * eaten, no pantry take, no rest of a meal, no meal shared with another plan.
+ */
+export function takenBackWhole(undo: StoredUndo): boolean {
+  return undo.meals.every(
+    ({ before, after }) =>
+      before === null ||
+      after !== null ||
+      (before.eatenAt === null &&
+        asJson(before.pantryMoves) === '[]' &&
+        before.leftoverFromDate === null &&
+        before.givenLeftoverId === null &&
+        before.sharedMealId === null),
+  );
+}
+
+/**
+ * The meals of `dayId` a change moved, by their whole rows as they were and as it left them: every meal of the day in
+ * either mark whose dish or portion is not what it was, whatever the history pairs into one line.
+ */
+function undoMeals(dayId: string, was: Marks, now: Marks): StoredUndo['meals'] {
+  const ids = new Set<string>();
+  for (const marks of [was, now])
+    for (const [id, meal] of marks.meals) if (meal.dayId === dayId) ids.add(id);
+  return [...ids].flatMap((id) => {
+    const before = was.meals.get(id)?.row ?? null;
+    const after = now.meals.get(id)?.row ?? null;
+    const same =
+      before !== null &&
+      after !== null &&
+      UNDONE_COLUMNS.every((column) => asJson(before[column]) === asJson(after[column]));
+    return same ? [] : [{ id, before, after }];
+  });
+}
+
+/** A day's columns the undo of a whole change writes back, as a mark holds them. */
+const storedDay = (day: DayMark): StoredDay => ({
+  target: day.target,
+  overrides: JSON.parse(day.overrides),
+  aim: JSON.parse(day.aim),
+  kept: day.kept,
+});
+
+/** The plan's columns a change moved (`PLAN_UNDONE_COLUMNS`), as they were and as it left them; null where it moved none. */
+function planMoved(was: Marks, now: Marks, planId: string): StoredUndo['plan'] {
+  const before = was.plans.get(planId);
+  const after = now.plans.get(planId);
+  if (!before || !after) return null;
+  const [then, is] = [planColumns(before), planColumns(after)];
+  return PLAN_UNDONE_COLUMNS.every((column) => asJson(then[column]) === asJson(is[column]))
+    ? null
+    : { before: then, after: is };
+}
+
 /** What an event keeps in `PlanDayEvent.changes`. */
 export interface StoredEventChanges {
   meals: StoredEventMeal[];
@@ -559,12 +750,29 @@ export async function keepEvents(
       choice: was && was.kept !== is.kept ? { before: was.kept, after: is.kept } : null,
     };
     const mine = own.has(dayId);
+    const undo: StoredUndo | null = WHOLE_UNDO.has(cause)
+      ? {
+          meals: undoMeals(dayId, marked.marks, now),
+          day:
+            was &&
+            (was.target !== is.target ||
+              was.overrides !== is.overrides ||
+              was.aim !== is.aim ||
+              was.kept !== is.kept)
+              ? { before: storedDay(was), after: storedDay(is) }
+              : null,
+          plan: planMoved(marked.marks, now, is.planId),
+        }
+      : null;
     return Prisma.sql`(${randomUUID()}, ${dayId}, ${change}, ${cause}, ${mine},
       ${mine ? null : JSON.stringify({ from })}::jsonb, ${JSON.stringify(changes)}::jsonb,
-      ${JSON.stringify(effects)}::jsonb, ${now.revisions.get(is.planId) ?? 0})`;
+      ${JSON.stringify(effects)}::jsonb, ${undo === null ? null : JSON.stringify(undo)}::jsonb,
+      ${now.revisions.get(is.planId) ?? 0})`;
   });
   // A day keeps its latest changes, by its plan's revisions, the latest first: of those it held, one fewer than it
   // keeps stay, and the change written now is the one more. The removal reads the table as it was before the write.
+  // A change is taken back whole only while it is its day's newest: what the older changes that stay kept for it goes,
+  // in the same statement, off the rows the removal leaves.
   await tx.$executeRaw`
     WITH "gone" AS (
       DELETE FROM "PlanDayEvent" WHERE "id" IN (
@@ -575,8 +783,13 @@ export async function keepEvents(
           FROM "PlanDayEvent" WHERE "dayId" = ANY(${days}::text[])
         ) AS "ranked" WHERE "place" >= ${MAX_DAY_EVENTS}
       )
+      RETURNING "id"
+    ), "cleared" AS (
+      UPDATE "PlanDayEvent" SET "undo" = NULL
+      WHERE "dayId" = ANY(${days}::text[]) AND "undo" IS NOT NULL
+        AND "id" NOT IN (SELECT "id" FROM "gone")
     )
-    INSERT INTO "PlanDayEvent" ("id", "dayId", "change", "cause", "own", "detail", "changes", "effects", "revision")
+    INSERT INTO "PlanDayEvent" ("id", "dayId", "change", "cause", "own", "detail", "changes", "effects", "undo", "revision")
     VALUES ${Prisma.join(rows)}`;
 }
 

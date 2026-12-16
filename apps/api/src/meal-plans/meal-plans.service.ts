@@ -178,7 +178,7 @@ import {
   targetOfPlanDay,
   whyMacrosOff,
 } from './plan-days.js';
-import { effectsOf } from './day-events.js';
+import { effectsOf, PLAN_UNDONE_COLUMNS, UNDONE_COLUMNS, type StoredUndo } from './day-events.js';
 import {
   heldAtPots,
   keepHeld,
@@ -191,7 +191,7 @@ import {
   type GivenLeftover,
   type Pot,
 } from './pots.js';
-import { dayHistoryOf } from './day-history.js';
+import { dayHistoryOf, wholeUndoOf } from './day-history.js';
 import { plateDishesOf } from './plates-store.js';
 import { planBaseOf, type BaseProfile } from './plan-base.js';
 import { daysTheWeekMoves, planWeeks } from './plan-weeks.js';
@@ -1164,6 +1164,51 @@ export class MealPlansService {
       return held ? null : this.rebalanceDayInternal(meal.dayId, tx, today);
     });
     return this.buildRebalanceResult(userId, locale, planId, 'day', summary, revision);
+  }
+
+  /**
+   * "Cofnij tę zmianę" of a change a day's history takes back whole: the meals it put in go, those it took off come back
+   * under their own ids, the others get back the dish and the portion they had, and the days their targets. Offered by
+   * `wholeUndoOf`, and asked of it again inside the write: a change of its days since refuses it (409
+   * `CHANGE_NOT_UNDOABLE`).
+   */
+  async undoChange(
+    userId: string,
+    locale: Locale,
+    planId: string,
+    dayId: string,
+    eventId: string,
+    clientToday: string | null = null,
+  ): Promise<RebalanceResult> {
+    const event = await this.prisma.planDayEvent.findFirst({
+      where: { id: eventId, dayId, day: { planId, plan: { profile: { userId } } } },
+      select: { change: true, day: { select: { plan: { select: { revision: true } } } } },
+    });
+    if (!event)
+      throw new NotFoundException({ error: 'DAY_NOT_FOUND', message: 'Plan day not found.' });
+    const revision = event.day.plan.revision;
+    await writePlan(
+      this.prisma,
+      planId,
+      revision,
+      clientToday ?? this.today(),
+      'change-undo',
+      async (tx) => {
+        const offered = await wholeUndoOf(tx, planId, dayId, { id: eventId, change: event.change });
+        if (offered?.eventId !== eventId)
+          throw new ConflictException({
+            error: 'CHANGE_NOT_UNDOABLE',
+            message: 'This change can no longer be taken back: its days changed since.',
+          });
+        const events = await tx.planDayEvent.findMany({
+          where: { change: event.change },
+          select: { dayId: true, undo: true },
+        });
+        for (const one of events)
+          await takeBack(tx, planId, one.dayId, one.undo as unknown as StoredUndo);
+      },
+    );
+    return this.buildRebalanceResult(userId, locale, planId, 'day', null, revision);
   }
 
   /** "Odblokuj porcje dnia": every hold of the day's portions comes off, and the day is sized as a change of it sizes it. */
@@ -4316,6 +4361,69 @@ export function cookingChange(
     changes: takers.map(place),
     stays: meals.filter((meal) => !takers.includes(meal)).map(place),
   };
+}
+
+/** The columns of a meal that hold JSON: a null of theirs is written as JSON's. */
+const JSON_COLUMNS: ReadonlySet<string> = new Set(['customMacros', 'keptPieces', 'plate', 'rests']);
+
+/** The columns the undo of a whole change writes back (`UNDONE_COLUMNS`), as a meal's row held them. */
+function undoneColumns(row: Record<string, unknown>): Prisma.PlannedMealUncheckedUpdateInput {
+  return Object.fromEntries(
+    UNDONE_COLUMNS.map((column) => {
+      const value = row[column] ?? null;
+      return [column, JSON_COLUMNS.has(column) && value === null ? Prisma.JsonNull : value];
+    }),
+  );
+}
+
+/**
+ * Put a day back as a change found it (`StoredUndo`): the meals it put in go, those it took off are made again under
+ * their own ids, with the hold they had, and the others get back the dish and the portion they had; the day its
+ * target, overrides and aims, and the plan the columns the change moved of it (`PLAN_UNDONE_COLUMNS`).
+ */
+async function takeBack(
+  tx: Prisma.TransactionClient,
+  planId: string,
+  dayId: string,
+  undo: StoredUndo,
+): Promise<void> {
+  for (const { id, before, after } of undo.meals) {
+    if (before === null) {
+      await tx.plannedMeal.deleteMany({ where: { id } });
+    } else if (after === null) {
+      await tx.plannedMeal.create({
+        data: {
+          ...(undoneColumns(before) as Prisma.PlannedMealUncheckedCreateInput),
+          id,
+          dayId,
+          portionHeld: before.portionHeld === true,
+        },
+      });
+    } else {
+      await tx.plannedMeal.update({ where: { id }, data: undoneColumns(before) });
+    }
+  }
+  if (undo.day)
+    await tx.mealPlanDay.update({
+      where: { id: dayId },
+      data: {
+        calorieTarget: undo.day.before.target,
+        overrides: (undo.day.before.overrides as Prisma.InputJsonValue | null) ?? Prisma.JsonNull,
+        aim: (undo.day.before.aim as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+        keptChoice: undo.day.before.kept,
+        keptAt: undo.day.before.kept === null ? null : new Date(),
+      },
+    });
+  if (undo.plan)
+    await tx.mealPlan.update({
+      where: { id: planId },
+      data: Object.fromEntries(
+        PLAN_UNDONE_COLUMNS.map((column) => {
+          const value = undo.plan!.before[column] ?? null;
+          return [column, value === null ? Prisma.JsonNull : value];
+        }),
+      ) as Prisma.MealPlanUncheckedUpdateInput,
+    });
 }
 
 /** Note that a spread over the rest of the plan gave `days` their portions (`MealPlanDay.keptChoice` `spread`). */

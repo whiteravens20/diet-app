@@ -2,7 +2,7 @@
 
 Written by `npm run contract` from the controllers; a test fails when this file is not what the command writes. The same routes with every schema in full are in [`openapi.json`](openapi.json).
 
-254 routes. Every request that is refused is answered with an `ApiError`: a status, a code and a sentence. A route that names no limit of its own is under the general one of the instance (`RATE_LIMIT_MAX` requests in `RATE_LIMIT_WINDOW` seconds for each sender).
+255 routes. Every request that is refused is answered with an `ApiError`: a status, a code and a sentence. A route that names no limit of its own is under the general one of the instance (`RATE_LIMIT_MAX` requests in `RATE_LIMIT_WINDOW` seconds for each sender).
 
 ## admin
 
@@ -213,6 +213,7 @@ Written by `npm run contract` from the controllers; a test fails when this file 
 | `POST /api/meal-plans/:id/days/:dayId/release` | an account | "Odblokuj porcje dnia": take every hold of a day's portions off, and size the day. |  | 200 `RebalanceResult` | 20 in a minute |
 | `PUT /api/meal-plans/:id/days/:dayId/settings` | an account | Change the settings of a day of a running plan, as the preview at `revision` said. Draws recipes as making the day again does. | `ApplyDaySettingsRequest` | 200 `ChangedPlan` | 20 in a minute |
 | `POST /api/meal-plans/:id/days/:dayId/settings/preview` | an account | What changing the settings of a day would do: its target, and which of its meals stay, change their amount, get another recipe or go. Nothing is written. Asked again as the settings are changed in a window, so it is held to what a window asks for in a minute. | `DaySettings` | 200 `DaySettingsPreview` | 60 in a minute |
+| `POST /api/meal-plans/:id/days/:dayId/undo` | an account | "Cofnij tę zmianę" of a change the day's history takes back whole: the day as the change found it. | `UndoChangeRequest` | 200 `RebalanceResult` | 20 in a minute |
 | `POST /api/meal-plans/:id/days/:dayId/variations` | an account | Other ways to fill a day: the engine makes them as it makes a day again, and a model puts them in order and says a sentence of each when the request asks for one. Nothing is written. One request makes the day five times over, so it is held to half of what making a day again is. | `WeighRequest` | 200 `DayVariations` | 10 in a minute |
 | `POST /api/meal-plans/:id/days/:dayId/variations/take` | an account | Fill a day the way it was offered. | `TakeDayVariationRequest` | 200 `ChangedPlan` | 20 in a minute |
 | `POST /api/meal-plans/:id/frozen` | an account | "Dodaj do spiżarni": what is left of a rest of meat or fish the plan puts in the freezer goes into the pantry as frozen, in packages none bigger than the plan's portion of it, once (`KeepFrozenRequest`). | `KeepFrozenRequest` | 200 `MealPlan` | 20 in a minute |

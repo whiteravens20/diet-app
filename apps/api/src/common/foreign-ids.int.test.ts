@@ -178,6 +178,12 @@ const ASKS: Ask[] = [
     () => ({ revision: 0 }),
   ],
   [
+    'take a change of a day of a plan back whole',
+    'post',
+    (ids) => `/api/meal-plans/${ids.plan}/days/${ids.day}/undo`,
+    () => ({ eventId: '00000000-0000-4000-8000-000000000000' }),
+  ],
+  [
     'take the holds of the portions of a day of a plan off',
     'post',
     (ids) => `/api/meal-plans/${ids.plan}/days/${ids.day}/release`,

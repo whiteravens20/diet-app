@@ -1201,6 +1201,9 @@ model PlanDayEvent {
   changes  Json
   // What it did beside the portions: the lists that stopped matching their plans, the freezer's days changed.
   effects  Json?
+  // What taking the whole change back on this day needs: its meals as they were and as the change left them, and the
+  // day's target and overrides the same way. Only on a day's newest change; null on the older ones.
+  undo     Json?
   // The plan's revision once it was written: its undo is offered while the plan stands at it.
   revision Int
 

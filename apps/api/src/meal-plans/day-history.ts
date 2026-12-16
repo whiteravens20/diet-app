@@ -18,13 +18,21 @@ import {
   type DayHistory,
   type Locale,
 } from '@diet-app/shared';
-import type { StoredEventChanges, StoredEventMeal } from './day-events.js';
+import {
+  standsAsLeft,
+  takenBackWhole,
+  WHOLE_UNDO,
+  type StoredEventChanges,
+  type StoredEventMeal,
+  type StoredUndo,
+} from './day-events.js';
 import { isoDate, restsOf } from './plan-days.js';
 
 type Db = Pick<
   Prisma.TransactionClient,
   | 'mealPlanDay'
   | 'planDayEvent'
+  | 'plannedMeal'
   | 'recipeTranslation'
   | 'ingredientTranslation'
   | 'diaryEntry'
@@ -35,6 +43,7 @@ type Db = Pick<
 const NOT_UNDONE: ReadonlySet<DayEventCause> = new Set([
   'undo',
   'swap-undo',
+  'change-undo',
   'kept',
   'leftover-undo',
 ]);
@@ -266,9 +275,12 @@ async function undoOf(
   plan: { revision: number; lastSwap: Prisma.JsonValue },
   last: { row: { id: string; change: string; cause: string; revision: number } } | null,
 ): Promise<DayEventUndo | null> {
-  if (!last || last.row.revision !== plan.revision) return null;
+  if (!last) return null;
   const cause = DayEventCause.safeParse(last.row.cause);
   if (!cause.success || NOT_UNDONE.has(cause.data)) return null;
+  // A change taken back whole lasts while its days stand as it left them, whatever else the plan does.
+  if (WHOLE_UNDO.has(cause.data)) return wholeUndoOf(db, planId, dayId, last.row);
+  if (last.row.revision !== plan.revision) return null;
   const all = await db.planDayEvent.findMany({
     where: { change: last.row.change },
     select: { dayId: true, changes: true, day: { select: { planId: true, date: true } } },
@@ -294,5 +306,66 @@ async function undoOf(
     eventId: last.row.id,
     restore: meals.map((meal) => ({ mealId: meal.mealId, scale: meal.before!.scale })),
     alsoDays,
+  };
+}
+
+/**
+ * The undo of a change taken back whole (`kind: 'change'`): offered while each of its events is still the newest of
+ * its day, every meal it moved stands as it left them (`standsAsLeft`), and no meal it took off has anything else
+ * hanging on it (`takenBackWhole`). None for a change that moved a day of another plan as well.
+ */
+export async function wholeUndoOf(
+  db: Db,
+  planId: string,
+  dayId: string,
+  last: { id: string; change: string },
+): Promise<DayEventUndo | null> {
+  const events = await db.planDayEvent.findMany({
+    where: { change: last.change },
+    select: { id: true, dayId: true, undo: true, day: { select: { planId: true, date: true } } },
+  });
+  if (events.some((event) => event.day.planId !== planId)) return null;
+  const undos = events.map((event) => event.undo as unknown as StoredUndo | null);
+  if (undos.some((undo) => undo === null || !takenBackWhole(undo))) return null;
+  for (const event of events) {
+    const newest = await db.planDayEvent.findFirst({
+      where: { dayId: event.dayId },
+      orderBy: [{ revision: 'desc' }, { at: 'desc' }, { id: 'desc' }],
+      select: { id: true },
+    });
+    if (newest?.id !== event.id) return null;
+  }
+  const ids = undos.flatMap((undo) => undo!.meals.map((meal) => meal.id));
+  const rows = new Map(
+    (await db.plannedMeal.findMany({ where: { id: { in: ids } } })).map(
+      (row) => [row.id, row as unknown as Record<string, unknown>] as const,
+    ),
+  );
+  const days = new Map(
+    (
+      await db.mealPlanDay.findMany({
+        where: { id: { in: events.map((event) => event.dayId) } },
+        select: { id: true, calorieTarget: true, overrides: true, aim: true },
+      })
+    ).map((day) => [day.id, day] as const),
+  );
+  const plan = (await db.mealPlan.findUnique({ where: { id: planId } })) as Record<
+    string,
+    unknown
+  > | null;
+  if (
+    !events.every((event, index) =>
+      standsAsLeft(undos[index]!, rows, days.get(event.dayId) ?? null, plan),
+    )
+  )
+    return null;
+  return {
+    kind: 'change',
+    eventId: last.id,
+    restore: [],
+    alsoDays: events
+      .filter((event) => event.dayId !== dayId)
+      .map((event) => isoDate(event.day.date))
+      .sort(),
   };
 }

@@ -318,6 +318,7 @@
   },
   "errors": {
     "GENERIC": "Something unexpected happened. Please try again.",
+    "CHANGE_NOT_UNDOABLE": "This change can no longer be taken back: its days changed since.",
     "NETWORK": "Could not reach the server. Check your connection.",
     "INTERNAL_ERROR": "An unexpected server error occurred.",
     "BAD_REQUEST": "The request could not be understood.",
@@ -2471,6 +2472,7 @@
       "day-variant": "Another version of the day",
       "leftover": "Leftover for the next day",
       "leftover-undo": "Leftover taken back",
+      "change-undo": "Change taken back",
       "released": "Holds taken off",
       "favorite-set": "Favourite set",
       "reroll": "New recipes",

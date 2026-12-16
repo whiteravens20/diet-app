@@ -260,6 +260,15 @@
       "pl": "Dodaj co najmniej jeden klucz dostawcy, zanim przełączysz się na własny klucz."
     }
   },
+  "CHANGE_NOT_UNDOABLE": {
+    "statuses": [
+      409
+    ],
+    "messages": {
+      "en": "This change can no longer be taken back: its days changed since.",
+      "pl": "Tej zmiany nie da się już cofnąć: jej dni zmieniły się od tego czasu."
+    }
+  },
   "CONFLICT": {
     "statuses": [
       409

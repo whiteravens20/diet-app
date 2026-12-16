@@ -6786,6 +6786,89 @@
         }
       }
     },
+    "/api/meal-plans/{id}/days/{dayId}/undo": {
+      "post": {
+        "operationId": "MealPlans_undoChange",
+        "tags": [
+          "meal-plans"
+        ],
+        "summary": "\"Cofnij tę zmianę\" of a change the day's history takes back whole: the day as the change found it.",
+        "description": "\"Cofnij tę zmianę\" of a change the day's history takes back whole: the day as the change found it.\n\nAsked by an account.\n\nLimited to 20 in a minute, for each sender.",
+        "security": [
+          {
+            "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dayId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Client-Date",
+            "in": "header",
+            "required": false,
+            "description": "The day it is for the client, as `2026-03-01`. Without it the route goes by the server's day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language names and texts are answered in. English without it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoChangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was asked for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebalanceResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        },
+        "x-rate-limit": {
+          "times": 20,
+          "seconds": 60
+        }
+      }
+    },
     "/api/meal-plans/{id}/days/{dayId}/variations": {
       "post": {
         "operationId": "MealPlans_dayVariations",
@@ -16710,6 +16793,7 @@
           "day-variant",
           "leftover",
           "leftover-undo",
+          "change-undo",
           "released",
           "favorite-set",
           "reroll",
@@ -16800,7 +16884,8 @@
             "type": "string",
             "enum": [
               "restore",
-              "swap"
+              "swap",
+              "change"
             ]
           },
           "eventId": {
@@ -32297,6 +32382,18 @@
           "locale"
         ],
         "additionalProperties": false
+      },
+      "UndoChangeRequest": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "eventId"
+        ]
       },
       "UndoSwapRequest": {
         "type": "object",

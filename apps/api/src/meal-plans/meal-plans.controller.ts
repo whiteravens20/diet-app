@@ -32,6 +32,7 @@ import {
   DayVariations,
   GeneratePlanRequest,
   KeepDayRequest,
+  UndoChangeRequest,
   KeepFrozenRequest,
   KeepLeftRequest,
   EatenPantries,
@@ -312,6 +313,22 @@ export class MealPlansController {
     @ClientDate() today: string | null,
   ) {
     return this.plans.keepDay(user.id, locale, id, dayId, dto, today);
+  }
+
+  /** "Cofnij tę zmianę" of a change the day's history takes back whole: the day as the change found it. */
+  @Post(':id/days/:dayId/undo')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Answers(RebalanceResult)
+  undoChange(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @Param('id', requiredUuid) id: string,
+    @Param('dayId', requiredUuid) dayId: string,
+    @Body(new ZodValidationPipe(UndoChangeRequest)) dto: UndoChangeRequest,
+    @ClientDate() today: string | null,
+  ) {
+    return this.plans.undoChange(user.id, locale, id, dayId, dto.eventId, today);
   }
 
   /** "Odblokuj porcje dnia": take every hold of a day's portions off, and size the day. */

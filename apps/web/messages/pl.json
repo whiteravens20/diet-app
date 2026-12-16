@@ -318,6 +318,7 @@
   },
   "errors": {
     "GENERIC": "Coś poszło nie tak. Spróbuj ponownie.",
+    "CHANGE_NOT_UNDOABLE": "Tej zmiany nie da się już cofnąć: jej dni zmieniły się od tego czasu.",
     "NETWORK": "Nie można połączyć się z serwerem. Sprawdź połączenie.",
     "INTERNAL_ERROR": "Nieoczekiwany błąd serwera.",
     "BAD_REQUEST": "Nie udało się zrozumieć żądania.",
@@ -2471,6 +2472,7 @@
       "day-variant": "Inny wariant dnia",
       "leftover": "Resztka na następny dzień",
       "leftover-undo": "Cofnięta resztka",
+      "change-undo": "Cofnięta zmiana",
       "released": "Odblokowane porcje",
       "favorite-set": "Ulubiony zestaw",
       "reroll": "Nowe przepisy",

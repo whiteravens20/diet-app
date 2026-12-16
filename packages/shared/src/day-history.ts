@@ -33,6 +33,8 @@ export const DayEventCause = z.enum([
   'day-variant',
   'leftover',
   'leftover-undo',
+  // A change taken back whole ("Cofnij tę zmianę"): the meals it put in gone, those it took off back, all as before.
+  'change-undo',
   // Every hold of the day's portions taken off ("Odblokuj porcje dnia"), or one ("Odblokuj porcję"), and the day sized.
   'released',
   'favorite-set',
@@ -106,9 +108,10 @@ export type DayEvent = z.infer<typeof DayEvent>;
  * `revision`). Offered for a change of portions or a swap, and not for one that was an undo itself.
  */
 export const DayEventUndo = z.object({
-  kind: z.enum(['restore', 'swap']),
+  /** `restore`: the portions it moved put back; `swap`: the swap's own undo; `change`: the whole change taken back. */
+  kind: z.enum(['restore', 'swap', 'change']),
   eventId: z.string().uuid(),
-  /** For `restore`: what the request sends. Empty for `swap`. */
+  /** For `restore`: what the request sends. Empty for `swap` and `change`. */
   restore: z
     .array(z.object({ mealId: z.string().uuid(), scale: z.number().min(0).max(10) }))
     .max(MAX_PLAN_MEALS),
@@ -145,6 +148,10 @@ export const DayHistory = z.object({
   undo: DayEventUndo.nullable(),
 });
 export type DayHistory = z.infer<typeof DayHistory>;
+
+/** "Cofnij tę zmianę" of a change a day's history takes back whole (`DayEventUndo` `change`): the event it names. */
+export const UndoChangeRequest = z.object({ eventId: z.string().uuid() });
+export type UndoChangeRequest = z.infer<typeof UndoChangeRequest>;
 
 /**
  * "Zostaw porcje jak są": every meal of the day a sizing could move gets the user's hold on its portion ("Zablokuj
