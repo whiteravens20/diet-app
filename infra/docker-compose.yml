@@ -46,6 +46,7 @@ services:
   postgres:
     image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     restart: unless-stopped
+    networks: [internal]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-diet}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, see docs/ops/deployment.md}
@@ -67,6 +68,7 @@ services:
   # `POST /api/admin/db/update`). Boot stays fast however large the catalogue is.
   db-init:
     <<: *app-image
+    networks: [internal]
     env_file: ../.env
     environment:
       NODE_ENV: production
@@ -81,6 +83,7 @@ services:
   api:
     <<: *app-image
     restart: unless-stopped
+    networks: [front, internal]
     # Confined: nothing the code does writes beside the code, gets back a capability or gains a privilege. What it
     # writes goes to its volumes and to /tmp in memory.
     read_only: true
@@ -124,7 +127,7 @@ services:
       # What the `mirror` service reports of its copy, for the panel: the API
       # only reads it, and gets nothing else of that service.
       - mirror-report:/app/mirror-report:ro
-    # On the loopback alone: the web server reaches the API over the Compose network, and a client on this
+    # On the loopback alone: the web server reaches the API over the front network, and a client on this
     # machine at this port. Drop the `127.0.0.1:` to open it to the network on purpose: it is the API without the
     # web server's headers and content security policy in front of it.
     ports:
@@ -140,6 +143,7 @@ services:
   worker:
     <<: *app-image
     restart: unless-stopped
+    networks: [internal, out]
     # Confined as `api` is.
     read_only: true
     tmpfs: [/tmp]
@@ -169,6 +173,8 @@ services:
     # empty.
     command: ['node', '--require', '/web/apps/web/client-address.cjs', '/web/apps/web/server.js']
     restart: unless-stopped
+    # The API alone, and whoever proxies to it.
+    networks: [front]
     # Confined as `api` is. The resized pictures Next.js keeps are in memory, owned by the image's user (`node`, 1000),
     # who could not write a directory a tmpfs gives to root.
     read_only: true
@@ -208,6 +214,7 @@ services:
     image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     profiles: ['ollama']
     restart: unless-stopped
+    networks: [internal, out]
     volumes:
       - ollama-models:/root/.ollama
     # On the loopback alone, for `ollama pull` from this machine: Ollama asks nobody who they are, so a port open
@@ -254,6 +261,7 @@ services:
     image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
     profiles: ['proxy']
     restart: unless-stopped
+    networks: [front]
     command:
       - --providers.file.directory=/etc/traefik/dynamic
       - --entrypoints.web.address=:80
@@ -273,7 +281,18 @@ volumes:
   # How the mirror's rounds ended: written by it, read by the API.
   mirror-report:
 
+# Three networks, so that each service reaches what it needs and no more.
 networks:
+  # Where the web server meets the API, and the reverse proxy meets both.
+  front:
+  # The database's side: the API, the worker, the database, Ollama and the job
+  # that sets the database up. Internal: nothing on it reaches beyond it, and the
+  # web server is not on it, so a web server taken over reaches the API alone.
+  internal:
+    internal: true
+  # The way out of the worker and Ollama (the import of products, mail, models),
+  # which the web server is not on. The API's way out is the front network's.
+  out:
   # The mirror's own: it reaches the git server, and nothing of the stack.
   mirror:
 

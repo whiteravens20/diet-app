@@ -46,6 +46,17 @@ collide on the same port). The API answers there without the web server's header
 content security policy in front of it, and Ollama asks nobody who they are: anybody who
 reaches its port can run and pull models on the machine.
 
+Each stack puts its services on three networks, so that each reaches what it needs and no
+more. The web server and the API meet on the front one, which a reverse proxy joins (`diet-app`
+in `infra/docker-compose.prod.yml`). The API, the worker, the database, Ollama and the jobs that
+set the database up are on an internal one (`diet-app-internal`), which reaches nothing beyond
+it. The worker and Ollama have a way out of their own (`diet-app-out`), for the import of
+products, mail and models. A web server taken over reaches the API alone: not the database,
+the worker or Ollama. Its way out to the internet stays, as Docker gives every network with a
+published port one, though the web server needs none: close it on the host's firewall where
+you can. An install from before these networks takes them with the next `up -d`; a proxy
+attached to `diet-app` stays attached.
+
 The services that run the application (`api`, `worker`, `web`) are confined: a read-only
 root, `/tmp` in memory, no Linux capabilities, no new privileges (`read_only`, `tmpfs`,
 `cap_drop: [ALL]`, `no-new-privileges`). What they write goes to their volumes; the web
@@ -172,7 +183,10 @@ Same first-run rule: populate the DB from `/admin` (or run `npm run db:seed`).
 
 `--profile proxy` starts Traefik (`infra/traefik/`), routing `/` → web and `/api` → api on
 one entrypoint. For TLS, add a `websecure` entrypoint and a cert resolver. Traefik is
-optional — any reverse proxy works; expose only the proxy port publicly.
+optional — any reverse proxy works; expose only the proxy port publicly. A proxy of another
+compose stack joins the front network, `networks: { diet-app: { external: true, name: diet-app } }`
+in its own file, and reaches the web server at `diet-app-web:3000`; the database, the worker
+and Ollama are not on that network.
 
 A request that asks an AI model can take up to 60 seconds before the API answers (see
 [AI model recommendations](ai-models.md#limits-on-every-request)). Give the proxy a read

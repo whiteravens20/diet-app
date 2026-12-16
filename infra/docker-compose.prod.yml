@@ -54,7 +54,7 @@ services:
     image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     container_name: diet-app-db
     restart: unless-stopped
-    networks: [diet-app]
+    networks: [internal]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-diet}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, see docs/ops/deployment.md}
@@ -86,7 +86,7 @@ services:
     image: ghcr.io/whiteravens20/diet-app:${IMAGE_TAG:-latest}
     container_name: diet-app-data-init
     pull_policy: always
-    networks: [diet-app]
+    networks: [internal]
     user: root
     command:
       - sh
@@ -120,7 +120,7 @@ services:
     image: ghcr.io/whiteravens20/diet-app:${IMAGE_TAG:-latest}
     container_name: diet-app-db-init
     pull_policy: always
-    networks: [diet-app]
+    networks: [internal]
     env_file: .env
     environment:
       NODE_ENV: production
@@ -137,7 +137,7 @@ services:
     container_name: diet-app-api
     pull_policy: always
     restart: unless-stopped
-    networks: [diet-app]
+    networks: [diet-app, internal]
     # Confined: nothing the code does writes beside the code, gets back a capability or gains a privilege. What it
     # writes goes to its volumes and to /tmp in memory.
     read_only: true
@@ -183,7 +183,7 @@ services:
       # What the `mirror` service reports of its copy, for the panel: the API
       # only reads it, and gets nothing else of that service.
       - mirror-report:/app/mirror-report:ro
-      # No `ports:` block — the API is reached by `web` over the internal Docker
+      # No `ports:` block — the API is reached by `web` over the `diet-app`
       # network at `http://api:4000`, never from the public internet. If you
       # later want to serve a second subdomain (e.g. api.example.com for a
       # mobile companion app), add:
@@ -208,7 +208,7 @@ services:
     container_name: diet-app-worker
     pull_policy: always
     restart: unless-stopped
-    networks: [diet-app]
+    networks: [internal, out]
     # Confined as `api` is.
     read_only: true
     tmpfs: [/tmp]
@@ -294,7 +294,7 @@ services:
     container_name: diet-app-ollama
     profiles: ['ollama']
     restart: unless-stopped
-    networks: [diet-app]
+    networks: [internal, out]
     volumes:
       - ollama-models:/root/.ollama
     # No `ports:` block — the API reaches Ollama at `http://ollama:11434` on
@@ -546,12 +546,28 @@ services:
           sleep "$$EVERY"
         done
 
-# Explicit named network so the stack is easy to reason about and external
-# services (e.g. a reverse-proxy compose stack) can attach via
-# `networks: { diet-app: { external: true, name: diet-app } }`.
+# Three networks, so that each service reaches what it needs and no more.
 networks:
+  # Where the web server meets the API, and what a reverse proxy of another
+  # compose stack attaches to:
+  # `networks: { diet-app: { external: true, name: diet-app } }`.
+  # Its key and name are those of the one network of the versions before, so
+  # that an update keeps it, and a proxy attached to it, as they are.
   diet-app:
     name: diet-app
+    driver: bridge
+  # The database's side: the API, the worker, the database, Ollama and the
+  # jobs that set them up. Internal: nothing on it reaches beyond it, and the
+  # web server is not on it, so a web server taken over reaches the API alone.
+  internal:
+    name: diet-app-internal
+    driver: bridge
+    internal: true
+  # The way out of the worker and Ollama (the import of products, mail,
+  # models), which the web server is not on. The API's way out is the front
+  # network's.
+  out:
+    name: diet-app-out
     driver: bridge
   # The mirror's own: it reaches the git server, and nothing of the stack.
   mirror:
