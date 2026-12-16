@@ -83,13 +83,22 @@ export const REBALANCE_TOLERANCE = 0.1;
  */
 const GROWTH_MAX = 2;
 
+/**
+ * The least a meal shrinks to in any change of its day: half the portion the plan gave it, as it grows to twice that
+ * at most. A smaller plate is no meal; what a day cannot take off its meals within it stays over the day's target.
+ */
+const SHRINK_MIN = 0.5;
+
 /** The largest scale a meal may take: the serving's bound, twice the plan's portion, and what its pot holds for it. */
 const highestScale = (m: RebalanceMeal) =>
   Math.min(SERVING_MAX / m.servings, GROWTH_MAX, m.mostScale ?? Infinity);
 
-/** The smallest scale a meal may take: the serving's bound, and what holds it besides (`leastScale`), under its largest. */
+/**
+ * The smallest scale a meal may take: the serving's bound, half the plan's portion, and what holds it besides
+ * (`leastScale`), under its largest.
+ */
 const lowestScale = (m: RebalanceMeal) =>
-  Math.min(highestScale(m), Math.max(SERVING_MIN / m.servings, m.leastScale ?? 0));
+  Math.min(highestScale(m), Math.max(SERVING_MIN / m.servings, SHRINK_MIN, m.leastScale ?? 0));
 
 const effectiveKcal = (m: RebalanceMeal, scale: number) => m.calories * m.servings * scale;
 
@@ -158,9 +167,10 @@ function dinnerToLunch(
  * Water-filling solver: distribute `target` across `meals` by giving every
  * unlocked meal a single uniform scale factor, clamping any meal whose effective
  * servings would leave the [SERVING_MIN, SERVING_MAX] band, or grow past
- * `GROWTH_MAX` times the plan's portion, and redistributing the residual among
- * the rest. Converges in at most `flex.length` passes. Locked
- * meals keep their current scale. Returns the closest feasible scale map.
+ * `GROWTH_MAX` times the plan's portion or shrink under `SHRINK_MIN` of it, and
+ * redistributing the residual among the rest. Converges in at most
+ * `flex.length` passes. Locked meals keep their current scale. Returns the
+ * closest feasible scale map.
  */
 function solve(meals: RebalanceMeal[], target: number): Map<string, number> {
   const scales = new Map(meals.map((m) => [m.id, m.quantityScale]));

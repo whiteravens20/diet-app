@@ -54,6 +54,22 @@ const dayKcal = (meals: RebalanceMeal[], scales: Map<string, number>) =>
   meals.reduce((s, m) => s + m.calories * m.servings * (scales.get(m.id) ?? m.quantityScale), 0);
 
 describe('sizing the meals of a day', () => {
+  it('shrinks a meal to half the plate the plan gave it at least, and leaves the day over its target rather than less', () => {
+    // An eaten breakfast, the rest of a pot of two portions at dinner, and a lunch the plan gave three servings of:
+    // half a serving would be a sixth of its plate.
+    const meals = [
+      meal('breakfast', 700, { locked: true }),
+      meal('lunch', 150, { servings: 3 }),
+      meal('dinner', 400, { locked: true, quantityScale: 2 }),
+    ];
+
+    const { scales, feasibility } = sizeDay(meals, 1520, NO_AIM);
+
+    expect(scales.get('lunch')).toBe(0.5);
+    expect(dayKcal(meals, scales)).toBeCloseTo(1725, 5);
+    expect(feasibility).toBe('best-effort');
+  });
+
   it('brings a day inside the ±10% window to its target as well', () => {
     const meals = [meal('a', 700), meal('b', 700), meal('c', 650)]; // 2050 vs 2000 → 2.5%
     const { scales, feasibility } = sizeDay(meals, 2000, NO_AIM);
