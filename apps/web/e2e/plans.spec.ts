@@ -63,17 +63,29 @@ async function anOpenPlan(page: Page, messages: Messages): Promise<void> {
 /** The name of a control of a meal: what it does, then the meal it does it to. */
 const ofAMeal = (action: string): RegExp => new RegExp(`^${loose(`${action}: `)}`);
 
-/** The ways to change the first meal that can be changed, unfolded. */
-async function waysToChangeAMeal(page: Page, messages: Messages): Promise<Locator> {
+/**
+ * The folded ways to change the first meal that can be swapped. A meal of a day that is over folds what it still can,
+ * its rest carried to the next day, without a swap: past midnight the plan the run began with starts with such a day.
+ */
+function aSwappableMeal(page: Page, messages: Messages): Locator {
   const plans = plansOf(messages);
-  await page
-    .getByRole('button', { name: ofAMeal(plans.changeMeal!) })
-    .first()
-    .click();
-  const ways = page
-    .getByRole('group')
-    .filter({ has: page.getByRole('button', { name: ofAMeal(plans.swap!) }) })
+  return page
+    .getByRole('group', { includeHidden: true })
+    .filter({ has: page.getByRole('button', { name: ofAMeal(plans.swap!), includeHidden: true }) })
     .first();
+}
+
+/** The button that unfolds the meal's `ways`, named as one of the meal's. */
+async function foldOf(page: Page, messages: Messages, ways: Locator): Promise<Locator> {
+  const fold = page.locator(`button[aria-controls="${await ways.getAttribute('id')}"]`);
+  await expect(fold).toHaveAccessibleName(ofAMeal(plansOf(messages).changeMeal!));
+  return fold;
+}
+
+/** The ways to change the first meal that can be swapped, unfolded. */
+async function waysToChangeAMeal(page: Page, messages: Messages): Promise<Locator> {
+  const ways = aSwappableMeal(page, messages);
+  await (await foldOf(page, messages, ways)).click();
   await expect(ways).toBeVisible();
   return ways;
 }
@@ -457,8 +469,9 @@ test.describe('a meal of a plan', () => {
     const page = session.page;
     const plans = plansOf(messages);
     await anOpenPlan(page, messages);
-    const swap = page.getByRole('button', { name: ofAMeal(plans.swap!) }).first();
-    const fold = page.getByRole('button', { name: ofAMeal(plans.changeMeal!) }).first();
+    const ways = aSwappableMeal(page, messages);
+    const swap = ways.getByRole('button', { name: ofAMeal(plans.swap!), includeHidden: true });
+    const fold = await foldOf(page, messages, ways);
 
     await expect(swap).toBeHidden();
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
