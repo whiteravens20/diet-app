@@ -10,9 +10,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const t = useTranslations('admin');
   return (
     <MessagesFor part="admin">
-      <div className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
-        <header className="mb-8">
-          <h1 className="text-2xl font-semibold tracking-tight">{heldRuns(t('title'))}</h1>
+      <div className="mx-auto w-full max-w-5xl flex-1 px-[min(1.5rem,6.7vw)] py-10">
+        <header className="@container mb-8">
+          <h1 className="text-2xl font-semibold tracking-tight @max-[14rem]:text-xl">
+            {heldRuns(t('title'))}
+          </h1>
           <p className="mt-1 text-xs text-muted-foreground">{t('subhead')}</p>
         </header>
         {children}

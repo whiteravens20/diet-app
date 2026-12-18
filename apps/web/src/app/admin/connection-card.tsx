@@ -73,7 +73,7 @@ export function ConnectionCard() {
                   : t('overTrusted', { passed: connection.forwardedHops })}
               </p>
             )}
-            <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[12rem_1fr]">
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[12rem_1fr]">
               <dt className="text-muted-foreground">{t('clientAddress')}</dt>
               <dd>
                 <code>{connection.clientAddress ?? '—'}</code>

@@ -56,7 +56,7 @@ export function RecipePreview({ recipe }: { recipe: PreviewedRecipe }) {
   const t = useTranslations('admin.curation');
   const fmt = useFormat();
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {/* Each language as it is written in it: its words of one letter held by its own rule. */}
       {recipe.locales.map((locale) => (
         <div key={locale} className="space-y-1">
@@ -123,7 +123,7 @@ export function RecipeEditor({
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {locales.map((locale) => (
           <div key={locale} className="space-y-1">
             <label htmlFor={`${fieldId}-title-${locale}`} className="text-xs text-muted-foreground">

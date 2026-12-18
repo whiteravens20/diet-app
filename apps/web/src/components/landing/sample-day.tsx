@@ -30,7 +30,7 @@ export function SampleDay() {
   const tMeal = useTranslations('enums.mealType');
   const eaten = DAY.meals.reduce((sum, meal) => sum + meal.kcal, 0);
   return (
-    <Card className="p-5 sm:p-6">
+    <Card className="px-[min(1.25rem,5.6vw)] py-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-sm font-medium">{t('label')}</p>
         <p className="text-sm text-muted-foreground">{heldRuns(t('diet'))}</p>
@@ -46,12 +46,15 @@ export function SampleDay() {
       </div>
       <ul className="mt-4 divide-y divide-border">
         {DAY.meals.map((meal) => (
-          <li key={meal.slot} className="flex items-baseline justify-between gap-4 py-2.5">
-            <span className="min-w-0">
+          <li
+            key={meal.slot}
+            className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5"
+          >
+            <span className="min-w-0 flex-1 basis-[min(100%,10rem)]">
               <span className="block text-xs text-muted-foreground">{tMeal(meal.slot)}</span>
               <span className="block text-sm font-medium">{t(`meals.${meal.key}`)}</span>
             </span>
-            <span className="shrink-0 text-sm tabular-nums">
+            <span className="ml-auto shrink-0 text-sm tabular-nums">
               {heldRuns(t('kcal', { kcal: meal.kcal }))}
             </span>
           </li>

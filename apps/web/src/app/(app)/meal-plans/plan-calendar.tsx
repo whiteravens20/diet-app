@@ -128,7 +128,8 @@ export function PlanCalendar({
   };
 
   return (
-    <div className="space-y-3">
+    // Its width decides how much a day's cell can hold, at any size of the text.
+    <div className="@container space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 id={title} aria-live="polite" className="text-base font-semibold tracking-tight">
           {fmt.month(month)}
@@ -164,13 +165,13 @@ export function PlanCalendar({
         </div>
       </div>
 
-      {/* Under 360 px the grid takes most of its card's margin and closes up the days, so that a day of four-figure
-          kilocalories stays inside its frame. */}
+      {/* Under 360 px the grid takes most of its card's margin, which the screen's width caps, and closes up the days, so
+          that a day of four-figure kilocalories stays inside its frame. */}
       <table
         role="grid"
         aria-labelledby={title}
         aria-busy={calendar.isFetching}
-        className="w-full table-fixed border-separate border-spacing-1 max-[360px]:-mx-4 max-[360px]:w-[calc(100%+2rem)] max-[360px]:border-spacing-x-0.5"
+        className="w-full table-fixed border-separate border-spacing-1 max-[360px]:-mx-[min(1rem,4.5vw)] max-[360px]:w-[calc(100%+2*min(1rem,4.5vw))] max-[360px]:border-spacing-x-0.5"
       >
         <thead>
           <tr>
@@ -239,11 +240,12 @@ export function PlanCalendar({
                       // What the day holds, drawn over its button below the date. The button shows the
                       // date alone, which its name holds, so what can be read on it is in its name; the
                       // name says all of this too. The same frame and padding as the button's, so the
-                      // lines fall where they would inside it.
+                      // lines fall where they would inside it. A calendar too narrow for a day's figures,
+                      // at a large zoom or text, shows the dates alone.
                       <span
                         aria-hidden
                         className={cn(
-                          'pointer-events-none absolute inset-0 flex flex-col items-start gap-0.5 border border-transparent p-1.5 text-xs',
+                          'pointer-events-none absolute inset-0 flex flex-col items-start gap-0.5 border border-transparent p-1.5 text-xs @max-[17rem]:hidden',
                           monthOf(date) !== month && 'text-muted-foreground',
                         )}
                       >

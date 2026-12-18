@@ -43,7 +43,7 @@ function Row({
 }) {
   const Icon = ICON[tone];
   return (
-    <div className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="min-w-0 space-y-0.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -109,7 +109,7 @@ export function InstanceHealthCard({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>{t('title')}</CardTitle>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {health && (
               <span className="text-xs text-muted-foreground">
                 {t('checked', { when: fmt.moment(health.checkedAt) })}

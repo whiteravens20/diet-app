@@ -9,7 +9,9 @@
  *             the one large line of the first page a visitor sees (5xl) and
  *             of the page for an address there is nothing at (6xl)
  *   a title   the one `h1` of a page of the app is 2xl, semibold and tight;
- *             in a banner it grows to 3xl where the screen is wide enough
+ *             in a banner it grows to 3xl where the screen is wide enough,
+ *             and a step down to xl where the banner is narrower than 14rem,
+ *             as a large text or zoom makes a phone's
  *   a page    the sections of a page of the app stand 2rem apart
  *
  * A size that is not on the scale is a size nobody decided on.
@@ -97,10 +99,12 @@ describe('a page of the app', () => {
     for (const title of own) expect(title).toBe(`<h1 className="${TITLE}"`);
   });
 
-  it('has a banner whose title is that size, and a step larger where the screen is wide enough', () => {
+  it('has a banner whose title is that size, a step larger where the screen is wide enough, and a step smaller where the banner is narrow', () => {
     const banner = all.find((source) => source.path === 'components/page-banner.tsx')!.text;
 
-    expect(banner).toContain(`<h1 className="${TITLE} sm:text-3xl">`);
+    expect(banner).toContain(`<h1 className="${TITLE} @max-[14rem]:text-xl sm:text-3xl">`);
+    // The step down is the banner's own width: its block is the container the title asks.
+    expect(banner).toMatch(/<div className="@container [^"]*">\s*<h1 /);
   });
 
   it.each(PAGES)('%s keeps its sections 2rem apart', (name) => {

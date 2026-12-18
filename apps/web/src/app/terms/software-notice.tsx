@@ -32,11 +32,11 @@ export function SoftwareNotice() {
     <section
       id={SOFTWARE_NOTICE_ID}
       aria-labelledby={`${SOFTWARE_NOTICE_ID}-title`}
-      className="scroll-mt-10 space-y-3 border-t border-border/60 pt-8 leading-relaxed text-muted-foreground"
+      className="@container scroll-mt-10 space-y-3 border-t border-border/60 pt-8 leading-relaxed text-muted-foreground"
     >
       <h2
         id={`${SOFTWARE_NOTICE_ID}-title`}
-        className="text-xl font-semibold tracking-tight text-foreground"
+        className="text-xl font-semibold tracking-tight text-foreground @max-[14rem]:text-lg"
       >
         {t('title')}
       </h2>

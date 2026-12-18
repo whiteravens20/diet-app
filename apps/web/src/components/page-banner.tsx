@@ -36,8 +36,10 @@ export function PageBanner({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-background to-transparent to-50% sm:bg-gradient-to-r sm:to-40%" />
       </div>
-      <div className="px-5 pb-4 pt-1 sm:self-center sm:px-6 sm:py-6">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+      <div className="@container px-[min(1.25rem,5.6vw)] pb-4 pt-1 sm:self-center sm:px-6 sm:py-6">
+        <h1 className="text-2xl font-semibold tracking-tight @max-[14rem]:text-xl sm:text-3xl">
+          {title}
+        </h1>
         {subtitle && <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
     </div>

@@ -105,7 +105,7 @@ export function CaloriePreviewPanel({
         >
           {withoutTarget ? (
             <>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+              <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-3 gap-y-2">
                 <div>
                   <dt className="text-xs text-muted-foreground">{t('maintenance')}</dt>
                   <dd className="text-2xl font-semibold tracking-tight tabular-nums">
@@ -124,8 +124,8 @@ export function CaloriePreviewPanel({
           ) : (
             <>
               {/* The target has a line of its own: beside the two it is worked out from, a narrow panel would break it in two. */}
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
-                <div className="col-span-2">
+              <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-3 gap-y-2">
+                <div className="col-span-full">
                   <dt className="text-xs text-muted-foreground">{t('dailyTarget')}</dt>
                   <dd className="text-2xl font-semibold tracking-tight tabular-nums">
                     {heldRuns(t('kcal', { value: c.dailyTarget }))}

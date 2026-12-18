@@ -20,7 +20,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   const tCommon = useTranslations('common');
   return (
     <MessagesFor part="auth">
-      <div className="flex flex-1 flex-col px-6 py-6">
+      <div className="flex flex-1 flex-col px-[min(1.5rem,6.7vw)] py-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
@@ -29,7 +29,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             <ArrowLeft className="h-4 w-4" aria-hidden />
             {t('backHome')}
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <LanguageSwitcher />
             <ThemeChoice />
           </div>

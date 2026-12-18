@@ -283,7 +283,7 @@ export function RecipeView({
             <CardTitle>{t('perServing')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-4 text-center sm:grid-cols-4">
               {[
                 [t('calories'), fmt.number(n.calories)],
                 [t('protein'), fmt.unit(n.protein, 'gram', 1)],

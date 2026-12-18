@@ -219,7 +219,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
           ))}
         </ol>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
           {/* The browser's own check is asked for step by step: it has nothing to say of a field on a step that is not shown. */}
           <form ref={form} noValidate onSubmit={onSubmit} onChange={onChange} className="space-y-4">
             <h4
@@ -237,7 +237,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
             <fieldset data-step={0} hidden={step !== 0} className="space-y-4">
               <legend className="sr-only">{tWizard('steps.body')}</legend>
               <p className="text-sm text-muted-foreground">{tWizard('bodyLead')}</p>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label={t('name')} hint={t('nameHint')}>
                   <Input
                     name="name"
@@ -265,7 +265,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
                 sex={typed?.figures?.sex ?? null}
               />
               <RiskNote reasons={risk} />
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label={t('targetWeight', { unit })} hint={t('targetWeightHint')} optional>
                   <Input
                     key={unit}
@@ -291,7 +291,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
               <p className="text-sm text-muted-foreground">
                 {tWizard(diaryOnly ? 'foodLeadDiary' : 'foodLead')}
               </p>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <DietFields
                   onFieldsShown={onChange}
                   gramsNow={shown.preview?.calculation.targetMacros ?? null}

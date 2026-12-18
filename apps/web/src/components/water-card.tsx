@@ -145,8 +145,8 @@ export function WaterCard({ profile, day = localDate() }: { profile: Profile; da
             if (ownFits) add.mutate(own);
           }}
         >
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1 basis-[min(100%,10rem)]">
               <Field label={t('own')}>
                 <Input
                   type="number"

@@ -99,7 +99,7 @@ function FormSection({
       <h3 id={id} className="text-base font-semibold">
         {title}
       </h3>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
     </section>
   );
 }
@@ -391,7 +391,7 @@ export default function ProfilePage() {
         <LoadFailed error={profiles.error} onRetry={() => void profiles.refetch()} />
       ) : (
         list.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {list.map((p) => (
               <Card key={p.id} className="flex flex-col gap-3 p-4">
                 <div>

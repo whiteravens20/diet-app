@@ -280,7 +280,10 @@ function RerollForm({
               />
               {option.label}
             </label>
-            <p id={`${id}-${option.scope}`} className="ml-6 text-xs text-muted-foreground">
+            <p
+              id={`${id}-${option.scope}`}
+              className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground"
+            >
               {option.hint}
             </p>
             {option.scope === 'whole' && scope === 'whole' && (

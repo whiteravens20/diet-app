@@ -363,7 +363,7 @@ function RecipesContent() {
         <summary className="cursor-pointer text-sm font-medium">
           {more > 0 ? heldRuns(t('moreFiltersOn', { count: more })) : t('moreFilters')}
         </summary>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label={t('cuisine')}>
             <select
               className={selectClass}
@@ -407,7 +407,7 @@ function RecipesContent() {
           </Field>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">{t('perServing')}</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <IngredientPicker
             label={t('withIngredients')}
             hint={t('withIngredientsHint', { max: MAX_SEARCHED_INGREDIENTS })}
@@ -498,7 +498,7 @@ function RecipesContent() {
       )}
 
       {recipes.isLoading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-28" />
           ))}
@@ -535,7 +535,7 @@ function RecipesContent() {
         )
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((r) => (
               <div key={r.id} className="relative group">
                 <Link href={`/recipes/${r.id}`} className="block h-full">
@@ -687,7 +687,7 @@ function Pagination({
       <p className="text-xs text-muted-foreground">
         {t('pagination.summary', { start, end, total: totalItems })}
       </p>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Button
           type="button"
           size="sm"

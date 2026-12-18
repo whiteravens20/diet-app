@@ -743,7 +743,7 @@ function DaySummary({
         )}
         {/* Each macronutrient as a figure against what the day aims at: on low-carb and keto carbohydrate
             against the diet's band. The name is read before the figure, the figure is seen first. */}
-        <dl className="grid grid-cols-3 gap-2 text-center">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2 text-center">
           {MACROS.map((macro) => (
             <div key={macro} className="flex flex-col">
               <dt className="order-2 text-xs text-muted-foreground">
@@ -939,8 +939,8 @@ function MealSection({
   const holds = planned.length + others.length + entries.length > 0;
   return (
     <section aria-labelledby={`${id}-title`} className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 basis-[min(100%,8rem)]">
           <h2 id={`${id}-title`} className="text-lg font-semibold">
             {tMeal(slot)}
           </h2>
@@ -960,6 +960,7 @@ function MealSection({
             type="button"
             variant="outline"
             size="sm"
+            className="ml-auto"
             aria-label={t('addTo', { meal: tMeal(slot) })}
             onClick={onAdd}
           >

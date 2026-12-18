@@ -136,7 +136,7 @@ export default function DiaryFiles({ profileId }: { profileId: string }) {
       {open && (
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">{t('hint')}</p>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t('from')}>
               <Input
                 type="date"

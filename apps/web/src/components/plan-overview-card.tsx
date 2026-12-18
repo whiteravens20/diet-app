@@ -115,7 +115,7 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
   // a laptop: by the card's own width, not the window's.
   const body = (
     <CardContent className="@container space-y-6">
-      <dl className="grid gap-4 @xl:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-4 @xl:grid-cols-3">
         {figures.map((figure) => (
           <div
             key={figure.label}

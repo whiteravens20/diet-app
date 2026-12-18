@@ -130,7 +130,7 @@ export function SplitCalculator({
             {t('byKcal')}
           </label>
           {byKcal && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {portions.map((portion, index) => (
                 <Field key={portion.key} label={t('kcalOf', { n: index + 1 })}>
                   <Input

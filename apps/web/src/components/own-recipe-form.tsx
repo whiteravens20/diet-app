@@ -342,7 +342,7 @@ export function OwnRecipeForm({
         </div>
       </fieldset>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label={tDetail('servings')}>
           <Input
             type="number"
@@ -405,7 +405,7 @@ export function OwnRecipeForm({
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{t('traitsLegend')}</legend>
         <p className="text-xs text-muted-foreground">{t('traitsHint')}</p>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label={t('fieldTaste')}>
             <select
               value={traits.taste ?? ''}

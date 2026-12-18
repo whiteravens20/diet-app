@@ -348,15 +348,15 @@ export function ListView({
   return (
     <Card>
       {/* One line over the rows: the days and how far the list is ticked off, the magnifier and the list's options. */}
-      <div className="flex items-start justify-between gap-2 border-b border-border p-4 pr-2">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border p-4 pr-2">
+        <div className="min-w-0 flex-1 basis-[min(100%,9rem)]">
           <p className="font-medium">{dateRangeLabel}</p>
           {forWhom && <p className="text-sm">{forWhom}</p>}
           <p className="text-sm text-muted-foreground">
             {heldRuns(summaryLabel(checkedItems, totalItems, list.totalEstimatedCalories))}
           </p>
         </div>
-        <div className="flex shrink-0 items-center">
+        <div className="ml-auto flex shrink-0 items-center">
           <button
             ref={magnifier}
             type="button"

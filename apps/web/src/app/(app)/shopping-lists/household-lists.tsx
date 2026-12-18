@@ -284,7 +284,7 @@ export function HouseholdLists({
                 if (planIds.length >= 2) make.mutate({ planIds, fromDate: from, toDate: to });
               }}
             >
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label={tLists('fromDate')}>
                   <Input
                     type="date"
@@ -311,7 +311,7 @@ export function HouseholdLists({
                   return (
                     <div
                       key={profile.id}
-                      className="grid items-center gap-2 sm:grid-cols-[12rem_1fr]"
+                      className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[12rem_1fr]"
                     >
                       <label className="flex items-center gap-2 text-sm">
                         <input

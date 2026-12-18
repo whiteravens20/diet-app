@@ -201,7 +201,7 @@ export function PaceChoice({
   return (
     <fieldset className={className}>
       <legend className="text-sm font-medium">{t('pace')}</legend>
-      <div className="mt-1.5 grid gap-1.5">
+      <div className="mt-1.5 grid grid-cols-1 gap-1.5">
         {PACES_OF_LOSS.map((pace, index) => {
           const at = paces?.[index];
           if (at?.paceHeldForAge && pace !== initial) return null;
@@ -279,7 +279,7 @@ export function UseChoice({
   return (
     <fieldset className={className}>
       <legend className="text-sm font-medium">{t('use')}</legend>
-      <div className="mt-1.5 grid gap-1.5">
+      <div className="mt-1.5 grid grid-cols-1 gap-1.5">
         {(['planner', 'diary'] as const).map((use) => (
           // The whole row chooses; its name is its title, and the line under it is what it says of it.
           <label
@@ -408,7 +408,7 @@ function TargetsWayChoice({
   return (
     <fieldset className="sm:col-span-2">
       <legend className="text-sm font-medium">{t('targetsWay')}</legend>
-      <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+      <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
         {(['diet', 'grams'] as const).map((one) => (
           <label
             key={one}
@@ -472,7 +472,7 @@ function StandingGramsFields({
   ] as const;
   return (
     <div className="space-y-2 sm:col-span-2">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {parts.map(({ part, name, label, min, max }) => (
           <Field key={part} label={t(label)}>
             <Input
@@ -682,7 +682,7 @@ function MacroKindsFields({
   return (
     <fieldset className="sm:col-span-2" aria-describedby={`${id}-hint`}>
       <legend className="text-sm font-medium">{t('title')}</legend>
-      <div className="mt-1.5 grid gap-4 sm:grid-cols-3">
+      <div className="mt-1.5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {(['protein', 'fat', 'carbs'] as const).map((macro) =>
           macro === 'carbs' && bandRulesCarbs ? (
             <div key={macro} className="space-y-1.5 text-sm">

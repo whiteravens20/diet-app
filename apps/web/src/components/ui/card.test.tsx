@@ -37,7 +37,7 @@ describe('Card', () => {
     ['the card', Card, 'bg-card'],
     ['its header', CardHeader, 'flex'],
     ['its title', CardTitle, 'font-semibold'],
-    ['its content', CardContent, 'p-5'],
+    ['its content', CardContent, 'pb-5'],
   ] as const)('keeps the look of %s and adds what a page asks for', (_name, Part, own) => {
     render(<Part className="mt-8">A part</Part>);
 
@@ -49,6 +49,7 @@ describe('Card', () => {
 
     const content = screen.getByText('Edge to edge');
     expect(content).toHaveClass('p-0');
-    expect(content).not.toHaveClass('p-5');
+    expect(content).not.toHaveClass('pb-5');
+    expect(content).not.toHaveClass('px-[min(1.25rem,5.6vw)]');
   });
 });

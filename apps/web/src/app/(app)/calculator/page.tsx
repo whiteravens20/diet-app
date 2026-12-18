@@ -106,7 +106,7 @@ export default function CalculatorPage() {
             </div>
           )}
 
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <Card>
               <CardContent className="pt-6">
                 <form
@@ -115,7 +115,7 @@ export default function CalculatorPage() {
                   aria-label={t('title')}
                   onSubmit={(event) => event.preventDefault()}
                   onChange={onChange}
-                  className="grid gap-4 sm:grid-cols-2"
+                  className="grid grid-cols-1 gap-4 sm:grid-cols-2"
                 >
                   <BodyFields initial={from ?? undefined} unit={unit} />
                   <DietFields

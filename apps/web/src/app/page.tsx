@@ -20,19 +20,19 @@ export default function Landing() {
   const t = useTranslations('landing');
   const tCommon = useTranslations('common');
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12 sm:py-16">
+    <main className="mx-auto w-full max-w-5xl px-[min(1.5rem,6.7vw)] py-12 sm:py-16">
       {/* The name and the mark in a quiet row of their own, the language and the theme beside them. */}
       <header className="flex flex-wrap items-center justify-between gap-3">
         <Brand name={tCommon('appName')} size={32} className="text-lg" />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <LanguageSwitcher />
           <ThemeChoice />
         </div>
       </header>
 
-      <section className="mt-12 grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
-        <div className="min-w-0">
-          <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">
+      <section className="mt-12 grid grid-cols-[minmax(0,1fr)] items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
+        <div className="@container min-w-0">
+          <h1 className="text-balance text-3xl font-semibold tracking-tight @max-[14rem]:text-2xl sm:text-5xl">
             {t('headline')}
           </h1>
           <p className="mt-4 max-w-xl text-pretty text-lg text-muted-foreground">{t('subhead')}</p>
@@ -63,7 +63,7 @@ export default function Landing() {
         <h2 className="max-w-2xl text-balance text-2xl font-semibold tracking-tight">
           {t('points.title')}
         </h2>
-        <dl className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+        <dl className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
           {POINTS.map((point) => (
             <div key={point} className="min-w-0">
               <dt className="font-semibold">{t(`points.${point}Title`)}</dt>

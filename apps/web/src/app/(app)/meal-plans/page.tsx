@@ -874,7 +874,7 @@ function MealPlansContent() {
         {/* Hidden, not taken away: what was typed is there when it is opened again. */}
         <CardContent hidden={!formOpen}>
           <form onSubmit={onGenerate} className="max-w-2xl space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field label={t('startDate')}>
                 <Input
                   ref={startDateField}
@@ -958,7 +958,7 @@ function MealPlansContent() {
             )}
             {active && (
               <div className="space-y-1">
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <Field label={t('diet')}>
                     <select
                       className={selectClass}

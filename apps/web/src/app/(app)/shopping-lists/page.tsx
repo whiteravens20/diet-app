@@ -548,7 +548,11 @@ function ShoppingListsContent() {
           </CardHeader>
           {/* Hidden, not taken away: the button of a plan without a list sends this form. */}
           <CardContent hidden={!makingOpen}>
-            <form id={makeList} onSubmit={onGenerate} className="grid gap-4 sm:grid-cols-3">
+            <form
+              id={makeList}
+              onSubmit={onGenerate}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+            >
               <Field label={t('fromDate')} optional>
                 <Input
                   name="fromDate"

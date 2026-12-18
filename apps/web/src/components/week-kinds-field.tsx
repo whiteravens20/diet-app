@@ -40,7 +40,7 @@ export function WeekKindsField({
   return (
     <fieldset className={cn('space-y-1.5', className)}>
       <legend className="text-sm font-medium">{t('weekKinds')}</legend>
-      <div className="grid gap-1.5 sm:grid-cols-7 sm:gap-2">
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-7 sm:gap-2">
         {WEEK_FIELDS.map((name, day) => (
           <label
             key={name}

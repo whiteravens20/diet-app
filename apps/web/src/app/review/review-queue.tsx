@@ -477,7 +477,7 @@ function RecipeReviewCard({
     >
       <Card>
         <CardContent className="space-y-6 py-6">
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <section className="space-y-3">
               <SectionHeader label={t('targetLabel', { locale: t(`locales.${locale}`) })} />
               <LabeledInput label={t('fieldTitle')} value={title} onChange={setTitle} />
@@ -510,7 +510,7 @@ function RecipeReviewCard({
             </section>
           </div>
 
-          <section className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
+          <section className="grid grid-cols-1 gap-2 text-xs text-muted-foreground sm:grid-cols-3">
             <Stat
               label={t('statCalories')}
               value={`${fmt.number(slice.caloriesPerServing)}\u00a0kcal`}
@@ -636,7 +636,7 @@ function IngredientNameReviewCard({
             <span className="font-medium">{t('rawDescription')}:</span> {slice.rawDescription}
           </p>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <section className="space-y-3">
               <SectionHeader label={t('targetLabel', { locale: t(`locales.${locale}`) })} />
               <LabeledInput label={t('fieldName')} value={name} onChange={setName} />

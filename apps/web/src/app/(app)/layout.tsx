@@ -26,7 +26,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <main
           id="content"
           tabIndex={-1}
-          className="min-w-0 flex-1 overflow-y-auto px-4 py-6 focus:outline-none md:px-8 md:py-10"
+          className="min-w-0 flex-1 overflow-y-auto px-[min(1rem,4.5vw)] py-6 focus:outline-none md:px-8 md:py-10"
         >
           <SessionGate>
             <AccountPreferences />

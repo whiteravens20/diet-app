@@ -438,7 +438,7 @@ function ProviderForm({
   const isOllama = provider === 'ollama';
 
   return (
-    <form onSubmit={submit} className="grid max-w-2xl gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} className="grid grid-cols-1 max-w-2xl gap-3 sm:grid-cols-2">
       <div
         className="sm:col-span-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning"
         role="note"

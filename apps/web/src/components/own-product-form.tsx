@@ -192,7 +192,7 @@ export function OwnProductForm({
       {field(t('name'), ['name'], draft.name, (typed) => change({ name: typed }), {
         maxLength: PRODUCT_TEXT.name,
       })}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {field(t('brand'), ['brand'], draft.brand, (typed) => change({ brand: typed }), {
           maxLength: PRODUCT_TEXT.brand,
         })}
@@ -200,7 +200,7 @@ export function OwnProductForm({
           maxLength: PRODUCT_TEXT.pack,
         })}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label={t('unit')}>
           <select
             className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"

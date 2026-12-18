@@ -563,7 +563,10 @@ export function PlanCard({
         : []),
     ];
     return (
-      <div key={`${rest.ingredientId} ${rest.date}`} className={cn(indented && 'ml-6')}>
+      <div
+        key={`${rest.ingredientId} ${rest.date}`}
+        className={cn(indented && 'ml-[min(1.5rem,6.7vw)]')}
+      >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <span>
             {/* The rest of a pack, or of what was bought by weight. */}
@@ -1415,7 +1418,7 @@ export function PlanCard({
                       )}
                       {removing === m.id && (
                         <div
-                          className="ml-6 space-y-1 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs"
+                          className="ml-[min(1.5rem,6.7vw)] space-y-1 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs"
                           role="group"
                           aria-label={t('removeTitle', { title })}
                         >
@@ -1471,7 +1474,7 @@ export function PlanCard({
                       )}
                       {offer?.asked.plannedMealId === m.id && (
                         <div
-                          className="ml-6 space-y-1 rounded-md border border-primary/30 bg-primary/5 p-2 text-xs"
+                          className="ml-[min(1.5rem,6.7vw)] space-y-1 rounded-md border border-primary/30 bg-primary/5 p-2 text-xs"
                           role="group"
                           aria-label={t('offerTitle')}
                         >
@@ -1668,7 +1671,7 @@ export function PlanCard({
                         <p
                           key={conflict}
                           className={cn(
-                            'ml-6 text-xs',
+                            'ml-[min(1.5rem,6.7vw)] text-xs',
                             CHOSEN_BY_HAND.has(conflict)
                               ? 'text-muted-foreground'
                               : 'text-destructive',
@@ -1678,34 +1681,38 @@ export function PlanCard({
                         </p>
                       ))}
                       {m.dietOverride && (
-                        <p className="ml-6 text-xs text-warning">
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-warning">
                           {t('dietOverrideHint', { diet: dietLabel })}
                         </p>
                       )}
                       {disliked.length > 0 && (
-                        <p className="ml-6 text-xs text-muted-foreground">
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
                           {t('dislikedHint', { foods: fmt.list(disliked) })}
                         </p>
                       )}
                       {outside && (
-                        <p className="ml-6 text-xs text-muted-foreground">
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
                           {t('outsideLimitHint', { limits: limitNames(outside.gaveWay) })}
                         </p>
                       )}
                       {onlyRecipe && (
-                        <p className="ml-6 text-xs text-muted-foreground">{t('onlyRecipeHint')}</p>
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
+                          {t('onlyRecipeHint')}
+                        </p>
                       )}
                       {sameAgain && (
-                        <p className="ml-6 text-xs text-muted-foreground">{t('sameAgainHint')}</p>
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
+                          {t('sameAgainHint')}
+                        </p>
                       )}
                       {m.cookAhead && (
-                        <p className="ml-6 text-xs text-muted-foreground">
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
                           {cookWords.hint(m, day.date)}
                         </p>
                       )}
                       {/* What the pot will have left beside the portion, or that the pot holds the portion where its day would have given it more; nothing where the meal takes what was cooked for it, nor once its rest went to the day after, which the leftover's line says. */}
                       {m.pot && (m.pot.rest > 0 || (m.pot.held && !m.carriedTo)) && (
-                        <div className="ml-6 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        <div className="ml-[min(1.5rem,6.7vw)] flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                           <span>
                             {m.pot.rest > 0
                               ? heldRuns(
@@ -1746,13 +1753,13 @@ export function PlanCard({
                         </div>
                       )}
                       {(m.leftover || m.carriedTo) && (
-                        <p className="ml-6 text-xs text-muted-foreground">
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
                           {cookWords.leftoverHint(m)}
                         </p>
                       )}
                       {(frozenHere.byMeal.get(m.id) ?? []).map((rest) => frozenLine(rest, true))}
                       {m.topping && (
-                        <p className="ml-6 text-xs">
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs">
                           {heldRuns(
                             t('toppingLine', {
                               plan: plan.joint ? 'joint' : 'own',
@@ -1765,7 +1772,7 @@ export function PlanCard({
                       )}
                       {((m.cookAhead === 'cook' && m.cooking) ||
                         (m.shared && !m.shared.apart && !m.leftover)) && (
-                        <div className="ml-6">
+                        <div className="ml-[min(1.5rem,6.7vw)]">
                           <Button
                             type="button"
                             variant="ghost"
@@ -1784,17 +1791,17 @@ export function PlanCard({
                         </div>
                       )}
                       {cookWords.notCooked(m, day.date, today) && (
-                        <p className="ml-6 text-xs text-warning">
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-warning">
                           {cookWords.notCooked(m, day.date, today)}
                         </p>
                       )}
                       {isCustom && (
-                        <p className="ml-6 text-xs italic text-muted-foreground">
+                        <p className="ml-[min(1.5rem,6.7vw)] text-xs italic text-muted-foreground">
                           {t(m.estimated ? 'customEstimatedNote' : 'customMacrosNote')}
                         </p>
                       )}
                       {favOpen && !isCustom && (
-                        <div className="ml-6 rounded-md border border-border bg-muted/40 p-2">
+                        <div className="ml-[min(1.5rem,6.7vw)] rounded-md border border-border bg-muted/40 p-2">
                           <label className="mb-2 flex items-center gap-1 text-xs">
                             <input
                               type="checkbox"
@@ -2472,7 +2479,7 @@ function DiaryLines({
             </span>
           )}
         </p>
-        <p className="ml-6 text-xs text-muted-foreground">{amountOf(entry)}</p>
+        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">{amountOf(entry)}</p>
         <MacrosLine nutrition={entry.nutrition} />
       </li>
     )),
@@ -2490,7 +2497,7 @@ function MacrosLine({
   const t = useTranslations('macrosLine');
   const fmt = useFormat();
   return (
-    <p className="ml-6 text-xs text-muted-foreground">
+    <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
       {[
         `${t('protein')} ${fmt.unit(nutrition.protein, 'gram')}`,
         `${t('fat')} ${fmt.unit(nutrition.fat, 'gram')}`,

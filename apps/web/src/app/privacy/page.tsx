@@ -27,11 +27,14 @@ export default function PrivacyPage() {
   const t = useTranslations('privacy');
 
   const section = (key: keyof typeof SECTIONS) => (
-    <section aria-labelledby={`privacy-${key}`} className="space-y-3">
-      <h2 id={`privacy-${key}`} className="text-xl font-semibold tracking-tight text-foreground">
+    <section aria-labelledby={`privacy-${key}`} className="@container space-y-3">
+      <h2
+        id={`privacy-${key}`}
+        className="text-xl font-semibold tracking-tight text-foreground @max-[14rem]:text-lg"
+      >
         {t(`${key}.title`)}
       </h2>
-      <ul className="list-disc space-y-1.5 pl-6">
+      <ul className="list-disc space-y-1.5 pl-[min(1.5rem,6.7vw)]">
         {SECTIONS[key].map((line) => (
           <li key={line}>{t(`${key}.${line}`)}</li>
         ))}
@@ -40,19 +43,21 @@ export default function PrivacyPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-10">
+    <div className="mx-auto w-full max-w-3xl px-[min(1.5rem,6.7vw)] py-10">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link href="/" className="text-xs text-muted-foreground hover:text-foreground">
           {t('back')}
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <LanguageSwitcher />
           <ThemeChoice />
         </div>
       </div>
       <article className="space-y-8 leading-relaxed text-muted-foreground">
-        <header className="space-y-3">
-          <h1 className="text-3xl font-semibold tracking-tight text-foreground">{t('title')}</h1>
+        <header className="@container space-y-3">
+          <h1 className="text-3xl font-semibold tracking-tight text-foreground @max-[14rem]:text-2xl">
+            {t('title')}
+          </h1>
           <p>
             {t.rich('lead', {
               terms: (chunks) => (
@@ -65,11 +70,14 @@ export default function PrivacyPage() {
         </header>
         {section('account')}
         {section('kept')}
-        <section aria-labelledby="privacy-out" className="space-y-3">
-          <h2 id="privacy-out" className="text-xl font-semibold tracking-tight text-foreground">
+        <section aria-labelledby="privacy-out" className="@container space-y-3">
+          <h2
+            id="privacy-out"
+            className="text-xl font-semibold tracking-tight text-foreground @max-[14rem]:text-lg"
+          >
             {t('out.title')}
           </h2>
-          <ul className="list-disc space-y-1.5 pl-6">
+          <ul className="list-disc space-y-1.5 pl-[min(1.5rem,6.7vw)]">
             <li>{t('out.ai')}</li>
             <InstanceFacts />
             <li>{t('out.proxy')}</li>

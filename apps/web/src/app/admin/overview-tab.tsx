@@ -77,7 +77,7 @@ export function OverviewTab({
 
   return (
     <>
-      <section className="grid grid-cols-3 gap-2 sm:gap-4">
+      <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-2 sm:gap-4">
         <StatCard label={t('ingredients')} value={stats.counts.ingredients} />
         <StatCard
           label={t('recipes')}

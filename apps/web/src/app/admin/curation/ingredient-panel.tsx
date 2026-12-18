@@ -482,7 +482,7 @@ function IngredientDraftRow({
     <li className="rounded-md border border-border p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         {editing ? (
-          <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 min-w-0 flex-1 gap-2 sm:grid-cols-2">
             {draft.locales.map((locale) => (
               <label key={locale} className="block space-y-1">
                 <span className="text-xs text-muted-foreground">

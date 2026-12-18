@@ -142,7 +142,7 @@ export function WeightCard({ profile }: { profile: Profile }) {
         <CardTitle>{t('title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-6">
+        <div className="grid grid-cols-1 gap-6">
           <form onSubmit={submit} className="space-y-3">
             <Field label={t('formLabel', { unit })}>
               <Input
@@ -182,10 +182,11 @@ export function WeightCard({ profile }: { profile: Profile }) {
                   className="h-auto min-h-8 py-1 text-left text-muted-foreground"
                 >
                   <Undo2 size={14} aria-hidden className="shrink-0" />
-                  {/* One run of words, which a narrow card wraps as a line of text, the weight and its day whole. */}
+                  {/* One run of words, which a narrow card wraps as a line of text, the weight and its day whole while
+                      they fit a line, and broken between their words where they do not, at a large text. */}
                   <span>
                     {t('removeLatest')}{' '}
-                    <span className="whitespace-nowrap text-xs">
+                    <span className="inline-block max-w-full text-xs">
                       ({t('removeLatestLabel', { weight: latestWeight, date: latestDate })})
                     </span>
                   </span>

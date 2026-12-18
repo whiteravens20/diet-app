@@ -349,7 +349,7 @@ export default function InventoryPage() {
                           </span>
                         </span>
                         {/* The day and the row's buttons on one line, a phone's too: the day's label is over it there. */}
-                        <div className="flex items-end gap-1 sm:items-center">
+                        <div className="flex flex-wrap items-end gap-1 sm:items-center">
                           <label className="mr-2 flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
                             {t('bestBeforeLabel')}
                             <Input

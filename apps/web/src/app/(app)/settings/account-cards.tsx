@@ -88,7 +88,7 @@ export function PasswordCard() {
         <CardTitle>{t('password')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={onSubmit} className="grid max-w-md gap-3 sm:grid-cols-2">
+        <form onSubmit={onSubmit} className="grid grid-cols-1 max-w-md gap-3 sm:grid-cols-2">
           {/* The current password on a row of its own: the new one and its repeat stand side by side under it. */}
           <div className="sm:col-span-2">
             <PasswordField
@@ -223,7 +223,7 @@ export function EmailCard({ me }: { me: SessionUser }) {
           <p className="text-xs text-success">{t('changeEmailSent')}</p>
         ) : emailEnabled ? (
           editing ? (
-            <form onSubmit={onSubmit} className="grid max-w-md gap-3 sm:grid-cols-2">
+            <form onSubmit={onSubmit} className="grid grid-cols-1 max-w-md gap-3 sm:grid-cols-2">
               <Field label={t('changeEmailNew')}>
                 <Input name="newEmail" type="email" required autoComplete="email" />
               </Field>
@@ -327,7 +327,7 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
           <div className="space-y-3">
             <p className="text-sm font-semibold">{t('deleteAccountConfirmTitle')}</p>
             <p className="text-xs text-muted-foreground">{t('deleteAccountConfirmBody')}</p>
-            <div className="grid max-w-md gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 max-w-md gap-3 sm:grid-cols-2">
               <Field label={t('deleteAccountTypeEmail')}>
                 <Input
                   type="email"
