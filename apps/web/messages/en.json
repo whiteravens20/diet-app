@@ -632,7 +632,7 @@
     "nextDay": "Next day",
     "today": "Today",
     "eatenTitle": "Eaten",
-    "eatenLine": "{eaten, number, ::group-off}\u00a0of {target, number, ::group-off}\u00a0kcal",
+    "eatenLine": "<figure>{eaten, number, ::group-off}</figure>\u00a0of {target, number, ::group-off}\u00a0kcal",
     "eatenAlcohol": "Of which alcohol: {grams, number, ::group-off}\u00a0g, {kcal, number, ::group-off}\u00a0kcal",
     "ofTarget": "of\u00a0{target, number, ::group-off}\u00a0g",
     "ofKind": "{kind, select, least {{standing, select, under {below the minimum of} other {at least}} {target, number, ::group-off}\u00a0g} other {{standing, select, over {above the limit of} other {at most}} {target, number, ::group-off}\u00a0g}}",
@@ -641,6 +641,7 @@
     "openDiary": "Open the diary",
     "targetFromPlan": "The target is that of the plan's day.",
     "targetFromProfile": "No plan holds this day: the target is the profile's own as it stood that day. A training or rest day of your week, or the day's settings, change it.",
+    "scaleNote": "The band around the target mark on the day's bar is the target's bounds (±10%), the same as in the week's summary.",
     "targetFromSkipped": "The plan skips this day: the target is the profile's own as it stood that day. A training or rest day of your week, or the day's settings, change it.",
     "daySetting": {
       "open": "Day settings",

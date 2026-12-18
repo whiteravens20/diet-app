@@ -632,7 +632,7 @@
     "nextDay": "Następny dzień",
     "today": "Dziś",
     "eatenTitle": "Zjedzone",
-    "eatenLine": "{eaten, number, ::group-off}\u00a0z {target, number, ::group-off}\u00a0kcal",
+    "eatenLine": "<figure>{eaten, number, ::group-off}</figure>\u00a0z {target, number, ::group-off}\u00a0kcal",
     "eatenAlcohol": "W\u00a0tym alkohol: {grams, number, ::group-off}\u00a0g, {kcal, number, ::group-off}\u00a0kcal",
     "ofTarget": "z\u00a0{target, number, ::group-off}\u00a0g",
     "ofKind": "{kind, select, least {{standing, select, under {poniżej normy} other {w\u00a0normie}} od\u00a0{target, number, ::group-off}\u00a0g} other {{standing, select, over {ponad normę} other {w\u00a0normie}} do\u00a0{target, number, ::group-off}\u00a0g}}",
@@ -641,6 +641,7 @@
     "openDiary": "Otwórz dziennik",
     "targetFromPlan": "Cel to cel dnia planu.",
     "targetFromProfile": "Żaden plan nie obejmuje tego dnia: cel to cel profilu z tego dnia. Dzień treningowy lub odpoczynku z Twojego tygodnia albo „Ustawienia dnia” go zmieniają.",
+    "scaleNote": "Pole wokół kreski celu na pasku dnia to granice celu (±10%), te same co w\u00a0podsumowaniu tygodnia.",
     "targetFromSkipped": "Plan pomija ten dzień: cel to cel profilu z tego dnia. Dzień treningowy lub odpoczynku z Twojego tygodnia albo „Ustawienia dnia” go zmieniają.",
     "daySetting": {
       "open": "Ustawienia dnia",

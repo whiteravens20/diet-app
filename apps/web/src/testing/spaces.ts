@@ -50,3 +50,18 @@ export const wholeText =
     const read = plain(ownText(element)).trim().replace(/ +/g, ' ');
     return typeof text === 'string' ? read === plain(text) : text.test(read);
   };
+
+/**
+ * A matcher of the innermost element whose whole text, the elements in it included, reads `text` (or matches it), read
+ * as the eye reads it: a line whose parts stand in elements of their own, as a day's figure set large stands apart from
+ * its words, is found as one line.
+ */
+export const wholeLine =
+  (text: string | RegExp) =>
+  (_: string, element: Element | null): boolean => {
+    const reads = (node: Element) => {
+      const read = plain(node.textContent).trim().replace(/ +/g, ' ');
+      return typeof text === 'string' ? read === plain(text) : text.test(read);
+    };
+    return element !== null && reads(element) && ![...element.children].some(reads);
+  };

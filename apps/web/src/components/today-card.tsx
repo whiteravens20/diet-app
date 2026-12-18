@@ -23,7 +23,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useEatenPantry } from '@/components/eaten-pantry';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { Skeleton } from '@/components/ui/skeleton';
-import { heldRuns } from '@/lib/held-runs';
+import { ScaleBar } from '@/components/day-scale';
+import { Reading, largeFigure } from '@/components/reading';
+import { dayScale } from '@/lib/day-scale';
 
 /** The diary's window that adds an entry: fetched when it is first opened, not with the dashboard. */
 const AddEntryDialog = dynamic(
@@ -90,12 +92,18 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
         ) : !shown ? (
           <Skeleton className="h-8" />
         ) : (
-          <p className="text-2xl font-semibold tabular-nums">
-            {shown.estimated && '≈ '}
-            {heldRuns(
-              t('eatenLine', { eaten: shown.eaten.calories, target: shown.target.calories }),
-            )}
-          </p>
+          // Read as a scale reads: the figure of what was eaten large, the words of its line a step down, and a bar with the
+          // target's mark and its bounds (the week's "on target") around it.
+          <div className="space-y-1">
+            <Reading>
+              {t.rich('eatenLine', {
+                eaten: shown.eaten.calories,
+                target: shown.target.calories,
+                figure: largeFigure(shown.estimated ? '≈ ' : ''),
+              })}
+            </Reading>
+            <ScaleBar scale={dayScale(shown.eaten.calories, shown.target.calories)} thick />
+          </div>
         )}
         {children}
         {resized && (

@@ -171,7 +171,7 @@ describe('the colour tokens', () => {
     ).toEqual([]);
   });
 
-  it("keep the text and the controls of the day's eaten card readable on its tint, and its bar apart from its track", () => {
+  it("keep the text and the controls of the day's eaten card readable on its tint, and its bars apart from their track", () => {
     expect(
       short(
         (c) => [
@@ -186,11 +186,40 @@ describe('the colour tokens', () => {
         (c) => [
           ['input on eaten-soft', c.input!, c['eaten-soft']!],
           ['ring on eaten-soft', c.ring!, c['eaten-soft']!],
-          // The bar over its track, a line of the eaten colour at half over the tint.
-          ['eaten on its track', c.eaten!, over(c['eaten-line']!, c['eaten-soft']!, 0.5)],
           ['eaten on eaten-soft', c.eaten!, c['eaten-soft']!],
+          // The day's bars (ScaleBar): the fill, of the eaten colour or the warning's, on the field of what counts as
+          // within (the eaten line) and on the track (the line at a third over the tint).
+          ['eaten on the field', c.eaten!, c['eaten-line']!],
+          ['eaten on the track', c.eaten!, over(c['eaten-line']!, c['eaten-soft']!, 0.35)],
+          ['warning on the field', c.warning!, c['eaten-line']!],
+          ['warning on the track', c.warning!, over(c['eaten-line']!, c['eaten-soft']!, 0.35)],
         ],
         3,
+      ),
+    ).toEqual([]);
+    // The field stands apart from the track, and the track from the tint.
+    expect(
+      short(
+        (c) => [
+          [
+            'the field off the track',
+            c['eaten-line']!,
+            over(c['eaten-line']!, c['eaten-soft']!, 0.35),
+          ],
+        ],
+        1.2,
+      ),
+    ).toEqual([]);
+    expect(
+      short(
+        (c) => [
+          [
+            'the track off the tint',
+            over(c['eaten-line']!, c['eaten-soft']!, 0.35),
+            c['eaten-soft']!,
+          ],
+        ],
+        1.07,
       ),
     ).toEqual([]);
   });

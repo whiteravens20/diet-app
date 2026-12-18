@@ -62,6 +62,9 @@ import { carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
 import { kindStandingOf, kindsOfDay } from '@/lib/macro-kinds';
 import { gramsProteinOutsideValues } from '@/lib/grams-notice';
 import { heldRuns } from '@/lib/held-runs';
+import { dayScale, macroScale } from '@/lib/day-scale';
+import { ScaleBar } from '@/components/day-scale';
+import { Reading, largeFigure } from '@/components/reading';
 
 // What the diary's files take is loaded apart: few open it, and the day is shown without it.
 const DiaryFiles = dynamic(() => import('./diary-files'), { ssr: false, loading: () => null });
@@ -698,7 +701,6 @@ function DaySummary({
     macro === 'carbs' && band !== 'none'
       ? standing === 'over'
       : kindStanding(macro) === 'over' || (past && kindStanding(macro) === 'under');
-  const share = day.target.calories > 0 ? Math.min(1, day.eaten.calories / day.target.calories) : 0;
   const plan = day.plan;
   // Where nothing is written, the plan's day stands as its own meals put it.
   const written = day.entries.length > 0;
@@ -723,13 +725,17 @@ function DaySummary({
         <h2 className="text-base font-semibold tracking-tight">{t('eatenTitle')}</h2>
       </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-2xl font-semibold tabular-nums">
-          {day.estimated && '≈ '}
-          {heldRuns(t('eatenLine', { eaten: day.eaten.calories, target: day.target.calories }))}
-        </p>
-        {/* The line above says it in figures. */}
-        <div aria-hidden className="h-2 overflow-hidden rounded-full bg-eaten-line/50">
-          <div className="h-full rounded-full bg-eaten" style={{ width: `${share * 100}%` }} />
+        {/* Read as a scale reads: the figure of what was eaten large, the words of its line a step down, and a bar with
+            the target's mark and its bounds (the week's "on target") around it; the line says it in figures. */}
+        <div className="space-y-1">
+          <Reading>
+            {t.rich('eatenLine', {
+              eaten: day.eaten.calories,
+              target: day.target.calories,
+              figure: largeFigure(day.estimated ? '≈ ' : ''),
+            })}
+          </Reading>
+          <ScaleBar scale={dayScale(day.eaten.calories, day.target.calories)} thick />
         </div>
         {day.eatenAlcohol && (
           <p className="text-sm text-muted-foreground">
@@ -755,6 +761,16 @@ function DaySummary({
                   'gram',
                   0,
                 )}
+                {/* A mark where the words below name a figure, a diet's band as a field: in the warning's colour
+                    where they are, by the same standing, so that the bar and the words cannot differ. */}
+                <ScaleBar
+                  scale={macroScale(
+                    macro === 'carbs' && band !== 'none' ? carbs : day.eaten[macro],
+                    day.target[macro],
+                    macro === 'carbs' ? day.target.carbsFloor : null,
+                  )}
+                  warning={warns(macro)}
+                />
               </dd>
               <dd
                 className={`order-3 text-xs ${
@@ -869,7 +885,8 @@ function DaySummary({
             </Button>
           </div>
         )}
-        {/* Where the target comes from, what ≈ and the marks of the label mean: once, under the figures they explain. */}
+        {/* Where the target comes from, what the bar's field, ≈ and the marks of the label mean: once, under the figures
+            they explain. */}
         <details className="text-xs text-muted-foreground">
           <summary className="w-fit cursor-pointer py-1">{t('howItWorks')}</summary>
           <div className="mt-1 space-y-1">
@@ -882,6 +899,8 @@ function DaySummary({
                     : 'targetFromProfile',
               )}
             </p>
+            {/* What the field around the bar's mark is: the week's "on target". */}
+            {day.target.calories > 0 && <p>{t('scaleNote')}</p>}
             {day.estimated && <p>{t('estimatedNote')}</p>}
             {day.eatenAlcohol && <p>{t('alcoholNote')}</p>}
             <LabelLegend totals={day.eatenLabel} />
