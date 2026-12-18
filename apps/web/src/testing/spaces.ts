@@ -21,3 +21,32 @@ export function spaced(
   const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' ', '[ \\u00a0]');
   return new RegExp(anywhere ? escaped : `^${escaped}${start ? '' : '$'}`);
 }
+
+/**
+ * An element's own text as Testing Library reads it, the text of its own nodes and not of the elements in it, save the
+ * boxes a run of words held together is put in (`lib/held-runs.tsx`): their words are the element's as before.
+ */
+const ownText = (element: Element): string =>
+  [...element.childNodes]
+    .map((child) =>
+      child.nodeType === Node.TEXT_NODE ||
+      (child instanceof HTMLElement &&
+        child.classList.contains('inline-block') &&
+        child.classList.contains('max-w-full'))
+        ? (child.textContent ?? '')
+        : '',
+    )
+    .join('');
+
+/**
+ * A matcher of the element that shows `text` (or, for a pattern, a text it matches) as its own, read as the eye reads it
+ * and with its spaces trimmed and collapsed as Testing Library's are: where a run of words held together stands in a
+ * box of its own, the element is still found by its whole text.
+ */
+export const wholeText =
+  (text: string | RegExp) =>
+  (_: string, element: Element | null): boolean => {
+    if (element === null) return false;
+    const read = plain(ownText(element)).trim().replace(/ +/g, ' ');
+    return typeof text === 'string' ? read === plain(text) : text.test(read);
+  };

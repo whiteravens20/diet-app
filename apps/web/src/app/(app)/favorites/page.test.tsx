@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import { aPublicConfig } from '@/testing/public-config';
 import { failReadsAgain } from '@/testing/read-again';
+import { wholeText } from '@/testing/spaces';
 import messages from '../../../../messages/en.json';
 import FavoritesPage from './page';
 
@@ -78,7 +79,7 @@ describe('the recipes a profile marked, on a page of their own', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['quick×', 'work×']);
-    expect(screen.getAllByText('520 kcal a serving · Lunch and Dinner')).toHaveLength(2);
+    expect(screen.getAllByText(wholeText('520 kcal a serving · Lunch and Dinner'))).toHaveLength(2);
     // What the marks mean is said on the page.
     expect(screen.getByText(texts.legend)).toBeInTheDocument();
   });

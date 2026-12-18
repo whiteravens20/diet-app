@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { AdminHealth, InstanceMirror } from '@/lib/admin-api';
+import { heldRuns } from '@/lib/held-runs';
 import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
 import { mirrorNeedsAttention } from './instance-files-card';
@@ -165,10 +166,12 @@ export function InstanceHealthCard({
             >
               {health.database.up && (
                 <Detail>
-                  {t('databaseDetail', {
-                    ms: fmt.number(health.database.pingMs ?? 0),
-                    size: megabytes(health.database.bytes ?? 0),
-                  })}
+                  {heldRuns(
+                    t('databaseDetail', {
+                      ms: fmt.number(health.database.pingMs ?? 0),
+                      size: megabytes(health.database.bytes ?? 0),
+                    }),
+                  )}
                 </Detail>
               )}
             </Row>
@@ -204,11 +207,13 @@ export function InstanceHealthCard({
             </Row>
             <Row label={t('api')} tone="good" state={t('apiUp')}>
               <Detail>
-                {t('apiDetail', {
-                  version: health.api.version,
-                  since: fmt.moment(health.api.startedAt),
-                  memory: megabytes(health.api.memoryBytes),
-                })}
+                {heldRuns(
+                  t('apiDetail', {
+                    version: health.api.version,
+                    since: fmt.moment(health.api.startedAt),
+                    memory: megabytes(health.api.memoryBytes),
+                  }),
+                )}
               </Detail>
             </Row>
             <Row
@@ -218,12 +223,14 @@ export function InstanceHealthCard({
             >
               {health.requests.counted > 0 && (
                 <Detail>
-                  {t('requestsDetail', {
-                    median: fmt.number(health.requests.medianMs ?? 0),
-                    p95: fmt.number(health.requests.p95Ms ?? 0),
-                    errors: fmt.number(health.requests.serverErrors),
-                    counted: fmt.number(health.requests.counted),
-                  })}
+                  {heldRuns(
+                    t('requestsDetail', {
+                      median: fmt.number(health.requests.medianMs ?? 0),
+                      p95: fmt.number(health.requests.p95Ms ?? 0),
+                      errors: fmt.number(health.requests.serverErrors),
+                      counted: fmt.number(health.requests.counted),
+                    }),
+                  )}
                 </Detail>
               )}
               <Detail>{t('requestsNote')}</Detail>

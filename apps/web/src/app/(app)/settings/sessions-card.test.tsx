@@ -9,6 +9,7 @@ import type { AccountSession } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import { session as browserSession } from '@/lib/session';
+import { wholeText } from '@/testing/spaces';
 import messages from '../../../../messages/en.json';
 import { SessionsCard } from './sessions-card';
 
@@ -67,7 +68,7 @@ describe('the list of where an account is signed in', () => {
     expect(within(rows[2]!).getByText(messages.settings.sessionUnknown)).toBeInTheDocument();
     expect(
       within(rows[1]!).getByText(
-        'Signed in Jan 5, 2026, 8:00 AM · last active Jan 6, 2026, 9:30 AM',
+        wholeText('Signed in Jan 5, 2026, 8:00 AM · last active Jan 6, 2026, 9:30 AM'),
       ),
     ).toBeInTheDocument();
   });

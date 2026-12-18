@@ -28,7 +28,7 @@ import { failReadsAgain } from '@/testing/read-again';
 import messages from '../../../../messages/en.json';
 import MealPlansPage from './page';
 import { dayAnchor } from './plan-card';
-import { plain, spaced } from '@/testing/spaces';
+import { plain, spaced, wholeText } from '@/testing/spaces';
 
 /** What the address of the page says after its question mark: empty unless a test is about a link that leads here. */
 const address = vi.hoisted(() => ({ search: '' }));
@@ -438,7 +438,7 @@ describe('the plan page, its parts in their order', () => {
       }),
     ]);
 
-    const heads = await screen.findAllByText(/^\d+-day plan · Vegan$/);
+    const heads = await screen.findAllByText(wholeText(/^\d+-day plan · Vegan$/));
     expect(heads.map((head) => plain(head.textContent))).toEqual([
       '7-day plan · Vegan',
       '5-day plan · Vegan',
@@ -463,7 +463,7 @@ describe('the plan page, its parts in their order', () => {
   it('folds the ways to change a day behind one button', async () => {
     onTheDay('2026-01-05');
     await renderPage(aSupply(), [aPlan()]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
 
     const changes = await screen.findByRole('button', {
       name: new RegExp(`^${messages.mealPlans.dayChanges}: `),
@@ -490,7 +490,7 @@ describe('the plan page, its parts in their order', () => {
       saturatedFat: { grams: 12, atLeast: false },
     };
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
 
     // The figures of the label and what "≥" and "—" stand for, both behind the tap.
     const label = (await screen.findByText(messages.mealPlans.dayLabel)).closest('details')!;
@@ -777,7 +777,7 @@ describe('the plan page, on a plan and how it was made', () => {
 
   const open = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
   };
 
   it('says, once the week is evened out, the shopping list it made stop matching, under the name of the change', async () => {
@@ -1027,7 +1027,7 @@ describe('the plan page, when a plan is made again', () => {
   };
   const open = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('3-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('3-day plan · Vegan')));
   };
   /** The window for the whole of the plan, opened from the plan's own button, once it says what the API answered. */
   const forThePlan = async (plan: MealPlan) => {
@@ -1524,7 +1524,7 @@ describe('the plan page, when another recipe is asked for in the place of a meal
   const toast = anOffer('77777777-7777-4777-8777-777777777777', 'Tomato toast');
   const open = async () => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
   };
   const theOffer = () => screen.findByRole('group', { name: messages.mealPlans.offerTitle });
 
@@ -1714,7 +1714,7 @@ describe('the list of plans on the plan page', () => {
     await renderPage(aSupply(), [plan]);
     const get = vi.mocked(api.get);
 
-    await screen.findByText('1-day plan · Vegan');
+    await screen.findByText(wholeText('1-day plan · Vegan'));
     // The calendar asks for the days of its month, in a request of its own.
     expect(
       get.mock.calls
@@ -1725,7 +1725,7 @@ describe('the list of plans on the plan page', () => {
     ).toEqual([`/meal-plans?profileId=${profile.id}&page=1`]);
     expect(screen.queryByText(plan.days[0]!.date)).toBeNull();
 
-    await userEvent.click(screen.getByText('1-day plan · Vegan'));
+    await userEvent.click(screen.getByText(wholeText('1-day plan · Vegan')));
 
     // The day as the language of the application writes it, not as the API spells it.
     expect(await screen.findByText('Mon, Jan 5')).toBeInTheDocument();
@@ -1806,7 +1806,7 @@ describe('the plan page, on what a model had to do with a plan', () => {
   };
   const opened = async (plan: MealPlan, aiMode: 'none' | 'admin' = 'none') => {
     await renderPage(aSupply(), [plan], aiMode);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
     return screen.findByRole('button', { name: 'Oat porridge' });
   };
   const marks = (): string[] =>
@@ -1898,7 +1898,7 @@ describe('the plan page, on what a model had to do with a plan', () => {
   it('marks a plan that was made with the help of a model on its row in the list', async () => {
     await renderPage(aSupply(), [aPlan({ generationMode: 'ai_assisted' })]);
 
-    const row = await screen.findByText('1-day plan · Vegan');
+    const row = await screen.findByText(wholeText('1-day plan · Vegan'));
     expect(row.textContent).toContain(messages.aiMark.label);
     expect(row.textContent).toContain(messages.aiMark.plan);
   });
@@ -2007,7 +2007,7 @@ describe('the plan page, on how a day stands against its target', () => {
   };
   const opened = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
     await screen.findByRole('button', { name: 'Oat porridge' });
   };
 
@@ -2574,15 +2574,19 @@ describe('the plan page, on how a day stands against its target', () => {
       ],
     };
     await renderPage(aSupply(), [keto]);
-    await userEvent.click(await screen.findByText('1-day plan · Keto'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Keto')));
     await screen.findByRole('button', { name: 'Oat porridge' });
 
     expect(
-      screen.getByText('Protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g'),
+      screen.getByText(
+        wholeText('Protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g'),
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'A day of this plan holds on average: protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g.',
+        wholeText(
+          'A day of this plan holds on average: protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g.',
+        ),
       ),
     ).toBeInTheDocument();
   });
@@ -2595,7 +2599,9 @@ describe('the plan page, on how a day stands against its target', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'A day of this plan holds on average: protein 8 of 100 g · fat 4 of 62 g · carbs 40 of 260 g.',
+        wholeText(
+          'A day of this plan holds on average: protein 8 of 100 g · fat 4 of 62 g · carbs 40 of 260 g.',
+        ),
       ),
     ).toBeInTheDocument();
     const kinds = { protein: 'least', fat: 'most', carbs: 'most' } as const;
@@ -2608,12 +2614,16 @@ describe('the plan page, on how a day stands against its target', () => {
     });
     expect(
       screen.getByText(
-        'Protein 8 g, below the minimum of 100 g · fat 4 g, at most 62 g · carbs 40 g, at most 260 g',
+        wholeText(
+          'Protein 8 g, below the minimum of 100 g · fat 4 g, at most 62 g · carbs 40 g, at most 260 g',
+        ),
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'A day of this plan holds on average: protein 8 g, below the minimum of 100 g · fat 4 g, at most 62 g · carbs 40 g, at most 260 g.',
+        wholeText(
+          'A day of this plan holds on average: protein 8 g, below the minimum of 100 g · fat 4 g, at most 62 g · carbs 40 g, at most 260 g.',
+        ),
       ),
     ).toBeInTheDocument();
     // A meal's own line keeps each name with its figure and unit, and breaks only after a dot.
@@ -2973,7 +2983,7 @@ describe('the plan page, on a meal the profile or the diet no longer allows', ()
   };
   const opened = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
     await screen.findAllByRole('button', { name: 'Oat porridge' });
   };
 
@@ -3809,7 +3819,7 @@ describe('the plan page, on a plan taken out of the application', () => {
   /** The page with the one plan open. */
   async function anOpenPlan() {
     await renderPage(aSupply(), [aPlan()]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
     await screen.findByText('Mon, Jan 5');
   }
 
@@ -3890,7 +3900,7 @@ describe('the plan page, on what the planner proposes for a plan', () => {
   } as const;
   const opened = async (plan: MealPlan, aiMode: 'none' | 'admin' = 'none') => {
     await renderPage(aSupply(), [plan], aiMode);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
     await screen.findByRole('button', { name: 'Oat porridge' });
   };
 
@@ -3931,7 +3941,7 @@ describe('the plan page, on what the planner proposes for a plan', () => {
     await renderPage(aSupply(), [
       { ...plan, days: [{ ...plan.days[0]!, skipped: true, meals: [] }] },
     ]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
     await screen.findByText(messages.mealPlans.daySkipped);
     await unfoldDay();
 
@@ -4036,7 +4046,7 @@ describe('the plan page, on what the planner proposes for a plan', () => {
 
     await renderPage(aSupply(), [aPlan()]);
 
-    await screen.findByText('1-day plan · Vegan');
+    await screen.findByText(wholeText('1-day plan · Vegan'));
     expect(screen.queryByRole('button', { name: 'Oat porridge' })).toBeNull();
     expect(
       get.mock.calls.some(
@@ -4082,7 +4092,7 @@ describe('the plan page, on the day it is today', () => {
 
   const open = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('3-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('3-day plan · Vegan')));
   };
 
   it('marks the day that is today, and takes the reader there with one press', async () => {
@@ -4147,7 +4157,9 @@ describe('the plan page, on how a plan reads', () => {
   };
   const open = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText(`${plan.durationDays}-day plan · Vegan`));
+    await userEvent.click(
+      await screen.findByText(wholeText(`${plan.durationDays}-day plan · Vegan`)),
+    );
     await screen.findAllByRole('button', { name: messages.mealPlans.addCustomMeal });
   };
   const dayOf = (plan: MealPlan, date: string): HTMLElement =>
@@ -4700,7 +4712,7 @@ describe('the plan page, on a dish cooked for two days and on what a change come
 
   const opened = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText(/-day plan · Vegan/));
+    await userEvent.click(await screen.findByText(wholeText(/-day plan · Vegan/)));
     await screen.findAllByRole('button', { name: 'Oat porridge' });
   };
   const askForASwap = async () => {
@@ -5133,7 +5145,7 @@ describe('the plan page, on a plan made together with another profile', () => {
   };
   const open = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
   };
 
   beforeEach(() => {
@@ -5224,7 +5236,7 @@ describe('the plan page, on a plan made together with another profile', () => {
 
   it('marks no meal of a plan made alone by anyone’s name', async () => {
     await renderPage(aSupply(), [aPlan()]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
 
     expect(screen.queryByText(/^Only /)).toBeNull();
     expect(screen.queryByText(messages.mealPlans.sharedChip)).toBeNull();
@@ -5561,7 +5573,7 @@ describe('the plan page, on a portion the planner sized', () => {
   };
   const open = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
   };
 
   beforeEach(() => {
@@ -5604,7 +5616,7 @@ describe('the plan page, on what is left of a meal', () => {
   };
   const open = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
   };
   const action = (name: string) => screen.getByRole('button', { name: ofAMeal(name) });
 
@@ -5827,7 +5839,7 @@ describe('the plan page, on what a plan puts in the freezer and takes out of it'
   };
   const opened = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('2-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('2-day plan · Vegan')));
     await screen.findAllByRole('button', { name: 'Oat porridge' });
   };
 
@@ -6136,7 +6148,7 @@ describe('the plans read again', () => {
         : answers(path),
     );
 
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
 
     expect(await screen.findByText(messages.errors.NETWORK)).toBeInTheDocument();
     vi.mocked(api.get).mockImplementation(answers);
@@ -6187,7 +6199,7 @@ describe('the plan page, on how a day is changed', () => {
   const helpWindow = async () => within(await screen.findByRole('dialog', { name: help.title }));
   const open = async (plan: MealPlan) => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
   };
 
   it('opens from under the figures of a day and from its changes, and says what stays, which way when and what it changes', async () => {
@@ -6379,7 +6391,7 @@ describe('the plan page, after a change that answers with the plan', () => {
   };
   const opened = async (plan: MealPlan, title = '1-day plan · Vegan') => {
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText(title));
+    await userEvent.click(await screen.findByText(wholeText(title)));
   };
 
   it('after the profile’s target is taken from today', async () => {
@@ -6562,7 +6574,7 @@ describe('the plan page, on a meal marked eaten', () => {
   const open = async (pantry: object, plan: MealPlan = aPlan()) => {
     onTheDay('2026-01-05');
     await renderPage(aSupply(), [plan]);
-    await userEvent.click(await screen.findByText('1-day plan · Vegan'));
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
     const path = `/meal-plans/${plan.id}/meals/${plan.days[0]!.meals[0]!.id}`;
     const read = vi.mocked(api.get).getMockImplementation()!;
     vi.mocked(api.get).mockImplementation((asked: string) =>

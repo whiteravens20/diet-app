@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { AccountSession } from '@diet-app/shared';
 import { api } from '@/lib/api';
+import { heldRuns } from '@/lib/held-runs';
 import { useErrorText } from '@/lib/use-error-text';
 import { session as browserSession } from '@/lib/session';
 import { Button } from '@/components/ui/button';
@@ -89,10 +90,12 @@ export function SessionsCard() {
                       )}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {t('sessionTimes', {
-                        started: fmt.moment(open.startedAt),
-                        used: fmt.moment(open.lastUsedAt),
-                      })}
+                      {heldRuns(
+                        t('sessionTimes', {
+                          started: fmt.moment(open.startedAt),
+                          used: fmt.moment(open.lastUsedAt),
+                        }),
+                      )}
                     </p>
                   </div>
                   <Button

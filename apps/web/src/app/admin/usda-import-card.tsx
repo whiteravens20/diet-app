@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { adminApi, type UsdaImportRunnerState } from '@/lib/admin-api';
+import { heldRuns } from '@/lib/held-runs';
 import { useFormat } from '@/lib/use-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { Explain } from './explain';
@@ -158,11 +159,13 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
         {run?.status === 'done' && run.result && (
           <>
             <p className="text-xs text-success">
-              {t('doneSummary', {
-                kept: run.result.kept,
-                skipped: run.result.skipped,
-                excluded: run.result.excluded,
-              })}
+              {heldRuns(
+                t('doneSummary', {
+                  kept: run.result.kept,
+                  skipped: run.result.skipped,
+                  excluded: run.result.excluded,
+                }),
+              )}
             </p>
             {run.result.refused > 0 && (
               <details className="text-xs text-muted-foreground">

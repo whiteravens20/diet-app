@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 /** A Polish word of one letter, as a word between two plain spaces is written: after an opening quote or bracket too. */
-const ONE_LETTER = /^[(„"»]?[wziaouWZIAOU]$/u;
+export const ONE_LETTER = /^[(„"»]?[wziaouWZIAOU]$/u;
 
 /** Whether a language keeps its words of one letter off a line's end: Polish. */
 export function holdsLetters(locale: string): boolean {

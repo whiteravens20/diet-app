@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminHealth, InstanceMirror } from '@/lib/admin-api';
+import { wholeText } from '@/testing/spaces';
 import en from '../../../messages/en.json';
 import pl from '../../../messages/pl.json';
 import { InstanceHealthCard } from './instance-health-card';
@@ -60,14 +61,16 @@ describe('how the instance stands', () => {
     expect(screen.getByText(tMirror.state.current)).toBeInTheDocument();
     expect(beside(t.database)).toHaveTextContent(t.databaseUp);
     expect(beside(t.api)).toHaveTextContent(t.apiUp);
-    expect(screen.getByText(/^Answers in 2 ms · size 48/)).toBeInTheDocument();
+    expect(screen.getByText(wholeText(/^Answers in 2 ms · size 48/))).toBeInTheDocument();
     expect(beside(t.worker)).toHaveTextContent(t.workerOk);
     expect(
-      screen.getByText(/^Version 0\.150\.0 · running since .* · memory 180/),
+      screen.getByText(wholeText(/^Version 0\.150\.0 · running since .* · memory 180/)),
     ).toBeInTheDocument();
     expect(screen.getByText(t.requestsGood)).toBeInTheDocument();
     expect(
-      screen.getByText('Half within 12 ms, 95% within 80 ms · server errors: 0 of the last 1000'),
+      screen.getByText(
+        wholeText('Half within 12 ms, 95% within 80 ms · server errors: 0 of the last 1000'),
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('12 of 300 in 30 days')).toBeInTheDocument();
     expect(screen.getByText(t.mailOn)).toBeInTheDocument();

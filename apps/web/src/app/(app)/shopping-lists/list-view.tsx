@@ -19,6 +19,7 @@ import { copyText } from '@/lib/clipboard';
 import { countedGrams, farBeyond, type FarPart } from '@/lib/counted-amount';
 import { CSV_DIALECTS, csvOf } from '@/lib/csv';
 import { DOT, held } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 import { useUnitName } from '@/lib/ingredient-format';
 import { saveText } from '@/lib/save-file';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -352,7 +353,7 @@ export function ListView({
           <p className="font-medium">{dateRangeLabel}</p>
           {forWhom && <p className="text-sm">{forWhom}</p>}
           <p className="text-sm text-muted-foreground">
-            {summaryLabel(checkedItems, totalItems, list.totalEstimatedCalories)}
+            {heldRuns(summaryLabel(checkedItems, totalItems, list.totalEstimatedCalories))}
           </p>
         </div>
         <div className="flex shrink-0 items-center">

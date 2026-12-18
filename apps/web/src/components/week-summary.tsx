@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { api } from '@/lib/api';
+import { heldRuns } from '@/lib/held-runs';
 import { localDate } from '@/lib/http';
 import { dayAfter } from '@/lib/plan-dates';
 import { useFormat } from '@/lib/use-format';
@@ -105,24 +106,26 @@ export function WeekSummaryCard({
                   </p>
                   <p>{t('within', { within: shown.withinTarget, counted: shown.counted })}</p>
                   <p className="text-muted-foreground">
-                    {t('macros', {
-                      protein: shown.eaten.protein,
-                      proteinTarget: shown.target.protein,
-                      fat: shown.eaten.fat,
-                      fatTarget: shown.target.fat,
-                      carbs: shown.eatenCountedCarbs ?? shown.eaten.carbs,
-                      carbsTarget: shown.target.carbs,
-                      ...bandValues(shown.target),
-                      standing: carbsStandingOf(
-                        shown.eatenCountedCarbs ?? shown.eaten.carbs,
-                        shown.target,
-                      ),
-                      ...kindValues(
-                        { ...shown.eaten, carbs: shown.eatenCountedCarbs ?? shown.eaten.carbs },
-                        shown.target,
-                        shown.target.kinds,
-                      ),
-                    })}
+                    {heldRuns(
+                      t('macros', {
+                        protein: shown.eaten.protein,
+                        proteinTarget: shown.target.protein,
+                        fat: shown.eaten.fat,
+                        fatTarget: shown.target.fat,
+                        carbs: shown.eatenCountedCarbs ?? shown.eaten.carbs,
+                        carbsTarget: shown.target.carbs,
+                        ...bandValues(shown.target),
+                        standing: carbsStandingOf(
+                          shown.eatenCountedCarbs ?? shown.eaten.carbs,
+                          shown.target,
+                        ),
+                        ...kindValues(
+                          { ...shown.eaten, carbs: shown.eatenCountedCarbs ?? shown.eaten.carbs },
+                          shown.target,
+                          shown.target.kinds,
+                        ),
+                      }),
+                    )}
                   </p>
                 </>
               ) : (

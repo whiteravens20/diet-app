@@ -16,6 +16,7 @@ import {
   type IngredientNameSuggestionMap,
   type PagedDrafts,
 } from '@/lib/admin-api';
+import { heldRuns } from '@/lib/held-runs';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { FilterStrip, Pagination } from './list-controls';
 import { LocaleReviewMatrix } from './locale-review-matrix';
@@ -198,7 +199,7 @@ export function IngredientPanel({
           className="h-auto min-h-8 gap-2 py-1"
         >
           <Sparkles className="h-4 w-4" />
-          {t('generateMissing', { count: queue?.missing ?? 0 })}
+          {heldRuns(t('generateMissing', { count: queue?.missing ?? 0 }))}
         </Button>
         <Button
           size="sm"
@@ -207,7 +208,7 @@ export function IngredientPanel({
           disabled={!configured || running || !queue?.rejected}
           className="h-auto min-h-8 py-1"
         >
-          {t('generateRejected', { count: queue?.rejected ?? 0 })}
+          {heldRuns(t('generateRejected', { count: queue?.rejected ?? 0 }))}
         </Button>
         <Button
           size="sm"
@@ -216,7 +217,7 @@ export function IngredientPanel({
           disabled={!configured || running || !queue?.unapproved}
           className="h-auto min-h-8 py-1"
         >
-          {t('generateUnapproved', { count: queue?.unapproved ?? 0 })}
+          {heldRuns(t('generateUnapproved', { count: queue?.unapproved ?? 0 }))}
         </Button>
       </div>
 

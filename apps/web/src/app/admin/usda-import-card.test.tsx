@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminApi, type UsdaImportRunnerState } from '@/lib/admin-api';
+import { wholeText } from '@/testing/spaces';
 import messages from '../../../messages/en.json';
 import { UsdaImportCard } from './usda-import-card';
 
@@ -165,7 +166,7 @@ describe('the food import card', () => {
 
     expect(
       await screen.findByText(
-        'Done. Wrote 310 ingredients · 4 listed twice · excluded 21 by category.',
+        wholeText('Done. Wrote 310 ingredients · 4 listed twice · excluded 21 by category.'),
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText(/^3 foods were left out/));

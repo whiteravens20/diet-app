@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { MealPlan } from '@diet-app/shared';
 import { LabelAverage } from '@/components/label-figures';
+import { heldRuns } from '@/lib/held-runs';
 import { useShownAmount } from '@/lib/ingredient-format';
 import { useFormat } from '@/lib/use-format';
 import { dishOf, lastDayOf, servingsOf, type PlanWords } from './plan-export';
@@ -48,15 +49,19 @@ export function PlanPrintSheet({
   return createPortal(
     <div className="print-sheet bg-white p-6 text-sm text-black">
       <h1 className="text-xl font-semibold">
-        {t('sheetTitle', { dates: fmt.dates(plan.startDate, lastDayOf(plan)), diet: dietLabel })}
+        {heldRuns(
+          t('sheetTitle', { dates: fmt.dates(plan.startDate, lastDayOf(plan)), diet: dietLabel }),
+        )}
       </h1>
       <p className="mt-1 text-xs">
-        {t('sheetAverage', {
-          kcal: plan.averageDailyNutrition.calories,
-          protein: plan.averageDailyNutrition.protein,
-          fat: plan.averageDailyNutrition.fat,
-          carbs: plan.averageDailyNutrition.carbs,
-        })}
+        {heldRuns(
+          t('sheetAverage', {
+            kcal: plan.averageDailyNutrition.calories,
+            protein: plan.averageDailyNutrition.protein,
+            fat: plan.averageDailyNutrition.fat,
+            carbs: plan.averageDailyNutrition.carbs,
+          }),
+        )}
       </p>
       <div className="text-xs">
         <LabelAverage totals={plan.averageDailyLabel} />

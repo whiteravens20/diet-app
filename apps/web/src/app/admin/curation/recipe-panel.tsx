@@ -17,6 +17,7 @@ import {
   type RecipeRunnerState,
 } from '@/lib/admin-api';
 import { NAMED_DIETS } from '@/lib/catalogue';
+import { heldRuns } from '@/lib/held-runs';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { MissingLanguage } from '../missing-language';
 import { RecipeImport } from '../recipe-import';
@@ -356,7 +357,12 @@ export function RecipePanel({
           )}
           {runner?.target && (
             <span className="text-xs text-muted-foreground">
-              {t('runTarget', { diet: tDiet(runner.target.diet), meal: tMeal(runner.target.meal) })}
+              {heldRuns(
+                t('runTarget', {
+                  diet: tDiet(runner.target.diet),
+                  meal: tMeal(runner.target.meal),
+                }),
+              )}
             </span>
           )}
           {!running && runner?.note && (

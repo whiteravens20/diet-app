@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { MessagesFor } from '@/i18n/messages-for';
+import { heldRuns } from '@/lib/held-runs';
 
 /** Plain shell for the admin panel — no app sidebar, no user identity. */
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -11,7 +12,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     <MessagesFor part="admin">
       <div className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
         <header className="mb-8">
-          <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{heldRuns(t('title'))}</h1>
           <p className="mt-1 text-xs text-muted-foreground">{t('subhead')}</p>
         </header>
         {children}

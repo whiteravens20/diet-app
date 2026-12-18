@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Undo2 } from 'lucide-react';
 import type { Profile, WeightDay, WeightEntry } from '@diet-app/shared';
 import { api } from '@/lib/api';
+import { heldRuns } from '@/lib/held-runs';
 import { useErrorText } from '@/lib/use-error-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -157,10 +158,12 @@ export function WeightCard({ profile }: { profile: Profile }) {
             </Field>
             <p className="text-xs text-muted-foreground">
               {profile.targetWeightKg !== null
-                ? t('targetHint', {
-                    registered: inUnit(shownWeight(profile.weightKg, unit)),
-                    target: inUnit(shownWeight(profile.targetWeightKg, unit)),
-                  })
+                ? heldRuns(
+                    t('targetHint', {
+                      registered: inUnit(shownWeight(profile.weightKg, unit)),
+                      target: inUnit(shownWeight(profile.targetWeightKg, unit)),
+                    }),
+                  )
                 : t('referenceHint', { registered: inUnit(shownWeight(profile.weightKg, unit)) })}
             </p>
             {error && <p className="text-xs text-destructive">{error}</p>}

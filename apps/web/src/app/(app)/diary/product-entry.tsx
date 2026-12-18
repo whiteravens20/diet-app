@@ -10,6 +10,7 @@ import type { Product, ProductSearchResult } from '@diet-app/shared';
 import { DIARY_QUANTITY_LIMITS, PRODUCT_SEARCH } from '@diet-app/shared/constants';
 import { productCodeOf, wordsOfProductSearch } from '@diet-app/shared/product-code';
 import { api } from '@/lib/api';
+import { heldRuns } from '@/lib/held-runs';
 import { ApiClientError } from '@/lib/http';
 import { useUnitName } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
@@ -263,7 +264,7 @@ export function PickedProduct({
               <div className="flex justify-between gap-3">
                 <dt>{t('labelAlcohol')}</dt>
                 <dd className="tabular-nums">
-                  {t('labelByVolume', { share: product.alcoholByVolume })}
+                  {heldRuns(t('labelByVolume', { share: product.alcoholByVolume }))}
                 </dd>
               </div>
             )}

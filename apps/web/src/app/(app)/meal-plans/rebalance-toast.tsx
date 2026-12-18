@@ -16,6 +16,7 @@ import type {
   RebalanceResult,
 } from '@diet-app/shared';
 import { Button } from '@/components/ui/button';
+import { heldRuns } from '@/lib/held-runs';
 import { useFormat } from '@/lib/use-format';
 
 /** How long the card stays by itself, in milliseconds: long enough to read it and take a swap back. */
@@ -182,11 +183,13 @@ export function RebalanceToast({
             )}
             {rebalance && sized && (
               <p className="mt-1 text-xs text-muted-foreground">
-                {t('rebalanceSummary', {
-                  before: Math.round(rebalance.macrosBefore.calories),
-                  after: Math.round(rebalance.macrosAfter.calories),
-                  count: rebalance.changes.length,
-                })}
+                {heldRuns(
+                  t('rebalanceSummary', {
+                    before: Math.round(rebalance.macrosBefore.calories),
+                    after: Math.round(rebalance.macrosAfter.calories),
+                    count: rebalance.changes.length,
+                  }),
+                )}
               </p>
             )}
             {rebalance?.feasibility === 'best-effort' && (

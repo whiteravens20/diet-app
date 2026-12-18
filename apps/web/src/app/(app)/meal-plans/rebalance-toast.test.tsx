@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MealPlanDay, RebalanceResult } from '@diet-app/shared';
 import messages from '../../../../messages/en.json';
 import { RebalanceToast, type PlanWord } from './rebalance-toast';
+import { wholeText } from '@/testing/spaces';
 
 const texts = messages.mealPlans;
 type Rebalance = NonNullable<RebalanceResult['rebalance']>;
@@ -223,8 +224,8 @@ describe('the card that says what a change of a plan came to', () => {
       }),
     });
 
-    expect(screen.getByText('2400 → 2100 kcal · 1 meal rescaled.')).toBeInTheDocument();
-    expect(screen.getByText('2400 → 2100 kcal · 3 meals rescaled.')).toBeInTheDocument();
+    expect(screen.getByText(wholeText('2400 → 2100 kcal · 1 meal rescaled.'))).toBeInTheDocument();
+    expect(screen.getByText(wholeText('2400 → 2100 kcal · 3 meals rescaled.'))).toBeInTheDocument();
   });
 
   it('gives any other change its portions back', async () => {

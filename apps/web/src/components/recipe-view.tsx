@@ -17,6 +17,7 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LabelGrid, LabelLegend, LabelLine } from '@/components/label-figures';
+import { heldRuns } from '@/lib/held-runs';
 import { restOfLine, useShownAmount } from '@/lib/ingredient-format';
 import { AiMark, partInRecipe } from '@/components/ai-mark';
 import { RecipeShare } from '@/components/recipe-share';
@@ -266,7 +267,7 @@ export function RecipeView({
       {hideNutrition ? (
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">
-            {t('timeOnly', { prep: recipe.prepMinutes, cook: recipe.cookMinutes })}
+            {heldRuns(t('timeOnly', { prep: recipe.prepMinutes, cook: recipe.cookMinutes }))}
           </p>
           {mealLabel && (
             <>
@@ -297,11 +298,13 @@ export function RecipeView({
             </div>
             <LabelGrid totals={recipe.labelPerServing} />
             <p className="mt-3 text-sm text-muted-foreground">
-              {t('servingMeta', {
-                servings: recipe.servings,
-                prep: recipe.prepMinutes,
-                cook: recipe.cookMinutes,
-              })}
+              {heldRuns(
+                t('servingMeta', {
+                  servings: recipe.servings,
+                  prep: recipe.prepMinutes,
+                  cook: recipe.cookMinutes,
+                }),
+              )}
             </p>
           </CardContent>
         </Card>

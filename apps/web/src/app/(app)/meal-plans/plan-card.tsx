@@ -52,6 +52,7 @@ import type { CookedMeal } from './split-dialog';
 import { RerollDialog, type RerollAsked, type RerollStart } from './reroll-dialog';
 import type { OffTargetWays } from './day-off-target-dialog';
 import type { SharedPortion } from '@/components/recipe-modal';
+import { heldRuns } from '@/lib/held-runs';
 import { useAmount, useShownAmount } from '@/lib/ingredient-format';
 import { frozenOfDay } from './freezer';
 import { ThawNote, thawNotesOf } from './thaw-note';
@@ -881,25 +882,27 @@ export function PlanCard({
               ))}
             {!day.skipped && (
               <p className="text-xs text-muted-foreground">
-                {t('dayMacros', {
-                  protein: day.dayNutrition.protein,
-                  proteinTarget: day.targetMacros.protein,
-                  fat: day.dayNutrition.fat,
-                  fatTarget: day.targetMacros.fat,
-                  // Against a diet's band, the carbohydrate it counts: less its fibre on keto and low-carb.
-                  carbs: day.countedCarbs ?? day.dayNutrition.carbs,
-                  carbsTarget: day.targetMacros.carbs,
-                  ...bandValues(day.targetMacros),
-                  standing: carbsStandingOf(
-                    day.countedCarbs ?? day.dayNutrition.carbs,
-                    day.targetMacros,
-                  ),
-                  ...kindValues(
-                    { ...day.dayNutrition, carbs: day.countedCarbs ?? day.dayNutrition.carbs },
-                    day.targetMacros,
-                    day.macroKinds,
-                  ),
-                })}
+                {heldRuns(
+                  t('dayMacros', {
+                    protein: day.dayNutrition.protein,
+                    proteinTarget: day.targetMacros.protein,
+                    fat: day.dayNutrition.fat,
+                    fatTarget: day.targetMacros.fat,
+                    // Against a diet's band, the carbohydrate it counts: less its fibre on keto and low-carb.
+                    carbs: day.countedCarbs ?? day.dayNutrition.carbs,
+                    carbsTarget: day.targetMacros.carbs,
+                    ...bandValues(day.targetMacros),
+                    standing: carbsStandingOf(
+                      day.countedCarbs ?? day.dayNutrition.carbs,
+                      day.targetMacros,
+                    ),
+                    ...kindValues(
+                      { ...day.dayNutrition, carbs: day.countedCarbs ?? day.dayNutrition.carbs },
+                      day.targetMacros,
+                      day.macroKinds,
+                    ),
+                  }),
+                )}
               </p>
             )}
             {!day.skipped &&
@@ -1539,32 +1542,34 @@ export function PlanCard({
                                 target: offer.preview.calorieTarget,
                               },
                             )}{' '}
-                            {t('dayMacros', {
-                              protein: offer.preview.dayAfter.protein,
-                              proteinTarget: offer.preview.targetMacros.protein,
-                              fat: offer.preview.dayAfter.fat,
-                              fatTarget: offer.preview.targetMacros.fat,
-                              carbs:
-                                offer.preview.dayCountedCarbs?.after ??
-                                offer.preview.dayAfter.carbs,
-                              carbsTarget: offer.preview.targetMacros.carbs,
-                              ...bandValues(offer.preview.targetMacros),
-                              standing: carbsStandingOf(
-                                offer.preview.dayCountedCarbs?.after ??
+                            {heldRuns(
+                              t('dayMacros', {
+                                protein: offer.preview.dayAfter.protein,
+                                proteinTarget: offer.preview.targetMacros.protein,
+                                fat: offer.preview.dayAfter.fat,
+                                fatTarget: offer.preview.targetMacros.fat,
+                                carbs:
+                                  offer.preview.dayCountedCarbs?.after ??
                                   offer.preview.dayAfter.carbs,
-                                offer.preview.targetMacros,
-                              ),
-                              ...kindValues(
-                                {
-                                  ...offer.preview.dayAfter,
-                                  carbs:
-                                    offer.preview.dayCountedCarbs?.after ??
+                                carbsTarget: offer.preview.targetMacros.carbs,
+                                ...bandValues(offer.preview.targetMacros),
+                                standing: carbsStandingOf(
+                                  offer.preview.dayCountedCarbs?.after ??
                                     offer.preview.dayAfter.carbs,
-                                },
-                                offer.preview.targetMacros,
-                                day.macroKinds,
-                              ),
-                            })}
+                                  offer.preview.targetMacros,
+                                ),
+                                ...kindValues(
+                                  {
+                                    ...offer.preview.dayAfter,
+                                    carbs:
+                                      offer.preview.dayCountedCarbs?.after ??
+                                      offer.preview.dayAfter.carbs,
+                                  },
+                                  offer.preview.targetMacros,
+                                  day.macroKinds,
+                                ),
+                              }),
+                            )}
                           </p>
                           <CookingNote
                             change={offer.preview.cooking}
@@ -1886,17 +1891,19 @@ export function PlanCard({
           <span className="min-w-0">
             <span className="sr-only">{t(open ? 'hidePlan' : 'showPlan')}: </span>
             <span className="block font-medium">
-              {t('planSummary', { days: summary.durationDays, dietType: dietLabel })}
+              {heldRuns(t('planSummary', { days: summary.durationDays, dietType: dietLabel }))}
               {summary.generationMode === 'ai_assisted' && (
                 <AiMark part={{ kind: 'plan' }} className="ml-2 align-middle" />
               )}
             </span>
             <span className="block text-sm text-muted-foreground">
-              {t('planMeta', {
-                date: fmt.date(summary.startDate),
-                kcal: summary.averageDailyNutrition.calories,
-                pct: Math.round(summary.ingredientReuseScore * 100),
-              })}
+              {heldRuns(
+                t('planMeta', {
+                  date: fmt.date(summary.startDate),
+                  kcal: summary.averageDailyNutrition.calories,
+                  pct: Math.round(summary.ingredientReuseScore * 100),
+                }),
+              )}
             </span>
             {summary.joint && (
               <span className="block text-sm text-muted-foreground">
@@ -2012,27 +2019,29 @@ export function PlanCard({
           )}
           <div className="space-y-1 text-xs text-muted-foreground">
             <p>
-              {t('planMacros', {
-                protein: plan.averageDailyNutrition.protein,
-                proteinTarget: plan.targetMacros.protein,
-                fat: plan.averageDailyNutrition.fat,
-                fatTarget: plan.targetMacros.fat,
-                carbs: plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
-                carbsTarget: plan.targetMacros.carbs,
-                ...bandValues(plan.targetMacros),
-                standing: carbsStandingOf(
-                  plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
-                  plan.targetMacros,
-                ),
-                ...kindValues(
-                  {
-                    ...plan.averageDailyNutrition,
-                    carbs: plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
-                  },
-                  plan.targetMacros,
-                  plan.macroKinds,
-                ),
-              })}
+              {heldRuns(
+                t('planMacros', {
+                  protein: plan.averageDailyNutrition.protein,
+                  proteinTarget: plan.targetMacros.protein,
+                  fat: plan.averageDailyNutrition.fat,
+                  fatTarget: plan.targetMacros.fat,
+                  carbs: plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
+                  carbsTarget: plan.targetMacros.carbs,
+                  ...bandValues(plan.targetMacros),
+                  standing: carbsStandingOf(
+                    plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
+                    plan.targetMacros,
+                  ),
+                  ...kindValues(
+                    {
+                      ...plan.averageDailyNutrition,
+                      carbs: plan.averageCountedCarbs ?? plan.averageDailyNutrition.carbs,
+                    },
+                    plan.targetMacros,
+                    plan.macroKinds,
+                  ),
+                }),
+              )}
             </p>
             <LabelAverage totals={plan.averageDailyLabel} />
             {plan.averageOff.calories && (

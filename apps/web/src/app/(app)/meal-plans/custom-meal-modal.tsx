@@ -19,6 +19,7 @@ import {
 import { DIARY_QUANTITY_LIMITS, MEAL_TYPES, OWN_MEAL_LIMITS } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
 import { useCountedWeight } from '@/lib/counted-amount';
+import { heldRuns } from '@/lib/held-runs';
 import { useConfig } from '@/lib/use-config';
 import { useUnitName } from '@/lib/ingredient-format';
 import { useSettled } from '@/lib/use-settled';
@@ -468,10 +469,12 @@ export function CustomMealModal({
             <option value="">{t('customBeside')}</option>
             {meals.map((meal) => (
               <option key={meal.id} value={meal.id}>
-                {t('customInstead', {
-                  meal: tMeal.has(meal.mealType) ? tMeal(meal.mealType) : meal.mealType,
-                  title: meal.title,
-                })}
+                {heldRuns(
+                  t('customInstead', {
+                    meal: tMeal.has(meal.mealType) ? tMeal(meal.mealType) : meal.mealType,
+                    title: meal.title,
+                  }),
+                )}
               </option>
             ))}
           </select>

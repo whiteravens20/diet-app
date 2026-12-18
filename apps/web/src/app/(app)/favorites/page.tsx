@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import type { FavoriteSort, MarkedRecipe, Profile } from '@diet-app/shared';
 import { FAVORITE_SENTIMENTS, MEAL_TYPES } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
+import { heldRuns } from '@/lib/held-runs';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { IMAGERY } from '@/lib/imagery';
@@ -291,10 +292,12 @@ export default function FavoritesPage() {
                             {fmt.text(marked.recipe.title)}
                           </button>
                           <p className="text-xs text-muted-foreground">
-                            {t('facts', {
-                              kcal: marked.recipe.nutritionPerServing.calories,
-                              meals: fmt.list(marked.recipe.mealTypes.map((meal) => tMeal(meal))),
-                            })}
+                            {heldRuns(
+                              t('facts', {
+                                kcal: marked.recipe.nutritionPerServing.calories,
+                                meals: fmt.list(marked.recipe.mealTypes.map((meal) => tMeal(meal))),
+                              }),
+                            )}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile, WeightDay, WeightEntry, WeightUnit } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
+import { wholeText } from '@/testing/spaces';
 import messages from '../../messages/en.json';
 import plMessages from '../../messages/pl.json';
 import { WeightCard } from './weight-card';
@@ -151,7 +152,7 @@ describe('the weights a profile logs', () => {
     expect(field).toHaveAttribute('placeholder', '176.4');
     // The weight it began with and the one it works towards, both in its unit.
     expect(
-      screen.getByText('Registered weight: 176.4 lb · working towards 154.3 lb'),
+      screen.getByText(wholeText('Registered weight: 176.4 lb · working towards 154.3 lb')),
     ).toBeInTheDocument();
     await userEvent.type(field, '175');
     await log();

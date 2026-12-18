@@ -16,6 +16,7 @@ import { ALLERGENS } from '@diet-app/shared/constants';
 import { Button } from '@/components/ui/button';
 import { StepsField } from '@/components/steps-field';
 import { Card, CardContent } from '@/components/ui/card';
+import { heldRuns } from '@/lib/held-runs';
 import { reviewApi } from '@/lib/review-api';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { useErrorText } from '@/lib/use-error-text';
@@ -170,11 +171,13 @@ export function ReviewQueue({ locale, kind, onDecided }: QueueProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
-          {t('queueProgress', {
-            current: safeCursor + 1,
-            visible: items.length,
-            total,
-          })}
+          {heldRuns(
+            t('queueProgress', {
+              current: safeCursor + 1,
+              visible: items.length,
+              total,
+            }),
+          )}
         </span>
         <div className="flex items-center gap-1">
           <Button
