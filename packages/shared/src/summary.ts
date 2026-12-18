@@ -5,9 +5,6 @@ import { WEEK_DAYS } from './constants.js';
 import { CalendarDay, MealType, Unit } from './enums.js';
 import { CountedCarbs, MacroKinds, Nutrition, TargetMacros } from './nutrition.js';
 
-/** A day that counts comes within this share of its target to be "on target". */
-export const WITHIN_TARGET_SHARE = 0.1;
-
 /** The days whose weights the trend of a week is fitted to, the least weights it needs, and the least days they span. */
 export const TREND_DAYS = 28;
 export const TREND_LEAST_WEIGHTS = 3;

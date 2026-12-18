@@ -15,6 +15,12 @@ import { LOCALES } from './options.js';
  * takes from: a list kept beside its schema brings that schema along.
  */
 
+/**
+ * A day that counts comes within this share of its target to be "on target": the week's summary counts such days,
+ * and the day's bar draws the share either side of its target.
+ */
+export const WITHIN_TARGET_SHARE = 0.1;
+
 /** The diets a profile may follow (`DietType`). */
 export const DIET_TYPES = [
   'balanced',
