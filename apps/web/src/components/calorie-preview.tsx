@@ -13,6 +13,7 @@ import { useSettled } from '@/lib/use-settled';
 import { TargetNotices } from '@/components/target-notices';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { heldRuns } from '@/lib/held-runs';
 
 /** How long the typing has to pause before the figures are asked for, in milliseconds. */
 const PAUSE = 400;
@@ -108,13 +109,13 @@ export function CaloriePreviewPanel({
                 <div>
                   <dt className="text-xs text-muted-foreground">{t('maintenance')}</dt>
                   <dd className="text-2xl font-semibold tracking-tight tabular-nums">
-                    {t('kcal', { value: c.maintenance })}
+                    {heldRuns(t('kcal', { value: c.maintenance }))}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{t('atRest')}</dt>
                   <dd className="text-2xl font-semibold tracking-tight tabular-nums">
-                    {t('kcal', { value: c.bmr })}
+                    {heldRuns(t('kcal', { value: c.bmr }))}
                   </dd>
                 </div>
               </dl>
@@ -127,19 +128,19 @@ export function CaloriePreviewPanel({
                 <div className="col-span-2">
                   <dt className="text-xs text-muted-foreground">{t('dailyTarget')}</dt>
                   <dd className="text-2xl font-semibold tracking-tight tabular-nums">
-                    {t('kcal', { value: c.dailyTarget })}
+                    {heldRuns(t('kcal', { value: c.dailyTarget }))}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{t('maintenance')}</dt>
                   <dd className="text-sm font-medium tabular-nums">
-                    {t('kcal', { value: c.maintenance })}
+                    {heldRuns(t('kcal', { value: c.maintenance }))}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{t('atRest')}</dt>
                   <dd className="text-sm font-medium tabular-nums">
-                    {t('kcal', { value: c.bmr })}
+                    {heldRuns(t('kcal', { value: c.bmr }))}
                   </dd>
                 </div>
               </dl>
@@ -154,12 +155,18 @@ export function CaloriePreviewPanel({
               {/* Grams that stand: what they come to, and how far a target typed beside them, or held, stands from it. */}
               {c.grams && (
                 <p className="text-xs text-muted-foreground">
-                  {t('gramsCome', { kcal: c.grams.calories })}
-                  {c.grams.difference !== 0 &&
-                    ` ${t('gramsDifference', {
-                      kcal: Math.abs(c.grams.difference),
-                      side: c.grams.difference > 0 ? 'over' : 'under',
-                    })}`}
+                  {heldRuns(t('gramsCome', { kcal: c.grams.calories }))}
+                  {c.grams.difference !== 0 && (
+                    <>
+                      {' '}
+                      {heldRuns(
+                        t('gramsDifference', {
+                          kcal: Math.abs(c.grams.difference),
+                          side: c.grams.difference > 0 ? 'over' : 'under',
+                        }),
+                      )}
+                    </>
+                  )}
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
@@ -168,18 +175,20 @@ export function CaloriePreviewPanel({
                   : c.dailyDeficit === 0
                     ? t('atMaintenance')
                     : c.dailyDeficit > 0
-                      ? t('under', { kcal: c.dailyDeficit })
-                      : t('over', { kcal: -c.dailyDeficit })}
+                      ? heldRuns(t('under', { kcal: c.dailyDeficit }))
+                      : heldRuns(t('over', { kcal: -c.dailyDeficit }))}
               </p>
               <p className="text-sm">
-                {t('macros', {
-                  protein: c.targetMacros.protein,
-                  fat: c.targetMacros.fat,
-                  carbs: c.targetMacros.carbs,
-                  ...bandValues(c.targetMacros),
-                  // Fat as the range a day's moves in as its carbohydrate does inside the band.
-                  ...fatValues(c.targetMacros),
-                })}
+                {heldRuns(
+                  t('macros', {
+                    protein: c.targetMacros.protein,
+                    fat: c.targetMacros.fat,
+                    carbs: c.targetMacros.carbs,
+                    ...bandValues(c.targetMacros),
+                    // Fat as the range a day's moves in as its carbohydrate does inside the band.
+                    ...fatValues(c.targetMacros),
+                  }),
+                )}
               </p>
               <TargetNotices calories={c} risk={false} />
             </>
@@ -209,8 +218,8 @@ export function CaloriePreviewPanel({
       <p className="sr-only" aria-live="polite">
         {c && !behind
           ? withoutTarget
-            ? t('saidMaintenance', { kcal: c.maintenance })
-            : t('said', { kcal: c.dailyTarget })
+            ? heldRuns(t('saidMaintenance', { kcal: c.maintenance }))
+            : heldRuns(t('said', { kcal: c.dailyTarget }))
           : ''}
       </p>
     </section>

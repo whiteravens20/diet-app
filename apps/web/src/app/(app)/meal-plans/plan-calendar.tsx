@@ -13,6 +13,7 @@ import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useErrorText } from '@/lib/use-error-text';
+import { heldRuns } from '@/lib/held-runs';
 
 /** How far each key moves among the days, in days. */
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -343,7 +344,7 @@ export function PlanCalendar({
           <li>{t('legendDay')}</li>
           <li>{t('legendOff')}</li>
           <li>{t('legendEaten')}</li>
-          <li className="hidden sm:list-item">{t('legendMore')}</li>
+          <li className="hidden sm:list-item">{heldRuns(t('legendMore'))}</li>
           <li>{t('legendKeys')}</li>
         </ul>
       </div>

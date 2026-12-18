@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../messages/en.json';
 import { TodayCard } from './today-card';
+import { wholeText } from '@/testing/spaces';
 
 // The diary's window is fetched on the press: a stand-in writes one meal of one's own when it is sent.
 vi.mock('next/dynamic', async () => {
@@ -86,7 +87,7 @@ describe("today's card on the dashboard", () => {
   it('says what was eaten today against the target, and leads to the diary of the day', async () => {
     const { get } = shown(aDay());
 
-    expect(await screen.findByText('750 of 2000 kcal')).toBeInTheDocument();
+    expect(await screen.findByText(wholeText('750 of 2000 kcal'))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: texts.openDiary })).toHaveAttribute(
       'href',
       `/diary?profile=${profile.id}`,

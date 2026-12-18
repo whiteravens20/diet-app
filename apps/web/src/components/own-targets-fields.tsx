@@ -9,6 +9,7 @@ import { gramsAt, insideLimits, kcalOfGrams, perKgSplit, splitOfGrams } from '@/
 import { Field, Input } from '@/components/ui/input';
 import { A_FIRST_SPLIT } from '@/lib/own-targets-form';
 import { PlanTargetHeld } from '@/components/plan-target-held';
+import { heldRuns } from '@/lib/held-runs';
 
 /*
  * The custom diet's targets, as the forms of a profile and the form of a plan
@@ -256,13 +257,15 @@ export function OwnTargetsFields({
             ofGrams && (
               <div aria-live="polite" className="space-y-1 text-xs">
                 <p className="text-muted-foreground">
-                  {t('gramsShares', { kcal: Math.round(kcalOfGrams(typedGrams)), ...ofGrams })}
+                  {heldRuns(
+                    t('gramsShares', { kcal: Math.round(kcalOfGrams(typedGrams)), ...ofGrams }),
+                  )}
                 </p>
                 {insideLimits(ofGrams) ? (
                   target != null &&
                   target > 0 && (
                     <p className="text-muted-foreground">
-                      {t('gramsAtTarget', { target, ...gramsAt(ofGrams, target) })}
+                      {heldRuns(t('gramsAtTarget', { target, ...gramsAt(ofGrams, target) }))}
                     </p>
                   )
                 ) : (
@@ -307,13 +310,15 @@ export function OwnTargetsFields({
             {ofPerKg ? (
               <>
                 <p className="text-muted-foreground">
-                  {t('perKgLine', {
-                    // Held at a limit, the grams the limit keeps: those the share beside them stands for.
-                    protein: Math.round(ofPerKg.held ? ofPerKg.keptGrams : ofPerKg.protein),
-                    share: ofPerKg.split.protein,
-                    target: target!,
-                    carbs: ofPerKg.split.carbs,
-                  })}
+                  {heldRuns(
+                    t('perKgLine', {
+                      // Held at a limit, the grams the limit keeps: those the share beside them stands for.
+                      protein: Math.round(ofPerKg.held ? ofPerKg.keptGrams : ofPerKg.protein),
+                      share: ofPerKg.split.protein,
+                      target: target!,
+                      carbs: ofPerKg.split.carbs,
+                    }),
+                  )}
                 </p>
                 {ofPerKg.held && (
                   <p className="text-warning">

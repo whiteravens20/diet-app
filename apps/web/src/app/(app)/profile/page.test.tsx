@@ -13,7 +13,7 @@ import { aPublicConfig } from '@/testing/public-config';
 import messages from '../../../../messages/en.json';
 import pl from '../../../../messages/pl.json';
 import ProfilePage from './page';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 
 const aProfile = (name: string, over: Partial<Profile> = {}): Profile => ({
   id: `6f1c2b1e-7a52-4a3a-9d0e-${name.padEnd(12, '0').slice(0, 12)}`,
@@ -107,7 +107,7 @@ describe('the profile page, on how many profiles an account may hold', () => {
     await renderPage([aProfile('First'), aProfile('Second')], 4);
 
     expect(
-      screen.getByText(/An account on this instance can have up to 4 profiles/),
+      screen.getByText(wholeText(/An account on this instance can have up to 4 profiles/)),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: messages.profile.addProfile })).toBeInTheDocument();
   });
@@ -118,7 +118,7 @@ describe('the profile page, on how many profiles an account may hold', () => {
     expect(screen.queryByRole('button', { name: messages.profile.addProfile })).toBeNull();
     expect(
       screen.getByText(
-        /You have reached the limit of 2 profiles that this instance allows an account/,
+        wholeText(/You have reached the limit of 2 profiles that this instance allows an account/),
       ),
     ).toBeInTheDocument();
   });
@@ -699,7 +699,9 @@ describe('the profile form, on the custom diet', () => {
     // 1.6 g a kilogram of 80 kg: 128 g, 512 kcal of the preview's 2209; fat 30 %, carbohydrate the rest.
     expect(
       await screen.findByText(
-        'At your weight that is 128 g of protein, 23% of a target of 2209 kcal. Carbohydrates are the rest: 47%.',
+        wholeText(
+          'At your weight that is 128 g of protein, 23% of a target of 2209 kcal. Carbohydrates are the rest: 47%.',
+        ),
         { normalizer: (text) => text.replaceAll('\u00a0', ' ') },
       ),
     ).toBeInTheDocument();
@@ -724,7 +726,9 @@ describe('the profile form, on the custom diet', () => {
     await userEvent.type(fat, '75');
     expect(
       screen.getByText(
-        'At your weight that is 110 g of protein, 20% of a target of 2209 kcal. Carbohydrates are the rest: 5%.',
+        wholeText(
+          'At your weight that is 110 g of protein, 20% of a target of 2209 kcal. Carbohydrates are the rest: 5%.',
+        ),
         { normalizer: (text) => text.replaceAll(' ', ' ') },
       ),
     ).toBeInTheDocument();
@@ -818,9 +822,9 @@ describe('the profile form, on the custom diet', () => {
     await leave();
 
     expect(
-      screen.getByText('These grams come to 2262 kcal: 27% protein, 29% fat, 44% carbohydrates.', {
-        normalizer: (text) => text.replaceAll('\u00a0', ' '),
-      }),
+      screen.getByText(
+        wholeText('These grams come to 2262 kcal: 27% protein, 29% fat, 44% carbohydrates.'),
+      ),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(changes().at(-1)).toEqual([

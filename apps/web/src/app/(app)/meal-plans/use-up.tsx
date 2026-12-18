@@ -14,6 +14,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { ListNote } from './list-note';
 import { DOT } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * The swaps that would use up what a plan opens, asked for under the plan's
@@ -160,12 +161,14 @@ export function UseUp({
                   .join(DOT)}
               </p>
               <p>
-                {t('energy', {
-                  before: suggestion.before.calories,
-                  after: suggestion.after.calories,
-                  proteinBefore: suggestion.before.protein,
-                  proteinAfter: suggestion.after.protein,
-                })}
+                {heldRuns(
+                  t('energy', {
+                    before: suggestion.before.calories,
+                    after: suggestion.after.calories,
+                    proteinBefore: suggestion.before.protein,
+                    proteinAfter: suggestion.after.protein,
+                  }),
+                )}
               </p>
             </li>
           ))}

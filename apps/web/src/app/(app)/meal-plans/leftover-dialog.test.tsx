@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeftoverOffer, MealPlan, PlannedMeal } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
-import { spaced } from '@/testing/spaces';
+import { spaced, wholeText } from '@/testing/spaces';
 import messages from '../../../../messages/en.json';
 import pl from '../../../../messages/pl.json';
 import { LeftoverDialog, LeftoverUndoDialog } from './leftover-dialog';
@@ -126,8 +126,10 @@ describe('the window that carries what is left of a meal to the next day', () =>
     expect(dialog.getByText(texts.summaryGone)).toBeInTheDocument();
     expect(
       dialog.getByText(
-        spaced(
-          'The leftover: 1 serving, 520 kcal. The other meals of that day not eaten fit its target.',
+        wholeText(
+          spaced(
+            'The leftover: 1 serving, 520 kcal. The other meals of that day not eaten fit its target.',
+          ),
         ),
       ),
     ).toBeInTheDocument();
@@ -155,7 +157,11 @@ describe('the window that carries what is left of a meal to the next day', () =>
     await userEvent.click(dialog.getByRole('radio', { name: texts.half }));
     expect(
       dialog.getByText(
-        spaced('This meal stays on its day as eaten, with the part eaten: 0.5 servings, 260 kcal.'),
+        wholeText(
+          spaced(
+            'This meal stays on its day as eaten, with the part eaten: 0.5 servings, 260 kcal.',
+          ),
+        ),
       ),
     ).toBeInTheDocument();
 
@@ -166,7 +172,9 @@ describe('the window that carries what is left of a meal to the next day', () =>
     expect(submit(dialog)).toBeDisabled();
     await userEvent.clear(dialog.getByRole('textbox', { name: /^Left \(g\)/ }));
     await userEvent.type(dialog.getByRole('textbox', { name: /^Left \(g\)/ }), '100');
-    expect(dialog.getByText(spaced('That is 25% of this portion, 130 kcal.'))).toBeInTheDocument();
+    expect(
+      dialog.getByText(wholeText(spaced('That is 25% of this portion, 130 kcal.'))),
+    ).toBeInTheDocument();
     await userEvent.click(submit(dialog));
 
     expect(post).toHaveBeenCalledWith(PATH, { mealType: 'breakfast', left: 0.25 });
@@ -366,8 +374,10 @@ describe('the window that carries the rest of a pot cooked already to the next d
     expect(dialog.getByText(texts.potSummary)).toBeInTheDocument();
     expect(
       dialog.getByText(
-        spaced(
-          'The leftover: 0.6 servings, 310 kcal. The other meals of that day not eaten fit its target.',
+        wholeText(
+          spaced(
+            'The leftover: 0.6 servings, 310 kcal. The other meals of that day not eaten fit its target.',
+          ),
         ),
       ),
     ).toBeInTheDocument();

@@ -61,6 +61,7 @@ import { DOT, held } from '@/lib/figure-line';
 import { carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
 import { kindStandingOf, kindsOfDay } from '@/lib/macro-kinds';
 import { gramsProteinOutsideValues } from '@/lib/grams-notice';
+import { heldRuns } from '@/lib/held-runs';
 
 // What the diary's files take is loaded apart: few open it, and the day is shown without it.
 const DiaryFiles = dynamic(() => import('./diary-files'), { ssr: false, loading: () => null });
@@ -724,7 +725,7 @@ function DaySummary({
       <CardContent className="space-y-3">
         <p className="text-2xl font-semibold tabular-nums">
           {day.estimated && '≈ '}
-          {t('eatenLine', { eaten: day.eaten.calories, target: day.target.calories })}
+          {heldRuns(t('eatenLine', { eaten: day.eaten.calories, target: day.target.calories }))}
         </p>
         {/* The line above says it in figures. */}
         <div aria-hidden className="h-2 overflow-hidden rounded-full bg-eaten-line/50">
@@ -732,10 +733,12 @@ function DaySummary({
         </div>
         {day.eatenAlcohol && (
           <p className="text-sm text-muted-foreground">
-            {t('eatenAlcohol', {
-              grams: day.eatenAlcohol.grams,
-              kcal: day.eatenAlcohol.calories,
-            })}
+            {heldRuns(
+              t('eatenAlcohol', {
+                grams: day.eatenAlcohol.grams,
+                kcal: day.eatenAlcohol.calories,
+              }),
+            )}
           </p>
         )}
         {/* Each macronutrient as a figure against what the day aims at: on low-carb and keto carbohydrate
@@ -759,19 +762,23 @@ function DaySummary({
                 }`}
               >
                 {macro === 'carbs' && band !== 'none'
-                  ? t('inBand', {
-                      band,
-                      standing,
-                      floor: day.target.carbsFloor ?? 0,
-                      ceiling: day.target.carbs,
-                    })
+                  ? heldRuns(
+                      t('inBand', {
+                        band,
+                        standing,
+                        floor: day.target.carbsFloor ?? 0,
+                        ceiling: day.target.carbs,
+                      }),
+                    )
                   : kinds[macro] === 'aim'
-                    ? t('ofTarget', { target: day.target[macro] })
-                    : t('ofKind', {
-                        kind: kinds[macro],
-                        standing: kindStanding(macro),
-                        target: day.target[macro],
-                      })}
+                    ? heldRuns(t('ofTarget', { target: day.target[macro] }))
+                    : heldRuns(
+                        t('ofKind', {
+                          kind: kinds[macro],
+                          standing: kindStanding(macro),
+                          target: day.target[macro],
+                        }),
+                      )}
               </dd>
             </div>
           ))}
@@ -939,10 +946,12 @@ function MealSection({
           </h2>
           {share !== null && (
             <p className="text-sm text-muted-foreground tabular-nums">
-              {t('mealShare', {
-                eaten: `${estimated ? '≈ ' : ''}${fmt.number(Math.round(eaten))}`,
-                target: share,
-              })}
+              {heldRuns(
+                t('mealShare', {
+                  eaten: `${estimated ? '≈ ' : ''}${fmt.number(Math.round(eaten))}`,
+                  target: share,
+                }),
+              )}
             </p>
           )}
         </div>
@@ -984,8 +993,8 @@ function MealSection({
                     {DOT}
                     {/* A portion of a shared pot is the plan's, which a split by weight comes only near. */}
                     {meal.fromPot
-                      ? t('mealKcalFromPot', { kcal: meal.nutrition.calories })
-                      : t('mealKcal', { kcal: meal.nutrition.calories })}
+                      ? heldRuns(t('mealKcalFromPot', { kcal: meal.nutrition.calories }))
+                      : heldRuns(t('mealKcal', { kcal: meal.nutrition.calories }))}
                   </p>
                   {/* What was put on this plate alone is counted with the meal. */}
                   {meal.topping && (
@@ -1026,8 +1035,8 @@ function MealSection({
                     {t('fromOtherPlan')}
                     {DOT}
                     {meal.fromPot
-                      ? t('mealKcalFromPot', { kcal: meal.nutrition.calories })
-                      : t('mealKcal', { kcal: meal.nutrition.calories })}
+                      ? heldRuns(t('mealKcalFromPot', { kcal: meal.nutrition.calories }))
+                      : heldRuns(t('mealKcal', { kcal: meal.nutrition.calories }))}
                   </p>
                   {meal.topping && (
                     <p className="text-xs text-muted-foreground">
@@ -1060,7 +1069,7 @@ function MealSection({
                     {DOT}
                     {held(t('mealKcal', { kcal: entry.nutrition.calories }))}
                     {DOT}
-                    {t('entryMacros', entry.nutrition)}
+                    {heldRuns(t('entryMacros', entry.nutrition))}
                     {entry.estimated && (
                       <>
                         {DOT}

@@ -556,7 +556,7 @@ export function CustomMealModal({
           aria-live="polite"
           className="space-y-1 rounded-md border border-border bg-muted/40 p-3 text-xs"
         >
-          <p>{adds}</p>
+          <p>{heldRuns(adds)}</p>
           {/* What adding it does to the day, said before it is added. */}
           <p className="text-muted-foreground">
             {t(replaces ? 'customInsteadNote' : 'customBesideNote')}

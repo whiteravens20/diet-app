@@ -274,7 +274,9 @@ export default function FavoritesPage() {
         )
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{t('count', { count: list.length })}</p>
+          <p className="text-sm text-muted-foreground">
+            {heldRuns(t('count', { count: list.length }))}
+          </p>
           <ul className="space-y-3">
             {list.map((kept) => {
               const marked = shown(kept);

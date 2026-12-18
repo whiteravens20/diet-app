@@ -26,6 +26,7 @@ import { RecipeView } from '@/components/recipe-view';
 import { AiMark } from '@/components/ai-mark';
 import { Dialog } from '@/components/ui/dialog';
 import { LineDrawing, type DrawingName } from '@/components/line-drawing';
+import { heldRuns } from '@/lib/held-runs';
 
 /** The drawing of each kind of dish, in the place of a recipe's photo. */
 const DISH_DRAWING: Record<RecipeForm, DrawingName> = {
@@ -169,14 +170,16 @@ export function RecipeModal({
         {recipe.data && portion && (
           <p className="mb-4 text-sm text-muted-foreground">
             {pot
-              ? t('portionPot', {
-                  recipe: recipe.data.servings,
-                  all: portion.servings,
-                  mine: pot.mine,
-                  name: fmt.text(pot.name),
-                  theirs: pot.theirs,
-                  same: sameServings(recipe.data.servings, portion.servings),
-                })
+              ? heldRuns(
+                  t('portionPot', {
+                    recipe: recipe.data.servings,
+                    all: portion.servings,
+                    mine: pot.mine,
+                    name: fmt.text(pot.name),
+                    theirs: pot.theirs,
+                    same: sameServings(recipe.data.servings, portion.servings),
+                  }),
+                )
               : t(portion.whole ? 'portionWhole' : 'portionMeal', {
                   recipe: recipe.data.servings,
                   mine: portion.servings,
@@ -190,22 +193,26 @@ export function RecipeModal({
         )}
         {recipe.data && shared && !pot && (
           <p className="mb-4 text-sm text-muted-foreground">
-            {t('sharedLine', {
-              name: fmt.text(shared.name),
-              servings: shared.servings,
-              kcal: shared.kcal,
-            })}
+            {heldRuns(
+              t('sharedLine', {
+                name: fmt.text(shared.name),
+                servings: shared.servings,
+                kcal: shared.kcal,
+              }),
+            )}
             {shared.eaten && `${DOT}${t('sharedEaten')}`}
           </p>
         )}
         {recipe.data && topping && (
           <p className="mb-4 text-sm">
-            {t('toppingNote', {
-              plan: topping.joint ? 'joint' : 'own',
-              name: fmt.text(topping.name),
-              amount: topping.amount,
-              kcal: topping.kcal,
-            })}
+            {heldRuns(
+              t('toppingNote', {
+                plan: topping.joint ? 'joint' : 'own',
+                name: fmt.text(topping.name),
+                amount: topping.amount,
+                kcal: topping.kcal,
+              }),
+            )}
           </p>
         )}
         {recipe.data && plated && plated.plates.length > 0 && (

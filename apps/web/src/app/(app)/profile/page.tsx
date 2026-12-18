@@ -68,6 +68,7 @@ import { LabelLimitFields, labelLimitsIn } from './label-limit-fields';
 import { PageBanner } from '@/components/page-banner';
 import { KeptCorrection } from '@/components/expenditure-card';
 import { IMAGERY } from '@/lib/imagery';
+import { heldRuns } from '@/lib/held-runs';
 
 /** Fetched for an account that has no profile yet: nobody else is shown the steps. */
 const FirstProfile = dynamic(() => import('./first-profile').then((steps) => steps.FirstProfile), {
@@ -374,7 +375,7 @@ export default function ProfilePage() {
     <div className="space-y-8">
       <PageBanner image={IMAGERY.profile} title={t('title')} subtitle={t('subhead')} />
       <p className="max-w-2xl text-sm text-muted-foreground">
-        {t('subheadMore', { max: maxProfiles })}
+        {heldRuns(t('subheadMore', { max: maxProfiles }))}
       </p>
 
       {/* A change that was refused outside the form (a preference, a profile that could not be deleted) is said here: the form shows its own. */}
@@ -396,16 +397,18 @@ export default function ProfilePage() {
                 <div>
                   <p className="font-medium wrap-anywhere">{p.name}</p>
                   <p className="text-sm text-muted-foreground">
-                    {t('summary', {
-                      age: p.age,
-                      height: p.heightCm,
-                      weight: fmt.unit(
-                        shownWeight(p.weightKg, unit),
-                        unit === 'lb' ? 'pound' : 'kilogram',
-                        1,
-                      ),
-                      dietType: tDiet(p.dietType),
-                    })}
+                    {heldRuns(
+                      t('summary', {
+                        age: p.age,
+                        height: p.heightCm,
+                        weight: fmt.unit(
+                          shownWeight(p.weightKg, unit),
+                          unit === 'lb' ? 'pound' : 'kilogram',
+                          1,
+                        ),
+                        dietType: tDiet(p.dietType),
+                      }),
+                    )}
                   </p>
                 </div>
                 <div className="mt-auto flex gap-2">
@@ -482,7 +485,7 @@ export default function ProfilePage() {
 
       {!showForm && atLimit && (
         <p className="max-w-2xl text-sm text-muted-foreground">
-          {t('atLimit', { max: maxProfiles })}
+          {heldRuns(t('atLimit', { max: maxProfiles }))}
         </p>
       )}
 
@@ -642,7 +645,7 @@ export default function ProfilePage() {
                     <span>
                       <span className="font-medium">{t('cookingReminders')}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {t('cookingRemindersHint')}
+                        {heldRuns(t('cookingRemindersHint'))}
                       </span>
                     </span>
                   </label>
@@ -657,7 +660,7 @@ export default function ProfilePage() {
                     <span>
                       <span className="font-medium">{t('waterReminders')}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {t('waterRemindersHint')}
+                        {heldRuns(t('waterRemindersHint'))}
                       </span>
                     </span>
                   </label>

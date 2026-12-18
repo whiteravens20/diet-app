@@ -341,18 +341,20 @@ export function RecipePanel({
           )}
           {!running && runner && (runner.processed > 0 || runner.failed > 0) && (
             <span className="text-xs text-muted-foreground">
-              {t('lastRunRecipes', {
-                written: runner.written,
-                failed: runner.failed,
-                simple: runner.complexityCounts.simple,
-                medium: runner.complexityCounts.medium,
-                complex: runner.complexityCounts.complex,
-              })}
+              {heldRuns(
+                t('lastRunRecipes', {
+                  written: runner.written,
+                  failed: runner.failed,
+                  simple: runner.complexityCounts.simple,
+                  medium: runner.complexityCounts.medium,
+                  complex: runner.complexityCounts.complex,
+                }),
+              )}
             </span>
           )}
           {runner?.provider && runner.model && (
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-              {t('providerChip', { provider: runner.provider, model: runner.model })}
+              {heldRuns(t('providerChip', { provider: runner.provider, model: runner.model }))}
             </span>
           )}
           {runner?.target && (
@@ -446,12 +448,12 @@ export function RecipePanel({
               className="h-8 w-full sm:w-80"
             />
             <Button size="sm" variant="outline" onClick={onRejectShown}>
-              {t('rejectShown', { count: open.length })}
+              {heldRuns(t('rejectShown', { count: open.length }))}
             </Button>
           </>
         )}
         {rejected && (
-          <span className="text-muted-foreground">{t('rejectShownDone', rejected)}</span>
+          <span className="text-muted-foreground">{heldRuns(t('rejectShownDone', rejected))}</span>
         )}
       </div>
 

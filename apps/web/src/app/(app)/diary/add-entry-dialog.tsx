@@ -33,6 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Field, Input } from '@/components/ui/input';
 import { Picked, Search } from './entry-pickers';
 import { firstAmount, PickedProduct, ProductAmount, ProductSearch } from './product-entry';
+import { heldRuns } from '@/lib/held-runs';
 
 /** An entry as the window makes it: the page adds whose diary and which day. */
 type NewEntry = CreateDiaryEntryRequest extends infer Entry
@@ -532,7 +533,7 @@ export function AddEntryDialog({
         )}
 
         <div aria-live="polite" className="space-y-1 text-xs">
-          {adds !== null && <p>{t('addsLine', { kcal: adds })}</p>}
+          {adds !== null && <p>{heldRuns(t('addsLine', { kcal: adds }))}</p>}
           {error && (
             <p role="alert" className="text-destructive">
               {error}

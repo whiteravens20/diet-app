@@ -198,7 +198,7 @@ export function InstanceHealthCard({
                 <Detail>{t('workerLast', { when: fmt.moment(health.worker.lastPassAt) })}</Detail>
               )}
               {health.worker.state === 'failing' && (
-                <Detail>{t('workerFailed', { count: health.worker.failedJobs })}</Detail>
+                <Detail>{heldRuns(t('workerFailed', { count: health.worker.failedJobs }))}</Detail>
               )}
               {health.worker.state === 'silent' && <Detail>{t('workerSilentHint')}</Detail>}
               {(health.worker.state === 'failing' || health.worker.state === 'silent') && (

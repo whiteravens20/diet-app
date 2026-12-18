@@ -173,12 +173,14 @@ export function RebalanceToast({
           <>
             {day && (
               <p className="mt-1 text-xs text-muted-foreground">
-                {t('wordDay', {
-                  kcal: day.dayNutrition.calories,
-                  target: day.calorieTarget,
-                  protein: day.dayNutrition.protein,
-                  proteinTarget: day.targetMacros.protein,
-                })}
+                {heldRuns(
+                  t('wordDay', {
+                    kcal: day.dayNutrition.calories,
+                    target: day.calorieTarget,
+                    protein: day.dayNutrition.protein,
+                    proteinTarget: day.targetMacros.protein,
+                  }),
+                )}
               </p>
             )}
             {rebalance && sized && (

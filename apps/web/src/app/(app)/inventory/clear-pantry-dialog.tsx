@@ -11,6 +11,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * "Wyczyść spiżarnię": a profile's pantry loses what is fresh and, where the box is ticked, the packages in its
@@ -72,7 +73,7 @@ export function ClearPantryDialog({
           if (!nothing && !busy) clear.mutate();
         }}
       >
-        <p className="text-sm">{t('clearFresh', { count: fresh })}</p>
+        <p className="text-sm">{heldRuns(t('clearFresh', { count: fresh }))}</p>
         {packages > 0 && (
           <label htmlFor={boxId} className="flex items-center gap-2 text-sm">
             <input
@@ -82,7 +83,7 @@ export function ClearPantryDialog({
               onChange={(e) => setFrozen(e.target.checked)}
               className="h-4 w-4"
             />
-            {t('clearFreezer', { count: packages })}
+            {heldRuns(t('clearFreezer', { count: packages }))}
           </label>
         )}
         <p className="text-sm text-muted-foreground">

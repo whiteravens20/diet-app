@@ -147,11 +147,13 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              {t('progress', {
-                page: run.page ?? 0,
-                total: run.totalPages ?? '?',
-                kept: run.kept,
-              })}
+              {heldRuns(
+                t('progress', {
+                  page: run.page ?? 0,
+                  total: run.totalPages ?? '?',
+                  kept: run.kept,
+                }),
+              )}
             </p>
           </div>
         )}
@@ -170,7 +172,7 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
             {run.result.refused > 0 && (
               <details className="text-xs text-muted-foreground">
                 <summary className="cursor-pointer">
-                  {t('refusedSummary', { count: run.result.refused })}
+                  {heldRuns(t('refusedSummary', { count: run.result.refused }))}
                 </summary>
                 <ul className="mt-1 max-h-48 space-y-0.5 overflow-y-auto">
                   {/* The source lists some foods more than once: a name is no key. */}

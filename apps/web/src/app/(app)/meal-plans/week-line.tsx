@@ -12,6 +12,7 @@ import { ApiClientError } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { ListNote } from './list-note';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * A week of a plan whose days aim off the plan's target on average, as a
@@ -52,7 +53,9 @@ export function WeekLine({
   return (
     <div className="space-y-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
       <p>
-        {t('weekUneven', { average: fmt.number(week.average), target: fmt.number(week.target) })}
+        {heldRuns(
+          t('weekUneven', { average: fmt.number(week.average), target: fmt.number(week.target) }),
+        )}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button

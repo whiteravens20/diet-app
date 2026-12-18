@@ -15,6 +15,7 @@ import {
   WaterAmounts,
 } from '@/components/notifications-bell';
 import { ACCOUNT_KEYS } from '@/lib/session';
+import { heldRuns } from '@/lib/held-runs';
 
 /** How long a notification stays on the page before it goes by itself. */
 const STAYS_MS = 10_000;
@@ -102,7 +103,7 @@ export function NotificationToast() {
       // Under the bar a narrow screen has over the page, so that the navigation stays in reach; in the corner of a wide one.
       className="pop-in fixed inset-x-4 top-16 z-50 mx-auto max-w-sm rounded-lg border border-border bg-card p-4 text-card-foreground shadow-lg md:inset-x-auto md:right-4 md:top-4 md:mx-0"
     >
-      <p className="text-sm font-medium">{t('toastTitle', { count: fresh.length })}</p>
+      <p className="text-sm font-medium">{heldRuns(t('toastTitle', { count: fresh.length }))}</p>
       {alone && (
         <p className="mt-1 line-clamp-3 break-words text-sm text-muted-foreground">
           {water.added[alone.id] ?? textOf(alone)}

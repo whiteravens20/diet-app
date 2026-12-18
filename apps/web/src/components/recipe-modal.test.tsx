@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../messages/en.json';
 import { RecipeModal } from './recipe-modal';
-import { spaced } from '@/testing/spaces';
+import { spaced, wholeText } from '@/testing/spaces';
 
 const RECIPE = '11111111-1111-4111-8111-111111111111';
 const oats = {
@@ -213,7 +213,9 @@ describe('the window of a recipe', () => {
     });
 
     expect(
-      await dialog.findByText(spaced('Ewa: 1.2 servings · 439 kcal · eaten'), { exact: false }),
+      await dialog.findByText(
+        wholeText(spaced('Ewa: 1.2 servings · 439 kcal · eaten', { anywhere: true })),
+      ),
     ).toBeInTheDocument();
     const plates = dialog.getByRole('table');
     expect(within(plates).getByRole('columnheader', { name: 'Ewa' })).toBeInTheDocument();
@@ -258,8 +260,10 @@ describe('the window of a recipe', () => {
 
     expect(
       await dialog.findByText(
-        spaced(
-          'Below are the amounts for the whole pot: 1 serving, of which you 0.5, Ewa 0.5. The original recipe makes 1 serving too.',
+        wholeText(
+          spaced(
+            'Below are the amounts for the whole pot: 1 serving, of which you 0.5, Ewa 0.5. The original recipe makes 1 serving too.',
+          ),
         ),
       ),
     ).toBeInTheDocument();

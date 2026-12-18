@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../messages/en.json';
 import { PlanOverviewCard } from './plan-overview-card';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 import { failReadsAgain } from '@/testing/read-again';
 
 // The chart is fetched on demand and draws nothing in a DOM without a size: the figures beside it are what is tested.
@@ -192,7 +192,7 @@ describe('what the plan of the moment comes to, on the dashboard', () => {
     );
     await screen.findByRole('heading', { name: texts.title.active });
 
-    const carbs = screen.getByText('59 g, in range 54–\u2060108 g');
+    const carbs = screen.getByText(wholeText('59 g, in range 54–\u2060108 g'));
     expect(screen.getByText('152 of 142 g')).toBeInTheDocument();
     // The band begins at the floor, half way along a bar that ends at the ceiling.
     const band = carbs.closest('li')!.querySelector<HTMLElement>('[data-band]');

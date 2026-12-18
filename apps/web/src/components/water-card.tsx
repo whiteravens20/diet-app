@@ -22,6 +22,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { waterCardAnchor } from '@/lib/water-card-anchor';
 import { ACCOUNT_KEYS } from '@/lib/session';
+import { heldRuns } from '@/lib/held-runs';
 
 /** As high as the chart of the days, so that the card does not jump when the chart arrives. */
 const CHART_HEIGHT = 132;
@@ -211,7 +212,7 @@ export function WaterCard({ profile, day = localDate() }: { profile: Profile; da
             </ul>
             {target !== null && (
               <p className="text-sm text-muted-foreground">
-                {t('inTarget', { reached: reached.length, days: shown.days.length })}
+                {heldRuns(t('inTarget', { reached: reached.length, days: shown.days.length }))}
               </p>
             )}
           </div>

@@ -506,7 +506,7 @@ export function ListView({
               </h3>
               {/* What the whole aisle comes to, whatever part of it is looked for. */}
               <p className="text-xs text-muted-foreground">
-                {t('aisleEnergy', { kcal: g.estimatedCalories })}
+                {heldRuns(t('aisleEnergy', { kcal: g.estimatedCalories }))}
               </p>
             </div>
             <ul className="divide-y divide-border">

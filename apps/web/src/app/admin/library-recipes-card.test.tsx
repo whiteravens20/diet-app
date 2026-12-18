@@ -9,6 +9,7 @@ import { ApiClientError } from '@/lib/http';
 import en from '../../../messages/en.json';
 import pl from '../../../messages/pl.json';
 import { LibraryRecipesCard } from './library-recipes-card';
+import { wholeText } from '@/testing/spaces';
 
 const text = en.admin.library;
 const curation = en.admin.curation;
@@ -81,7 +82,9 @@ describe('the card of the instance’s own recipes', () => {
 
     expect(await screen.findByText('Oat bowl')).toBeInTheDocument();
     // The figures are held together by spaces that do not break.
-    expect(screen.getByText(/^310\skcal\s·\sP\s9g\s·\sF\s6g\s·\sC\s52g$/)).toBeInTheDocument();
+    expect(
+      screen.getByText(wholeText(/^310\skcal\s·\sP\s9g\s·\sF\s6g\s·\sC\s52g$/)),
+    ).toBeInTheDocument();
     expect(screen.getByText('In plans: 2')).toBeInTheDocument();
     expect(screen.getByText('Allergens: Gluten')).toBeInTheDocument();
   });

@@ -11,6 +11,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PasswordField } from '@/components/ui/password-field';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * Step 2 of password reset — read the `token` query param from the email link,
@@ -109,7 +110,7 @@ function ResetPasswordInner() {
             aria-invalid={mismatch || undefined}
           />
           <ul className="-mt-2 space-y-0.5 text-xs text-muted-foreground">
-            <li>• {tRules('minLength')}</li>
+            <li>• {heldRuns(tRules('minLength'))}</li>
             <li>• {tRules('case')}</li>
             <li>• {tRules('digit')}</li>
           </ul>

@@ -195,7 +195,7 @@ describe('the form that puts an ingredient into the pantry', () => {
     expect(screen.queryByText(/portions of/)).toBeNull();
     await userEvent.clear(portions);
     await userEvent.type(portions, '4');
-    expect(portions).toHaveAccessibleDescription(`4${NBSP}portions of 250${NBSP}ml each`);
+    expect(portions).toHaveAccessibleDescription(spaced('4 portions of 250 ml each'));
     await userEvent.click(submitButton());
 
     expect(post).toHaveBeenCalledWith(
@@ -237,7 +237,7 @@ describe('the form that puts an ingredient into the pantry', () => {
     expect(portions).toHaveAccessibleDescription(messages.errors.PORTIONS_TOO_MANY);
     expect(submitButton()).toBeDisabled();
     await userEvent.type(screen.getByLabelText(texts.quantityLabel), '0');
-    expect(portions).toHaveAccessibleDescription(`10${NBSP}portions of 5${NBSP}ml each`);
+    expect(portions).toHaveAccessibleDescription(spaced('10 portions of 5 ml each'));
     expect(submitButton()).toBeEnabled();
     expect(post).not.toHaveBeenCalled();
   });
@@ -566,7 +566,7 @@ describe('a row of the pantry', () => {
       expect(portions).toHaveValue(1);
       await userEvent.clear(portions);
       await userEvent.type(portions, '4');
-      expect(portions).toHaveAccessibleDescription(`4${NBSP}portions of 25${NBSP}g each`);
+      expect(portions).toHaveAccessibleDescription(spaced('4 portions of 25 g each'));
       await userEvent.click(within(window).getByRole('button', { name: texts.freeze }));
 
       expect(post).toHaveBeenCalledWith(`/inventory/${fresh.id}/freeze`, { portions: 4 });
@@ -623,7 +623,7 @@ describe('a row of the pantry', () => {
       const window = within(screen.getByRole('dialog', { name: texts.freeze }));
       const portions = window.getByLabelText(texts.portionsLabel);
       await vi.waitFor(() => expect(portions).toHaveValue(2));
-      expect(portions).toHaveAccessibleDescription(`2${NBSP}portions of 250${NBSP}g each`);
+      expect(portions).toHaveAccessibleDescription(spaced('2 portions of 250 g each'));
       await userEvent.clear(portions);
       await userEvent.type(portions, '1');
       await userEvent.click(window.getByRole('button', { name: texts.freeze }));

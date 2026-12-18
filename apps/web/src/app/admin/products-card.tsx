@@ -17,6 +17,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { Explain } from './explain';
 import { DOT, held } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 
 /** How often the card reads the state while the worker is at it, or about to be. */
 const READ_EVERY_MS = 5_000;
@@ -189,7 +190,7 @@ function AcceptedProductsList({
           >
             {t('prev')}
           </Button>
-          <span>{t('pageOf', { page: list.page, pages: list.totalPages })}</span>
+          <span>{heldRuns(t('pageOf', { page: list.page, pages: list.totalPages }))}</span>
           <Button
             type="button"
             size="sm"
@@ -334,7 +335,7 @@ export function ProductsCard({
             <ul className="space-y-1">
               <li>
                 {products.lookups
-                  ? t('lookupsOn', { count: products.lookupsToday })
+                  ? heldRuns(t('lookupsOn', { count: products.lookupsToday }))
                   : t('lookupsOff')}
               </li>
               <li>
@@ -358,18 +359,20 @@ export function ProductsCard({
                 {run.status === 'running' && (
                   <p role="status">
                     <LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" aria-hidden />
-                    {t('running', { read: run.read })}
+                    {heldRuns(t('running', { read: run.read }))}
                   </p>
                 )}
                 {run.status === 'done' && (
                   <p>
-                    {t('done', {
-                      when: fmt.moment(run.finishedAt ?? run.startedAt!),
-                      added: run.added,
-                      changed: run.changed,
-                      removed: run.removed,
-                      read: run.read,
-                    })}
+                    {heldRuns(
+                      t('done', {
+                        when: fmt.moment(run.finishedAt ?? run.startedAt!),
+                        added: run.added,
+                        changed: run.changed,
+                        removed: run.removed,
+                        read: run.read,
+                      }),
+                    )}
                   </p>
                 )}
                 {run.status === 'error' && (
@@ -399,7 +402,7 @@ export function ProductsCard({
                         {t('countryEmpty', { country })}
                       </p>
                     ))}
-                <p className="text-xs text-muted-foreground">{t('schedule')}</p>
+                <p className="text-xs text-muted-foreground">{heldRuns(t('schedule'))}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"

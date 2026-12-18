@@ -2510,7 +2510,9 @@ describe('the plan page, on how a day stands against its target', () => {
     expect(screen.getByText(plain('On the side: Rye bread, 64 g, 166 kcal'))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Oat porridge' }));
     const own = within(await screen.findByRole('dialog', { name: messages.recipeModal.title }));
-    expect(await own.findByText(plain('On the side: Rye bread, 64 g, 166 kcal.'))).toBeVisible();
+    expect(
+      await own.findByText(wholeText(plain('On the side: Rye bread, 64 g, 166 kcal.'))),
+    ).toBeVisible();
     cleanup();
 
     await opened(
@@ -2528,7 +2530,9 @@ describe('the plan page, on how a day stands against its target', () => {
     const joint = within(await screen.findByRole('dialog', { name: messages.recipeModal.title }));
     expect(
       await joint.findByText(
-        plain('A topping on your plate alone, not in the pot: Rye bread, 64 g, 166 kcal.'),
+        wholeText(
+          plain('A topping on your plate alone, not in the pot: Rye bread, 64 g, 166 kcal.'),
+        ),
       ),
     ).toBeVisible();
   });
@@ -2595,7 +2599,7 @@ describe('the plan page, on how a day stands against its target', () => {
     await opened(aPlan());
 
     expect(
-      screen.getByText('Protein 8 of 100 g · fat 4 of 62 g · carbs 40 of 260 g'),
+      screen.getByText(wholeText('Protein 8 of 100 g · fat 4 of 62 g · carbs 40 of 260 g')),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -2670,7 +2674,9 @@ describe('the plan page, on how a day stands against its target', () => {
 
     // The day keeps what the diary adds to it and the mark; what to do is asked in a window the mark opens.
     expect(
-      screen.getByText('The diary adds 700 kcal to this day (2 entries).', { exact: false }),
+      screen.getByText(
+        wholeText(spaced('The diary adds 700 kcal to this day (2 entries).', { anywhere: true })),
+      ),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: messages.mealPlans.openDiary })).toHaveAttribute(
       'href',
@@ -3191,7 +3197,7 @@ describe('the plan page, on what a plan is made for', () => {
     expect(screen.getByRole('option', { name: 'As in the profile (Vegan)' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'As in the profile (4)' })).toBeInTheDocument();
     expect(
-      await screen.findByText(/Empty: the profile’s target, 2209 kcal a day\./),
+      await screen.findByText(wholeText(/Empty: the profile’s target, 2209 kcal a day\./)),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(messages.mealPlans.calorieTarget)).toHaveAttribute(
       'placeholder',
@@ -3461,8 +3467,10 @@ describe('the plan page, on what a plan is made for', () => {
     // 1.6 g a kilogram of 80 kg is 128 g, 512 kcal: 23% of the profile's 2209 kcal, fat 30% and carbohydrate the rest.
     expect(
       await screen.findByText(
-        spaced(
-          'At your weight that is 128 g of protein, 23% of a target of 2209 kcal. Carbohydrates are the rest: 47%.',
+        wholeText(
+          spaced(
+            'At your weight that is 128 g of protein, 23% of a target of 2209 kcal. Carbohydrates are the rest: 47%.',
+          ),
         ),
       ),
     ).toBeInTheDocument();
@@ -3533,7 +3541,7 @@ describe('the plan page, on what a plan is made for', () => {
     expect(screen.queryByText(held)).toBeNull();
     await userEvent.clear(target);
     await userEvent.type(target, '1500');
-    expect(screen.getByText(held)).toBeInTheDocument();
+    expect(screen.getByText(wholeText(held))).toBeInTheDocument();
   });
 
   it('says the same of protein per kilogram the form asks for, which fits the profile’s target but not the plan’s', async () => {
@@ -4823,7 +4831,9 @@ describe('the plan page, on a dish cooked for two days and on what a change come
     );
 
     expect(await screen.findByText(messages.mealPlans.swapDoneTitle)).toBeVisible();
-    expect(screen.getByText('The day: 230 of 2000 kcal · protein 8 of 100 g')).toBeVisible();
+    expect(
+      screen.getByText(wholeText('The day: 230 of 2000 kcal · protein 8 of 100 g')),
+    ).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: messages.mealPlans.undoSwap }));
 
@@ -5031,7 +5041,7 @@ describe('the plan page, on a dish cooked for two days and on what a change come
       ],
     });
 
-    const figures = screen.getAllByText(/\/ 2000 kcal/);
+    const figures = screen.getAllByText(wholeText(/\/ 2000 kcal/));
     expect(figures[0]).not.toHaveClass('text-destructive');
     expect(figures[1]).toHaveClass('text-destructive');
   });
@@ -5300,7 +5310,7 @@ describe('the plan page, on a plan made together with another profile', () => {
     expect(dialog.getByText(messages.eatenPantry.byPerson)).toBeInTheDocument();
     expect(dialog.getByRole('heading', { name: 'Ewa' })).toBeInTheDocument();
     expect(
-      dialog.getByText(spaced('eaten 66 g · in the pantry 500 g · you take 66 g')),
+      dialog.getByText(wholeText(spaced('eaten 66 g · in the pantry 500 g · you take 66 g'))),
     ).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: messages.eatenPantry.take }));
 
@@ -5400,8 +5410,10 @@ describe('the plan page, on a plan made together with another profile', () => {
     const window = within(await screen.findByRole('dialog', { name: messages.recipeModal.title }));
     expect(
       await window.findByText(
-        spaced(
-          'Below are the amounts for the whole pot: 2.1 servings, of which you 1, Ewa 1.1. The original recipe makes 1 serving.',
+        wholeText(
+          spaced(
+            'Below are the amounts for the whole pot: 2.1 servings, of which you 1, Ewa 1.1. The original recipe makes 1 serving.',
+          ),
         ),
       ),
     ).toBeInTheDocument();
@@ -5638,7 +5650,9 @@ describe('the plan page, on what is left of a meal', () => {
 
     expect(
       screen.getByText(
-        /^The pot will have 0\.6 servings left, \d+ kcal: it can be eaten the next day\.$/,
+        wholeText(
+          /^The pot will have 0\.6 servings left, \d+ kcal: it can be eaten the next day\.$/,
+        ),
       ),
     ).toBeInTheDocument();
     await userEvent.click(action(messages.mealPlans.potAction));
@@ -5657,7 +5671,7 @@ describe('the plan page, on what is left of a meal', () => {
     );
 
     expect(
-      screen.getByText('From the pot at most 1.8 servings: no more was cooked.'),
+      screen.getByText(wholeText('From the pot at most 1.8 servings: no more was cooked.')),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: ofAMeal(messages.mealPlans.potAction) }),
@@ -6654,7 +6668,7 @@ describe('the plan page, on a meal marked eaten', () => {
     );
     expect(dialog.getByText('Rolled oats')).toBeInTheDocument();
     expect(
-      dialog.getByText(spaced('eaten 60 g · in the pantry 400 g · you take 60 g')),
+      dialog.getByText(wholeText(spaced('eaten 60 g · in the pantry 400 g · you take 60 g'))),
     ).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
     await userEvent.click(dialog.getByRole('button', { name: messages.eatenPantry.take }));

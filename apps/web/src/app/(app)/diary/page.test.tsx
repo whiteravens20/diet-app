@@ -9,7 +9,7 @@ import { UNDO_FOR_MS } from '@/components/removed-later';
 import type { CalorieCalculation, DiaryDay, DiaryEntry, Profile } from '@diet-app/shared';
 import { DIARY_DAYS_BACK } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 import { ApiClientError } from '@/lib/http';
 import { localDate } from '@/lib/http';
 import { dayAfter } from '@/lib/plan-dates';
@@ -209,7 +209,7 @@ describe('the diary', () => {
   it("shows what was eaten against the day's target, and each meal with what its plan has and what was written for it", async () => {
     await renderPage();
 
-    expect(screen.getByText(/750 of 2000 kcal/)).toBeInTheDocument();
+    expect(screen.getByText(wholeText(/750 of 2000 kcal/))).toBeInTheDocument();
     // Each macronutrient as a figure: its name, what was eaten of it and what the day aims at.
     const figures = screen
       .getAllByRole('term')
@@ -359,7 +359,7 @@ describe('the diary', () => {
     });
 
     const breakfast = within(screen.getByRole('region', { name: 'Breakfast' }));
-    expect(breakfast.getByText(/≈450.kcal from a shared pot/)).toBeInTheDocument();
+    expect(breakfast.getByText(wholeText(/≈450.kcal from a shared pot/))).toBeInTheDocument();
     const dinner = within(screen.getByRole('region', { name: 'Dinner' }));
     expect(dinner.queryByText(/shared pot/)).toBeNull();
   });
@@ -1591,7 +1591,7 @@ describe('the diary read again', () => {
 
     const note = await screen.findByText(messages.common.shownFromBefore, { exact: false });
     expect(note.closest('[role="alert"]')).toHaveTextContent(messages.errors.NETWORK);
-    expect(screen.getByText(/750 of 2000 kcal/)).toBeInTheDocument();
+    expect(screen.getByText(wholeText(/750 of 2000 kcal/))).toBeInTheDocument();
     answerAgain();
     await userEvent.click(
       within(note.closest('[role="alert"]')! as HTMLElement).getByRole('button', {
@@ -1601,7 +1601,7 @@ describe('the diary read again', () => {
     await vi.waitFor(() =>
       expect(screen.queryByText(messages.common.shownFromBefore, { exact: false })).toBeNull(),
     );
-    expect(screen.getByText(/750 of 2000 kcal/)).toBeInTheDocument();
+    expect(screen.getByText(wholeText(/750 of 2000 kcal/))).toBeInTheDocument();
   });
 });
 
@@ -1711,7 +1711,7 @@ describe('what eating takes off the pantry, from the diary', () => {
       await screen.findByRole('dialog', { name: messages.eatenPantry.takeTitle }),
     );
     expect(
-      asked.getByText(spaced('eaten 90 g · in the pantry 500 g · you take 90 g')),
+      asked.getByText(wholeText(spaced('eaten 90 g · in the pantry 500 g · you take 90 g'))),
     ).toBeInTheDocument();
     expect(posted).not.toHaveBeenCalledWith(`/diary/entries/${ENTRY}/pantry-take`);
     await user.click(asked.getByRole('button', { name: messages.eatenPantry.take }));

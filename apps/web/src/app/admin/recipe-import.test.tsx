@@ -10,6 +10,7 @@ import { ApiClientError } from '@/lib/http';
 import messages from '../../../messages/en.json';
 import polish from '../../../messages/pl.json';
 import { RecipeImport } from './recipe-import';
+import { wholeText } from '@/testing/spaces';
 
 const text = messages.admin.curation.import;
 const recipe = JSON.stringify({
@@ -161,7 +162,9 @@ describe('taking recipes in from elsewhere, in the panel', () => {
 
     expect(
       await screen.findByText(
-        'One import looks at the first 100 recipes of a document. The last 3 recipes of this document were left out: send them in another document.',
+        wholeText(
+          'One import looks at the first 100 recipes of a document. The last 3 recipes of this document were left out: send them in another document.',
+        ),
       ),
     ).toBeInTheDocument();
   });
@@ -251,7 +254,9 @@ describe('taking recipes in from elsewhere, in the panel', () => {
       'pl',
     );
 
-    const earlier = await screen.findByText('Odrzucone przez wcześniejsze importy: 2 przepisy');
+    const earlier = await screen.findByText(
+      wholeText('Odrzucone przez wcześniejsze importy: 2 przepisy'),
+    );
     await userEvent.click(earlier);
     expect(screen.getByText('Garlic rice')).toBeInTheDocument();
     expect(screen.getAllByText('linia nie ma ilości: „salt to taste”')).toHaveLength(2);

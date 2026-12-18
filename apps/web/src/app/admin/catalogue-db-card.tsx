@@ -11,6 +11,7 @@ import { adminApi, type AdminStats, type DbUpdateState } from '@/lib/admin-api';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { Explain } from './explain';
+import { heldRuns } from '@/lib/held-runs';
 
 /** Maps a server stage string to its translation key under admin.stages. */
 const STAGE_KEY: Record<string, string> = {
@@ -202,7 +203,7 @@ export function CatalogueDbCard({
             <p>{t.rich('updateExplain', { code: (chunks) => <code>{chunks}</code> })}</p>
           </Explain>
           {updating && progress && <ProgressBar state={progress} stageLabel={stageLabel} />}
-          {lastUpdate && <p className="text-xs text-success">{lastUpdate}</p>}
+          {lastUpdate && <p className="text-xs text-success">{heldRuns(lastUpdate)}</p>}
           {updateError && <p className="text-xs text-destructive">{updateError}</p>}
         </div>
       </CardContent>

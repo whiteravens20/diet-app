@@ -4,6 +4,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/lib/use-config';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * A sentence of the landing page that names how many recipes or ingredients this instance's catalogue holds, read
@@ -15,8 +16,8 @@ export function CatalogueSentence({ kind }: { kind: 'plans' | 'counted' }) {
   const catalogue = config?.catalogue;
   if (!catalogue) return <>{t(`${kind}BodyPlain`)}</>;
   return kind === 'plans' ? (
-    <>{t('plansBody', { recipes: catalogue.recipes })}</>
+    <>{heldRuns(t('plansBody', { recipes: catalogue.recipes }))}</>
   ) : (
-    <>{t('countedBody', { ingredients: catalogue.ingredients })}</>
+    <>{heldRuns(t('countedBody', { ingredients: catalogue.ingredients }))}</>
   );
 }

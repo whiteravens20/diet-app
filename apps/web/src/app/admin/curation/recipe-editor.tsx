@@ -17,6 +17,7 @@ import type { RecipeDraftIngredientLine } from '@/lib/admin-api';
 import { DOT } from '@/lib/figure-line';
 import { holdLetters } from '@/lib/held-letters';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 /** What the editor holds of a recipe while it is changed. */
 export type RecipeEdit = {
@@ -165,7 +166,9 @@ export function RecipeEditor({
       </div>
 
       <div className="flex flex-wrap gap-2 text-xs">
-        <span className="text-muted-foreground">{t('servings', { count: edit.servings })}</span>
+        <span className="text-muted-foreground">
+          {heldRuns(t('servings', { count: edit.servings }))}
+        </span>
         <Input
           type="number"
           min={1}

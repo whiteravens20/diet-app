@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { localDate } from '@/lib/http';
 import { useAmount } from '@/lib/ingredient-format';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 /** Items of one food together, in the order the server gives them: each food where it first comes, its items in order. */
 function byFood<T extends { ingredientId: string }>(items: readonly T[]): T[][] {
@@ -53,12 +54,14 @@ export function PlanPacksLine({
       {/* As tall as a target is to be (24 px): the button of a pack's rest stands right under it once unfolded. */}
       <summary className="cursor-pointer py-1">
         {together !== undefined
-          ? t('lineJoint', {
-              percent: Math.round((packs.used / packs.bought) * 100),
-              wasted,
-              name: together,
-            })
-          : t('line', { percent: Math.round((packs.used / packs.bought) * 100), wasted })}
+          ? heldRuns(
+              t('lineJoint', {
+                percent: Math.round((packs.used / packs.bought) * 100),
+                wasted,
+                name: together,
+              }),
+            )
+          : heldRuns(t('line', { percent: Math.round((packs.used / packs.bought) * 100), wasted }))}
       </summary>
       <div className="ml-4 mt-1 space-y-1">
         {packs.open.length === 0 ? (

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Check, Clock, X } from 'lucide-react';
 import { type DraftLocaleReview, type DraftPastReview } from '@/lib/admin-api';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 export type DraftStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SHIPPED';
 
@@ -136,7 +137,7 @@ export function LocaleReviewMatrix({
       {!compact && pastReviews.length > 0 && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">
-            {t('pastReviews', { count: pastReviews.length })}
+            {heldRuns(t('pastReviews', { count: pastReviews.length }))}
           </summary>
           <ul className="mt-1 space-y-0.5">
             {pastReviews.map((r) => (

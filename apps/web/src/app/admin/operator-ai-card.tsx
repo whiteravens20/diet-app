@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { adminApi, type AdminOperatorAi } from '@/lib/admin-api';
 import { useErrorText } from '@/lib/use-error-text';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * Who may use the operator's AI provider: what the instance is set up with
@@ -86,8 +87,8 @@ export function OperatorAiCard() {
             )}
             <p className="text-muted-foreground">
               {state.access === 'approved'
-                ? t('approvedCount', { count: state.approved })
-                : t('approvalsWait', { count: state.approved })}
+                ? heldRuns(t('approvedCount', { count: state.approved }))
+                : heldRuns(t('approvalsWait', { count: state.approved }))}
             </p>
           </>
         )}

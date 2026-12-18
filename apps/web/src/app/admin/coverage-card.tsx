@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AdminStats, MacroShares } from '@/lib/admin-api';
 import { cn } from '@/lib/utils';
 import { Explain } from './explain';
+import { heldRuns } from '@/lib/held-runs';
 
 /** The meals in the order of a day. */
 const MEALS = MEAL_SLOTS_BY_COUNT[5]!;
@@ -107,7 +108,9 @@ export function CoverageCard({
                             {drafts > 0 && (
                               <>
                                 <span aria-hidden>+{drafts}</span>
-                                <span className="sr-only">{t('waitingCell', { drafts })}</span>
+                                <span className="sr-only">
+                                  {heldRuns(t('waitingCell', { drafts }))}
+                                </span>
                               </>
                             )}
                           </span>
@@ -121,11 +124,11 @@ export function CoverageCard({
           </table>
         </div>
         <p className="text-sm text-muted-foreground">
-          {t('gap', { below, pairs: pairs.length, target })}
+          {heldRuns(t('gap', { below, pairs: pairs.length, target }))}
         </p>
         {anyWaits && (
           <p className="text-sm text-muted-foreground">
-            {t('waiting', { below: belowWithDrafts, target })}
+            {heldRuns(t('waiting', { below: belowWithDrafts, target }))}
           </p>
         )}
 
@@ -179,7 +182,7 @@ export function CoverageCard({
                       {reached ? shares(reached) : t('macrosNoPlan')}
                       {far && (
                         <span className="ml-2 font-normal">
-                          {t('macrosOff', { points: Math.round(reached.distance * 100) })}
+                          {heldRuns(t('macrosOff', { points: Math.round(reached.distance * 100) }))}
                         </span>
                       )}
                     </td>

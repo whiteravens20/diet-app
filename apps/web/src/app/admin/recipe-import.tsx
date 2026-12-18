@@ -17,6 +17,7 @@ import { adminApi } from '@/lib/admin-api';
 import { useDraftErrorText, useProblemLine } from '@/lib/use-draft-error';
 import { useFormat } from '@/lib/use-format';
 import { ToolSection } from './curation/tool-section';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * Why a recipe was not taken, in the reader's language: the rule in words,
@@ -276,10 +277,12 @@ export function RecipeImport({ onImported }: { onImported: () => void | Promise<
             </p>
             {result.found > MOST_RECIPES_PER_IMPORT && (
               <p className="text-xs">
-                {t('beyond', {
-                  count: result.found - MOST_RECIPES_PER_IMPORT,
-                  most: MOST_RECIPES_PER_IMPORT,
-                })}
+                {heldRuns(
+                  t('beyond', {
+                    count: result.found - MOST_RECIPES_PER_IMPORT,
+                    most: MOST_RECIPES_PER_IMPORT,
+                  }),
+                )}
               </p>
             )}
             {result.drafted.length > 0 && (
@@ -295,7 +298,7 @@ export function RecipeImport({ onImported }: { onImported: () => void | Promise<
       {kept.length > 0 && (
         <details className="text-xs">
           <summary className="cursor-pointer select-none font-medium">
-            {t('kept', { count: kept.length })}
+            {heldRuns(t('kept', { count: kept.length }))}
           </summary>
           <div className="mt-2 space-y-2">
             <p className="text-muted-foreground">{t('keptHint')}</p>

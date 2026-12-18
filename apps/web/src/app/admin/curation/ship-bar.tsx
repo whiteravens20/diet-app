@@ -19,6 +19,7 @@ import {
 } from '@/lib/admin-api';
 import { useDraftErrorText, useSkipReasonsText } from '@/lib/use-draft-error';
 import { RemoveWithoutIngredient } from './remove-without-ingredient';
+import { heldRuns } from '@/lib/held-runs';
 
 export function ShipBar({
   kind,
@@ -123,7 +124,7 @@ export function ShipBar({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-muted-foreground">{t('shipHeader')}</span>
         <span className="rounded-full bg-background px-2 py-0.5 text-xs">
-          {t('shipApprovedCount', { count: approvedCount })}
+          {heldRuns(t('shipApprovedCount', { count: approvedCount }))}
         </span>
         <span className="flex-1" />
         <Button
@@ -272,7 +273,9 @@ function ShipSuccess({
       <div className="mt-2 rounded border border-success/40 bg-success/5 px-3 py-2 text-xs">
         <div className="flex items-center gap-2">
           <Send className="h-3.5 w-3.5" />
-          <strong>{t('shipSuccessLocal', { count: result.shippedDraftIds.length })}</strong>
+          <strong>
+            {heldRuns(t('shipSuccessLocal', { count: result.shippedDraftIds.length }))}
+          </strong>
           <span className="flex-1" />
           <button onClick={onDismiss} className="text-muted-foreground hover:underline">
             {t('shipDismiss')}
@@ -303,7 +306,7 @@ function ShipSuccess({
     <div className="mt-2 rounded border border-warning/40 bg-warning/5 px-3 py-2 text-xs space-y-1">
       <div className="flex items-center gap-2">
         <Download className="h-3.5 w-3.5" />
-        <strong>{t('shipBundleReady', { count: result.draftIds.length })}</strong>
+        <strong>{heldRuns(t('shipBundleReady', { count: result.draftIds.length }))}</strong>
         <span className="flex-1" />
         <button onClick={onDismiss} className="text-muted-foreground hover:underline">
           {t('shipDismiss')}

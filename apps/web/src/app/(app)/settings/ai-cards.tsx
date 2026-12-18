@@ -28,6 +28,7 @@ import { DisclaimerNotice } from '@/components/disclaimer-notice';
 import { OperatorContact } from '@/components/operator-contact';
 import { cn } from '@/lib/utils';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 const PROVIDERS: AiProvider[] = ['openai', 'anthropic', 'openrouter', 'ollama'];
 
@@ -143,7 +144,7 @@ export function AiAssistantCard({ me }: { me: SessionUser }) {
                     {mode === 'none'
                       ? t('aiModeNoneHint')
                       : mode === 'admin'
-                        ? t('aiModeAdminHint', { limit: status?.limit ?? 10 })
+                        ? heldRuns(t('aiModeAdminHint', { limit: status?.limit ?? 10 }))
                         : t('aiModeByokHint')}
                   </span>
                   {mode === 'byok' && !byokAvailable && providers.isSuccess && (
@@ -179,10 +180,12 @@ export function AiAssistantCard({ me }: { me: SessionUser }) {
             <p className="font-medium text-foreground">{t('aiInstanceTerms')}</p>
             <p>{t(`aiInstanceAccess.${terms.access}`)}</p>
             <p>
-              {t('aiInstanceLimits', {
-                monthly: terms.monthlyLimit,
-                instance: terms.instanceMonthlyLimit,
-              })}
+              {heldRuns(
+                t('aiInstanceLimits', {
+                  monthly: terms.monthlyLimit,
+                  instance: terms.instanceMonthlyLimit,
+                }),
+              )}
             </p>
             {terms.dataPolicy && <p>{t(`aiInstancePolicy.${terms.dataPolicy}`)}</p>}
           </div>
@@ -194,10 +197,12 @@ export function AiAssistantCard({ me }: { me: SessionUser }) {
           <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
             <p className="font-medium">{t('aiQuotaHeading')}</p>
             <p>
-              {t('aiQuotaUsed', {
-                used: status.used,
-                limit: status.limit,
-              })}
+              {heldRuns(
+                t('aiQuotaUsed', {
+                  used: status.used,
+                  limit: status.limit,
+                }),
+              )}
             </p>
             {status.adminAccess !== 'granted' ? (
               <p className="text-xs text-muted-foreground">{t('aiQuotaNoAccess')}</p>
@@ -602,10 +607,12 @@ function ProviderForm({
               testResult.noRetentionProviders.length < 2 ? 'text-warning' : 'text-muted-foreground',
             )}
           >
-            {t('aiNoRetentionProviders', {
-              count: testResult.noRetentionProviders.length,
-              names: fmt.list(testResult.noRetentionProviders),
-            })}
+            {heldRuns(
+              t('aiNoRetentionProviders', {
+                count: testResult.noRetentionProviders.length,
+                names: fmt.list(testResult.noRetentionProviders),
+              }),
+            )}
           </p>
         )}
       {error && <p className="text-xs text-destructive sm:col-span-2">{error}</p>}

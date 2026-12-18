@@ -34,6 +34,7 @@ import { shownWeight, useWeightUnit } from '@/lib/weight-unit';
 import { bandValues } from '@/lib/carbs-band';
 import { CookingNote } from './cooking';
 import { ListNote } from './list-note';
+import { heldRuns } from '@/lib/held-runs';
 
 type Kind = 'normal' | 'training' | 'rest' | 'skip';
 const KINDS: readonly Kind[] = ['normal', 'training', 'rest', 'skip'];
@@ -382,14 +383,22 @@ export function DaySettingsDialog({
                 onChange={(e) => setSpread(e.target.checked)}
               />
               <span>
-                {t('spreadShort', { kcal: fmt.number(shown.short.kcal) })}
+                {heldRuns(t('spreadShort', { kcal: fmt.number(shown.short.kcal) }))}
                 <span className="block text-xs text-muted-foreground">
-                  {t('spreadShortTakes', {
-                    days: shown.short.spread.days,
-                    kcal: fmt.number(shown.short.spread.takes),
-                  })}
-                  {shown.short.spread.left > 0 &&
-                    ` ${t('spreadShortLeft', { kcal: fmt.number(shown.short.spread.left) })}`}
+                  {heldRuns(
+                    t('spreadShortTakes', {
+                      days: shown.short.spread.days,
+                      kcal: fmt.number(shown.short.spread.takes),
+                    }),
+                  )}
+                  {shown.short.spread.left > 0 && (
+                    <>
+                      {' '}
+                      {heldRuns(
+                        t('spreadShortLeft', { kcal: fmt.number(shown.short.spread.left) }),
+                      )}
+                    </>
+                  )}
                 </span>
               </span>
             </label>
@@ -407,10 +416,12 @@ export function DaySettingsDialog({
             className="space-y-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-xs"
           >
             <p>
-              {tPlans('limitsInTheWay', {
-                count: inTheWay.meals.length,
-                limits: limitNames(inTheWay.needs),
-              })}
+              {heldRuns(
+                tPlans('limitsInTheWay', {
+                  count: inTheWay.meals.length,
+                  limits: limitNames(inTheWay.needs),
+                }),
+              )}
             </p>
             <ul className="list-disc pl-5">
               {inTheWay.meals.map((meal) => (
@@ -509,10 +520,12 @@ function Outcome({
         {weekOff && weekOff.average !== null && (
           <>
             <p className="text-muted-foreground">
-              {t('weekAverage', {
-                kcal: fmt.number(weekOff.average),
-                target: fmt.number(weekOff.target),
-              })}
+              {heldRuns(
+                t('weekAverage', {
+                  kcal: fmt.number(weekOff.average),
+                  target: fmt.number(weekOff.target),
+                }),
+              )}
             </p>
             <WeekMore>
               <p>{t('evenWeekNote')}</p>
@@ -532,16 +545,18 @@ function Outcome({
         <>
           <p className="font-medium">
             {now === then
-              ? t('targetSame', { kcal: fmt.number(now) })
-              : t('targetChange', { from: fmt.number(now), to: fmt.number(then) })}
+              ? heldRuns(t('targetSame', { kcal: fmt.number(now) }))
+              : heldRuns(t('targetChange', { from: fmt.number(now), to: fmt.number(then) }))}
           </p>
           <p className="text-muted-foreground">
-            {t('targetMacros', {
-              protein: preview.targetMacros.then.protein,
-              fat: preview.targetMacros.then.fat,
-              carbs: preview.targetMacros.then.carbs,
-              ...bandValues(preview.targetMacros.then),
-            })}
+            {heldRuns(
+              t('targetMacros', {
+                protein: preview.targetMacros.then.protein,
+                fat: preview.targetMacros.then.fat,
+                carbs: preview.targetMacros.then.carbs,
+                ...bandValues(preview.targetMacros.then),
+              }),
+            )}
           </p>
           {preview.belowSafetyFloor && <p className="text-warning">{t('belowFloor')}</p>}
         </>
@@ -599,10 +614,12 @@ function Outcome({
       {preview.dayCalories !== null && !skip && (
         <p className={preview.fits ? 'text-muted-foreground' : 'text-warning'}>
           {preview.short
-            ? t('dayShort', {
-                kcal: fmt.number(preview.dayCalories),
-                short: fmt.number(preview.short.kcal),
-              })
+            ? heldRuns(
+                t('dayShort', {
+                  kcal: fmt.number(preview.dayCalories),
+                  short: fmt.number(preview.short.kcal),
+                }),
+              )
             : t(preview.fits ? 'dayCalories' : 'dayCaloriesOff', {
                 kcal: fmt.number(preview.dayCalories),
               })}
@@ -641,12 +658,14 @@ function WeekOutcome({ week }: { week: NonNullable<DaySettingsPreview['week']> }
     <>
       <p>
         {now === alone
-          ? t('weekAverage', { kcal: fmt.number(now), target: fmt.number(week.target) })
-          : t('weekAverageChange', {
-              from: fmt.number(now),
-              to: fmt.number(alone),
-              target: fmt.number(week.target),
-            })}
+          ? heldRuns(t('weekAverage', { kcal: fmt.number(now), target: fmt.number(week.target) }))
+          : heldRuns(
+              t('weekAverageChange', {
+                from: fmt.number(now),
+                to: fmt.number(alone),
+                target: fmt.number(week.target),
+              }),
+            )}
       </p>
       <WeekMore>
         <p>
@@ -656,11 +675,13 @@ function WeekOutcome({ week }: { week: NonNullable<DaySettingsPreview['week']> }
         </p>
         {week.unevenAlone && (
           <p>
-            {t('weekEvenNote', {
-              dayTarget: fmt.number(week.evenedTarget),
-              days: week.otherDays,
-              evened: fmt.number(evened),
-            })}
+            {heldRuns(
+              t('weekEvenNote', {
+                dayTarget: fmt.number(week.evenedTarget),
+                days: week.otherDays,
+                evened: fmt.number(evened),
+              }),
+            )}
           </p>
         )}
       </WeekMore>

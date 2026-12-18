@@ -21,6 +21,7 @@ import { WeekSummaryCard } from '@/components/week-summary';
 import { WeightCard } from '@/components/weight-card';
 import { useFormat } from '@/lib/use-format';
 import { carbsBandOf } from '@/lib/carbs-band';
+import { heldRuns } from '@/lib/held-runs';
 
 /** Fetched when a ring is first shown: the charting library is the heaviest thing the dashboard has. */
 const MacroChart = dynamic(
@@ -122,21 +123,23 @@ export function TargetLine({
   const gap = Math.round(calories.dailyDeficit);
   return (
     <p className="text-sm text-muted-foreground">
-      {t('figures', {
-        // A target the grams that stand come to says so; one typed beside them is typed.
-        source:
-          calories.grams && calories.grams.difference === 0
-            ? 'grams'
-            : calories.source === 'manual_override'
-              ? 'manual'
-              : 'calculated',
-        maintenance: fmt.number(calories.maintenance),
-        // A target that is the expenditure keeps the weight: said so, not as a deficit of nothing.
-        kind: gap < 0 ? 'surplus' : gap === 0 ? 'keep' : 'deficit',
-        average: average ? 'yes' : 'no',
-        amount: fmt.number(Math.abs(gap)),
-        meals,
-      })}
+      {heldRuns(
+        t('figures', {
+          // A target the grams that stand come to says so; one typed beside them is typed.
+          source:
+            calories.grams && calories.grams.difference === 0
+              ? 'grams'
+              : calories.source === 'manual_override'
+                ? 'manual'
+                : 'calculated',
+          maintenance: fmt.number(calories.maintenance),
+          // A target that is the expenditure keeps the weight: said so, not as a deficit of nothing.
+          kind: gap < 0 ? 'surplus' : gap === 0 ? 'keep' : 'deficit',
+          average: average ? 'yes' : 'no',
+          amount: fmt.number(Math.abs(gap)),
+          meals,
+        }),
+      )}
     </p>
   );
 }

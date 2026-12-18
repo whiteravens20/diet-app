@@ -262,7 +262,7 @@ export function IngredientPanel({
         )}
         {runner?.provider && runner.model && (
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-            {t('providerChip', { provider: runner.provider, model: runner.model })}
+            {heldRuns(t('providerChip', { provider: runner.provider, model: runner.model }))}
           </span>
         )}
       </div>
@@ -291,11 +291,13 @@ export function IngredientPanel({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {open.length > 0 && (
             <Button size="sm" variant="outline" onClick={onRejectShown}>
-              {t('rejectShown', { count: open.length })}
+              {heldRuns(t('rejectShown', { count: open.length }))}
             </Button>
           )}
           {rejected && (
-            <span className="text-muted-foreground">{t('rejectShownDone', rejected)}</span>
+            <span className="text-muted-foreground">
+              {heldRuns(t('rejectShownDone', rejected))}
+            </span>
           )}
         </div>
       )}

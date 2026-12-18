@@ -25,6 +25,7 @@ import { DisclaimerNotice } from '@/components/disclaimer-notice';
 import { Field } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { NAMED_DIETS } from '@/lib/catalogue';
+import { heldRuns } from '@/lib/held-runs';
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'second_breakfast', 'lunch', 'snack', 'dinner'];
 const COMPLEXITIES: Complexity[] = ['simple', 'medium', 'complex'];
@@ -246,7 +247,7 @@ export function AiRecipeDraftModal({
               <span className="text-xs text-muted-foreground">
                 {favouritesCount === 0
                   ? t('useFavoriteIngredientsEmpty')
-                  : t('useFavoriteIngredientsCount', { count: favouritesCount })}
+                  : heldRuns(t('useFavoriteIngredientsCount', { count: favouritesCount }))}
               </span>
             </span>
           </label>
@@ -263,13 +264,13 @@ export function AiRecipeDraftModal({
               <span className="text-xs text-muted-foreground">
                 {exclusionsCount === 0
                   ? t('respectExclusionsEmpty')
-                  : t('respectExclusionsCount', { count: exclusionsCount })}
+                  : heldRuns(t('respectExclusionsCount', { count: exclusionsCount }))}
               </span>
             </span>
           </label>
           {allergensCount > 0 && (
             <p className="text-xs text-muted-foreground">
-              {t('allergensAlwaysRespected', { count: allergensCount })}
+              {heldRuns(t('allergensAlwaysRespected', { count: allergensCount }))}
             </p>
           )}
         </fieldset>

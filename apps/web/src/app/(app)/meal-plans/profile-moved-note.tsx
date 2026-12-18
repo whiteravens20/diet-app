@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { ApiClientError, localDate } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
 import { ListNote } from './list-note';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * One note for a running plan whose profile moved away from it since it was made: its target (`targetMoved`), its
@@ -73,15 +74,19 @@ export function ProfileMovedNote({
       )}
       {mealCountMoved && (
         <p>
-          {t('movedMeals', {
-            profile: mealCountMoved.profileCount,
-            plan: mealCountMoved.planCount,
-          })}
+          {heldRuns(
+            t('movedMeals', {
+              profile: mealCountMoved.profileCount,
+              plan: mealCountMoved.planCount,
+            }),
+          )}
         </p>
       )}
       {targetMoved && (
         <p>
-          {t('targetMoved', { profile: targetMoved.profileTarget, plan: targetMoved.planTarget })}
+          {heldRuns(
+            t('targetMoved', { profile: targetMoved.profileTarget, plan: targetMoved.planTarget }),
+          )}
         </p>
       )}
       {splitMoved && !targetMoved && <p>{t('movedSplit')}</p>}

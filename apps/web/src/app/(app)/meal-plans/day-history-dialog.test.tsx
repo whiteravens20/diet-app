@@ -9,6 +9,7 @@ import type { DayEvent, DayHistory } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import messages from '../../../../messages/en.json';
 import { DayHistoryDialog, type HistoryOf } from './day-history-dialog';
+import { wholeText } from '@/testing/spaces';
 
 const texts = messages.dayHistory;
 const PLAN = '11111111-1111-4111-8111-111111111111';
@@ -111,7 +112,9 @@ describe("a day's history", () => {
     expect(screen.getByText('Rests of packs: Chicken breast.')).toBeInTheDocument();
     expect(screen.getByText('2 diary entries.')).toBeInTheDocument();
     expect(screen.getByText(texts.cause.resize)).toBeInTheDocument();
-    expect(screen.getByText('Breakfast: Oat porridge, 400 → 480 kcal')).toBeInTheDocument();
+    expect(
+      screen.getByText(wholeText('Breakfast: Oat porridge, 400 → 480 kcal')),
+    ).toBeInTheDocument();
 
     const undo = screen.getByRole('button', { name: texts.undo });
     expect(undo).toHaveAccessibleDescription(texts.undoPortions);

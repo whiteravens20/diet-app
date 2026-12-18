@@ -7,6 +7,7 @@ import type { DietType } from '@diet-app/shared';
 import { supplyOf } from '@/lib/catalogue';
 import { useConfig } from '@/lib/use-config';
 import { cn } from '@/lib/utils';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * A warning when the catalogue has no recipe, or too few, for one of the meals
@@ -36,7 +37,7 @@ export function SupplyNote({
             advice: found.fewerMeals ? 'fewer' : 'diet',
             fewer: found.fewerMeals ?? 0,
           })
-        : t('thin', { diet: tDiet(diet), count: mealCount, recipes: found.recipes })}
+        : heldRuns(t('thin', { diet: tDiet(diet), count: mealCount, recipes: found.recipes }))}
     </p>
   );
 }

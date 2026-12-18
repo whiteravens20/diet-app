@@ -26,6 +26,7 @@ import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
 import { linkTo, ODBL, offProductPage, OPEN_FOOD_FACTS } from '@/components/open-food-facts';
 import { DOT, held } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 
 /** A product can go to the base with a code and all four of its figures. */
 const sendable = (product: OwnProduct): boolean =>
@@ -123,11 +124,13 @@ export default function ProductsPage() {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        {t('limits', {
-          held: OWN_PRODUCTS.held,
-          written: OWN_PRODUCTS.writtenADay,
-          sent: OWN_PRODUCTS.sentADay,
-        })}{' '}
+        {heldRuns(
+          t('limits', {
+            held: OWN_PRODUCTS.held,
+            written: OWN_PRODUCTS.writtenADay,
+            sent: OWN_PRODUCTS.sentADay,
+          }),
+        )}{' '}
         {t.rich('source', { off: linkTo(OPEN_FOOD_FACTS), odbl: linkTo(ODBL) })}
       </p>
       {error && error.on === null && (
@@ -173,11 +176,13 @@ export default function ProductsPage() {
                     }),
                   )}
                   {DOT}
-                  {t('macros', {
-                    protein: grams(product.per100.protein),
-                    fat: grams(product.per100.fat),
-                    carbs: grams(product.per100.carbs),
-                  })}
+                  {heldRuns(
+                    t('macros', {
+                      protein: grams(product.per100.protein),
+                      fat: grams(product.per100.fat),
+                      carbs: grams(product.per100.carbs),
+                    }),
+                  )}
                 </p>
                 {product.reason && (
                   <p className="break-words text-xs text-warning">

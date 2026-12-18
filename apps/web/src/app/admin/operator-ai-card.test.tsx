@@ -8,6 +8,7 @@ import { adminApi } from '@/lib/admin-api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../../messages/en.json';
 import { OperatorAiCard } from './operator-ai-card';
+import { wholeText } from '@/testing/spaces';
 
 const o = messages.admin.operatorAi;
 
@@ -32,7 +33,7 @@ describe("who may use the operator's AI, in the admin panel", () => {
     shown();
 
     expect(await screen.findByText(o.access.approved)).toBeInTheDocument();
-    expect(screen.getByText('2 accounts are approved.')).toBeInTheDocument();
+    expect(screen.getByText(wholeText('2 accounts are approved.'))).toBeInTheDocument();
     expect(screen.queryByText(o.confirmedWithoutMail)).not.toBeInTheDocument();
   });
 

@@ -688,11 +688,13 @@ export function PlanCard({
                     : 'text-sm text-destructive'
                 }
               >
-                {t('calorieLine', {
-                  kcal: day.dayNutrition.calories,
-                  target: day.calorieTarget,
-                  delta: fmt.signed(day.calorieDelta),
-                })}
+                {heldRuns(
+                  t('calorieLine', {
+                    kcal: day.dayNutrition.calories,
+                    target: day.calorieTarget,
+                    delta: fmt.signed(day.calorieDelta),
+                  }),
+                )}
               </span>
             )}
           </span>
@@ -804,14 +806,18 @@ export function PlanCard({
               {day.diary && (
                 <span>
                   {day.diary.otherPlans.length > 0
-                    ? t('otherPlansLine', {
-                        from: day.diary.entries > 0 ? 'both' : 'plans',
-                        kcal: day.diary.nutrition.calories,
-                      })
-                    : t('diaryLine', {
-                        kcal: day.diary.nutrition.calories,
-                        count: day.diary.entries,
-                      })}
+                    ? heldRuns(
+                        t('otherPlansLine', {
+                          from: day.diary.entries > 0 ? 'both' : 'plans',
+                          kcal: day.diary.nutrition.calories,
+                        }),
+                      )
+                    : heldRuns(
+                        t('diaryLine', {
+                          kcal: day.diary.nutrition.calories,
+                          count: day.diary.entries,
+                        }),
+                      )}
                 </span>
               )}
               {day.date <= today && (
@@ -919,10 +925,12 @@ export function PlanCard({
             {/* Far less protein than the day aims at, which its split does not show. */}
             {!day.skipped && day.proteinShort && (
               <p className="text-xs text-warning">
-                {t('proteinShort', {
-                  protein: day.dayNutrition.protein,
-                  target: day.targetMacros.protein,
-                })}
+                {heldRuns(
+                  t('proteinShort', {
+                    protein: day.dayNutrition.protein,
+                    target: day.targetMacros.protein,
+                  }),
+                )}
               </p>
             )}
             {/* Under the day's figures, and after what keeps them off where they are: how the day is changed. A day
@@ -1522,11 +1530,13 @@ export function PlanCard({
                             })}
                           </p>
                           <p className="text-muted-foreground">
-                            {t('offerMacros', {
-                              protein: offer.preview.after.protein,
-                              fat: offer.preview.after.fat,
-                              carbs: offer.preview.after.carbs,
-                            })}
+                            {heldRuns(
+                              t('offerMacros', {
+                                protein: offer.preview.after.protein,
+                                fat: offer.preview.after.fat,
+                                carbs: offer.preview.after.carbs,
+                              }),
+                            )}
                           </p>
                           <p className="text-muted-foreground">
                             {/* The other meals are fitted to the day only where it comes out away from its target. */}
@@ -1698,14 +1708,18 @@ export function PlanCard({
                         <div className="ml-6 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                           <span>
                             {m.pot.rest > 0
-                              ? t('potRest', {
-                                  servings: Math.round(m.pot.rest * 10) / 10,
-                                  kcal: Math.round(
-                                    (m.nutrition.calories / (m.servings * m.quantityScale)) *
-                                      m.pot.rest,
-                                  ),
-                                })
-                              : t('potHeld', { servings: Math.round(m.pot.cooked * 10) / 10 })}
+                              ? heldRuns(
+                                  t('potRest', {
+                                    servings: Math.round(m.pot.rest * 10) / 10,
+                                    kcal: Math.round(
+                                      (m.nutrition.calories / (m.servings * m.quantityScale)) *
+                                        m.pot.rest,
+                                    ),
+                                  }),
+                                )
+                              : heldRuns(
+                                  t('potHeld', { servings: Math.round(m.pot.cooked * 10) / 10 }),
+                                )}
                           </span>
                           {m.pot.offer !== null && (
                             <Button
@@ -1739,12 +1753,14 @@ export function PlanCard({
                       {(frozenHere.byMeal.get(m.id) ?? []).map((rest) => frozenLine(rest, true))}
                       {m.topping && (
                         <p className="ml-6 text-xs">
-                          {t('toppingLine', {
-                            plan: plan.joint ? 'joint' : 'own',
-                            name: fmt.text(m.topping.ingredient.name),
-                            amount: shownAmount(m.topping.ingredient.display),
-                            kcal: m.topping.nutrition.calories,
-                          })}
+                          {heldRuns(
+                            t('toppingLine', {
+                              plan: plan.joint ? 'joint' : 'own',
+                              name: fmt.text(m.topping.ingredient.name),
+                              amount: shownAmount(m.topping.ingredient.display),
+                              kcal: m.topping.nutrition.calories,
+                            }),
+                          )}
                         </p>
                       )}
                       {((m.cookAhead === 'cook' && m.cooking) ||
@@ -2119,7 +2135,7 @@ export function PlanCard({
               role="alert"
               className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
             >
-              {t('conflictsNotice', { count: conflicts })}
+              {heldRuns(t('conflictsNotice', { count: conflicts }))}
             </p>
           )}
           {(plan.targetMoved ||

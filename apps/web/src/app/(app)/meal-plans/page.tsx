@@ -71,6 +71,7 @@ import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { DOT } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 
 /** Fetched once the page is drawn: nobody waits for the calendar to read the page above it. */
 const PlanCalendar = dynamic(
@@ -1021,8 +1022,9 @@ function MealPlansContent() {
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t(asksTargets ? 'planChoicesHintOwnTargets' : 'planChoicesHint')}
-                  {calories.data &&
-                    ` ${t('calorieTargetHint', { kcal: calories.data.dailyTarget })}`}
+                  {calories.data && (
+                    <> {heldRuns(t('calorieTargetHint', { kcal: calories.data.dailyTarget }))}</>
+                  )}
                 </p>
                 {heldAtPlan?.held && keptPerKg != null && planTarget !== null && (
                   <PlanTargetHeld kcal={planTarget} perKg={keptPerKg} at={heldAtPlan} />
@@ -1439,10 +1441,12 @@ function MealPlansContent() {
               role="alert"
             >
               <p>
-                {t('limitsInTheWay', {
-                  count: inTheWay.needed.meals.length,
-                  limits: limitNames(inTheWay.needed.needs),
-                })}
+                {heldRuns(
+                  t('limitsInTheWay', {
+                    count: inTheWay.needed.meals.length,
+                    limits: limitNames(inTheWay.needed.needs),
+                  }),
+                )}
               </p>
               <ul className="list-disc pl-5 text-xs">
                 {inTheWay.needed.meals.slice(0, MEALS_NAMED).map((meal) => (
@@ -1454,7 +1458,11 @@ function MealPlansContent() {
                 ))}
                 {inTheWay.needed.meals.length > MEALS_NAMED && (
                   <li>
-                    {t('limitsInTheWayMore', { count: inTheWay.needed.meals.length - MEALS_NAMED })}
+                    {heldRuns(
+                      t('limitsInTheWayMore', {
+                        count: inTheWay.needed.meals.length - MEALS_NAMED,
+                      }),
+                    )}
                   </li>
                 )}
               </ul>

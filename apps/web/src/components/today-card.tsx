@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useEatenPantry } from '@/components/eaten-pantry';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { Skeleton } from '@/components/ui/skeleton';
+import { heldRuns } from '@/lib/held-runs';
 
 /** The diary's window that adds an entry: fetched when it is first opened, not with the dashboard. */
 const AddEntryDialog = dynamic(
@@ -91,7 +92,9 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
         ) : (
           <p className="text-2xl font-semibold tabular-nums">
             {shown.estimated && '≈ '}
-            {t('eatenLine', { eaten: shown.eaten.calories, target: shown.target.calories })}
+            {heldRuns(
+              t('eatenLine', { eaten: shown.eaten.calories, target: shown.target.calories }),
+            )}
           </p>
         )}
         {children}

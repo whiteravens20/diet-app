@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dayAfter, type Profile, type WeekSummary } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError, localDate } from '@/lib/http';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 import messages from '../../messages/en.json';
 import { WeekSummaryCard } from './week-summary';
 
@@ -61,10 +61,12 @@ describe("a profile's week in sum", () => {
   it('says what the days that count ate against their targets, and names the empty ones', async () => {
     const { get } = shown(aWeek());
 
-    expect(await screen.findByText('On average 2174 of 2135 kcal a day')).toBeInTheDocument();
+    expect(
+      await screen.findByText(wholeText('On average 2174 of 2135 kcal a day')),
+    ).toBeInTheDocument();
     expect(screen.getByText('On target (±10%): 4 of 5 days')).toBeInTheDocument();
     expect(screen.getByText('2 days without entries')).toBeInTheDocument();
-    expect(plain(screen.getByText(/^Protein/).textContent)).toBe(
+    expect(plain(screen.getByText(wholeText(/^Protein/)).textContent)).toBe(
       'Protein 120 of 134 g · fat 80 of 71 g · carbs 270 of 240 g',
     );
     expect(get).toHaveBeenCalledWith(`/diary/week?profileId=${PROFILE.id}&to=${yesterday}`);
@@ -79,7 +81,7 @@ describe("a profile's week in sum", () => {
     );
 
     await screen.findByText(/^Protein/);
-    expect(plain(screen.getByText(/^Protein/).textContent)).toBe(
+    expect(plain(screen.getByText(wholeText(/^Protein/)).textContent)).toBe(
       'Protein 120 g, below the minimum of 134 g · fat 80 g, above the limit of 71 g · carbs 270 of 240 g',
     );
   });
@@ -95,7 +97,7 @@ describe("a profile's week in sum", () => {
     );
 
     await screen.findByText(/^Protein/);
-    expect(plain(screen.getByText(/^Protein/).textContent)).toBe(
+    expect(plain(screen.getByText(wholeText(/^Protein/)).textContent)).toBe(
       'Protein 125 of 125 g · fat 156 of 156 g · carbs less fibre 22 g, at most 25 g',
     );
   });
@@ -116,14 +118,14 @@ describe("a profile's week in sum", () => {
     vi.restoreAllMocks();
 
     shown(aWeek({ water: { counted: 0, averageMl: null, target: 2000, reached: 0 } }));
-    await screen.findByText('On average 2174 of 2135 kcal a day');
+    await screen.findByText(wholeText('On average 2174 of 2135 kcal a day'));
     expect(screen.queryByText(/^Water:/)).toBeNull();
     cleanup();
     vi.restoreAllMocks();
 
     // A profile that does not track water hears nothing of it.
     shown(aWeek({ water: null }));
-    await screen.findByText('On average 2174 of 2135 kcal a day');
+    await screen.findByText(wholeText('On average 2174 of 2135 kcal a day'));
     expect(screen.queryByText(/^Water:/)).toBeNull();
   });
 
@@ -175,7 +177,7 @@ describe("a profile's week in sum", () => {
     );
 
     expect(await screen.findByText(texts.nothing)).toBeInTheDocument();
-    expect(screen.getByText(plain(texts.trendNone))).toBeInTheDocument();
+    expect(screen.getByText(wholeText(plain(texts.trendNone)))).toBeInTheDocument();
   });
 
   it('goes back a week at a time in the diary, and no further forward than yesterday', async () => {

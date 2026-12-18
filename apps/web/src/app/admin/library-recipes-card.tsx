@@ -19,6 +19,7 @@ import { useDraftErrorText } from '@/lib/use-draft-error';
 import { Pagination } from './curation/list-controls';
 import { RecipeEditor, RecipePreview, RecipeTagSelects, editOf } from './curation/recipe-editor';
 import { Explain } from './explain';
+import { heldRuns } from '@/lib/held-runs';
 
 const PAGE_SIZE = 20;
 
@@ -317,15 +318,19 @@ function LibraryRecipeRow({
       </button>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span>
-          {tc('nutritionStrip', {
-            kcal: figures.caloriesPerServing,
-            protein: figures.proteinPerServing,
-            fat: figures.fatPerServing,
-            carbs: figures.carbsPerServing,
-          })}
+          {heldRuns(
+            tc('nutritionStrip', {
+              kcal: figures.caloriesPerServing,
+              protein: figures.proteinPerServing,
+              fat: figures.fatPerServing,
+              carbs: figures.carbsPerServing,
+            }),
+          )}
         </span>
-        <span>{tc('servings', { count: current.servings })}</span>
-        <span>{tc('timeStrip', { prep: current.prepMinutes, cook: current.cookMinutes })}</span>
+        <span>{heldRuns(tc('servings', { count: current.servings }))}</span>
+        <span>
+          {heldRuns(tc('timeStrip', { prep: current.prepMinutes, cook: current.cookMinutes }))}
+        </span>
         {figures.allergens.length > 0 && (
           <span>
             {tc('allergensLabel', {

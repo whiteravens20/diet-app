@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
 import { DOT } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * A day as the planner made it from the base catalogue: a balanced diet of 2000 kcal in four meals, each meal sized
@@ -32,10 +33,10 @@ export function SampleDay() {
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-sm font-medium">{t('label')}</p>
-        <p className="text-sm text-muted-foreground">{t('diet')}</p>
+        <p className="text-sm text-muted-foreground">{heldRuns(t('diet'))}</p>
       </div>
       <p className="mt-3 text-2xl font-semibold tabular-nums">
-        {t('sum', { eaten, target: DAY.target })}
+        {heldRuns(t('sum', { eaten, target: DAY.target }))}
       </p>
       <div className="mt-2 h-2 rounded-full bg-muted">
         <div
@@ -50,7 +51,9 @@ export function SampleDay() {
               <span className="block text-xs text-muted-foreground">{tMeal(meal.slot)}</span>
               <span className="block text-sm font-medium">{t(`meals.${meal.key}`)}</span>
             </span>
-            <span className="shrink-0 text-sm tabular-nums">{t('kcal', { kcal: meal.kcal })}</span>
+            <span className="shrink-0 text-sm tabular-nums">
+              {heldRuns(t('kcal', { kcal: meal.kcal }))}
+            </span>
           </li>
         ))}
       </ul>

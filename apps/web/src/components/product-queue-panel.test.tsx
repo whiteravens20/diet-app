@@ -6,7 +6,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductUnderReview } from '@diet-app/shared';
 import { ApiClientError } from '@/lib/http';
-import { plain, spaced } from '@/testing/spaces';
+import { plain, spaced, wholeText } from '@/testing/spaces';
 import en from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import { ProductQueuePanel, type ProductQueueApi } from './product-queue-panel';
@@ -96,7 +96,9 @@ describe('what accounts sent to the base, for whoever reviews it', () => {
     shown(aSource([WAITING, { ...WAITING, id: '99999999-9999-4999-8999-999999999998' }]), pl, 'pl');
 
     expect(
-      await screen.findByText(/Czekają 2 produkty, posortowane od wysłanych najwcześniej/),
+      await screen.findByText(
+        wholeText(/Czekają 2 produkty, posortowane od wysłanych najwcześniej/),
+      ),
     ).toBeInTheDocument();
   });
 

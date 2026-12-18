@@ -73,7 +73,9 @@ export function PlanPrintSheet({
             <span className="text-xs font-normal">
               {day.skipped
                 ? words.skipped
-                : t('sheetDay', { kcal: day.dayNutrition.calories, target: day.calorieTarget })}
+                : heldRuns(
+                    t('sheetDay', { kcal: day.dayNutrition.calories, target: day.calorieTarget }),
+                  )}
             </span>
           </h2>
           {!day.skipped && (

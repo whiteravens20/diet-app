@@ -18,6 +18,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { session } from '@/lib/session';
 import { useConfig } from '@/lib/use-config';
 import { returnPath } from '@/lib/return-path';
+import { heldRuns } from '@/lib/held-runs';
 
 /** The page the visitor was on when they were sent here, or the home page: read when it is needed, from the address. */
 const wanted = (): string => returnPath(new URLSearchParams(window.location.search).get('next'));
@@ -197,7 +198,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           )}
           {mode === 'register' && (
             <ul className="-mt-2 space-y-0.5 text-xs text-muted-foreground">
-              <li>• {tRules('minLength')}</li>
+              <li>• {heldRuns(tRules('minLength'))}</li>
               <li>• {tRules('case')}</li>
               <li>• {tRules('digit')}</li>
             </ul>

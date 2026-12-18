@@ -4,6 +4,7 @@
 
 import { useTranslations } from 'next-intl';
 import type { PerKgSplit } from '@/lib/own-split';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * What a plan made to a target of its own says where protein per kilogram goes
@@ -22,7 +23,7 @@ export function PlanTargetHeld({
   const t = useTranslations('profile');
   return (
     <p className="text-xs text-warning">
-      {t('perKgHeldAtPlan', { kcal, perKg, grams: Math.round(at.keptGrams) })}
+      {heldRuns(t('perKgHeldAtPlan', { kcal, perKg, grams: Math.round(at.keptGrams) }))}
     </p>
   );
 }

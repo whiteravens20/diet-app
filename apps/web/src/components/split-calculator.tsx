@@ -7,6 +7,7 @@ import { useId, useState } from 'react';
 import { Field, Input } from '@/components/ui/input';
 import { foodWeight, sharesOf, splitWhole } from '@/lib/split';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * A portion a dish is split into: what it is called, the energy it is planned
@@ -257,10 +258,12 @@ export function SplitCalculator({
                       : chosen
                         ? t('share', { share: fmt.percent(shares[index]!) })
                         : portion.kcal !== null
-                          ? t('shareOfKcal', {
-                              share: fmt.percent(shares[index]!),
-                              kcal: fmt.number(portion.kcal),
-                            })
+                          ? heldRuns(
+                              t('shareOfKcal', {
+                                share: fmt.percent(shares[index]!),
+                                kcal: fmt.number(portion.kcal),
+                              }),
+                            )
                           : t('share', { share: fmt.percent(shares[index]!) })}
                 </span>
               </span>
@@ -268,7 +271,7 @@ export function SplitCalculator({
                 {amounts === null
                   ? '—'
                   : way === 'pieces'
-                    ? t('pieces', { count: amounts[index]! })
+                    ? heldRuns(t('pieces', { count: amounts[index]! }))
                     : fmt.unit(amounts[index]!, 'gram', 0)}
               </span>
             </li>

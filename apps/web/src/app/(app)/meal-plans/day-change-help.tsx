@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * How a day of a plan is changed with the user's own meals kept: what stays, which way to choose when, from when, and
@@ -66,7 +67,7 @@ export function DayChangeHelp({
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
             <li>{tHelp('affectsList')}</li>
             <li>{tHelp('affectsDiary')}</li>
-            <li>{tHelp('affectsCooking')}</li>
+            <li>{heldRuns(tHelp('affectsCooking'))}</li>
             {joint && <li>{tHelp('affectsJoint')}</li>}
             <li>{tHelp('affectsUndo')}</li>
           </ul>

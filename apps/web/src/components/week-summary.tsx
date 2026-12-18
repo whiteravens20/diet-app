@@ -72,7 +72,12 @@ export function WeekSummaryCard({
                     {!open && shown?.eaten && shown.target && (
                       <>
                         {DOT}
-                        {t('eaten', { eaten: shown.eaten.calories, target: shown.target.calories })}
+                        {heldRuns(
+                          t('eaten', {
+                            eaten: shown.eaten.calories,
+                            target: shown.target.calories,
+                          }),
+                        )}
                       </>
                     )}
                   </span>
@@ -102,9 +107,13 @@ export function WeekSummaryCard({
               {shown.eaten && shown.target ? (
                 <>
                   <p className="text-base font-semibold">
-                    {t('eaten', { eaten: shown.eaten.calories, target: shown.target.calories })}
+                    {heldRuns(
+                      t('eaten', { eaten: shown.eaten.calories, target: shown.target.calories }),
+                    )}
                   </p>
-                  <p>{t('within', { within: shown.withinTarget, counted: shown.counted })}</p>
+                  <p>
+                    {heldRuns(t('within', { within: shown.withinTarget, counted: shown.counted }))}
+                  </p>
                   <p className="text-muted-foreground">
                     {heldRuns(
                       t('macros', {
@@ -132,7 +141,9 @@ export function WeekSummaryCard({
                 <p className="text-muted-foreground">{t('nothing')}</p>
               )}
               {shown.empty > 0 && shown.counted > 0 && (
-                <p className="text-muted-foreground">{t('empty', { empty: shown.empty })}</p>
+                <p className="text-muted-foreground">
+                  {heldRuns(t('empty', { empty: shown.empty }))}
+                </p>
               )}
               <WaterLine water={shown.water} />
               <WeightLine summary={shown} />
@@ -176,12 +187,14 @@ function WaterLine({ water }: { water: WeekSummary['water'] }) {
     <p>
       {water.target === null
         ? t('waterNoTarget', { average: liters(water.averageMl) })
-        : t('water', {
-            average: liters(water.averageMl),
-            target: liters(water.target),
-            reached: water.reached,
-            counted: water.counted,
-          })}
+        : heldRuns(
+            t('water', {
+              average: liters(water.averageMl),
+              target: liters(water.target),
+              reached: water.reached,
+              counted: water.counted,
+            }),
+          )}
     </p>
   );
 }
@@ -195,7 +208,8 @@ function WeightLine({ summary }: { summary: WeekSummary }) {
   const fmt = useFormat();
   const unit = useWeightUnit();
   const { kgPerWeek, targetKg, reachesTargetOn, targetBy, weeksBeforeTargetBy } = summary.weight;
-  if (kgPerWeek === null) return <p className="text-muted-foreground">{t('trendNone')}</p>;
+  if (kgPerWeek === null)
+    return <p className="text-muted-foreground">{heldRuns(t('trendNone'))}</p>;
   // In the account's unit, as the weight card shows weights.
   const kg = (value: number) =>
     fmt.unit(shownWeight(value, unit), unit === 'lb' ? 'pound' : 'kilogram', 1);
@@ -215,9 +229,11 @@ function WeightLine({ summary }: { summary: WeekSummary }) {
             <>
               {' '}
               {weeksBeforeTargetBy > 0
-                ? t('goalAhead', { weeks: weeksBeforeTargetBy, date: fmt.date(targetBy) })
+                ? heldRuns(t('goalAhead', { weeks: weeksBeforeTargetBy, date: fmt.date(targetBy) }))
                 : weeksBeforeTargetBy < 0
-                  ? t('goalBehind', { weeks: -weeksBeforeTargetBy, date: fmt.date(targetBy) })
+                  ? heldRuns(
+                      t('goalBehind', { weeks: -weeksBeforeTargetBy, date: fmt.date(targetBy) }),
+                    )
                   : t('goalOnTime', { date: fmt.date(targetBy) })}
             </>
           )}

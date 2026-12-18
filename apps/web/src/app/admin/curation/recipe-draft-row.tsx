@@ -14,6 +14,7 @@ import { LocaleReviewMatrix } from './locale-review-matrix';
 import { RecipeEditor, RecipePreview, RecipeTagSelects, editOf } from './recipe-editor';
 import { useReviewSignature } from './review-signature';
 import { DOT } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 
 export function RecipeDraftRow({
   draft,
@@ -205,15 +206,19 @@ export function RecipeDraftRow({
 
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span>
-          {t('nutritionStrip', {
-            kcal: nutr.caloriesPerServing,
-            protein: nutr.proteinPerServing,
-            fat: nutr.fatPerServing,
-            carbs: nutr.carbsPerServing,
-          })}
+          {heldRuns(
+            t('nutritionStrip', {
+              kcal: nutr.caloriesPerServing,
+              protein: nutr.proteinPerServing,
+              fat: nutr.fatPerServing,
+              carbs: nutr.carbsPerServing,
+            }),
+          )}
         </span>
-        <span>{t('servings', { count: draft.servings })}</span>
-        <span>{t('timeStrip', { prep: draft.prepMinutes, cook: draft.cookMinutes })}</span>
+        <span>{heldRuns(t('servings', { count: draft.servings }))}</span>
+        <span>
+          {heldRuns(t('timeStrip', { prep: draft.prepMinutes, cook: draft.cookMinutes }))}
+        </span>
         {draft.allergens.length > 0 && (
           <span>{t('allergensLabel', { list: draft.allergens.join(', ') })}</span>
         )}

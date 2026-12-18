@@ -250,7 +250,7 @@ export function PickedProduct({
               <dt>{t('labelEnergy')}</dt>
               <dd className="tabular-nums">
                 {product.energyWorkedOut && '≈ '}
-                {t('mealKcal', { kcal: Math.round(per100.calories!) })}
+                {heldRuns(t('mealKcal', { kcal: Math.round(per100.calories!) }))}
               </dd>
             </div>
             {row(t('labelProtein'), per100.protein)}
@@ -344,7 +344,7 @@ export function ProductAmount({
               size="sm"
               onClick={() => onChange(String(product.servingAmount))}
             >
-              {t('productServing', { amount: amount(product.servingAmount) })}
+              {heldRuns(t('productServing', { amount: amount(product.servingAmount) }))}
             </Button>
           )}
           {fits(product.packAmount) && (

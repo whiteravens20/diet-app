@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { UseUp } from './use-up';
+import { wholeText } from '@/testing/spaces';
 
 const texts = messages.mealPlans.useUp;
 const PLAN = '11111111-1111-4111-8111-111111111111';
@@ -113,7 +114,9 @@ describe('what would use up the packs a plan opens', () => {
     expect(
       swap.getByText('takes 150 g more of Chicken breast, and 200 g of its pack would be left'),
     ).toBeInTheDocument();
-    expect(swap.getByText('The meal: 671 → 600 kcal · protein 26 → 45 g')).toBeInTheDocument();
+    expect(
+      swap.getByText(wholeText('The meal: 671 → 600 kcal · protein 26 → 45 g')),
+    ).toBeInTheDocument();
   });
 
   it('makes the swap that is taken as any swap is made, on the plan as it was read, and tells the page what came of it', async () => {

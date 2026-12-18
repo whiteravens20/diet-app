@@ -12,6 +12,7 @@ import { useUnitName } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { DOT } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 
 /** The way to what accounts sent to the base: the panel's or the reviewers'. */
 export interface ProductQueueApi {
@@ -81,7 +82,9 @@ export function ProductQueuePanel({
       {queue.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('nothing')}</p>
       ) : (
-        <p className="text-sm text-muted-foreground">{t('waiting', { count: queue.total })}</p>
+        <p className="text-sm text-muted-foreground">
+          {heldRuns(t('waiting', { count: queue.total }))}
+        </p>
       )}
       <ul className="space-y-3">
         {queue.items.map((product) => (

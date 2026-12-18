@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { shownWeight, useWeightUnit } from '@/lib/weight-unit';
+import { heldRuns } from '@/lib/held-runs';
 
 const expenditureKey = (profileId: string) => ['expenditure', profileId] as const;
 
@@ -84,17 +85,19 @@ export function ExpenditureCard({ profile }: { profile: Profile }) {
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p>
-          {t('proposed', {
-            estimate: shown.estimate,
-            difference: Math.abs(shown.correction),
-            more: String(shown.correction > 0),
-            corrected: shown.targetCorrected ?? shown.target,
-            target: shown.target,
-          })}
+          {heldRuns(
+            t('proposed', {
+              estimate: shown.estimate,
+              difference: Math.abs(shown.correction),
+              more: String(shown.correction > 0),
+              corrected: shown.targetCorrected ?? shown.target,
+              target: shown.target,
+            }),
+          )}
         </p>
         {shown.held && (
           <p className="font-medium">
-            {t('held', { corrected: shown.targetCorrected ?? shown.target })}
+            {heldRuns(t('held', { corrected: shown.targetCorrected ?? shown.target }))}
           </p>
         )}
         {shown.correction < 0 && <p className="text-muted-foreground">{t('caution')}</p>}
@@ -136,7 +139,11 @@ export function KeptCorrection({ profile }: { profile: Profile }) {
   const correction = profile.expenditureCorrectionKcal;
   return (
     <div className="space-y-2 rounded-md border border-border p-3 text-sm sm:col-span-2">
-      <p>{t('kept', { correction: `${correction > 0 ? '+' : '−'}${Math.abs(correction)}` })}</p>
+      <p>
+        {heldRuns(
+          t('kept', { correction: `${correction > 0 ? '+' : '−'}${Math.abs(correction)}` }),
+        )}
+      </p>
       <Button
         type="button"
         size="sm"

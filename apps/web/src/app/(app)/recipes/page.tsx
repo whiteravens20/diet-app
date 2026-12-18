@@ -35,6 +35,7 @@ import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DraftButton } from './draft-button';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
+import { heldRuns } from '@/lib/held-runs';
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 
@@ -283,7 +284,7 @@ function RecipesContent() {
             aria-controls={`${filterIds}-fields ${filterIds}-more ${filterIds}-marks`}
             onClick={() => setFiltersOpen((open) => !open)}
           >
-            {atWork > 0 ? t('filtersOn', { count: atWork }) : t('filters')}
+            {atWork > 0 ? heldRuns(t('filtersOn', { count: atWork })) : t('filters')}
           </Button>
         </div>
         <div id={`${filterIds}-fields`} className={filtersOpen ? 'contents' : 'hidden sm:contents'}>
@@ -360,7 +361,7 @@ function RecipesContent() {
         }
       >
         <summary className="cursor-pointer text-sm font-medium">
-          {more > 0 ? t('moreFiltersOn', { count: more }) : t('moreFilters')}
+          {more > 0 ? heldRuns(t('moreFiltersOn', { count: more })) : t('moreFilters')}
         </summary>
         <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label={t('cuisine')}>
@@ -543,11 +544,13 @@ function RecipesContent() {
                       {fmt.text(r.title)}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {t('cardMeta', {
-                        kcal: r.nutritionPerServing.calories,
-                        difficulty: tDifficulty(r.difficulty),
-                        minutes: r.prepMinutes + r.cookMinutes,
-                      })}
+                      {heldRuns(
+                        t('cardMeta', {
+                          kcal: r.nutritionPerServing.calories,
+                          difficulty: tDifficulty(r.difficulty),
+                          minutes: r.prepMinutes + r.cookMinutes,
+                        }),
+                      )}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1">
                       {partInRecipe(r) && <AiMark part={partInRecipe(r)!} />}

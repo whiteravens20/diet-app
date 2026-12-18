@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../../messages/en.json';
 import { CustomMealModal } from './custom-meal-modal';
 import { aPublicConfig } from '@/testing/public-config';
-import { spaced } from '@/testing/spaces';
+import { spaced, wholeText } from '@/testing/spaces';
 
 const texts = messages.mealPlans;
 
@@ -147,7 +147,7 @@ describe("the window a meal of the user's own is added in", () => {
     // Two servings of 900 kcal are 1800 on the day, rounded as the API rounds them.
     expect(
       screen.getByText(
-        'The meal adds to the day: 1800 kcal · protein 60 g · fat 41 g · carbs 220 g.',
+        wholeText('The meal adds to the day: 1800 kcal · protein 60 g · fat 41 g · carbs 220 g.'),
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(texts.customTotalPending)).toBeNull();
@@ -205,7 +205,9 @@ describe("the window a meal of the user's own is added in", () => {
     await fill({ calories: '450', protein: '30', fat: '', carbs: '' }, '2');
     expect(
       screen.getByText(
-        "The meal adds to the day: 900 kcal. The macronutrients left out are estimated from the day's target.",
+        wholeText(
+          "The meal adds to the day: 900 kcal. The macronutrients left out are estimated from the day's target.",
+        ),
       ),
     ).toBeInTheDocument();
     await add();
@@ -302,7 +304,9 @@ describe('a meal of the window chosen as the diary chooses an entry', () => {
     );
     expect(
       screen.getByText(
-        spaced('The meal adds to the day: 600 kcal · protein 40 g · fat 44 g · carbs 8 g.'),
+        wholeText(
+          spaced('The meal adds to the day: 600 kcal · protein 40 g · fat 44 g · carbs 8 g.'),
+        ),
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: texts.customSubmit }));
@@ -364,7 +368,9 @@ describe('a meal of the window chosen as the diary chooses an entry', () => {
     // Two eggs of 50 g: 100 g of what the figures are given per 100 g of.
     expect(
       screen.getByText(
-        spaced('The meal adds to the day: 143 kcal · protein 13 g · fat 10 g · carbs 1 g.'),
+        wholeText(
+          spaced('The meal adds to the day: 143 kcal · protein 13 g · fat 10 g · carbs 1 g.'),
+        ),
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: texts.customSubmit }));

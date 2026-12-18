@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../messages/en.json';
 import { EMPTY_RECIPE, OwnRecipeForm, type OwnRecipeDraft } from './own-recipe-form';
+import { wholeText } from '@/testing/spaces';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
@@ -181,7 +182,7 @@ describe('the form a recipe of one’s own is written in', () => {
 
     // What a serving holds, as the engine works it out, before anything is saved.
     expect(
-      await screen.findByText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g'),
+      await screen.findByText(wholeText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g')),
     ).toBeInTheDocument();
     expect(screen.getByText('Allergens: Eggs')).toBeInTheDocument();
     // The traits the preview proposes fill the fields; the one the writer chooses stays theirs.
@@ -229,7 +230,7 @@ describe('the form a recipe of one’s own is written in', () => {
     const { post, put } = opened({ ...written, steps: ['Rinse the rice.', 'Cook it.'] }, 'abc');
 
     await userEvent.click(screen.getByRole('button', { name: 'Move step 2 up' }));
-    await screen.findByText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g');
+    await screen.findByText(wholeText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g'));
     await userEvent.click(screen.getByRole('button', { name: text.save }));
 
     expect(put).toHaveBeenCalledExactlyOnceWith(
@@ -258,7 +259,7 @@ describe('the form a recipe of one’s own is written in', () => {
       ),
     );
 
-    await screen.findByText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g');
+    await screen.findByText(wholeText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g'));
     await userEvent.click(screen.getByRole('button', { name: text.save }));
 
     const alert = await screen.findByRole('alert');
@@ -277,7 +278,7 @@ describe('the form a recipe of one’s own is written in', () => {
       ),
     );
 
-    await screen.findByText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g');
+    await screen.findByText(wholeText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g'));
     await userEvent.click(screen.getByRole('button', { name: text.save }));
 
     expect(await screen.findByRole('link', { name: text.openYours })).toHaveAttribute(

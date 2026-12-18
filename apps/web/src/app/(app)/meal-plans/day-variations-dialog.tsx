@@ -16,6 +16,7 @@ import { useFormat } from '@/lib/use-format';
 import { CookingNote } from './cooking';
 import { ListNote } from './list-note';
 import { DOT } from '@/lib/figure-line';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * The window that offers other ways to fill a day of a plan. The API makes
@@ -111,15 +112,17 @@ export function DayVariationsDialog({
         {shown && (
           <>
             <p className="text-xs text-muted-foreground">
-              {t('now', {
-                kcal: shown.current.dayNutrition.calories,
-                target: Math.round(shown.calorieTarget),
-                wasted: shown.current.packs.wasted,
-              })}
+              {heldRuns(
+                t('now', {
+                  kcal: shown.current.dayNutrition.calories,
+                  target: Math.round(shown.calorieTarget),
+                  wasted: shown.current.packs.wasted,
+                }),
+              )}
             </p>
             {shown.diary && (
               <p className="text-xs text-muted-foreground">
-                {t('diaryCounted', { kcal: shown.diary.calories })}
+                {heldRuns(t('diaryCounted', { kcal: shown.diary.calories }))}
               </p>
             )}
             {/* Locked portions are replaced with the dishes of the way taken: said where the day holds one. */}
@@ -160,7 +163,7 @@ export function DayVariationsDialog({
                           {fmt.text(meal.title)}
                           <span className="text-muted-foreground">
                             {DOT}
-                            {t('mealEnergy', { kcal: meal.nutrition.calories })}
+                            {heldRuns(t('mealEnergy', { kcal: meal.nutrition.calories }))}
                           </span>
                           {meal.stays && (
                             <span className="ml-2 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
@@ -171,18 +174,20 @@ export function DayVariationsDialog({
                       ))}
                     </ul>
                     <p className="text-xs text-muted-foreground">
-                      {t('dayLine', {
-                        kcal: way.dayNutrition.calories,
-                        target: Math.round(shown.calorieTarget),
-                        protein: way.dayNutrition.protein,
-                        fat: way.dayNutrition.fat,
-                        // On keto and low-carb, the carbohydrate the day's line says: less its fibre.
-                        carbs: way.countedCarbs ?? way.dayNutrition.carbs,
-                        counted: way.countedCarbs === null ? 'no' : 'yes',
-                      })}
+                      {heldRuns(
+                        t('dayLine', {
+                          kcal: way.dayNutrition.calories,
+                          target: Math.round(shown.calorieTarget),
+                          protein: way.dayNutrition.protein,
+                          fat: way.dayNutrition.fat,
+                          // On keto and low-carb, the carbohydrate the day's line says: less its fibre.
+                          carbs: way.countedCarbs ?? way.dayNutrition.carbs,
+                          counted: way.countedCarbs === null ? 'no' : 'yes',
+                        }),
+                      )}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {t('packsLine', { wasted: way.packs.wasted })}
+                      {heldRuns(t('packsLine', { wasted: way.packs.wasted }))}
                     </p>
                   </li>
                 ))}

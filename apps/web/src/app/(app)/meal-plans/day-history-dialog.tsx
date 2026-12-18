@@ -18,6 +18,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 /** The day a history window is of, and where it was opened. */
 export interface HistoryOf {
@@ -144,11 +145,11 @@ export function DayHistoryDialog({
       {one.meals.length > 0 && (
         <ul className="space-y-0.5 text-xs">
           {one.meals.map((meal) => (
-            <li key={meal.mealId}>{mealLine(meal)}</li>
+            <li key={meal.mealId}>{heldRuns(mealLine(meal))}</li>
           ))}
         </ul>
       )}
-      {one.target && <p className="text-xs">{t('target', one.target)}</p>}
+      {one.target && <p className="text-xs">{heldRuns(t('target', one.target))}</p>}
       {one.choice && one.choice.before !== null && one.choice.after === null && (
         <p className="text-xs">{t('choiceEnded')}</p>
       )}
@@ -212,7 +213,7 @@ export function DayHistoryDialog({
               {held && held.length > 0 && (
                 <>
                   {held.map((line) => (
-                    <p key={line}>{line}</p>
+                    <p key={line}>{heldRuns(line)}</p>
                   ))}
                   <p className="text-xs text-muted-foreground">{t('holdsNote')}</p>
                 </>

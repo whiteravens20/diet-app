@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { WeekLine } from './week-line';
+import { wholeText } from '@/testing/spaces';
 
 const PLAN = '11111111-1111-4111-8111-111111111111';
 const texts = messages.mealPlans;
@@ -52,7 +53,7 @@ describe('the line of a week of a plan', () => {
 
     expect(
       screen.getByText(
-        "This week's average daily target: 2181 kcal, the plan's target: 2135 kcal.",
+        wholeText("This week's average daily target: 2181 kcal, the plan's target: 2135 kcal."),
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(texts.evenWeekNote)).toBeInTheDocument();

@@ -10,6 +10,7 @@ import type { Expenditure, Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import messages from '../../messages/en.json';
 import { ExpenditureCard, KeptCorrection } from './expenditure-card';
+import { wholeText } from '@/testing/spaces';
 
 const texts = messages.expenditure;
 const PROFILE = {
@@ -55,7 +56,9 @@ describe('a corrected target the real expenditure proposes', () => {
 
     expect(
       await screen.findByText(
-        'Your diary and weights of the last 4 weeks come to about 2950 kcal a day, 270 kcal more than the formula says. The daily target would be 2405 kcal instead of 2135.',
+        wholeText(
+          'Your diary and weights of the last 4 weeks come to about 2950 kcal a day, 270 kcal more than the formula says. The daily target would be 2405 kcal instead of 2135.',
+        ),
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: texts.accept }));
@@ -71,7 +74,9 @@ describe('a corrected target the real expenditure proposes', () => {
     within(<ExpenditureCard profile={PROFILE} />);
 
     expect(
-      await screen.findByText('The application goes no lower: the target stops at 1918 kcal.'),
+      await screen.findByText(
+        wholeText('The application goes no lower: the target stops at 1918 kcal.'),
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText(texts.caution)).toBeInTheDocument();
   });
@@ -147,7 +152,9 @@ describe('a corrected target the real expenditure proposes', () => {
     within(<KeptCorrection profile={{ ...PROFILE, expenditureCorrectionKcal: 270 }} />);
 
     expect(
-      screen.getByText('The target holds a correction from the real expenditure: +270 kcal a day.'),
+      screen.getByText(
+        wholeText('The target holds a correction from the real expenditure: +270 kcal a day.'),
+      ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: texts.drop }));
     expect(post).toHaveBeenCalledWith('/diary/expenditure/drop', { profileId: PROFILE.id });

@@ -11,6 +11,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
 import { useShownAmount } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
+import { heldRuns } from '@/lib/held-runs';
 
 /** What the window asks: to take what was eaten, to give back what was taken, or that before an entry is removed. */
 export type PantryQuestion = 'take' | 'give-back' | 'remove';
@@ -92,11 +93,13 @@ export function EatenPantryDialog({
                       <>
                         <span className="font-medium">{line.name}</span>
                         <span className="block text-muted-foreground">
-                          {t('line', {
-                            eaten: shown(line.eaten),
-                            held: shown(line.held),
-                            taken: shown(line.taken),
-                          })}
+                          {heldRuns(
+                            t('line', {
+                              eaten: shown(line.eaten),
+                              held: shown(line.held),
+                              taken: shown(line.taken),
+                            }),
+                          )}
                         </span>
                       </>
                     ) : (
@@ -104,10 +107,12 @@ export function EatenPantryDialog({
                     )}
                     {line.borrowed && (
                       <span className="block text-muted-foreground">
-                        {t('borrowed', {
-                          amount: shown(line.borrowed.amount),
-                          name: line.borrowed.from,
-                        })}
+                        {heldRuns(
+                          t('borrowed', {
+                            amount: shown(line.borrowed.amount),
+                            name: line.borrowed.from,
+                          }),
+                        )}
                       </span>
                     )}
                   </li>

@@ -15,6 +15,7 @@ import { FreezingTips } from '@/components/freezing-tips';
 import { api } from '@/lib/api';
 import { useAmount, useShownAmount } from '@/lib/ingredient-format';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 /** A number of portions as it is typed, or null where it is none the freezer takes. */
 export function portionCount(typed: string): number | null {
@@ -71,7 +72,7 @@ export function PortionsLine({
   return (
     <p id={id} className="text-xs text-muted-foreground">
       {new Set(shown).size === 1
-        ? t('portionsEach', { count: portions, amount: shown[0]! })
+        ? heldRuns(t('portionsEach', { count: portions, amount: shown[0]! }))
         : t('portionsList', { amounts: fmt.list(shown) })}
     </p>
   );
@@ -143,7 +144,7 @@ export function FreezeDialog({
       >
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">
-            {t('freezeIntro', { days: FROZEN_KEEPS_DAYS })}
+            {heldRuns(t('freezeIntro', { days: FROZEN_KEEPS_DAYS }))}
           </p>
           <FreezingTips
             portion={portion}

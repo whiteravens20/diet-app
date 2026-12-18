@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import Landing from './page';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -71,8 +71,12 @@ describe('the landing page', () => {
       show(locale, messages);
 
       const t = createTranslator({ locale, messages, namespace: 'landing.points' });
-      expect(screen.getByText(plain(t('plansBody', { recipes: 183 })))).toBeInTheDocument();
-      expect(screen.getByText(plain(t('countedBody', { ingredients: 419 })))).toBeInTheDocument();
+      expect(
+        screen.getByText(wholeText(plain(t('plansBody', { recipes: 183 })))),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(wholeText(plain(t('countedBody', { ingredients: 419 })))),
+      ).toBeInTheDocument();
     },
   );
 

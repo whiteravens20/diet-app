@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import { SplitCalculator, type SplitPortion } from './split-calculator';
+import { wholeText } from '@/testing/spaces';
 
 const texts = en.split;
 
@@ -39,7 +40,7 @@ describe('the weighing calculator', () => {
 
     expect(amountOf('Monday, lunch')).toBe('667 g');
     expect(amountOf('Tuesday, lunch')).toBe('583 g');
-    expect(screen.getByText('Share: 53% (640 kcal)')).toBeVisible();
+    expect(screen.getByText(wholeText('Share: 53% (640 kcal)'))).toBeVisible();
     expect(screen.getByText(texts.tare)).toBeVisible();
   });
 

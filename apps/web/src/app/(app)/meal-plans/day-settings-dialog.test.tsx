@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { DaySettingsDialog } from './day-settings-dialog';
+import { wholeText } from '@/testing/spaces';
 
 const texts = messages.mealPlans.daySettings;
 const PLAN = '11111111-1111-4111-8111-111111111111';
@@ -177,7 +178,9 @@ describe('the window in which the settings of a day are changed', () => {
         dayType: 'training',
       }),
     );
-    expect(await dialog.findByText("The day's target: 2000 → 2300 kcal.")).toBeInTheDocument();
+    expect(
+      await dialog.findByText(wholeText("The day's target: 2000 → 2300 kcal.")),
+    ).toBeInTheDocument();
     expect(
       dialog.getByText('It aims at protein 144 g, fat 77 g, carbohydrate 259 g.'),
     ).toBeInTheDocument();
@@ -249,7 +252,9 @@ describe('the window in which the settings of a day are changed', () => {
       }),
     );
 
-    expect(await dialog.findByText("The day's target stays at 2000 kcal.")).toBeInTheDocument();
+    expect(
+      await dialog.findByText(wholeText("The day's target stays at 2000 kcal.")),
+    ).toBeInTheDocument();
     expect(mealRows(dialog)).toEqual([
       ['breakfast', 'stays: it was eaten'],
       ['lunch', 'a new recipe: this one takes longer than the limit'],
@@ -339,11 +344,15 @@ describe('the window in which the settings of a day are changed', () => {
     ).toBeInTheDocument();
     expect(
       dialog.getByText(
-        /^The next 3.days take 540.kcal, each inside its limits\. The other 60.kcal stay uncovered\.$/,
+        wholeText(
+          /^The next 3.days take 540.kcal, each inside its limits\. The other 60.kcal stay uncovered\.$/,
+        ),
       ),
     ).toBeInTheDocument();
     expect(
-      dialog.getByText(/^The day will hold about 2400.kcal: 600.kcal short of its target/),
+      dialog.getByText(
+        wholeText(/^The day will hold about 2400.kcal: 600.kcal short of its target/),
+      ),
     ).toBeInTheDocument();
     await vi.waitFor(() => expect(save(dialog)).toBeEnabled());
     await userEvent.click(save(dialog));
@@ -484,7 +493,9 @@ describe('the window in which the settings of a day are changed', () => {
     // The week's effect in one line; its pace and what evening it out does, folded under it.
     expect(
       await dialog.findByText(
-        /^The week's average daily target: 2000\s→\s2043\skcal, at a plan target of 2000\skcal\.$/,
+        wholeText(
+          /^The week's average daily target: 2000\s→\s2043\skcal, at a plan target of 2000\skcal\.$/,
+        ),
       ),
     ).toBeInTheDocument();
     const more = dialog.getByText(texts.weekMore).closest('details')!;
@@ -493,7 +504,9 @@ describe('the window in which the settings of a day are changed', () => {
       within(more).getByText(/^At this average target, weight falls by about 0\.46\skg a week\.$/),
     ).toBeInTheDocument();
     expect(
-      within(more).getByText(/gives this day 2240 kcal and changes the targets of 4 other days/),
+      within(more).getByText(
+        wholeText(/gives this day 2240 kcal and changes the targets of 4 other days/),
+      ),
     ).toBeInTheDocument();
     expect(dialog.queryByText(texts.otherDays)).not.toBeInTheDocument();
     const alone = await dialog.findByRole('button', { name: texts.saveDay });
@@ -548,7 +561,9 @@ describe('the window in which the settings of a day are changed', () => {
 
     expect(
       await dialog.findByText(
-        /^The week's average daily target: 2043\skcal, at a plan target of 2000\skcal\.$/,
+        wholeText(
+          /^The week's average daily target: 2043\skcal, at a plan target of 2000\skcal\.$/,
+        ),
       ),
     ).toBeInTheDocument();
     const more = dialog.getByText(texts.weekMore).closest('details')!;

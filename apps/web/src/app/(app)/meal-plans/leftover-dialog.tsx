@@ -22,6 +22,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { useCookingWords } from './cooking';
 import { ListNote } from './list-note';
+import { heldRuns } from '@/lib/held-runs';
 
 /** The parts of a portion that may be left, as the window offers them, and their names. */
 const PARTS = [
@@ -234,11 +235,13 @@ export function LeftoverDialog({
                         onChange={() => setMealType(place.mealType)}
                       />
                       <span>
-                        {t('place', {
-                          meal: name(place.mealType),
-                          name: fmt.text(place.name),
-                          kcal: place.calories,
-                        })}
+                        {heldRuns(
+                          t('place', {
+                            meal: name(place.mealType),
+                            name: fmt.text(place.name),
+                            kcal: place.calories,
+                          }),
+                        )}
                       </span>
                     </label>
                     {place.sharedWith && !forAll && (
@@ -258,16 +261,20 @@ export function LeftoverDialog({
                     ? t('potSummary')
                     : myLeft === 1
                       ? t('summaryGone')
-                      : t('summaryKept', {
-                          servings: shown((1 - myLeft) * said!.portion.servings),
-                          kcal: Math.round((1 - myLeft) * said!.portion.calories),
-                        })}
+                      : heldRuns(
+                          t('summaryKept', {
+                            servings: shown((1 - myLeft) * said!.portion.servings),
+                            kcal: Math.round((1 - myLeft) * said!.portion.calories),
+                          }),
+                        )}
                 </p>
                 <p>
-                  {t('summaryDay', {
-                    servings: shown(myLeft * said!.portion.servings),
-                    kcal: Math.round(myLeft * said!.portion.calories),
-                  })}
+                  {heldRuns(
+                    t('summaryDay', {
+                      servings: shown(myLeft * said!.portion.servings),
+                      kcal: Math.round(myLeft * said!.portion.calories),
+                    }),
+                  )}
                 </p>
                 <ListNote
                   listed={plan.days.find((day) => day.date === said!.date)?.listed === true}
@@ -365,10 +372,12 @@ function PortionLeft({
               </Field>
               {share !== null && (
                 <p className="col-span-2 text-muted-foreground">
-                  {t('weightShare', {
-                    percent: Math.round(share * 100),
-                    kcal: Math.round(share * portion.calories),
-                  })}
+                  {heldRuns(
+                    t('weightShare', {
+                      percent: Math.round(share * 100),
+                      kcal: Math.round(share * portion.calories),
+                    }),
+                  )}
                 </p>
               )}
             </div>

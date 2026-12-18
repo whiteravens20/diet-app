@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EatenPantries, EatenPantry } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
-import { spaced } from '@/testing/spaces';
+import { spaced, wholeText } from '@/testing/spaces';
 import messages from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import { useEatenPantry } from './eaten-pantry';
@@ -143,13 +143,15 @@ describe('what eating takes off the pantry, asked once a meal is eaten or an ent
     expect(window.getByText(texts.takeNote)).toBeInTheDocument();
     expect(window.getByText('Chicken breast')).toBeInTheDocument();
     expect(
-      window.getByText(spaced('eaten 150 g · in the pantry 400 g · you take 150 g')),
+      window.getByText(wholeText(spaced('eaten 150 g · in the pantry 400 g · you take 150 g'))),
     ).toBeInTheDocument();
     // What is counted, in its pieces, with what they weigh.
     expect(
       window.getByText(
-        spaced(
-          'eaten 2 pieces (110 g) · in the pantry 6 pieces (330 g) · you take 2 pieces (110 g)',
+        wholeText(
+          spaced(
+            'eaten 2 pieces (110 g) · in the pantry 6 pieces (330 g) · you take 2 pieces (110 g)',
+          ),
         ),
       ),
     ).toBeInTheDocument();
@@ -270,9 +272,11 @@ describe('what eating takes off the pantry, asked once a meal is eaten or an ent
 
     const window = await theWindow(texts.takeTitle);
     expect(
-      window.getByText(spaced('eaten 120 g · in the pantry 70 g · you take 120 g')),
+      window.getByText(wholeText(spaced('eaten 120 g · in the pantry 70 g · you take 120 g'))),
     ).toBeInTheDocument();
-    expect(window.getByText(spaced("of which 50 g from Paweł's pantry"))).toBeInTheDocument();
+    expect(
+      window.getByText(wholeText(spaced("of which 50 g from Paweł's pantry"))),
+    ).toBeInTheDocument();
     // One portion: no word of each person's pantry.
     expect(window.queryByText(texts.byPerson)).toBeNull();
     await userEvent.click(window.getByRole('button', { name: texts.take }));
@@ -283,7 +287,9 @@ describe('what eating takes off the pantry, asked once a meal is eaten or an ent
     await press('not eaten');
     const back = await theWindow(texts.giveBackTitle);
     expect(back.getByText(spaced('Chicken breast: 120 g'))).toBeInTheDocument();
-    expect(back.getByText(spaced("of which 50 g from Paweł's pantry"))).toBeInTheDocument();
+    expect(
+      back.getByText(wholeText(spaced("of which 50 g from Paweł's pantry"))),
+    ).toBeInTheDocument();
   });
 
   it("asks of a meal eaten by both about each person's portion at once, and takes both on one press", async () => {
@@ -298,7 +304,9 @@ describe('what eating takes off the pantry, asked once a meal is eaten or an ent
     const headings = window.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
     expect(headings).toEqual(['Paweł', 'Ewa']);
     expect(window.getAllByText('Chicken breast')).toHaveLength(2);
-    expect(window.getByText(spaced("of which 50 g from Paweł's pantry"))).toBeInTheDocument();
+    expect(
+      window.getByText(wholeText(spaced("of which 50 g from Paweł's pantry"))),
+    ).toBeInTheDocument();
     await userEvent.click(window.getByRole('button', { name: texts.take }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -336,12 +344,14 @@ describe('what eating takes off the pantry, asked once a meal is eaten or an ent
 
     const window = await theWindow(pl.eatenPantry.takeTitle);
     expect(
-      window.getByText(spaced('zjedzone 150 g · w spiżarni 400 g · zdejmiesz 150 g')),
+      window.getByText(wholeText(spaced('zjedzone 150 g · w spiżarni 400 g · zdejmiesz 150 g'))),
     ).toBeInTheDocument();
     expect(
       window.getByText(
-        spaced(
-          'zjedzone 2 sztuki (110 g) · w spiżarni 6 sztuk (330 g) · zdejmiesz 2 sztuki (110 g)',
+        wholeText(
+          spaced(
+            'zjedzone 2 sztuki (110 g) · w spiżarni 6 sztuk (330 g) · zdejmiesz 2 sztuki (110 g)',
+          ),
         ),
       ),
     ).toBeInTheDocument();
@@ -358,6 +368,8 @@ describe('what eating takes off the pantry, asked once a meal is eaten or an ent
     expect(
       window.getByText(spaced(pl.eatenPantry.byPerson.replaceAll('\u00a0', ' '))),
     ).toBeInTheDocument();
-    expect(window.getByText(spaced('w tym 50 g ze spiżarni: Paweł'))).toBeInTheDocument();
+    expect(
+      window.getByText(wholeText(spaced('w tym 50 g ze spiżarni: Paweł'))),
+    ).toBeInTheDocument();
   });
 });

@@ -16,6 +16,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { ChevronDown } from 'lucide-react';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * The diary of a span as two files a spreadsheet opens: the entries, a row each, and the days, a row each with what
@@ -156,7 +157,9 @@ export default function DiaryFiles({ profileId }: { profileId: string }) {
             </Field>
           </div>
           {!fits && (
-            <p className="text-sm text-destructive">{t('wrongSpan', { days: DIARY_DAYS_BACK })}</p>
+            <p className="text-sm text-destructive">
+              {heldRuns(t('wrongSpan', { days: DIARY_DAYS_BACK }))}
+            </p>
           )}
           <div className="flex flex-wrap gap-2">
             <Button

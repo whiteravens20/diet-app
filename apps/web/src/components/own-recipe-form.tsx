@@ -35,6 +35,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { StepsField } from '@/components/steps-field';
+import { heldRuns } from '@/lib/held-runs';
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'second_breakfast', 'lunch', 'snack', 'dinner'];
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -582,12 +583,14 @@ export function OwnRecipeForm({
         ) : (
           <>
             <p className="tabular-nums">
-              {t('previewFigures', {
-                kcal: preview.data.nutritionPerServing.calories,
-                protein: preview.data.nutritionPerServing.protein,
-                fat: preview.data.nutritionPerServing.fat,
-                carbs: preview.data.nutritionPerServing.carbs,
-              })}
+              {heldRuns(
+                t('previewFigures', {
+                  kcal: preview.data.nutritionPerServing.calories,
+                  protein: preview.data.nutritionPerServing.protein,
+                  fat: preview.data.nutritionPerServing.fat,
+                  carbs: preview.data.nutritionPerServing.carbs,
+                }),
+              )}
             </p>
             <p className="text-xs text-muted-foreground">
               {preview.data.allergens.length === 0

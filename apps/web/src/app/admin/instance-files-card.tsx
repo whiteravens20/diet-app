@@ -25,6 +25,7 @@ import { useDraftErrorText, useSkipReasonText, useSkipReasonsText } from '@/lib/
 import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
 import { Explain } from './explain';
+import { heldRuns } from '@/lib/held-runs';
 
 /** Whether the copy is out of order: the service is optional, so one that does not run is no fault. */
 export function mirrorNeedsAttention(mirror: InstanceMirror | null | undefined): boolean {
@@ -178,12 +179,14 @@ function InstanceData({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm">
-          {t('instanceDataState', {
-            recipes: state.recipes,
-            files: state.recipeFiles,
-            names: state.names,
-            products: state.products,
-          })}
+          {heldRuns(
+            t('instanceDataState', {
+              recipes: state.recipes,
+              files: state.recipeFiles,
+              names: state.names,
+              products: state.products,
+            }),
+          )}
         </span>
         <Button
           size="sm"
@@ -207,7 +210,7 @@ function InstanceData({
       )}
       {state.notRestored > 0 && (
         <p className="mt-1 text-xs text-warning">
-          {t('instanceDataNotRestored', { count: state.notRestored })}
+          {heldRuns(t('instanceDataNotRestored', { count: state.notRestored }))}
         </p>
       )}
       {!state.writable && (
@@ -235,12 +238,12 @@ function InstanceData({
           </p>
           {result.products.skipped > 0 && (
             <p className="mt-1 text-warning">
-              {t('restoreProductsSkipped', { count: result.products.skipped })}
+              {heldRuns(t('restoreProductsSkipped', { count: result.products.skipped }))}
             </p>
           )}
           {result.recipes.skipped.length > 0 && (
             <div className="mt-1 text-warning">
-              <p>{t('restoreSkipped', { count: result.recipes.skipped.length })}</p>
+              <p>{heldRuns(t('restoreSkipped', { count: result.recipes.skipped.length }))}</p>
               <ul className="list-disc pl-4">
                 {result.recipes.skipped.map((entry, index) => (
                   <li key={`${entry.file}:${index}`}>
@@ -253,15 +256,17 @@ function InstanceData({
           )}
           {result.names.skippedSlugs.length > 0 && (
             <p className="mt-1 text-warning">
-              {t('namesSkipped', {
-                count: result.names.skippedSlugs.length,
-                slugs: result.names.skippedSlugs.slice(0, 8).join(', '),
-              })}
+              {heldRuns(
+                t('namesSkipped', {
+                  count: result.names.skippedSlugs.length,
+                  slugs: result.names.skippedSlugs.slice(0, 8).join(', '),
+                }),
+              )}
             </p>
           )}
           {result.names.refused.length > 0 && (
             <div className="mt-1 text-warning">
-              <p>{t('namesRefused', { count: result.names.refused.length })}</p>
+              <p>{heldRuns(t('namesRefused', { count: result.names.refused.length }))}</p>
               <ul className="list-disc pl-4">
                 {result.names.refused.slice(0, 8).map((entry) => (
                   <li key={entry.slug}>
@@ -273,7 +278,7 @@ function InstanceData({
           )}
           {result.unreadable.length > 0 && (
             <div className="mt-1 text-warning">
-              <p>{t('restoreUnreadable', { count: result.unreadable.length })}</p>
+              <p>{heldRuns(t('restoreUnreadable', { count: result.unreadable.length }))}</p>
               <ul className="list-disc pl-4">
                 {result.unreadable.map((entry) => (
                   <li key={entry.file}>

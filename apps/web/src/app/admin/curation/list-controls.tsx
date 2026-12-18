@@ -6,6 +6,7 @@
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import type { StatusFilter } from './shared';
+import { heldRuns } from '@/lib/held-runs';
 
 export function FilterStrip({
   status,
@@ -60,7 +61,7 @@ export function Pagination({
   const last = Math.ceil(total / pageSize);
   return (
     <div className="flex items-center justify-between text-xs text-muted-foreground">
-      <span>{t('showing', { from, to, total })}</span>
+      <span>{heldRuns(t('showing', { from, to, total }))}</span>
       <div className="flex gap-2">
         <Button
           variant="outline"

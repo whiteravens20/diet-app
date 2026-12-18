@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { DayVariationsDialog } from './day-variations-dialog';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 
 const texts = messages.mealPlans.variations;
 const PLAN = '11111111-1111-4111-8111-111111111111';
@@ -169,7 +169,9 @@ describe('the window that offers other ways to fill a day', () => {
 
     expect(
       await dialog.findByText(
-        'As it is: 1950 of 2000 kcal. The plan leaves 2 opened packs more than a fifth full.',
+        wholeText(
+          'As it is: 1950 of 2000 kcal. The plan leaves 2 opened packs more than a fifth full.',
+        ),
       ),
     ).toBeInTheDocument();
     const [first, second] = ways(dialog);
@@ -184,7 +186,9 @@ describe('the window that offers other ways to fill a day', () => {
       'dinner · Lentil soup · 700 kcal',
     ]);
     expect(
-      within(first!).getByText('1400 of 2000 kcal · protein 90 g · fat 60 g · carbs 180 g'),
+      within(first!).getByText(
+        wholeText('1400 of 2000 kcal · protein 90 g · fat 60 g · carbs 180 g'),
+      ),
     ).toBeInTheDocument();
     expect(
       within(first!).getByText(
@@ -212,7 +216,7 @@ describe('the window that offers other ways to fill a day', () => {
     const [first] = ways(dialog);
     expect(
       within(first!).getByText(
-        '1400 of 2000 kcal · protein 90 g · fat 100 g · carbs less fibre 14 g',
+        wholeText('1400 of 2000 kcal · protein 90 g · fat 100 g · carbs less fibre 14 g'),
       ),
     ).toBeInTheDocument();
   });

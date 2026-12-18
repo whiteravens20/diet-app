@@ -181,7 +181,7 @@ describe('the card that says what a change of a plan came to', () => {
     expect(screen.getByText(texts.swapDoneTitle)).toBeInTheDocument();
     expect(screen.queryByText(texts.rebalanceTitle)).toBeNull();
     expect(
-      screen.getByText('The day: 2120 of 2100 kcal · protein 95 of 130 g'),
+      screen.getByText(wholeText('The day: 2120 of 2100 kcal · protein 95 of 130 g')),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: texts.rebalanceUndo })).toBeNull();
 

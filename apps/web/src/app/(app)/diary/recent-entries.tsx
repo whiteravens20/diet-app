@@ -8,6 +8,7 @@ import type { DiaryRecent, DiaryRecentItem, MealType } from '@diet-app/shared';
 import { useEntryAmount } from '@/components/diary-entry-amount';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/use-format';
+import { heldRuns } from '@/lib/held-runs';
 
 /**
  * What the add window offers before anything is chosen or searched: what the profile ate often at the window's meal,
@@ -77,7 +78,7 @@ export function RecentEntries({
               >
                 <span className="min-w-0 break-words">{fmt.text(named(item))}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  {t('recentRow', { amount: amount(item), kcal: item.calories })}
+                  {heldRuns(t('recentRow', { amount: amount(item), kcal: item.calories }))}
                 </span>
               </button>
             </li>

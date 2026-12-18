@@ -10,7 +10,7 @@ import { ApiClientError } from '@/lib/http';
 import en from '../../../messages/en.json';
 import pl from '../../../messages/pl.json';
 import { productImportNeedsAttention, ProductsCard } from './products-card';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 
 const t = en.admin.products;
 
@@ -119,7 +119,7 @@ describe('the card of products in the panel', () => {
   it('says how products reach the instance, and what it holds', () => {
     shown(IMPORTED);
     expect(
-      screen.getByText(/Checking single codes: on, 7 in the last 24 hours/),
+      screen.getByText(wholeText(/Checking single codes: on, 7 in the last 24 hours/)),
     ).toBeInTheDocument();
     expect(screen.getByText('Countries of the import: poland, germany.')).toBeInTheDocument();
     expect(
@@ -132,7 +132,7 @@ describe('the card of products in the panel', () => {
   it('says how the last import went, country by country, with what it left out', () => {
     shown(IMPORTED);
     expect(
-      screen.getByText(/Added 263587, changed 0, removed 0, of 4887731 rows/),
+      screen.getByText(wholeText(/Added 263587, changed 0, removed 0, of 4887731 rows/)),
     ).toBeInTheDocument();
     expect(screen.getByText('poland: 24690')).toBeInTheDocument();
     expect(screen.getByText('germany: 239926')).toBeInTheDocument();
@@ -223,7 +223,7 @@ describe('the card of products in the panel', () => {
     it('not while one goes on, and says how far it is', () => {
       shown({ ...IMPORTED, import: { ...IMPORTED.import, status: 'running', read: 1200 } });
       expect(screen.getByRole('button', { name: t.ask })).toBeDisabled();
-      expect(screen.getByText(/rows of the export read/)).toHaveTextContent('1200');
+      expect(screen.getByText(wholeText(/rows of the export read/))).toHaveTextContent('1200');
     });
 
     it("not within a day of the last, and says when, as the button's reason", () => {

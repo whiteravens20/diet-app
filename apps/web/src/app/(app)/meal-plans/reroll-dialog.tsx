@@ -19,6 +19,7 @@ import { askedOf, levelOf, WasteLevelChoice, type WasteLevel } from './less-wast
 import { type Reroll, type RerollScope } from './reroll';
 import { holdsPortions } from './held';
 import { ListNote } from './list-note';
+import { heldRuns } from '@/lib/held-runs';
 
 /** What the window opens on: how much of the plan, which day for one day, and whether every limit is to hold. */
 export interface RerollStart {
@@ -443,7 +444,7 @@ function RerollForm({
               </p>
             ) : (
               <p className="font-medium">
-                {t('replaced', { meals: shown.replaced, days: shown.days })}
+                {heldRuns(t('replaced', { meals: shown.replaced, days: shown.days }))}
               </p>
             )}
             {KEPT.some(([part]) => shown.kept[part] > 0) ? (

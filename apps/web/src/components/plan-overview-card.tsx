@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { unread } from '@/components/load-failed';
 import { carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
 import { kindStandingOf, kindsOfDay } from '@/lib/macro-kinds';
+import { heldRuns } from '@/lib/held-runs';
 
 /** Fetched when the chart is first shown: the charting library is the heaviest thing the dashboard has. */
 const PlanDaysChart = dynamic(
@@ -127,9 +128,11 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
             <dt className="text-sm text-muted-foreground">{figure.label}</dt>
             <dd>
               <span className="mt-1 block text-2xl font-semibold tracking-tight">
-                {figure.value}
+                {heldRuns(figure.value)}
               </span>
-              <span className="mt-1 block text-xs text-muted-foreground">{figure.hint}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {heldRuns(figure.hint)}
+              </span>
             </dd>
           </div>
         ))}
@@ -157,20 +160,24 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
                   <span className="text-muted-foreground">
                     {band === 'none'
                       ? kind === 'aim'
-                        ? t('macroValue', { planned, target })
-                        : t('macroKind', {
-                            kind,
+                        ? heldRuns(t('macroValue', { planned, target }))
+                        : heldRuns(
+                            t('macroKind', {
+                              kind,
+                              planned,
+                              target,
+                              standing: kindStandingOf(planned, target, kind),
+                            }),
+                          )
+                      : heldRuns(
+                          t('macroCarbsBand', {
+                            band,
                             planned,
-                            target,
-                            standing: kindStandingOf(planned, target, kind),
-                          })
-                      : t('macroCarbsBand', {
-                          band,
-                          planned,
-                          floor,
-                          ceiling: target,
-                          standing: carbsStandingOf(planned, overview.macros.target),
-                        })}
+                            floor,
+                            ceiling: target,
+                            standing: carbsStandingOf(planned, overview.macros.target),
+                          }),
+                        )}
                   </span>
                 </div>
                 {/* The bar is full at the target, or at the ceiling with the band drawn under it; what the plan
@@ -224,8 +231,10 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
             {overview.days.map((day) => (
               <tr key={day.date}>
                 <th scope="row">{fmt.day(day.date)}</th>
-                <td>{day.skipped ? t('daySkipped') : t('kcal', { kcal: day.calories })}</td>
-                <td>{day.skipped ? '' : t('kcal', { kcal: day.target })}</td>
+                <td>
+                  {day.skipped ? t('daySkipped') : heldRuns(t('kcal', { kcal: day.calories }))}
+                </td>
+                <td>{day.skipped ? '' : heldRuns(t('kcal', { kcal: day.target }))}</td>
               </tr>
             ))}
           </tbody>

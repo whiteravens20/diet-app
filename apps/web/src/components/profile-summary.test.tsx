@@ -12,6 +12,7 @@ import { aPreview } from '@/testing/calories';
 import messages from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import { ProfileSummary, TargetLine } from './profile-summary';
+import { plain, wholeText } from '@/testing/spaces';
 
 // Each card is tested by itself; here what matters is which of them the summary holds.
 vi.mock('@/components/plan-overview-card', () => ({
@@ -65,60 +66,78 @@ function line(
 
 describe("the line under the day's figure", () => {
   it('says what the target comes from, and not the target, which the figure above says once', () => {
-    expect(line(calories())).toBe(
-      `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+    expect(plain(line(calories()))).toBe(
+      plain(
+        `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+      ),
     );
     expect(line(calories())).not.toContain('1633');
   });
 
   it('opens with a target set by hand', () => {
-    expect(line(calories({ source: 'manual_override' }))).toBe(
-      `Target${NBSP}set${NBSP}by${NBSP}hand${NBSP}· maintenance${NBSP}2178${NBSP}kcal${NBSP}· deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+    expect(plain(line(calories({ source: 'manual_override' })))).toBe(
+      plain(
+        `Target${NBSP}set${NBSP}by${NBSP}hand${NBSP}· maintenance${NBSP}2178${NBSP}kcal${NBSP}· deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+      ),
     );
   });
 
   it('opens with a target the grams that stand come to, and as set by hand where one is typed beside them', () => {
     const grams = { calories: 1633, difference: 0, proteinPerKg: 1.6, proteinOutside: null };
 
-    expect(line(calories({ source: 'manual_override', grams }))).toBe(
-      `Target${NBSP}from${NBSP}grams${NBSP}· maintenance${NBSP}2178${NBSP}kcal${NBSP}· deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+    expect(plain(line(calories({ source: 'manual_override', grams })))).toBe(
+      plain(
+        `Target${NBSP}from${NBSP}grams${NBSP}· maintenance${NBSP}2178${NBSP}kcal${NBSP}· deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+      ),
     );
-    expect(line(calories({ source: 'manual_override', grams }), 4, 'pl')).toMatch(
-      new RegExp(`^Cel${NBSP}z${NBSP}gramów${NBSP}· zapotrzebowanie`),
+    expect(plain(line(calories({ source: 'manual_override', grams }), 4, 'pl'))).toMatch(
+      /^Cel z gramów · zapotrzebowanie/,
     );
     expect(
-      line(calories({ source: 'manual_override', grams: { ...grams, difference: -10 } })),
-    ).toMatch(new RegExp(`^Target${NBSP}set${NBSP}by${NBSP}hand`));
+      plain(line(calories({ source: 'manual_override', grams: { ...grams, difference: -10 } }))),
+    ).toMatch(/^Target set by hand/);
   });
 
   it('says a surplus where the target stands over the expenditure, and a meal in the singular', () => {
-    expect(line(calories({ dailyDeficit: -300 }), 1)).toBe(
-      `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· surplus${NBSP}300${NBSP}kcal${NBSP}· 1${NBSP}meal${NBSP}a${NBSP}day`,
+    expect(plain(line(calories({ dailyDeficit: -300 }), 1))).toBe(
+      plain(
+        `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· surplus${NBSP}300${NBSP}kcal${NBSP}· 1${NBSP}meal${NBSP}a${NBSP}day`,
+      ),
     );
   });
 
   it('says the weight kept, not a deficit of nothing, where the target is the expenditure', () => {
-    expect(line(calories({ dailyDeficit: 0 }))).toBe(
-      `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· maintaining${NBSP}weight${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+    expect(plain(line(calories({ dailyDeficit: 0 })))).toBe(
+      plain(
+        `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· maintaining${NBSP}weight${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+      ),
     );
-    expect(line(calories({ dailyDeficit: 0.4 }), 4, 'pl')).toBe(
-      `Zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· utrzymanie${NBSP}wagi${NBSP}· 4${NBSP}posiłki${NBSP}dziennie`,
+    expect(plain(line(calories({ dailyDeficit: 0.4 }), 4, 'pl'))).toBe(
+      plain(
+        `Zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· utrzymanie${NBSP}wagi${NBSP}· 4${NBSP}posiłki${NBSP}dziennie`,
+      ),
     );
   });
 
   it('says the deficit or the surplus is the average of the week where the week has training or rest days', () => {
-    expect(line(calories(), 4, 'en', true)).toBe(
-      `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· average${NBSP}deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+    expect(plain(line(calories(), 4, 'en', true))).toBe(
+      plain(
+        `Maintenance${NBSP}2178${NBSP}kcal${NBSP}· average${NBSP}deficit${NBSP}545${NBSP}kcal${NBSP}· 4${NBSP}meals${NBSP}a${NBSP}day`,
+      ),
     );
-    expect(line(calories({ dailyDeficit: -300 }), 4, 'pl', true)).toBe(
-      `Zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· średnia${NBSP}nadwyżka${NBSP}300${NBSP}kcal${NBSP}· 4${NBSP}posiłki${NBSP}dziennie`,
+    expect(plain(line(calories({ dailyDeficit: -300 }), 4, 'pl', true))).toBe(
+      plain(
+        `Zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· średnia${NBSP}nadwyżka${NBSP}300${NBSP}kcal${NBSP}· 4${NBSP}posiłki${NBSP}dziennie`,
+      ),
     );
-    expect(line(calories(), 4, 'pl', true)).toContain(`średni${NBSP}deficyt${NBSP}545`);
+    expect(plain(line(calories(), 4, 'pl', true))).toContain('średni deficyt 545');
   });
 
   it('reads the same in Polish', () => {
-    expect(line(calories({ source: 'manual_override' }), 3, 'pl')).toBe(
-      `Cel${NBSP}ustawiony${NBSP}ręcznie${NBSP}· zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· deficyt${NBSP}545${NBSP}kcal${NBSP}· 3${NBSP}posiłki${NBSP}dziennie`,
+    expect(plain(line(calories({ source: 'manual_override' }), 3, 'pl'))).toBe(
+      plain(
+        `Cel${NBSP}ustawiony${NBSP}ręcznie${NBSP}· zapotrzebowanie${NBSP}2178${NBSP}kcal${NBSP}· deficyt${NBSP}545${NBSP}kcal${NBSP}· 3${NBSP}posiłki${NBSP}dziennie`,
+      ),
     );
   });
 });
@@ -162,13 +181,13 @@ describe("a profile's dashboard", () => {
       weekKinds: ['training', 'normal', 'normal', 'normal', 'normal', 'normal', 'rest'],
     });
 
-    expect(await screen.findByText(/average\sdeficit/)).toBeInTheDocument();
+    expect(await screen.findByText(wholeText(/average\sdeficit/))).toBeInTheDocument();
   });
 
   it('says the deficit as it is where the profile keeps no week', async () => {
     summaryOf({ weekKinds: null });
 
-    expect(await screen.findByText(/·\sdeficit/)).toBeInTheDocument();
+    expect(await screen.findByText(wholeText(/·\sdeficit/))).toBeInTheDocument();
     expect(screen.queryByText(/average/)).toBeNull();
   });
 

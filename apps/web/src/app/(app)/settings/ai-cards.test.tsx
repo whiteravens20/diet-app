@@ -16,6 +16,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { AiAssistantCard, AiProvidersCard } from './ai-cards';
+import { wholeText } from '@/testing/spaces';
 
 const s = messages.settings;
 
@@ -165,7 +166,7 @@ describe("the terms of the instance's AI in Settings", () => {
     expect(screen.getByText(s.aiInstanceAccess.approved)).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Limit: up to 40 requests an account and 1000 for the whole instance a month.',
+        wholeText('Limit: up to 40 requests an account and 1000 for the whole instance a month.'),
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(s.aiInstancePolicy.no_training)).toBeInTheDocument();
@@ -185,7 +186,7 @@ describe("the terms of the instance's AI in Settings", () => {
 
     expect(
       await screen.findByText(
-        'Limit: up to 1 request an account and 1000 for the whole instance a month.',
+        wholeText('Limit: up to 1 request an account and 1000 for the whole instance a month.'),
       ),
     ).toBeInTheDocument();
   });

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { adminApi, type DraftRunnerState } from '@/lib/admin-api';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { ToolSection } from './curation/tool-section';
+import { heldRuns } from '@/lib/held-runs';
 
 const POLL_INTERVAL_MS = 1500;
 
@@ -167,11 +168,13 @@ export function MissingLanguage({ onWritten }: { onWritten: () => void | Promise
         )}
         {ended && runner.status === 'done' && !runner.note && (
           <p>
-            {t('lastRun', {
-              written: runner.written,
-              failed: runner.failed,
-              skipped: runner.skipped,
-            })}
+            {heldRuns(
+              t('lastRun', {
+                written: runner.written,
+                failed: runner.failed,
+                skipped: runner.skipped,
+              }),
+            )}
           </p>
         )}
       </div>

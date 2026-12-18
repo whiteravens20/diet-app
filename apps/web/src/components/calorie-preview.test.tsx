@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaloriePreviewRequest } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { aPreview } from '@/testing/calories';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 import messages from '../../messages/en.json';
 import { CaloriePreviewPanel, useCaloriePreview } from './calorie-preview';
 
@@ -91,9 +91,9 @@ describe('what the figures of a form come to', () => {
     expect(screen.getByText('1780 kcal')).toBeInTheDocument();
     expect(screen.getByText('550 kcal a day under your maintenance.')).toBeInTheDocument();
     expect(
-      screen.getByText('Per day: protein 138 g · fat 74 g · carbs 249 g.'),
+      screen.getByText(wholeText('Per day: protein 138 g · fat 74 g · carbs 249 g.')),
     ).toBeInTheDocument();
-    expect(screen.getByText('Daily target: 2209 kcal.')).toBeInTheDocument();
+    expect(screen.getByText(wholeText('Daily target: 2209 kcal.'))).toBeInTheDocument();
   });
 
   it('says that the figures are on their way while there is something to work out and no answer yet', async () => {
@@ -134,8 +134,10 @@ describe('what the figures of a form come to', () => {
 
     expect(
       screen.getByText(
-        plain(
-          "The grams that stand come to 2110 kcal. The day's target is 10 kcal less than that.",
+        wholeText(
+          plain(
+            "The grams that stand come to 2110 kcal. The day's target is 10 kcal less than that.",
+          ),
         ),
       ),
     ).toBeInTheDocument();
@@ -144,7 +146,7 @@ describe('what the figures of a form come to', () => {
     show(figures({ macroGrams: { protein: 150, fat: 70, carbs: 221 } }));
     await pass(1000);
     expect(
-      screen.getAllByText(plain('The grams that stand come to 2110 kcal.')).length,
+      screen.getAllByText(wholeText(plain('The grams that stand come to 2110 kcal.'))).length,
     ).toBeGreaterThan(0);
   });
 
