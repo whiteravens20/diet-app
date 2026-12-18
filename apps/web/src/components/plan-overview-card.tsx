@@ -218,27 +218,29 @@ export function PlanOverviewCard({ profile }: { profile: Profile }) {
           </div>
         )}
         {/* The same days in words and numbers, for whoever does not see the chart. */}
-        <table className="sr-only">
-          <caption>{t('days')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('day')}</th>
-              <th scope="col">{t('seriesPlanned')}</th>
-              <th scope="col">{t('seriesTarget')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {overview.days.map((day) => (
-              <tr key={day.date}>
-                <th scope="row">{fmt.day(day.date)}</th>
-                <td>
-                  {day.skipped ? t('daySkipped') : heldRuns(t('kcal', { kcal: day.calories }))}
-                </td>
-                <td>{day.skipped ? '' : heldRuns(t('kcal', { kcal: day.target }))}</td>
+        <div className="sr-only">
+          <table>
+            <caption>{t('days')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('day')}</th>
+                <th scope="col">{t('seriesPlanned')}</th>
+                <th scope="col">{t('seriesTarget')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {overview.days.map((day) => (
+                <tr key={day.date}>
+                  <th scope="row">{fmt.day(day.date)}</th>
+                  <td>
+                    {day.skipped ? t('daySkipped') : heldRuns(t('kcal', { kcal: day.calories }))}
+                  </td>
+                  <td>{day.skipped ? '' : heldRuns(t('kcal', { kcal: day.target }))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </CardContent>
   );
