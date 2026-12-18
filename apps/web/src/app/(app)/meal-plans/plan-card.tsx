@@ -35,6 +35,7 @@ import { ApplyFavoriteSetButton } from '@/components/apply-favorite-set-button';
 import { IngredientSubstituteModal } from '@/components/ingredient-substitute-modal';
 import { LabelAverage, LabelLegend, LabelLine, LabelNotes } from '@/components/label-figures';
 import { AiMark, partInMeal } from '@/components/ai-mark';
+import { apart, largeFigure } from '@/components/reading';
 import {
   CookingNote,
   mealsOfCooking,
@@ -684,18 +685,23 @@ export function PlanCard({
               // A day the user skips is no shortfall, and there is nothing in it to fill.
               <span className="text-sm text-muted-foreground">{t('daySkipped')}</span>
             ) : (
+              // The day's figure read as the diary reads its own, large, without a bar: the plan holds the day at its
+              // target, so a bar would stand at its mark day after day. Off its target the whole line is an error's.
+              // Under the date on a phone, every day alike; beside it where there is room.
               <span
-                className={
-                  day.offTarget === null
-                    ? 'text-sm text-muted-foreground'
-                    : 'text-sm text-destructive'
-                }
+                className={`basis-full text-sm font-medium tabular-nums sm:basis-auto ${
+                  day.offTarget === null ? 'text-muted-foreground' : 'text-destructive'
+                }`}
               >
-                {heldRuns(
-                  t('calorieLine', {
+                {apart(
+                  t.rich('calorieLine', {
                     kcal: day.dayNutrition.calories,
                     target: day.calorieTarget,
                     delta: fmt.signed(day.calorieDelta),
+                    figure: largeFigure(
+                      '',
+                      day.offTarget === null ? 'text-foreground' : 'text-destructive',
+                    ),
                   }),
                 )}
               </span>

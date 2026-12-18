@@ -1770,7 +1770,7 @@
     "pageOlder": "Older plans",
     "pageOf": "Page {page} of {pages}",
     "recalculate": "Make again…",
-    "calorieLine": "{kcal, number, ::group-off} / {target, number, ::group-off}\u00a0kcal {delta}",
+    "calorieLine": "<figure>{kcal, number, ::group-off}</figure> /\u00a0{target, number, ::group-off}\u00a0kcal {delta}",
     "changeDay": "Change day…",
     "otherWays": "Other ways…",
     "changeMeal": "Change",
