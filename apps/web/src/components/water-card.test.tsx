@@ -107,6 +107,18 @@ describe("the water of a profile's day", () => {
     expect(plain((await screen.findByText(/^0\.83 L/)).textContent)).toBe('0.83 L of 2 L');
   });
 
+  it('stands its three amounts as one group of tonal buttons, joined in a row where they fit', async () => {
+    shown(aDay());
+    const amounts = await Promise.all(
+      [200, 250, 330].map((ml) => screen.findByRole('button', { name: spaced(`+${ml} ml`) })),
+    );
+
+    // Tonal, beside the card's one action, and one row of a container that knows its width.
+    for (const amount of amounts) expect(amount).toHaveClass('bg-primary/15', '@[16rem]:flex-1');
+    expect(amounts[0]!.parentElement).toBe(amounts[2]!.parentElement);
+    expect(amounts[0]!.parentElement!.parentElement).toHaveClass('@container');
+  });
+
   it("reads the bell again once water is added, the day's reminder read by the API, and not once water is removed", async () => {
     const { post, remove, invalidated } = shown(aDay());
     post.mockResolvedValue(aDay({ ml: 830, entries: 3 }));

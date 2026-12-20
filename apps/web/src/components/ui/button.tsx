@@ -16,6 +16,8 @@ export const buttonVariants = cva(
         outline: 'border border-input bg-transparent hover:bg-muted',
         ghost: 'bg-transparent hover:bg-muted',
         destructive: 'bg-destructive text-destructive-foreground hover:brightness-110',
+        // Beside the screen's one primary button, or repeated: a tint of the primary colour, its words in the text's.
+        tonal: 'bg-primary/15 text-foreground hover:bg-primary/25',
       },
       size: {
         sm: 'h-8 px-3 text-sm',

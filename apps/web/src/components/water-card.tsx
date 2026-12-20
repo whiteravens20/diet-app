@@ -131,12 +131,24 @@ export function WaterCard({ profile, day = localDate() }: { profile: Profile; da
             )}
           </>
         )}
-        <div className="flex flex-wrap gap-2">
-          {WATER_AMOUNTS_ML.map((ml) => (
-            <Button key={ml} type="button" size="sm" disabled={busy} onClick={() => add.mutate(ml)}>
-              {t('addMl', { ml })}
-            </Button>
-          ))}
+        {/* One action in three amounts: one group of tonal buttons joined in a row where the three fit a line, each on
+            its own where they do not, at a large text. */}
+        <div className="@container">
+          <div className="flex flex-wrap gap-2 @[16rem]:flex-nowrap @[16rem]:gap-0.5">
+            {WATER_AMOUNTS_ML.map((ml) => (
+              <Button
+                key={ml}
+                type="button"
+                size="sm"
+                variant="tonal"
+                disabled={busy}
+                onClick={() => add.mutate(ml)}
+                className="@[16rem]:flex-1 @[16rem]:rounded-sm @[16rem]:first:rounded-l-full @[16rem]:last:rounded-r-full"
+              >
+                {t('addMl', { ml })}
+              </Button>
+            ))}
+          </div>
         </div>
         <form
           className="max-w-sm space-y-1.5"

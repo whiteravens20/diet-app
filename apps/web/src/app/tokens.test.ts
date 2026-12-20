@@ -224,6 +224,22 @@ describe('the colour tokens', () => {
     ).toEqual([]);
   });
 
+  it('keep the words of a tonal button readable on its tint, and the tint apart from the card', () => {
+    // The tonal button (Button variant="tonal"): the primary colour at 15% over the card, its words in the text's.
+    expect(
+      short(
+        (c) => [['foreground on the tonal tint', c.foreground!, over(c.primary!, c.card!, 0.15)]],
+        4.5,
+      ),
+    ).toEqual([]);
+    expect(
+      short(
+        (c) => [['the tonal tint off the card', over(c.primary!, c.card!, 0.15), c.card!]],
+        1.07,
+      ),
+    ).toEqual([]);
+  });
+
   it('keep the edge of a control and the ring of the focus apart from what surrounds them', () => {
     expect(
       short(

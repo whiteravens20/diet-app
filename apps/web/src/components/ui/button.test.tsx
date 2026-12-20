@@ -72,6 +72,11 @@ describe('Button', () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
+  it('applies the tonal variant classes', () => {
+    render(<Button variant="tonal">+200 ml</Button>);
+    expect(screen.getByRole('button')).toHaveClass('bg-primary/15', 'text-foreground');
+  });
+
   it('applies the destructive variant classes', () => {
     render(<Button variant="destructive">Delete</Button>);
     expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('bg-destructive');
