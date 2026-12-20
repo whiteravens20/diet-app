@@ -22,6 +22,8 @@ describe('a bar of the day', () => {
     const { field, fill, mark } = parts(container);
 
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    // The track is the eaten line at 35%, the share the tokens' test holds apart from the field and the tint.
+    expect(container.firstElementChild!.firstElementChild).toHaveClass('bg-eaten-line/35');
     expect(parseFloat(mark!.style.left)).toBeCloseTo(83.333, 2);
     expect(parseFloat(field!.style.left)).toBeCloseTo(75, 2);
     expect(parseFloat(field!.style.width)).toBeCloseTo(16.667, 2);
