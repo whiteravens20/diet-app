@@ -3,7 +3,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Undo2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TakeBackLast } from '@/components/take-back-last';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { api } from '@/lib/api';
 import { held } from '@/lib/figure-line';
@@ -185,25 +186,15 @@ export function WaterCard({ profile, day = localDate() }: { profile: Profile; da
           )}
         </form>
         {shown?.last && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
+          <TakeBackLast
+            label={t('removeLast')}
+            which={t('removeLastLabel', {
+              amount: held(fmt.unit(shown.last.ml, 'milliliter')),
+              time: fmt.time(shown.last.at),
+            })}
             onClick={() => remove.mutate(shown.last!.id)}
-            className="text-muted-foreground"
-          >
-            <Undo2 size={14} aria-hidden />
-            <span className="ml-1">{t('removeLast')}</span>
-            <span className="ml-1 text-xs">
-              (
-              {t('removeLastLabel', {
-                amount: held(fmt.unit(shown.last.ml, 'milliliter')),
-                time: fmt.time(shown.last.at),
-              })}
-              )
-            </span>
-          </Button>
+            disabled={busy}
+          />
         )}
         {/* A chart of a week with water on fewer than two days tells nothing: a line stands in its place. */}
         {shown && shown.days.filter((d) => d.ml > 0).length < 2 && (

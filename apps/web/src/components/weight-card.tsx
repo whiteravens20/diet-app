@@ -6,7 +6,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
-import { Undo2 } from 'lucide-react';
 import type { Profile, WeightDay, WeightEntry } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { heldRuns } from '@/lib/held-runs';
@@ -15,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TakeBackLast } from '@/components/take-back-last';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { readersZone, useFormat } from '@/lib/use-format';
 import { boundsIn, shownToOne, shownWeight, toKilograms, useWeightUnit } from '@/lib/weight-unit';
@@ -172,25 +172,13 @@ export function WeightCard({ profile }: { profile: Profile }) {
                 {log.isPending ? t('logging') : t('log')}
               </Button>
               {latest && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
+                <TakeBackLast
+                  label={t('removeLatest')}
+                  which={t('removeLatestLabel', { weight: latestWeight, date: latestDate })}
                   onClick={onRemoveLatest}
                   disabled={remove.isPending}
                   title={t('removeLatestLabel', { weight: latestWeight, date: latestDate })}
-                  className="h-auto min-h-8 py-1 text-left text-muted-foreground"
-                >
-                  <Undo2 size={14} aria-hidden className="shrink-0" />
-                  {/* One run of words, which a narrow card wraps as a line of text, the weight and its day whole while
-                      they fit a line, and broken between their words where they do not, at a large text. */}
-                  <span>
-                    {t('removeLatest')}{' '}
-                    <span className="inline-block max-w-full text-xs">
-                      ({t('removeLatestLabel', { weight: latestWeight, date: latestDate })})
-                    </span>
-                  </span>
-                </Button>
+                />
               )}
             </div>
           </form>

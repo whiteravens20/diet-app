@@ -188,9 +188,12 @@ describe('the weights a profile logs', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const remove = vi.spyOn(api, 'delete').mockResolvedValue(undefined as never);
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: new RegExp(messages.weightCard.removeLatest) }),
-    );
+    const button = await screen.findByRole('button', {
+      name: new RegExp(messages.weightCard.removeLatest),
+    });
+    // One run of words, which a narrow card wraps as a line of text: the entry is not a column of its own beside it.
+    expect(button.querySelectorAll(':scope > span')).toHaveLength(1);
+    await userEvent.click(button);
 
     expect(remove).toHaveBeenCalledWith(`/weights/${entry.id}`);
     await waitFor(() => expect(reads).toEqual({ profiles: 2, calories: 2, diary: 2 }));
