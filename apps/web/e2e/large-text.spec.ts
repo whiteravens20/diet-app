@@ -220,6 +220,19 @@ test.describe("the ring of a profile's split shown larger on a phone", () => {
           }),
       );
       expect(over).toEqual([]);
+      // The room above and below the ring is what it is at the usual size of text, 44 px, not a box grown with the
+      // text around a ring that grew less.
+      const room = await page.locator('path.recharts-sector').evaluateAll((parts) => {
+        const box = parts[0]!.closest('.recharts-responsive-container')!.parentElement!;
+        const frame = box.getBoundingClientRect();
+        const rects = parts.map((part) => part.getBoundingClientRect());
+        return {
+          above: Math.round(Math.min(...rects.map((rect) => rect.top)) - frame.top),
+          below: Math.round(frame.bottom - Math.max(...rects.map((rect) => rect.bottom))),
+        };
+      });
+      expect(room.above).toBeLessThanOrEqual(45);
+      expect(room.below).toBeLessThanOrEqual(45);
     } finally {
       await back();
     }

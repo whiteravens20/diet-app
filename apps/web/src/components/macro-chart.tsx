@@ -25,6 +25,8 @@ const RADIAN = Math.PI / 180;
 const HOLE = 58;
 const BAND = 26;
 const CLEAR = 6;
+/** The room above and below a ring with no labels beside it, the same at any size of text. */
+const AROUND = 44;
 
 /**
  * The split of a day's energy between protein, fat and carbohydrate, as a
@@ -90,8 +92,14 @@ export function MacroChart({
 
   return (
     <div className="space-y-3">
-      {/* The ring says nothing the legend does not: the legend is what is read out, and the ring takes no focus either. */}
-      <div className="relative h-64" aria-hidden="true">
+      {/* The ring says nothing the legend does not: the legend is what is read out, and the ring takes no focus either.
+          Labels beside it take a box that grows with the text; with none the box is the ring's, which a large text
+          does not leave standing in empty room. */}
+      <div
+        className={wide ? 'relative h-64' : 'relative'}
+        style={wide ? undefined : { height: 2 * (hole + BAND + AROUND) }}
+        aria-hidden="true"
+      >
         <ResponsiveContainer
           width="100%"
           height="100%"
