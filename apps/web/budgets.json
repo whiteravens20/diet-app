@@ -2,8 +2,8 @@
   "shared": 177,
   "open": {
     "/": 184,
-    "/login": 185,
-    "/register": 185,
+    "/login": 186,
+    "/register": 186,
     "/forgot-password": 184,
     "/from-the-app": 184,
     "/terms": 176,
@@ -12,19 +12,19 @@
   "account": {
     "/dashboard": 208,
     "/diary": 217,
-    "/shopping-lists": 205,
+    "/shopping-lists": 206,
     "/inventory": 203,
-    "/settings": 212,
+    "/settings": 213,
     "/recipes": 204,
-    "/favorites": 204,
+    "/favorites": 205,
     "/admin": 218,
     "/review": 189,
-    "/split": 196
+    "/split": 197
   },
   "contract": {
-    "/profile": 251,
+    "/profile": 252,
     "/products": 234,
-    "/calculator": 240,
-    "/meal-plans": 279
+    "/calculator": 241,
+    "/meal-plans": 280
   }
 }
