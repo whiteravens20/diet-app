@@ -3,7 +3,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, type PieLabelRenderProps } from 'recharts';
 import type { Macros } from '@diet-app/shared';
 import { energySplit, type EnergyPart } from '@/lib/energy-split';
@@ -20,6 +20,11 @@ const MACRO_COLORS: Record<EnergyPart['key'], string> = {
 const LABELS_FROM_WIDTH = 400;
 
 const RADIAN = Math.PI / 180;
+
+/** The ring's hole at the usual size of text, its band, and the room kept between the band and the words in the hole. */
+const HOLE = 58;
+const BAND = 26;
+const CLEAR = 6;
 
 /**
  * The split of a day's energy between protein, fat and carbohydrate, as a
@@ -47,6 +52,23 @@ export function MacroChart({
   const tLine = useTranslations('macrosLine');
   const fmt = useFormat();
   const [wide, setWide] = useState(false);
+  const words = useRef<HTMLDivElement>(null);
+  const [hole, setHole] = useState(HOLE);
+  // The words' corners on a circle inside the band: the hole as wide as the diagonal of their block, and a little
+  // more, which a large text makes the ring grow by.
+  useLayoutEffect(() => {
+    const block = words.current;
+    if (!block) return;
+    const fit = () => {
+      const { width, height } = block.getBoundingClientRect();
+      setHole(Math.max(HOLE, Math.ceil(Math.hypot(width, height) / 2) + CLEAR));
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(block);
+    return () => observer.disconnect();
+  }, []);
   // What the legend says of a part: carbohydrate as its band (a ceiling alone on keto), fat as the range the band leaves.
   const amount = (key: string, of: number): string => {
     const floor = grams.carbsFloor ?? null;
@@ -80,8 +102,8 @@ export function MacroChart({
               data={parts}
               dataKey="kcal"
               nameKey="name"
-              innerRadius={58}
-              outerRadius={84}
+              innerRadius={hole}
+              outerRadius={hole + BAND}
               paddingAngle={parts.length > 1 ? 2 : 0}
               stroke="none"
               rootTabIndex={-1}
@@ -95,9 +117,11 @@ export function MacroChart({
             </Pie>
           </PieChart>
         </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-semibold tabular-nums">{fmt.number(kcal)}</span>
-          <span className="text-xs text-muted-foreground">{t('kcal')}</span>
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div ref={words} className="flex flex-col items-center">
+            <span className="text-2xl font-semibold tabular-nums">{fmt.number(kcal)}</span>
+            <span className="text-xs text-muted-foreground">{t('kcal')}</span>
+          </div>
         </div>
       </div>
       <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">

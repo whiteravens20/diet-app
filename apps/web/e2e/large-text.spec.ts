@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { Page } from '@playwright/test';
-import { expect, settled, test } from './fixtures';
+import { expect, settled, test, type Messages } from './fixtures';
 
 /**
  * The two ways a phone shows a page larger: its text twice as large, every rem of the page doubled while the screen
@@ -152,4 +152,76 @@ test.describe('a page shown larger on a phone keeps within the screen and its wo
       expect(await larger(session.page, `/recipes/${account.recipeId}`, way)).toEqual([]);
     });
   }
+});
+
+/** The words of a group of the messages. */
+const textsOf = (messages: Messages, group: string): Record<string, string> =>
+  messages[group] as Record<string, string>;
+
+/** Waits until the parts of the ring stand still: they grow into place when it is drawn, and when it grows. */
+async function standStill(page: Page): Promise<void> {
+  let before = '';
+  await expect
+    .poll(
+      async () => {
+        const now = await page
+          .locator('path.recharts-sector')
+          .evaluateAll((parts) => parts.map((part) => part.getAttribute('d')).join('|'));
+        const still = now !== '' && now === before;
+        before = now;
+        return still;
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+}
+
+test.describe("the ring of a profile's split shown larger on a phone", () => {
+  test.skip(({ isMobile }) => !isMobile, 'a phone');
+
+  test("keeps the day's calories and their unit clear of its band, its text twice as large", async ({
+    session,
+    messages,
+  }) => {
+    const page = session.page;
+    const summary = textsOf(messages, 'profileSummary');
+    await page.goto('/dashboard');
+    await settled(page);
+    await page.getByText(summary.more!, { exact: true }).first().click();
+    const unit = page.getByText(summary.kcal!, { exact: true }).first();
+    await unit.waitFor();
+    const back = await LARGER.text!(page);
+    try {
+      await unit.scrollIntoViewIfNeeded();
+      await settled(page);
+      await standStill(page);
+      // A corner of either line on a part of the ring: the part, not the hole, is under it.
+      const over = await unit.evaluate((label) =>
+        [label.previousElementSibling, label]
+          .filter((line): line is Element => line !== null)
+          .flatMap((line) => {
+            const box = line.getBoundingClientRect();
+            const corners: [number, number][] = [
+              [box.left + 1, box.top + 1],
+              [box.right - 1, box.top + 1],
+              [box.left + 1, box.bottom - 1],
+              [box.right - 1, box.bottom - 1],
+            ];
+            return corners
+              .filter(([x, y]) =>
+                document
+                  .elementsFromPoint(x, y)
+                  .some(
+                    (under) =>
+                      under.tagName.toLowerCase() === 'path' && under.closest('svg') !== null,
+                  ),
+              )
+              .map(([x, y]) => `"${line.textContent}" at ${Math.round(x)},${Math.round(y)}`);
+          }),
+      );
+      expect(over).toEqual([]);
+    } finally {
+      await back();
+    }
+  });
 });
