@@ -232,22 +232,22 @@ class TakenBack<R> extends Error {
 }
 
 /**
- * Make a change of plans as `writePlans` makes it, all a write does after it done too, read the plans as it leaves
- * them with `read`, and take it all back: nothing of it is kept, and the plans keep their revisions. What a change
- * would do, worked out by the very writing that does it (a swap's offer: what the swap would do to the packs). The
- * revisions are claimed as `writePlans` claims them: a change of the plans meanwhile waits for it, and a plan another
- * change moved on answers `PLAN_CHANGED`.
+ * Make a change of plans as `writePlans` makes it, all a write does after it to the plans done too, read the plans as
+ * it leaves them with `read`, and take it all back: nothing of it is kept, and the plans keep their revisions. What a
+ * change would do, worked out by the very writing that does it (a swap's offer: what the swap would do to the packs).
+ * The history of the days is left out: it would go with the rest, and costs as much as the change. The revisions are
+ * claimed as `writePlans` claims them: a change of the plans meanwhile waits for it, and a plan another change moved on
+ * answers `PLAN_CHANGED`.
  */
 export async function tryPlans<T, R>(
   prisma: PrismaClient,
   plans: readonly { planId: string; revision: number }[],
   today: string,
-  cause: DayEventCause,
   write: (tx: Prisma.TransactionClient) => Promise<T>,
   read: (tx: Prisma.TransactionClient, written: T) => Promise<R>,
 ): Promise<R> {
   try {
-    await writeThen(prisma, plans, today, cause, write, async (tx, written) => {
+    await writeThen(prisma, plans, today, null, write, async (tx, written) => {
       throw new TakenBack(await read(tx, written));
     });
   } catch (err) {
@@ -262,7 +262,8 @@ function writeThen<T, R>(
   prisma: PrismaClient,
   plans: readonly { planId: string; revision: number }[],
   today: string,
-  cause: DayEventCause,
+  /** What the history of the days the write moves tells it as; null for a write taken back, which keeps none. */
+  cause: DayEventCause | null,
   write: (tx: Prisma.TransactionClient) => Promise<T>,
   end: (tx: Prisma.TransactionClient, written: T) => Promise<R>,
 ): Promise<R> {
@@ -294,11 +295,17 @@ function writeThen<T, R>(
       if (PlanOptions.safeParse(claimed[0]!.options).data?.mealPrepFriendly) cooking.add(planId);
     }
     // What the days of the plans' kitchens hold before the change, which their history tells it against.
-    const marked = await markBefore(
-      tx,
-      plans.map((plan) => plan.planId),
-      today,
-    );
+    const history =
+      cause === null
+        ? null
+        : {
+            cause,
+            marked: await markBefore(
+              tx,
+              plans.map((plan) => plan.planId),
+              today,
+            ),
+          };
     // What the plans of each kitchen say to take out of the freezer by today, read before the change: kept after it.
     const said = new Set<string>();
     for (const { planId } of plans)
@@ -308,7 +315,7 @@ function writeThen<T, R>(
     // A meal no longer eaten from a pot cooked already forgets what was cooked for it.
     for (const { planId } of plans) if (cooking.has(planId)) await settlePots(tx, planId, today);
     // The days the change itself moved are the user's; those the rests of packs move after it came of it.
-    const own = await ownDays(tx, marked);
+    const own = history ? await ownDays(tx, history.marked) : new Set<string>();
     // The rests of packs follow what the change did to the meals, once for each kitchen. A plan of the kitchen whose
     // rests change and that this change did not claim moves on as well: a client that holds it reads it again.
     const claimed = new Set(plans.map((plan) => plan.planId));
@@ -352,7 +359,7 @@ function writeThen<T, R>(
     // the other chooses again (`settleProfileFreezer`).
     for (const profileId of freezing)
       await chose(await settleProfileFreezer(tx, profileId, today, said));
-    await keepEvents(tx, marked, own, cause, today, chosenAgain);
+    if (history) await keepEvents(tx, history.marked, own, history.cause, today, chosenAgain);
     for (const ending of endsOf.get(tx) ?? []) await ending();
     return end(tx, written);
   });

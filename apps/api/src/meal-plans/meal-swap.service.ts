@@ -1129,7 +1129,7 @@ export class MealSwapService {
       slot.today,
       theirs,
     );
-    const after = await tryPlans(this.prisma, swap.plans, slot.today, 'swap', swap.write, (tx) =>
+    const after = await tryPlans(this.prisma, swap.plans, slot.today, swap.write, (tx) =>
       packsOfPlan(tx, userId, meal.day.planId, count.kitchen.locale),
     );
     if (!after)
