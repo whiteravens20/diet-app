@@ -5,7 +5,15 @@ import { Prisma } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
-import { aPlan, aProfile, aSwap, aUser, as, type TestUser } from '../testing/factories.js';
+import {
+  aimAtMeals,
+  aPlan,
+  aProfile,
+  aSwap,
+  aUser,
+  as,
+  type TestUser,
+} from '../testing/factories.js';
 import { plansTodayIs } from '../testing/plans-today.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { MealPlansService } from './meal-plans.service.js';
@@ -185,6 +193,8 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
           rests: [],
         },
       });
+    await aimAtMeals(t, user, mine.id);
+    await aimAtMeals(t, user, mine.joint!.planId);
 
     await follow(mine.id);
 
@@ -259,6 +269,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
         where: { id: after },
         data: { recipeId: yogurt, servings: 1.85 },
       });
+      await aimAtMeals(t, user, made.id);
 
       await follow(made.id);
 
@@ -280,6 +291,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
         where: { id: eaten },
         data: { recipeId: yogurt, servings: 1.7 },
       });
+      await aimAtMeals(t, user, made.id);
       await follow(made.id);
       expect(await yogurtOf(eaten)).toBeCloseTo(60);
       await t.prisma.plannedMeal.update({
@@ -293,6 +305,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
         where: { id: later },
         data: { recipeId: yogurt, servings: 1.95 },
       });
+      await aimAtMeals(t, user, made.id, 1.02);
       await follow(made.id);
 
       expect(await yogurtOf(eaten)).toBeCloseTo(60);
@@ -428,6 +441,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
           },
         });
       yogurtMeal = meals[1]!.id;
+      await aimAtMeals(t, user, plan.id);
     });
 
     /** 5 g of yogurt kept as a rest, which the pack does not leave. */
@@ -453,7 +467,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
     };
 
     it('is what its pack leaves once a change of the plan is written', async () => {
-      // Breakfast eaten: the day is sized again, the yogurt with it.
+      // Breakfast eaten: a change of the plan that leaves the day on its target as it is.
       const breakfast = plan.days[0]!.meals[0]!;
       await t
         .http()
@@ -463,13 +477,10 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
         .send({ eaten: true })
         .expect(200);
 
+      // The pack of 400 g is finished with the meal.
       const { own, rest } = await yogurtNow();
-      // The pack of 400 g finished with the meal, or, where what it leaves does not fit, no rest at all.
-      expect(
-        rest === 0 || Math.abs(own + rest - 400) < 0.2,
-        `${own} g and a rest of ${rest} g`,
-      ).toBe(true);
-      expect(rest).not.toBeCloseTo(5);
+      expect(own).toBeCloseTo(350);
+      expect(rest).toBeCloseTo(50);
     });
 
     it('is what its pack leaves once the application starts, and the plan moves on', async () => {
@@ -519,6 +530,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
         data: { rests: [] },
       });
       yogurtMeal = meals[1]!.id;
+      await aimAtMeals(t, user, plan.id);
     });
 
     const yogurtRest = async (): Promise<number> =>
@@ -527,6 +539,15 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
         .reduce((sum, rest) => sum + rest.amount, 0);
     const scale = (quantityScale: number) =>
       t.prisma.plannedMeal.update({ where: { id: yogurtMeal }, data: { quantityScale } });
+    /** Whether the day holds what it aims at, as every write leaves it. */
+    const expectOnTarget = async (): Promise<void> => {
+      const [day] = (
+        (await t.http().get(`/api/meal-plans/${plan.id}`).set(as(user)).expect(200))
+          .body as MealPlan
+      ).days;
+      expect(day!.dayNutrition.calories / day!.calorieTarget).toBeGreaterThan(0.98);
+      expect(day!.dayNutrition.calories / day!.calorieTarget).toBeLessThan(1.02);
+    };
 
     it('takes what its pack leaves, as the plan would have given it', async () => {
       await follow(plan.id);
@@ -547,6 +568,26 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       await scale(1.5 / 1.75);
       await follow(plan.id);
       expect(await yogurtRest()).toBe(0);
+    });
+
+    it('is none where the day, brought back to its target with it, would leave the meal more than it may take', async () => {
+      // The other portions held, the meal alone answers for its day. On its target as it is, the day goes 2.6 % past it
+      // with the 50 g, and the meal made smaller for them leaves 82 g of the pack, more than a tenth of it: given, the
+      // rest would be taken back, and given again to the meal made larger without it.
+      await t.prisma.plannedMeal.updateMany({
+        where: { day: { planId: plan.id }, id: { not: yogurtMeal } },
+        data: { portionHeld: true },
+      });
+      await aimAtMeals(t, user, plan.id, 1);
+
+      const breakfast = plan.days[0]!.meals[0]!.id;
+      await t.app
+        .get(MealPlansService)
+        .setEaten(user.id, 'en', plan.id, breakfast, true, '2026-02-02');
+
+      expect(await yogurtRest()).toBe(0);
+      await expectOnTarget();
+      expect(await follow(plan.id)).toEqual([]);
     });
 
     it('gives no rest where what the diary of its day holds leaves the day no room for it', async () => {
@@ -609,6 +650,8 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
           ).map((meal) => [meal.id, meal.quantityScale]),
         );
       await follow(plan.id);
+      // Over its target with the rest it was given, as the planner leaves a day now and then.
+      await aimAtMeals(t, user, plan.id, 0.97);
       const before = await portions();
       const sized = await service.rebalance(
         user.id,
@@ -619,15 +662,18 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       );
       const changes = sized.rebalance?.changes ?? [];
       expect(changes.length).toBeGreaterThan(0);
+      expect(await yogurtRest()).toBe(0);
+      await expectOnTarget();
       // It tells of every portion it left, those it gave again once the rests of packs moved included, and of the
       // day as it stands.
       expect(await portions()).toEqual({
         ...before,
         ...Object.fromEntries(changes.map((change) => [change.mealId, change.after])),
       });
+      // The day's figure is a sum of rounded ones.
       expect(
         Math.abs(sized.rebalance!.macrosAfter.calories - sized.plan.days[0]!.dayNutrition.calories),
-      ).toBeLessThanOrEqual(1);
+      ).toBeLessThanOrEqual(2);
 
       // The undo as the toast sends it: each meal the recalculation moved, back to its portion before.
       await service.rebalance(
@@ -642,6 +688,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       );
 
       expect(await portions()).toEqual(before);
+      expect(await yogurtRest()).toBeCloseTo(50);
     });
 
     it('comes back as it was with a swap of the day taken back, and so do the portions', async () => {
@@ -654,6 +701,8 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
           })
         ).map(({ rests, ...meal }) => ({ ...meal, rests: restsOf(rests) }));
       await follow(plan.id);
+      // A target changed since: the swap sizes the day for it, whatever dish it takes.
+      await aimAtMeals(t, user, plan.id, 1.1);
       const before = await meals();
       const restBefore = await yogurtRest();
 
@@ -675,7 +724,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       expect(await yogurtRest()).toBeCloseTo(restBefore);
     });
 
-    it('is counted where its day is sized: one recalculation leaves the day as the next would', async () => {
+    it('is counted where its day is sized: one recalculation leaves the day on its target, as the next would', async () => {
       const service = t.app.get(MealPlansService);
       const portions = async () =>
         Object.fromEntries(
@@ -689,8 +738,10 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       const size = () =>
         service.rebalance(user.id, 'en', plan.id, { scope: 'day', date: '2026-02-02' }, BEFORE);
       await follow(plan.id);
+      await aimAtMeals(t, user, plan.id, 0.97);
 
       await size();
+      await expectOnTarget();
       const sized = await portions();
       const rest = await yogurtRest();
       await size();
@@ -728,8 +779,9 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
             },
           });
       const yogurtMeal = plan.days[1]!.meals[1]!.id;
-      // A feast in the diary of the first day, which the spread takes out of its meals.
-      const feast = Math.round(plan.days[0]!.calorieTarget * 0.4);
+      await aimAtMeals(t, user, plan.id);
+      // A feast in the diary of the first day, more than its own meals can make up for: the spread takes of both days.
+      const feast = 1500;
       await t
         .http()
         .post('/api/diary/entries')
@@ -770,7 +822,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
         BEFORE,
       );
       const changes = spread.rebalance?.changes ?? [];
-      // The yogurt grew past its pack: its rest moved, and the spread was made again with it.
+      // The yogurt takes too little of its pack for the rest of it: the rest moved, and the spread was made again.
       expect(await rest()).toBe(0);
       expect(await portions()).toEqual({
         ...before,
@@ -861,7 +913,11 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
               rests: [],
             },
           });
+      // The second day stands on its target with the 20 g left to it, and a little under it without them.
+      await aimAtMeals(t, user, plan.id, 1.025);
       await follow(plan.id);
+      // The first is to hold less than it does: sizing it takes less of the pack, whose rest is then too much for the second.
+      await aimAtMeals(t, user, plan.id, 0.85, '2026-02-02');
     });
 
     it('sizes in the same change the other day whose rest it moved, tells of it, and an undo puts both back', async () => {
@@ -894,6 +950,54 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       expect(new Set([...(await heldOf(0)), ...(await heldOf(1))])).toEqual(
         new Set(changes.map((change) => change.mealId)),
       );
+    });
+
+    it('leaves the portions of the other day as they are where the rest it lost brings it nearer its target', async () => {
+      // A plan leaves some days a little over their targets, the rests of packs on top of what they were sized to.
+      await aimAtMeals(t, user, plan.id, 0.96, '2026-02-03');
+      const before = await portions();
+
+      const sized = await sizeDayOne();
+
+      expect(await restOfDayTwo()).toBeLessThan(20);
+      const [, second] = sized.plan.days;
+      const over = second!.dayNutrition.calories / second!.calorieTarget;
+      expect(over).toBeGreaterThan(1.02);
+      expect(over).toBeLessThan(1 / 0.96);
+      const after = await portions();
+      for (const id of dayTwo()) expect(after[id]).toBe(before[id]);
+      expect(sized.rebalance!.changes.filter((change) => dayTwo().has(change.mealId))).toEqual([]);
+    });
+
+    it('brings the other day back in the proportions it is in, its topping as it was', async () => {
+      // One dish larger than another, as a plan sizes them for the packs they close, and a topping.
+      const [first, , third] = plan.days[1]!.meals;
+      await t.prisma.plannedMeal.update({
+        where: { id: first!.id },
+        data: { quantityScale: 0.9 },
+      });
+      await t.prisma.plannedMeal.update({
+        where: { id: third!.id },
+        data: { quantityScale: 1.1, toppingKey: 'olive_oil', toppingAmount: 10 },
+      });
+      await aimAtMeals(t, user, plan.id, 1.013, '2026-02-03');
+
+      const sized = await sizeDayOne();
+
+      expect(await restOfDayTwo()).not.toBeCloseTo(20);
+      const moved = (sized.rebalance?.changes ?? []).filter((change) =>
+        dayTwo().has(change.mealId),
+      );
+      expect(moved).toHaveLength(plan.days[1]!.meals.length);
+      const part = moved[0]!.after / moved[0]!.before;
+      expect(part).toBeGreaterThan(1);
+      for (const change of moved) expect(change.after / change.before).toBeCloseTo(part, 6);
+      const [, second] = sized.plan.days;
+      expect(second!.meals.find((meal) => meal.id === third!.id)!.topping).toMatchObject({
+        key: 'olive_oil',
+        ingredient: { quantity: 10 },
+      });
+      expect(second!.dayNutrition.calories / second!.calorieTarget).toBeCloseTo(1, 2);
     });
 
     it("keeps the change in each day's history: the user's own on the day changed, of that day on the other", async () => {

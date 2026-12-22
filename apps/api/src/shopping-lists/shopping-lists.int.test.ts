@@ -16,7 +16,15 @@ import { restsOf } from '../meal-plans/plan-days.js';
 import { followRests } from '../meal-plans/rests-follow.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
-import { aPlan, aProfile, aUser, as, race, type TestUser } from '../testing/factories.js';
+import {
+  aimAtMeals,
+  aPlan,
+  aProfile,
+  aUser,
+  as,
+  race,
+  type TestUser,
+} from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { ShoppingListsService } from './shopping-lists.service.js';
 
@@ -1389,6 +1397,7 @@ describe('shopping lists and the pantry', () => {
       const [monday, tuesday] = await lunches();
       await t.prisma.plannedMeal.update({ where: { id: monday!.id }, data: { servings: 1.6 } });
       await t.prisma.plannedMeal.update({ where: { id: tuesday!.id }, data: { servings: 1.53 } });
+      await aimAtMeals(t, user, plan.id);
       await t.prisma.$transaction((tx) => followRests(tx, plan.id, date(0)));
       const chickenRests = async () =>
         (await lunches()).flatMap((meal) =>

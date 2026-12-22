@@ -5,6 +5,7 @@ import {
   rebalanceDays as rebalanceDaysOn,
   sizeAssignments as sizeAssignmentsOn,
   sizeDay as sizeDayOn,
+  sizeInProportion,
   type RebalanceMeal,
   type DayToRebalance,
 } from './rebalance.js';
@@ -360,6 +361,108 @@ describe('a day of a plan that wastes less', () => {
 
     expect(dayKcal(over, kept)).toBeCloseTo(2280, 0);
     expect(kept).toEqual(sizeDayOn(over, 2280, aim, 'low_carb').scales);
+  });
+});
+
+describe('a day whose dishes stay and which something small beside them moved', () => {
+  it('gives every portion the same part of what it is', () => {
+    // 400, 840 and 600 kcal on a day of 2024: each a tenth more.
+    const meals = [
+      meal('breakfast', 500, { quantityScale: 0.8 }),
+      meal('lunch', 700, { quantityScale: 1.2 }),
+      meal('dinner', 600),
+    ];
+
+    const { scales, feasibility } = sizeInProportion(meals, 2024, -100);
+
+    expect(scales.get('breakfast')).toBeCloseTo(0.88, 9);
+    expect(scales.get('lunch')).toBeCloseTo(1.32, 9);
+    expect(scales.get('dinner')).toBeCloseTo(1.1, 9);
+    expect(feasibility).toBe('in-window');
+  });
+
+  it('stays as it is on its target', () => {
+    // 1840 kcal of 1870, 1.6 % under it.
+    const meals = [
+      meal('breakfast', 500, { quantityScale: 0.8 }),
+      meal('lunch', 700, { quantityScale: 1.2 }),
+      meal('dinner', 600),
+    ];
+
+    const { scales, feasibility } = sizeInProportion(meals, 1870, -30);
+
+    expect([...scales.values()]).toEqual([0.8, 1.2, 1]);
+    expect(feasibility).toBe('in-window');
+  });
+
+  it('stays as it is off its target where what moved brought it nearer', () => {
+    // A plan left the day at 2087 kcal of 2000 with its rests of packs; one of 40 kcal has gone.
+    const meals = [
+      meal('rests', 47, { locked: true }),
+      meal('breakfast', 500, { quantityScale: 0.8 }),
+      meal('lunch', 700, { quantityScale: 1.2 }),
+      meal('dinner', 760),
+    ];
+
+    const { scales } = sizeInProportion(meals, 2000, -40);
+
+    expect([...scales.values()]).toEqual([1, 0.8, 1.2, 1]);
+  });
+
+  it('is brought back where what moved took it past its target, further than it was', () => {
+    // From 2042 kcal of 2000 to 1942.
+    const meals = [
+      meal('breakfast', 500, { quantityScale: 0.8 }),
+      meal('lunch', 700, { quantityScale: 1.2 }),
+      meal('dinner', 702),
+    ];
+
+    const { scales } = sizeInProportion(meals, 2000, -100);
+
+    expect(dayKcal(meals, scales)).toBeCloseTo(2000, 5);
+  });
+
+  it('counts what is pinned and moves only the rest of it', () => {
+    // The rests of packs, a breakfast eaten, and 1440 kcal that have to come down to 1340.
+    const meals = [
+      meal('rests', 60, { locked: true }),
+      meal('breakfast', 500, { locked: true }),
+      meal('lunch', 700, { quantityScale: 1.2 }),
+      meal('dinner', 600),
+    ];
+
+    const { scales } = sizeInProportion(meals, 1900, 60);
+
+    expect(scales.get('rests')).toBe(1);
+    expect(scales.get('breakfast')).toBe(1);
+    expect(scales.get('lunch')! / scales.get('dinner')!).toBeCloseTo(1.2, 9);
+    expect(dayKcal(meals, scales)).toBeCloseTo(1900, 5);
+  });
+
+  it('keeps every portion within its bounds, and leaves what they hold back to the others', () => {
+    // A fifth more would take the first past twice what the plan gave it: it stops there, and the second takes the rest.
+    const meals = [
+      meal('lunch', 400, { quantityScale: 1.9 }),
+      meal('dinner', 400, { quantityScale: 0.8 }),
+    ];
+
+    const { scales } = sizeInProportion(meals, 1296, -50);
+
+    expect(scales.get('lunch')).toBe(2);
+    expect(scales.get('dinner')).toBeCloseTo(1.24, 9);
+  });
+
+  it('says where the portions cannot bring it near', () => {
+    const meals = [
+      meal('breakfast', 900, { locked: true }),
+      meal('lunch', 900, { locked: true }),
+      meal('dinner', 400),
+    ];
+
+    const { scales, feasibility } = sizeInProportion(meals, 1500, 100);
+
+    expect(scales.get('dinner')).toBe(0.5);
+    expect(feasibility).toBe('best-effort');
   });
 });
 

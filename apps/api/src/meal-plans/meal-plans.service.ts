@@ -57,6 +57,7 @@ import {
   rebalanceDays,
   REBALANCE_TOLERANCE,
   sizeDay,
+  sizeInProportion,
   topAndSizeDay,
   plateDay,
   withPlates,
@@ -95,6 +96,7 @@ import {
   toppingAskOfDay,
   toppingFiguresOf,
   toppingFoodsOf,
+  toppingOptionsOf,
   type ToppingFoods,
 } from './toppings-store.js';
 import {
@@ -272,16 +274,16 @@ export class MealPlansService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
   ) {
-    // A day whose rests of packs a write moved, which the write did not size, is sized as a change of its own would
-    // size it, unless the user's own choice holds its portions.
-    sizeOtherDaysWith(async (tx, dayId, today) => {
-      const summary = await this.sizeUnlessKept(dayId, tx, today, false);
-      if (!summary) return null;
-      const { planId } = await tx.mealPlanDay.findUniqueOrThrow({
+    // A day whose rests of packs a write moved, which the write did not size, is brought back to its target, unless the
+    // user's own choice holds its portions.
+    sizeOtherDaysWith(async (tx, dayId, today, moved) => {
+      const day = await tx.mealPlanDay.findUnique({
         where: { id: dayId },
-        select: { planId: true },
+        select: { planId: true, keptChoice: true },
       });
-      return { planId, summary };
+      if (!day || day.keptChoice !== null) return null;
+      const summary = await this.sizeAroundRests(dayId, tx, today, moved);
+      return summary && { planId: day.planId, summary };
     });
   }
 
@@ -1888,16 +1890,6 @@ export class MealPlansService {
   }
 
   /**
-   * Size one day's unchecked, non-custom meals for its target and its macros
-   * and persist the new quantity scales. What the profile's diary holds for the
-   * day counts as eaten, as an eaten meal does. Returns the summary the UI
-   * toast renders, or null when the day has vanished or is skipped, which has
-   * no target to keep to, or has passed: what was on it is a record, and no
-   * edit of it changes the portions of the rest. Runs inside the transaction
-   * of the edit that changed the day, whichever service made it, which sizes
-   * the day again once the rests of packs have followed it (`noteSizing`).
-   */
-  /**
    * Size again every day of a plan from `today` on, as one change of the plan whose days keep `cause` in their
    * history: a day of a plan of one loses the toppings left on its meals not eaten, a day of a plan made together
    * those its eater may no longer be given. A plan changed meanwhile is read again and tried once more.
@@ -1924,6 +1916,17 @@ export class MealPlansService {
     }
   }
 
+  /**
+   * Size one day's unchecked, non-custom meals for its target and its macros
+   * and persist the new quantity scales. What the profile's diary holds for the
+   * day counts as eaten, as an eaten meal does. Returns the summary the UI
+   * toast renders, or null when the day has vanished or is skipped, which has
+   * no target to keep to, or has passed: what was on it is a record, and no
+   * edit of it changes the portions of the rest. Runs inside the transaction
+   * of the edit that changed the day, whichever service made it, which brings
+   * the day back to its target once the rests of packs have followed it
+   * (`noteSizing`, `sizeAroundRests`).
+   */
   async rebalanceDayInternal(
     dayId: string,
     tx: Prisma.TransactionClient,
@@ -1949,30 +1952,70 @@ export class MealPlansService {
       tx,
       summary,
       [dayId],
-      () => this.sizeDayOf(dayId, tx, today, named, least),
+      (moved) => this.sizeAroundRests(dayId, tx, today, moved.get(dayId) ?? 0, least),
       day.planId,
     );
     return summary;
   }
 
   /**
-   * The sizing of a day that a change the user did not make of it asks for (an eaten mark, a rest of a pack moved from
-   * another day): none where his own choice holds its portions (`MealPlanDay.keptChoice`), which it leaves as it is;
-   * otherwise as `rebalanceDayInternal`. `note` says whether the write sizes it again as its own (the settle of
-   * `writePlans` sizes the days it finds itself).
+   * Bring a day back to its target once the rests of packs of its meals moved and brought it `moved` kcal, or took them
+   * from it, its dishes, plates and toppings as they are: every portion that may move takes the same part of what it is
+   * (`sizeInProportion`), so that the portions keep what they were chosen for, the packs they close among it. Null for a
+   * day gone or skipped.
+   */
+  private async sizeAroundRests(
+    dayId: string,
+    tx: Prisma.TransactionClient,
+    today: string,
+    moved: number,
+    least: ReadonlyMap<string, number> = new Map(),
+  ): Promise<RebalanceSummary | null> {
+    const start = await this.dayToSize(dayId, tx, today, least);
+    if (!start) return null;
+    const { day, pots, rows, counted } = start;
+    await keepPots(tx, day.meals, pots);
+    const topped = day.meals.filter((meal) => meal.toppingKey !== null);
+    const toppings =
+      topped.length === 0
+        ? []
+        : toppingRowsOf(
+            topped.map((meal) => ({
+              mealId: meal.id,
+              key: meal.toppingKey,
+              amount: meal.toppingAmount,
+            })),
+            await toppingOptionsOf(tx),
+            new Map(topped.map((meal) => [meal.id, meal.mealType])),
+          );
+    const held = [...counted, ...toppings];
+    const size = (of: readonly RebalanceRow[]) =>
+      sizeInProportion(of.map(toEngineMeal), day.calorieTarget, moved);
+    const macrosBefore = rowsMacros(held, (r) => r.quantityScale);
+    const { scales, feasibility } = size(held);
+    const changes = await this.persistScales(rows, scales, tx);
+    await keepHeld(
+      tx,
+      heldAtPots(rows, scales, () => size(freeOfPots(held)).scales),
+    );
+    const macrosAfter = rowsMacros(held, (r) => scales.get(r.id) ?? r.quantityScale);
+    return { feasibility, changes, macrosBefore, macrosAfter };
+  }
+
+  /**
+   * The sizing of a day that a change the user did not make of it asks for (an eaten mark): none where his own choice
+   * holds its portions (`MealPlanDay.keptChoice`), which it leaves as it is; otherwise as `rebalanceDayInternal`.
    */
   async sizeUnlessKept(
     dayId: string,
     tx: Prisma.TransactionClient,
     today: string,
-    note = true,
   ): Promise<RebalanceSummary | null> {
     const day = await tx.mealPlanDay.findUnique({
       where: { id: dayId },
-      select: { planId: true, keptChoice: true },
+      select: { keptChoice: true },
     });
     if (!day || day.keptChoice !== null) return null;
-    if (!note) return this.sizeDayOf(dayId, tx, today, new Map());
     return this.rebalanceDayInternal(dayId, tx, today);
   }
 

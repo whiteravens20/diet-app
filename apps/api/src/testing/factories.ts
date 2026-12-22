@@ -26,6 +26,7 @@ import type { OpenedSession } from '../auth/sessions.service.js';
 import type { Env } from '../config/env.js';
 import { recipeFacts } from '../engine/recipe-facts.js';
 import { InstanceSettingsService } from '../instance-settings/instance-settings.service.js';
+import { MealPlansService } from '../meal-plans/meal-plans.service.js';
 import { MealSwapService } from '../meal-plans/meal-swap.service.js';
 import { PlanGenerationService } from '../meal-plans/plan-generation.service.js';
 import { ProfilesService } from '../profiles/profiles.service.js';
@@ -118,6 +119,28 @@ export function aPlan(
     ...overrides,
   });
   return t.app.get(PlanGenerationService).generate(user.id, 'en', request);
+}
+
+/**
+ * Have the days of a plan, or the one of `date`, aim at `part` of what they hold as they stand, for a test that gave
+ * them meals of its own. A plan leaves each day on its target, and a rest of a pack stays only where its day, brought
+ * back to its target with it, still leaves room for it: by default a day stands on its target with a small rest and
+ * without it.
+ */
+export async function aimAtMeals(
+  t: TestApp,
+  user: TestUser,
+  planId: string,
+  part = 1.015,
+  date?: string,
+): Promise<void> {
+  const plan = await t.app.get(MealPlansService).get(user.id, 'en', planId);
+  for (const day of plan.days)
+    if (date === undefined || day.date === date)
+      await t.prisma.mealPlanDay.update({
+        where: { id: day.id },
+        data: { calorieTarget: Math.round(day.dayNutrition.calories * part) },
+      });
 }
 
 /** Ask for a recipe in the place of a meal and take what is offered: a swap as a user makes one. */

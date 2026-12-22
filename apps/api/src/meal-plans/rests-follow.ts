@@ -6,12 +6,14 @@ import { PlanOptions, type MealType } from '@diet-app/shared';
 import { potsOf } from '../engine/close-packs.js';
 import { packRests, type RestInput, type RestPlan } from '../engine/pack-rests.js';
 import type { LoosePurchase, Pack } from '../engine/packs.js';
+import { sizeInProportion, type RebalanceMeal } from '../engine/rebalance.js';
 import { toCanonical, UnitConversionError } from '../engine/units.js';
 import { levelOf, type WasteLevel } from '../engine/waste-levels.js';
 import { WHOLE_PIECE_SLUGS } from '../engine/whole-pieces.js';
 import {
   customMacros,
   isoDate,
+  isSkipped,
   plateOfMeal,
   plateShare,
   restsAsJson,
@@ -61,8 +63,11 @@ const KITCHEN_PLAN = {
   days: {
     orderBy: { date: 'asc' },
     select: {
+      id: true,
       date: true,
       calorieTarget: true,
+      overrides: true,
+      keptChoice: true,
       meals: {
         select: {
           id: true,
@@ -70,6 +75,7 @@ const KITCHEN_PLAN = {
           recipeId: true,
           servings: true,
           quantityScale: true,
+          portionHeld: true,
           eatenAt: true,
           source: true,
           leftoverFromDate: true,
@@ -140,12 +146,14 @@ export function wasteLevelOf(options: unknown): WasteLevel | null {
  * Worked out on the kitchen, the plan of whoever shares it counted with it; written only to meals still to be eaten,
  * a meal eaten, or of a day gone, keeps what it was eaten with, and what it took is gone from its pack. Eggs and
  * tortillas, which their pots take whole, keep the rests they have. Run last in a write that changed the meals of a
- * plan (`writePlans`). Answers the meals whose rests it wrote.
+ * plan (`writePlans`), whose days of `putBack` stay as it put them back (`holdDays`). Answers the meals whose rests it
+ * wrote.
  */
 export async function followRests(
   tx: Tx,
   planId: string,
   today: string = new Date().toISOString().slice(0, 10),
+  putBack: ReadonlySet<string> = new Set(),
 ): Promise<FollowedRest[]> {
   const own = await tx.mealPlan.findUnique({ where: { id: planId }, select: KITCHEN_PLAN });
   if (!own) return [];
@@ -188,6 +196,7 @@ export async function followRests(
     toppingFoods,
     today,
     diaries,
+    putBack,
     loosePurchases(
       bought,
       known,
@@ -197,15 +206,10 @@ export async function followRests(
   const followed: FollowedRest[] = [];
   for (const plan of plans)
     for (const day of plan.days) {
-      // What is eaten, or of a day gone, keeps what it was eaten with.
-      if (isoDate(day.date) < today) continue;
       for (const meal of day.meals) {
-        if (meal.eatenAt !== null || !worked.has(meal.id)) continue;
         const before = restsOf(meal.rests);
-        // What the work leaves alone, a food it counts no packs of, the meal keeps.
-        const kept = before.filter((rest) => !worked.counted.has(rest.ingredientId));
-        const after = [...kept, ...worked.get(meal.id)!];
-        if (sameRests(before, after)) continue;
+        const after = worked.get(meal.id);
+        if (!after || sameRests(before, after)) continue;
         await tx.plannedMeal.update({
           where: { id: meal.id },
           data: { rests: restsAsJson(after) },
@@ -216,26 +220,54 @@ export async function followRests(
   return followed;
 }
 
-/** Two lists of rests that say the same: the same foods in the same amounts, to the tenth, in any order. */
+/** A rest as it is told from another: of the same food, in the same amount to the tenth. */
+const restKey = (rest: StoredRest): string =>
+  `${rest.ingredientId}:${Math.round(rest.amount * 10)}`;
+
+/** Two lists of rests that say the same, in any order. */
 function sameRests(a: readonly StoredRest[], b: readonly StoredRest[]): boolean {
-  const key = (rests: readonly StoredRest[]) =>
-    rests
-      .map((rest) => `${rest.ingredientId}:${Math.round(rest.amount * 10)}`)
-      .sort()
-      .join('|');
+  const key = (rests: readonly StoredRest[]) => rests.map(restKey).sort().join('|');
   return key(a) === key(b);
 }
 
+/** The energy of rests, in kcal. */
+export const energyOfRests = (rests: readonly StoredRest[]): number =>
+  rests.reduce((sum, rest) => sum + rest.figures.calories, 0);
+
+/** A meal as the sizing of its day counts it, its rests and its topping beside it: its energy, and whether it may move. */
+function mealToSize(meal: KitchenMeal): RebalanceMeal {
+  const own = meal.source === 'USER_CUSTOM' || !meal.recipe;
+  return {
+    id: meal.id,
+    calories: own
+      ? customMacros(meal.customMacros).calories
+      : meal.recipe!.caloriesPerServing + (plateOfMeal(meal.plate)?.perServing.calories ?? 0),
+    servings: meal.servings,
+    quantityScale: meal.quantityScale,
+    locked:
+      meal.source === 'USER_CUSTOM' ||
+      meal.eatenAt !== null ||
+      meal.leftoverFromDate !== null ||
+      meal.portionHeld,
+    // Nothing is asked here of what else it holds.
+    fiber: 0,
+  };
+}
+
 /**
- * The rests each meal of the kitchen's plans takes as the plans stand, by meal, of the foods counted in packs
- * (`counted`): every meal of a recipe that cooks is placed as the planner placed it, on its day of the first plan's
- * days, so that its pots and a dish cooked ahead come out as they did; the meals of one's own, the leftovers and what
- * the diary of a day holds (`diaries`, by plan) are what stays on a day, as the plan was made around them. A leftover
- * was cooked with the meal it was left of: its dish and its rests are taken of the packs on the day that meal was
- * cooked. A meal eaten, or of a day gone (before `today`), keeps its rests: where the work gives it less of a pack than
- * it took (a meal after it now takes from the pack and finishes it), what it took beyond is gone from the pack, and the
- * rests are worked out again with that. What was bought by weight (`loose`) is eaten before any pack is opened, as
- * the plan's packs count it: a pack it spares leaves no rest.
+ * The rests each meal of the kitchen's plans still to be eaten holds as the plans stand, by meal: those its packs leave
+ * it, and those of foods no packs are counted of, which stay. Every meal of a recipe that cooks is placed as the planner
+ * placed it, on its day of the first plan's days, so that its pots and a dish cooked ahead come out as they did; the
+ * meals of one's own, the leftovers and what the diary of a day holds (`diaries`, by plan) are what stays on a day, as
+ * the plan was made around them. A leftover was cooked with the meal it was left of: its dish and its rests are taken
+ * of the packs on the day that meal was cooked. A meal eaten, or of a day gone (before `today`), keeps its rests: where
+ * the work gives it less of a pack than it took (a meal after it now takes from the pack and finishes it), what it took
+ * beyond is gone from the pack, and the rests are worked out again with that. What was bought by weight (`loose`) is
+ * eaten before any pack is opened, as the plan's packs count it: a pack it spares leaves no rest. A day whose rests move
+ * is brought back to its target by its portions (`sizeInProportion`), one the write put back excepted (`putBack`): a
+ * rest that is new to its meal, or another amount, is one only where the portions that gives leave it one too. One that
+ * fitted the portions as they are and no more would be taken back at the next look, its day sized again without it, and
+ * given again after it.
  */
 function restsOfKitchen(
   plans: readonly KitchenPlan[],
@@ -243,8 +275,9 @@ function restsOfKitchen(
   toppingFoods: ReadonlyMap<string, PackFood>,
   today: string,
   diaries: readonly ReadonlyMap<string, DiaryOnDay>[],
+  putBack: ReadonlySet<string>,
   loose: ReadonlyMap<string, readonly LoosePurchase[]> = new Map(),
-): Map<string, StoredRest[]> & { counted: ReadonlySet<string> } {
+): Map<string, StoredRest[]> {
   const dayOf = new Map(plans[0]!.days.map((day, index) => [isoDate(day.date), index]));
   /** What stays as it is takes of the packs on each day of the first plan's days. */
   const fixed = new Map<string, number[]>();
@@ -408,6 +441,10 @@ function restsOfKitchen(
     caps: level.rests,
     loose,
   };
+  /** Whether a meal is still to be eaten: one that is eaten, or of a day gone, keeps its rests. */
+  const follows = (p: number, index: number): boolean =>
+    placed[p]![index]!.eatenAt === null &&
+    isoDate(plans[0]!.days[restPlans[p]!.assignments[index]!.dayIndex]!.date) >= today;
   let given = packRests(input);
   // What a meal that keeps its rests took of a pack beyond what the work gives it is gone from the pack, on the day
   // its dish was cooked.
@@ -419,8 +456,8 @@ function restsOfKitchen(
   let beyond = false;
   placed.forEach((meals, p) =>
     meals.forEach((meal, index) => {
-      const dayIndex = restPlans[p]!.assignments[index]!.dayIndex;
-      if (meal.eatenAt === null && isoDate(plans[0]!.days[dayIndex]!.date) >= today) return;
+      if (follows(p, index)) return;
+      const { dayIndex } = restPlans[p]!.assignments[index]!;
       const took = new Map<string, number>();
       for (const rest of restsOf(meal.rests))
         if (packs.has(rest.ingredientId))
@@ -437,22 +474,83 @@ function restsOfKitchen(
     }),
   );
   if (beyond) given = packRests(input);
-  const worked = new Map<string, StoredRest[]>() as Map<string, StoredRest[]> & {
-    counted: ReadonlySet<string>;
-  };
-  placed.forEach((meals, p) =>
-    meals.forEach((meal, index) => {
-      worked.set(
-        meal.id,
-        (given[p]!.get(index) ?? []).flatMap((rest) => {
-          const food = foods.get(rest.ingredientId);
-          const stored = food ? storedRestOf(food, rest) : null;
-          return stored ? [stored] : [];
-        }),
+  /** What each meal still to be eaten holds with the rests a work of them gives. */
+  const holding = (worked: ReturnType<typeof packRests>): Map<string, StoredRest[]> =>
+    new Map(
+      placed.flatMap((meals, p) =>
+        meals.flatMap((meal, index) =>
+          follows(p, index)
+            ? [
+                [
+                  meal.id,
+                  [
+                    ...restsOf(meal.rests).filter((rest) => !packs.has(rest.ingredientId)),
+                    ...(worked[p]!.get(index) ?? []).flatMap(
+                      (rest) => storedRestOf(foods.get(rest.ingredientId)!, rest) ?? [],
+                    ),
+                  ],
+                ] as const,
+              ]
+            : [],
+        ),
+      ),
+    );
+  const holds = holding(given);
+  // The days whose rests move, sized for them.
+  const scales = new Map<string, number>();
+  plans.forEach((plan, p) => {
+    for (const day of plan.days) {
+      if (isoDate(day.date) < today || day.keptChoice !== null) continue;
+      if (isSkipped(day) || putBack.has(day.id)) continue;
+      const before = day.meals.map((meal) => restsOf(meal.rests));
+      const after = day.meals.map((meal, i) => holds.get(meal.id) ?? before[i]!);
+      if (before.every((rests, i) => sameRests(rests, after[i]!))) continue;
+      const beside =
+        (diaries[p]!.get(isoDate(day.date))?.nutrition.calories ?? 0) +
+        energyOfRests(after.flat()) +
+        day.meals.reduce(
+          (sum, meal) =>
+            sum +
+            ((toppingFoods.get(meal.toppingKey ?? '')?.caloriesPer100 ?? 0) *
+              (meal.toppingAmount ?? 0)) /
+              100,
+          0,
+        );
+      const sized = sizeInProportion(
+        [
+          { id: 'beside', calories: beside, servings: 1, quantityScale: 1, locked: true, fiber: 0 },
+          ...day.meals.map(mealToSize),
+        ],
+        day.calorieTarget,
+        energyOfRests(after.flat()) - energyOfRests(before.flat()),
       );
+      for (const [id, scale] of sized.scales) scales.set(id, scale);
+    }
+  });
+  if (scales.size === 0) return holds;
+  const then = holding(
+    packRests({
+      ...input,
+      plans: restPlans.map((plan, p) => ({
+        ...plan,
+        assignments: plan.assignments.map((meal, index) => ({
+          ...meal,
+          quantityScale: scales.get(placed[p]![index]!.id) ?? meal.quantityScale,
+        })),
+      })),
     }),
   );
-  return Object.assign(worked, { counted: new Set(packs.keys()) });
+  for (const meal of placed.flat()) {
+    const rests = holds.get(meal.id);
+    if (!rests) continue;
+    const before = new Set(restsOf(meal.rests).map(restKey));
+    const after = new Set(then.get(meal.id)!.map((rest) => rest.ingredientId));
+    holds.set(
+      meal.id,
+      rests.filter((rest) => before.has(restKey(rest)) || after.has(rest.ingredientId)),
+    );
+  }
+  return holds;
 }
 
 /**

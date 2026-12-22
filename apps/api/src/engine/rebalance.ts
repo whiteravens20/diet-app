@@ -165,14 +165,18 @@ function dinnerToLunch(
 
 /**
  * Water-filling solver: distribute `target` across `meals` by giving every
- * unlocked meal a single uniform scale factor, clamping any meal whose effective
- * servings would leave the [SERVING_MIN, SERVING_MAX] band, or grow past
- * `GROWTH_MAX` times the plan's portion or shrink under `SHRINK_MIN` of it, and
- * redistributing the residual among the rest. Converges in at most
- * `flex.length` passes. Locked meals keep their current scale. Returns the
- * closest feasible scale map.
+ * unlocked meal a single uniform factor of the plan's portion, or of the scale
+ * `from` gives it, clamping any meal whose effective servings would leave the
+ * [SERVING_MIN, SERVING_MAX] band, or grow past `GROWTH_MAX` times the plan's
+ * portion or shrink under `SHRINK_MIN` of it, and redistributing the residual
+ * among the rest. Converges in at most `flex.length` passes. Locked meals keep
+ * their current scale. Returns the closest feasible scale map.
  */
-function solve(meals: RebalanceMeal[], target: number): Map<string, number> {
+function solve(
+  meals: RebalanceMeal[],
+  target: number,
+  from: (meal: RebalanceMeal) => number = () => 1,
+): Map<string, number> {
   const scales = new Map(meals.map((m) => [m.id, m.quantityScale]));
   const lockedKcal = meals
     .filter((m) => m.locked)
@@ -182,17 +186,17 @@ function solve(meals: RebalanceMeal[], target: number): Map<string, number> {
   let remaining = target - lockedKcal;
 
   while (active.length > 0) {
-    const base = active.reduce((s, m) => s + m.calories * m.servings, 0);
+    const base = active.reduce((s, m) => s + effectiveKcal(m, from(m)), 0);
     const f = remaining / base;
 
     const clamped = active.filter((m) => {
       const lo = lowestScale(m);
       const hi = highestScale(m);
-      return f < lo || f > hi;
+      return f * from(m) < lo || f * from(m) > hi;
     });
 
     if (clamped.length === 0) {
-      for (const m of active) scales.set(m.id, f);
+      for (const m of active) scales.set(m.id, f * from(m));
       break;
     }
 
@@ -200,7 +204,7 @@ function solve(meals: RebalanceMeal[], target: number): Map<string, number> {
     for (const m of clamped) {
       const lo = lowestScale(m);
       const hi = highestScale(m);
-      const cs = Math.min(hi, Math.max(lo, f));
+      const cs = Math.min(hi, Math.max(lo, f * from(m)));
       scales.set(m.id, cs);
       remaining -= effectiveKcal(m, cs);
     }
@@ -380,6 +384,32 @@ export function sizeDay(
         Math.max(0, dinnerLead(meals, now)) - Math.max(0, dinnerLead(meals, sized)) <=
           NOTHING_MUCH * target));
   const scales = stays ? now : sized;
+  return {
+    scales,
+    feasibility: within(totalKcal(meals, scales), target, REBALANCE_TOLERANCE)
+      ? 'in-window'
+      : 'best-effort',
+  };
+}
+
+/**
+ * Bring a day back to its `target` with its meals in the proportions they are in: each that is not pinned takes the
+ * same factor of its present portion, within its bounds. For a day whose dishes stay and which something small beside
+ * them moved, a rest of a pack that came or went: `sizeDay` chooses every portion anew, and with that undoes what the
+ * portions were chosen for, such as the packs a plan that wastes less closes. A day on its target stays as it is, and
+ * so does one that is no further from it than it was before what moved brought it `moved` kcal, or took them from it:
+ * a plan gives the rests on top of its sized days, and leaves some of them over their target by that much.
+ */
+export function sizeInProportion(
+  meals: RebalanceMeal[],
+  target: number,
+  moved: number,
+): RebalanceResult {
+  const now = new Map(meals.map((m) => [m.id, m.quantityScale]));
+  const kcal = totalKcal(meals, now);
+  const stays =
+    onTarget(kcal, target) || Math.abs(kcal - target) <= Math.abs(kcal - moved - target);
+  const scales = stays ? now : solve(meals, target, (m) => m.quantityScale);
   return {
     scales,
     feasibility: within(totalKcal(meals, scales), target, REBALANCE_TOLERANCE)

@@ -6,7 +6,7 @@ import { PlanOptions, type DayEventCause } from '@diet-app/shared';
 import { keepEvents, markBefore, ownDays } from './day-events.js';
 import { packagesSaid, repickFreezer, settleProfileFreezer } from './freezer-repick.js';
 import { settlePots } from './pots.js';
-import { followRests, wasteLevelOf, type FollowedRest } from './rests-follow.js';
+import { energyOfRests, followRests, wasteLevelOf, type FollowedRest } from './rests-follow.js';
 
 /** At most how many times the sizings a change made are made again: once is nearly always enough. */
 const SETTLE_ROUNDS = 3;
@@ -31,27 +31,35 @@ interface Sizing {
   days: Set<string>;
   /** Its own figures, as it last came to them, in the summary's: none once the summary is another sizing's. */
   figures: MacroQuad | null;
-  /** Make it again, as it was made, with nothing noted. */
-  again: () => Promise<SizingSummary | null>;
+  /** Bring its days back to where it left them once their rests moved, with nothing noted. */
+  again: SizeAgain;
 }
+
+/**
+ * How a sizing brings its days back to where it left them: `moved` says how much energy the rests that moved brought
+ * each day, or took from it.
+ */
+type SizeAgain = (moved: ReadonlyMap<string, number>) => Promise<SizingSummary | null>;
 
 /** The sizings of each write, by the transaction it writes in. */
 const sizingsOf = new WeakMap<Prisma.TransactionClient, Sizing[]>();
 
 /**
- * Size a day of a plan as a change of its own would, for a day whose rests of packs a write moved and which the write
- * did not size: what it moved, or null where it was not sized (the user's own choice holds its portions, or the day
- * has gone or is skipped).
+ * Bring a day of a plan back to its target whose rests of packs a write moved and which the write did not size: what
+ * it moved, or null where it was not sized (the user's own choice holds its portions, or the day has gone or is
+ * skipped).
  */
 type SizeOtherDay = (
   tx: Prisma.TransactionClient,
   dayId: string,
   today: string,
+  /** How much energy the rests that moved brought the day, or took from it. */
+  moved: number,
 ) => Promise<{ planId: string; summary: SizingSummary } | null>;
 
 /**
- * How a write sizes a day it did not size itself whose rests moved: `MealPlansService` gives its own sizing of a day
- * when it is made, as this module of plain functions has no service to ask. Without it such a day stays.
+ * How a write sizes a day it did not size itself whose rests moved: `MealPlansService` gives it when it is made, as
+ * this module of plain functions has no service to ask. Without it such a day stays.
  */
 let sizeOtherDay: SizeOtherDay | null = null;
 
@@ -99,15 +107,16 @@ export function keepBeforeSizing(tx: Prisma.TransactionClient, keep: KeepBefore)
 }
 
 /**
- * Note a sizing of `days` that a write made with `again` (`MealPlansService`). Where the rests of packs that follow
- * the write move on one of the days, the sizing is made again, and what that changes goes into `summary`: an undo of
- * the change puts back every portion it moved. A write that sizes nothing, such as an undo, sizes nothing again.
+ * Note a sizing of `days` that a write made, and how it brings them back to where it left them (`again`,
+ * `MealPlansService`). Where the rests of packs that follow the write move on one of the days it does so, and what that
+ * changes goes into `summary`: an undo of the change puts back every portion it moved. A write that sizes nothing, such
+ * as an undo, sizes nothing again.
  */
 export function noteSizing(
   tx: Prisma.TransactionClient,
   summary: SizingSummary,
   days: readonly string[],
-  again: () => Promise<SizingSummary | null>,
+  again: SizeAgain,
   planId: string,
 ): void {
   const sizings = sizingsOf.get(tx) ?? [];
@@ -362,35 +371,41 @@ async function settleKitchen(
   kept: Set<string>,
 ): Promise<void> {
   const sizings = sizingsOf.get(tx) ?? [];
-  let followed = await followRests(tx, planId, today);
+  const putBack = heldOf.get(tx);
+  let followed = await followRests(tx, planId, today, putBack);
   await moveOn(followed);
-  // A rest that moved changes what its day holds: a sizing of the day this write made is made again with it, a day
-  // the write did not size is sized as a change of its own would size it, and the rests follow the portions that
-  // gives, until they stand. A change leaves each day as the next change of the plan finds it, except one whose
-  // portions are the user's own choice (`MealPlanDay.keptChoice`).
+  // A rest that moved changes what its day holds: the day's other portions bring it back to its target, on a day this
+  // write sized and on one it did not, and the rests follow the portions that gives, until they stand. A change leaves
+  // each day as the next change of the plan finds it, except one whose portions are the user's own choice
+  // (`MealPlanDay.keptChoice`).
   for (let round = 0; followed.length > 0 && round < SETTLE_ROUNDS; round += 1) {
     const meals = await tx.plannedMeal.findMany({
       where: { id: { in: followed.map((one) => one.mealId) } },
-      select: { dayId: true },
+      select: { id: true, dayId: true },
     });
-    const moved = new Set(meals.map((meal) => meal.dayId));
+    const dayOf = new Map(meals.map((meal) => [meal.id, meal.dayId]));
+    const moved = new Map<string, number>();
+    for (const { mealId, before, after } of followed) {
+      const dayId = dayOf.get(mealId)!;
+      moved.set(dayId, (moved.get(dayId) ?? 0) + energyOfRests(after) - energyOfRests(before));
+    }
     let sized = false;
     for (const sizing of [...sizings]) {
       if (![...sizing.days].some((day) => moved.has(day))) continue;
-      const again = await sizing.again();
+      const again = await sizing.again(moved);
       if (!again) continue;
       absorb(sizing, again);
       if (again.changes.length > 0) sized = true;
       for (const day of sizing.days) moved.delete(day);
     }
-    for (const dayId of moved) {
+    for (const [dayId, energy] of moved) {
       if (sizings.some((sizing) => sizing.days.has(dayId))) continue;
-      if (heldOf.get(tx)?.has(dayId)) continue;
+      if (putBack?.has(dayId)) continue;
       if (!kept.has(dayId)) {
         kept.add(dayId);
         for (const keep of keepersOf.get(tx) ?? []) await keep(dayId);
       }
-      const other = await sizeOtherDay?.(tx, dayId, today);
+      const other = await sizeOtherDay?.(tx, dayId, today, energy);
       if (!other || other.summary.changes.length === 0) continue;
       sized = true;
       // Told with the change, and undone with it, in each summary of the day's plan the write gives.
@@ -400,7 +415,7 @@ async function settleKitchen(
         absorbChanges(summary, other.summary.changes);
     }
     if (!sized) break;
-    followed = await followRests(tx, planId, today);
+    followed = await followRests(tx, planId, today, putBack);
     await moveOn(followed);
   }
 }
