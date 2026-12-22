@@ -2,7 +2,14 @@
 
 import type { PlanOpenPack, PlanPacks } from '@diet-app/shared';
 import { describe, expect, it } from 'vitest';
-import { chooseByPacks, firstByPacks, packEffect, type PackStanding } from './swap-packs.js';
+import {
+  byPacksAndDay,
+  chooseByPacks,
+  firstByPacks,
+  packEffect,
+  packRank,
+  saidOfPacks,
+} from './swap-packs.js';
 
 const CHICKEN = '00000000-0000-4000-8000-000000000001';
 const SALMON = '00000000-0000-4000-8000-000000000002';
@@ -45,7 +52,7 @@ describe('packEffect', () => {
     );
 
     expect(effect).toEqual({
-      standing: 'closes',
+      more: -1,
       closed: [{ ingredientId: CHICKEN, name: 'Chicken' }],
       opened: [],
     });
@@ -55,7 +62,7 @@ describe('packEffect', () => {
     const effect = packEffect(packs(), packs(open(SALMON, 'Salmon', 350)));
 
     expect(effect).toEqual({
-      standing: 'worsens',
+      more: 1,
       closed: [],
       opened: [{ ingredientId: SALMON, name: 'Salmon' }],
     });
@@ -67,9 +74,22 @@ describe('packEffect', () => {
       packs(open(SALMON, 'Salmon', 350)),
     );
 
-    expect(effect.standing).toBe('same');
+    expect(effect.more).toBe(0);
     expect(effect.closed.map((food) => food.name)).toEqual(['Chicken']);
     expect(effect.opened.map((food) => food.name)).toEqual(['Salmon']);
+  });
+
+  it('counts every pack of a food it leaves more of, and names the food once', () => {
+    const effect = packEffect(
+      packs(open(SALMON, 'Salmon', 350)),
+      packs(open(SALMON, 'Salmon', 350), open(SALMON, 'Salmon', 200), open(SALMON, 'Salmon', 250)),
+    );
+
+    expect(effect).toEqual({
+      more: 2,
+      closed: [],
+      opened: [{ ingredientId: SALMON, name: 'Salmon' }],
+    });
   });
 
   it('names no food whose packs left over a fifth stay as many, whatever is left in them', () => {
@@ -78,7 +98,7 @@ describe('packEffect', () => {
       packs(open(SPINACH, 'Spinach', 260)),
     );
 
-    expect(effect).toEqual({ standing: 'same', closed: [], opened: [] });
+    expect(effect).toEqual({ more: 0, closed: [], opened: [] });
   });
 
   it('leaves out packs left a fifth full or less, before and after', () => {
@@ -87,114 +107,156 @@ describe('packEffect', () => {
       packs(open(CHICKEN, 'Chicken', 60)),
     );
 
-    expect(effect).toEqual({ standing: 'same', closed: [], opened: [] });
+    expect(effect).toEqual({ more: 0, closed: [], opened: [] });
   });
 });
 
-describe('firstByPacks', () => {
-  const dishes = ['a', 'b', 'c', 'd'];
-  const of = (standings: Record<string, PackStanding>) => (dish: string) => standings[dish]!;
+describe('saidOfPacks', () => {
+  const said = (more: number) => saidOfPacks({ more, closed: [], opened: [] });
 
-  it('keeps, in their order, the dishes that close a pack where any does', () => {
-    expect(firstByPacks(dishes, of({ a: 'worsens', b: 'closes', c: 'same', d: 'closes' }))).toEqual(
-      ['b', 'd'],
-    );
-  });
-
-  it('keeps those that leave the packs as they are where none closes one', () => {
-    expect(firstByPacks(dishes, of({ a: 'worsens', b: 'same', c: 'worsens', d: 'same' }))).toEqual([
-      'b',
-      'd',
+  it('says which way the count of the packs goes, whatever by', () => {
+    expect([-2, -1, 0, 1, 3].map((more) => said(more).standing)).toEqual([
+      'closes',
+      'closes',
+      'same',
+      'worsens',
+      'worsens',
     ]);
   });
 
-  it('keeps every dish where each leaves another pack opened', () => {
-    expect(
-      firstByPacks(dishes, of({ a: 'worsens', b: 'worsens', c: 'worsens', d: 'worsens' })),
-    ).toEqual(dishes);
+  it('names the foods, and says nothing the contract of an offer does not know', () => {
+    const closed = [{ ingredientId: CHICKEN, name: 'Chicken' }];
+    const opened = [{ ingredientId: SALMON, name: 'Salmon' }];
+
+    expect(saidOfPacks({ more: 0, closed, opened })).toStrictEqual({
+      standing: 'same',
+      closed,
+      opened,
+    });
+  });
+});
+
+/** The ranks of dishes that leave as many more packs opened as `more` says of each. */
+const ranks = (more: Record<string, number>) => (dish: string) => packRank({ more: more[dish]! });
+
+describe('firstByPacks', () => {
+  const dishes = ['a', 'b', 'c', 'd'];
+
+  it('keeps, in their order, the dishes that close a pack where any does, however many each closes', () => {
+    expect(firstByPacks(dishes, ranks({ a: 1, b: -1, c: 0, d: -2 }))).toEqual(['b', 'd']);
+  });
+
+  it('keeps those that leave the packs as they are where none closes one', () => {
+    expect(firstByPacks(dishes, ranks({ a: 1, b: 0, c: 2, d: 0 }))).toEqual(['b', 'd']);
+  });
+
+  it('keeps those that leave the fewest more opened where each leaves another', () => {
+    expect(firstByPacks(dishes, ranks({ a: 3, b: 2, c: 4, d: 2 }))).toEqual(['b', 'd']);
+  });
+
+  it('ranks a dish nothing is known of as one that leaves the packs as they are', () => {
+    expect(packRank(undefined)).toBe(packRank({ more: 0 }));
+  });
+});
+
+describe('byPacksAndDay', () => {
+  // In the order of how near each brings the day to its aim: the first two are the nearest of the four.
+  const dishes = ['a', 'b', 'c', 'd'];
+  const nearest = (list: readonly string[]) => list.slice(0, Math.ceil(list.length / 2));
+
+  it('takes the packs before the day in a plan that wastes less, while a dish closes one or leaves them as they are', () => {
+    expect(byPacksAndDay(dishes, nearest, ranks({ a: 0, b: 1, c: -1, d: -1 }), true)).toEqual([
+      'c',
+    ]);
+    expect(byPacksAndDay(dishes, nearest, ranks({ a: 1, b: 1, c: 2, d: 0 }), true)).toEqual(['d']);
+  });
+
+  it('takes the day before the packs where every dish leaves another opened: of the nearest, those that leave the fewest', () => {
+    expect(byPacksAndDay(dishes, nearest, ranks({ a: 3, b: 2, c: 1, d: 1 }), true)).toEqual(['b']);
+  });
+
+  it('takes the day before the packs in any other plan', () => {
+    expect(byPacksAndDay(dishes, nearest, ranks({ a: 0, b: 1, c: -1, d: -1 }), false)).toEqual([
+      'a',
+    ]);
   });
 });
 
 describe('chooseByPacks', () => {
-  const dishes = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-  const said = (standing: PackStanding) => ({ standing });
-  /** The first dish of the best standing, as an offer of the dishes in their order picks. */
-  const first = (standingOf: (dish: { id: string }) => PackStanding) =>
-    firstByPacks(dishes, standingOf)[0]!;
-  const counts = (...standings: PackStanding[]) =>
-    new Map(dishes.map((dish, at) => [dish.id, said(standings[at]!)]));
+  const dishesOf = (ids: string) => [...ids].map((id) => ({ id }));
+  /**
+   * An offer of the dishes of `quick`, which says how many more packs the quick count has each leave, the first of the
+   * least rank chosen; `fully` says the same of the full count. What is offered, and which dishes were counted fully.
+   */
+  async function offer(
+    quick: Record<string, number>,
+    fully: Record<string, number> | null,
+    choose = (rankOf: (dish: { id: string }) => number) =>
+      firstByPacks(dishesOf(Object.keys(quick).join('')), rankOf)[0]!,
+  ) {
+    const asked: string[] = [];
+    const chosen = await chooseByPacks(
+      choose,
+      (dish) => ({ more: quick[dish.id]! }),
+      fully &&
+        (async (dish) => {
+          asked.push(dish.id);
+          return { more: fully[dish.id]! };
+        }),
+    );
+    return { asked: asked.join(''), dish: chosen.dish.id, more: chosen.packs!.more };
+  }
 
   it('offers the dish the quick count puts first where nothing is counted fully', async () => {
-    const quick = counts('same', 'closes', 'worsens');
-    expect(await chooseByPacks(first, (dish) => quick.get(dish.id), null)).toEqual({
-      dish: { id: 'b' },
-      packs: said('closes'),
-    });
+    expect(await offer({ a: 0, b: -1, c: 1 }, null)).toEqual({ asked: '', dish: 'b', more: -1 });
   });
 
   it('weighs a dish the full count finds worse by what it found, and offers one that stands where it is counted', async () => {
-    const quick = counts('closes', 'closes', 'same');
-    const fully = counts('worsens', 'same', 'same');
-    const asked: string[] = [];
-    const chosen = await chooseByPacks(
-      first,
-      (dish) => quick.get(dish.id),
-      async (dish) => {
-        asked.push(dish.id);
-        return fully.get(dish.id)!;
-      },
-    );
     // a closes by the quick count and leaves another pack opened by the full one; b closes and leaves them as they
     // are: of the dishes that leave them as they are, b comes first, and its full count is known.
-    expect(asked).toEqual(['a', 'b']);
-    expect(chosen).toEqual({ dish: { id: 'b' }, packs: said('same') });
+    expect(await offer({ a: -1, b: -1, c: 0 }, { a: 1, b: 0, c: 0 })).toEqual({
+      asked: 'ab',
+      dish: 'b',
+      more: 0,
+    });
   });
 
   it('offers at once a dish the full count finds better than the quick one said', async () => {
-    const quick = counts('same', 'worsens', 'worsens');
-    const fully = counts('closes', 'worsens', 'worsens');
-    const asked: string[] = [];
-    const chosen = await chooseByPacks(
-      first,
-      (dish) => quick.get(dish.id),
-      async (dish) => {
-        asked.push(dish.id);
-        return fully.get(dish.id)!;
-      },
-    );
-    expect(asked).toEqual(['a']);
-    expect(chosen).toEqual({ dish: { id: 'a' }, packs: said('closes') });
+    expect(await offer({ a: 0, b: 1, c: 1 }, { a: -1, b: 1, c: 1 })).toEqual({
+      asked: 'a',
+      dish: 'a',
+      more: -1,
+    });
   });
 
-  it('counts every dish fully where each comes out worse, and offers the first of what is left', async () => {
-    const quick = counts('closes', 'closes', 'closes');
-    const fully = counts('worsens', 'worsens', 'worsens');
-    const asked: string[] = [];
-    const chosen = await chooseByPacks(
-      first,
-      (dish) => quick.get(dish.id),
-      async (dish) => {
-        asked.push(dish.id);
-        return fully.get(dish.id)!;
-      },
-    );
-    expect(asked).toEqual(['a', 'b', 'c']);
-    expect(chosen).toEqual({ dish: { id: 'a' }, packs: said('worsens') });
+  it('offers the dish that leaves the fewest packs where each leaves another', async () => {
+    expect(await offer({ a: 3, b: 1, c: 2 }, { a: 3, b: 1, c: 2 })).toEqual({
+      asked: 'b',
+      dish: 'b',
+      more: 1,
+    });
+  });
+
+  it('goes on to the next where a dish leaves more than its quick count said, and comes back to the one that leaves the fewest', async () => {
+    // a leaves three where one was counted, b two where two were: b is what the counts leave as the best.
+    expect(await offer({ a: 1, b: 2, c: 4 }, { a: 3, b: 2, c: 4 })).toEqual({
+      asked: 'ab',
+      dish: 'b',
+      more: 2,
+    });
+  });
+
+  it('counts every dish fully where each comes out worse, and offers the first of those that leave the fewest', async () => {
+    expect(await offer({ a: -1, b: -1, c: -1 }, { a: 2, b: 1, c: 1 })).toEqual({
+      asked: 'abc',
+      dish: 'b',
+      more: 1,
+    });
   });
 
   it("keeps a dish chosen whatever it does, counted fully once (a model's pick)", async () => {
-    const quick = counts('closes', 'closes', 'closes');
-    const fully = counts('worsens', 'closes', 'closes');
-    const asked: string[] = [];
-    const chosen = await chooseByPacks(
-      () => dishes[0]!,
-      (dish) => quick.get(dish.id),
-      async (dish) => {
-        asked.push(dish.id);
-        return fully.get(dish.id)!;
-      },
-    );
-    expect(asked).toEqual(['a']);
-    expect(chosen).toEqual({ dish: { id: 'a' }, packs: said('worsens') });
+    expect(
+      await offer({ a: -1, b: -1, c: -1 }, { a: 1, b: -1, c: -1 }, () => ({ id: 'a' })),
+    ).toEqual({ asked: 'a', dish: 'a', more: 1 });
   });
 });

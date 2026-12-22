@@ -18,7 +18,6 @@ import {
   type LabelNutrient,
   type Locale,
   type Macros,
-  type MealSwapPacks,
   type MealSwapPreview,
   type MealType,
   type PlanRelaxation,
@@ -95,11 +94,13 @@ import {
 } from './plan-packs-store.js';
 import { wasteLevelOf } from './rests-follow.js';
 import {
+  byPacksAndDay,
   chooseByPacks,
   firstByPacks,
   packEffect,
-  PACK_ORDER,
-  type PackStanding,
+  packRank,
+  saidOfPacks,
+  type PackEffect,
 } from './swap-packs.js';
 import { toppingAskOfDay, toppingFoodsOf } from './toppings-store.js';
 import { LINES_OF_KINDS, readPlanLimits, type LimitedRecipe } from './plan-limits.js';
@@ -299,11 +300,11 @@ export class MealSwapService {
       slot,
       wastesLess ? pool : pool.slice(0, AI_SWAP_POOL),
     );
-    const standingOf = (recipe: { id: string }) => quick.get(recipe.id)?.standing ?? 'same';
+    const quickRank = (recipe: { id: string }) => packRank(quick.get(recipe.id));
     const byPacks = <T extends { id: string }>(list: readonly T[]): T[] =>
-      PACK_ORDER.flatMap((standing) => list.filter((recipe) => standingOf(recipe) === standing));
+      [...list].sort((a, b) => quickRank(a) - quickRank(b));
     if (wastesLess) {
-      const kept = pool.filter((recipe) => standingOf(recipe) !== 'worsens');
+      const kept = pool.filter((recipe) => quickRank(recipe) <= 0);
       pool = byPacks(kept.length > 0 ? kept : pool);
     }
     // Cut after filtering and ordering, so the cut never hides what was not
@@ -370,9 +371,9 @@ export class MealSwapService {
       asked,
       count,
       pool,
-      (standingOf) => {
+      (rankOf) => {
         if (modelPicked) return modelPicked;
-        const leaders = pantryLeaders(firstByPacks(pool, standingOf), coverage);
+        const leaders = pantryLeaders(firstByPacks(pool, rankOf), coverage);
         return leaders[pickIndex(`${req.plannedMealId}:${shown.size}`, leaders.length)]!;
       },
       quick,
@@ -776,7 +777,7 @@ export class MealSwapService {
     slot: Slot,
     req: SwapMealRequest,
     theirs: Slot | null,
-  ): Promise<{ replacement: Offered; packs: MealSwapPacks | undefined }> {
+  ): Promise<{ replacement: Offered; packs: PackEffect | undefined }> {
     const { meal, restrictions } = slot;
     const waived = waivedBy(req);
     const count = await this.countOf(slot, theirs, locale);
@@ -785,7 +786,7 @@ export class MealSwapService {
       allowOffDiet: req.allowOffDiet,
       forAll: req.forAll,
     };
-    let chosen: { replacement: Offered; packs: MealSwapPacks | undefined };
+    let chosen: { replacement: Offered; packs: PackEffect | undefined };
 
     if (req.strategy === 'favorite') {
       // The contract refuses a favourite without its recipe before it gets here.
@@ -861,12 +862,8 @@ export class MealSwapService {
       const liked = welcome(ranked, restrictions);
       const fresh = liked.filter((recipe) => !shown.has(recipe.id));
       const offered = fresh.length > 0 ? fresh : liked;
-      // Of those, the third that brings the day nearest what it aims at, by what each does to the packs of the plan's
-      // kitchen (`firstByPacks`): in a plan that wastes less or nothing, the dishes that close a pack first of all
-      // that may be offered, those that leave the packs as they are next, and those that leave another pack opened
-      // only where nothing else is left, each the third nearest the day's aim; in any other plan, of the third nearest
-      // the day's aim, those that close a pack first. The others come up as these have been shown, so asking again
-      // goes round them all.
+      // Of those, by what each does to the packs of the plan's kitchen and by the third that brings the day nearest what
+      // it aims at (`byPacksAndDay`). The others come up as these have been shown, so asking again goes round them all.
       const third = (list: readonly Offered[]): Offered[] =>
         rankForDay(dayOf(slot), list).slice(0, Math.ceil(list.length / 3));
       const wastesLess = PlanOptions.parse(meal.day.plan.options).lessWaste;
@@ -883,23 +880,13 @@ export class MealSwapService {
             )
           : null;
       // The number of recipes shown so far advances the key, so offers vary even when the candidates stay the same.
-      chosen = await this.offerByPacks(
-        userId,
-        slot,
-        theirs,
-        asked,
-        count,
-        weighed,
-        (standingOf) => {
-          const candidates = pantryLeaders(
-            wastesLess
-              ? third(firstByPacks(offered, standingOf))
-              : firstByPacks(third(offered), standingOf),
-            coverage,
-          );
-          return candidates[pickIndex(`${req.plannedMealId}:${shown.size}`, candidates.length)]!;
-        },
-      );
+      chosen = await this.offerByPacks(userId, slot, theirs, asked, count, weighed, (rankOf) => {
+        const candidates = pantryLeaders(
+          byPacksAndDay(offered, third, rankOf, wastesLess),
+          coverage,
+        );
+        return candidates[pickIndex(`${req.plannedMealId}:${shown.size}`, candidates.length)]!;
+      });
     }
 
     // The gate: whatever chose the recipe, it is judged before it is offered, and again before it is written.
@@ -921,7 +908,7 @@ export class MealSwapService {
     replacement: Offered,
     waived: Waived = {},
     /** What the swap would do to the packs of the plan's kitchen (`offerByPacks`); none for a plan that is gone. */
-    packs?: MealSwapPacks,
+    packs?: PackEffect,
   ): Promise<MealSwapPreview> {
     const { meal, held } = slot;
     const locales = locale === 'en' ? ['en'] : [locale, 'en'];
@@ -1002,7 +989,7 @@ export class MealSwapService {
       ),
       cooking: cookingChange(slot.cooking, slot.today, takers),
       outsideLimits: outsideLimitsOf(slot, replacement, takers),
-      ...(packs ? { packs } : {}),
+      ...(packs ? { packs: saidOfPacks(packs) } : {}),
       revision: plan.revision,
     };
   }
@@ -1052,8 +1039,8 @@ export class MealSwapService {
     slot: Slot,
     recipes: readonly Offered[],
     waived: Waived = {},
-  ): Promise<Map<string, MealSwapPacks>> {
-    const quick = new Map<string, MealSwapPacks>();
+  ): Promise<Map<string, PackEffect>> {
+    const quick = new Map<string, PackEffect>();
     if (!count || recipes.length === 0) return quick;
     await readCountedRecipes(
       this.prisma,
@@ -1081,11 +1068,11 @@ export class MealSwapService {
     asked: Pick<SwapAsked, 'strategy' | 'allowOffDiet' | 'forAll'>,
     count: OfferCount | null,
     weighed: readonly Offered[],
-    choose: (standingOf: (recipe: Offered) => PackStanding) => Offered,
-    quick?: Map<string, MealSwapPacks>,
+    choose: (rankOf: (recipe: Offered) => number) => Offered,
+    quick?: Map<string, PackEffect>,
     picked: ModelPick | null = null,
-  ): Promise<{ replacement: Offered; packs: MealSwapPacks | undefined }> {
-    if (!count) return { replacement: choose(() => 'same'), packs: undefined };
+  ): Promise<{ replacement: Offered; packs: PackEffect | undefined }> {
+    if (!count) return { replacement: choose(() => 0), packs: undefined };
     const waived = waivedBy(asked);
     const counted = quick ?? (await this.quickCounts(count, slot, weighed, waived));
     const { dish, packs } = await chooseByPacks(
@@ -1115,7 +1102,7 @@ export class MealSwapService {
     asked: Pick<SwapAsked, 'strategy' | 'allowOffDiet' | 'forAll'>,
     count: OfferCount,
     picked: ModelPick | null,
-  ): Promise<MealSwapPacks> {
+  ): Promise<PackEffect> {
     const { meal } = slot;
     const waived = waivedBy(asked);
     const together =

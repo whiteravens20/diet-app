@@ -1,14 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { Prisma } from '@prisma/client';
-import {
-  MealType,
-  PlanOptions,
-  type Locale,
-  type MealSwapPacks,
-  type PlanPacks,
-  type Unit,
-} from '@diet-app/shared';
+import { MealType, PlanOptions, type Locale, type PlanPacks, type Unit } from '@diet-app/shared';
 import { heldForPlan } from '../engine/index.js';
 import { kitchenFreezes } from '../engine/waste-levels.js';
 import {
@@ -30,7 +23,7 @@ import {
   type LooseBuy,
   type PackedMeal,
 } from './plan-menu.js';
-import { packEffect } from './swap-packs.js';
+import { packEffect, type PackEffect } from './swap-packs.js';
 import { toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
 
 type Db = Pick<
@@ -437,7 +430,7 @@ export interface KitchenCount {
   /** The packs of the kitchen as it is. */
   before: PlanPacks;
   /** What the meals of `instead` holding what it says of them would do to the packs (`packEffect`). */
-  effect(instead: ReadonlyMap<string, HeldInstead>): MealSwapPacks;
+  effect(instead: ReadonlyMap<string, HeldInstead>): PackEffect;
 }
 
 /**
@@ -448,7 +441,7 @@ export interface KitchenCount {
  */
 export function countOfKitchen(kitchen: PackKitchen): KitchenCount {
   const before = packsOfKitchen(kitchen);
-  const whole = (instead: ReadonlyMap<string, HeldInstead>): MealSwapPacks =>
+  const whole = (instead: ReadonlyMap<string, HeldInstead>): PackEffect =>
     packEffect(before, packsOfKitchen(kitchen, instead));
   if (kitchen.own.mealPrepFriendly || kitchen.partner?.mealPrepFriendly)
     return { before, effect: whole };

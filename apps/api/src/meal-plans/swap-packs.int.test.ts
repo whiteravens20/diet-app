@@ -25,7 +25,7 @@ import {
   type HeldInstead,
   type KitchenCount,
 } from './plan-packs-store.js';
-import { packEffect } from './swap-packs.js';
+import { packEffect, packRank, saidOfPacks, type PackEffect } from './swap-packs.js';
 
 /**
  * A swap and the packs of the plan's kitchen: what an offer says the swap does to them is what taking it does, all of
@@ -188,7 +188,9 @@ describe('a swap by the packs of the kitchen', () => {
             forAll: kind.forAll ?? false,
           });
           const after = (await packsOfPlan(t.prisma, user.id, plan.id, 'en'))!;
-          expect(offer.packs, `${kind.name}, offer ${ask + 1}`).toEqual(packEffect(before, after));
+          expect(offer.packs, `${kind.name}, offer ${ask + 1}`).toEqual(
+            saidOfPacks(packEffect(before, after)),
+          );
           offers += 1;
         }
       }
@@ -407,6 +409,36 @@ describe('a swap by the packs of the kitchen', () => {
       );
       expect(given(before, counted)).toEqual(given(before, after));
     });
+  });
+
+  it('offers a dish that does best by the packs of all it weighs, in a plan that wastes less', async () => {
+    const swaps = t.app.get(MealSwapService);
+    const inside = swaps as unknown as {
+      quickCounts: (...args: unknown[]) => Promise<Map<string, PackEffect>>;
+      tryOffer: (...args: unknown[]) => Promise<PackEffect>;
+    };
+    const quick = vi.spyOn(inside, 'quickCounts');
+    const tried = vi.spyOn(inside, 'tryOffer');
+    const plan = await planOf({ lessWaste: true }, profile, 7);
+    let closing = 0;
+    for (const meal of toSwap(plan)) {
+      quick.mockClear();
+      tried.mockClear();
+      const offer = await swaps.preview(
+        user.id,
+        'en',
+        SwapMealRequest.parse({ planId: plan.id, plannedMealId: meal.id, strategy: 'random' }),
+      );
+      const counts = (await quick.mock.results[0]!.value) as Map<string, PackEffect>;
+      const best = Math.min(...[...counts.values()].map(packRank));
+      // A dish the full count found worse gives its place to another; the first one chosen is what the rule says.
+      if (tried.mock.calls.length > 1 || best > 0) continue;
+      expect(packRank(counts.get(offer.recipe.id))).toBe(best);
+      if (best < 0) closing += 1;
+    }
+    expect(closing).toBeGreaterThan(1);
+    quick.mockRestore();
+    tried.mockRestore();
   });
 
   it('keeps nothing of the swap an offer tries to say what it does to the packs', async () => {

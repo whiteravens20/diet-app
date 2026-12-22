@@ -8,11 +8,20 @@
  */
 import type { MealSwapPackFood, MealSwapPacks, PlanPacks } from '@diet-app/shared';
 
-/** Which way a dish moves the count of opened packs left more than a fifth full. */
-export type PackStanding = MealSwapPacks['standing'];
+/**
+ * What a dish does to the packs (`packEffect`): how many more opened ones it leaves more than a fifth full, or fewer
+ * (under nought), and of which foods.
+ */
+export interface PackEffect extends Pick<MealSwapPacks, 'closed' | 'opened'> {
+  more: number;
+}
 
-/** The order a swap offers dishes in by their packs: those that close one first, those that leave one more last. */
-export const PACK_ORDER: readonly PackStanding[] = ['closes', 'same', 'worsens'];
+/**
+ * The place a dish takes among those a swap may offer, by what it does to the packs, the least first: that of a dish
+ * that closes one, then that of a dish that leaves them as they are, then by how many more it leaves opened.
+ */
+export const packRank = (packs: Pick<PackEffect, 'more'> | undefined): number =>
+  Math.max(packs?.more ?? 0, -1);
 
 /** Of a count of packs, the opened packs left more than a fifth full, by food: how many of them. */
 function wastedOf(packs: PlanPacks): Map<string, MealSwapPackFood & { count: number }> {
@@ -29,9 +38,9 @@ function wastedOf(packs: PlanPacks): Map<string, MealSwapPackFood & { count: num
 
 /**
  * What going from the packs `before` to the packs `after` does: the foods of which fewer opened packs are left more
- * than a fifth full, and those of which more are; and which way the count of such packs goes.
+ * than a fifth full, and those of which more are; and how many more such packs there are in all.
  */
-export function packEffect(before: PlanPacks, after: PlanPacks): MealSwapPacks {
+export function packEffect(before: PlanPacks, after: PlanPacks): PackEffect {
   const was = wastedOf(before);
   const now = wastedOf(after);
   const count = (foods: ReadonlyMap<string, { count: number }>): number =>
@@ -46,51 +55,66 @@ export function packEffect(before: PlanPacks, after: PlanPacks): MealSwapPacks {
       opened.push({ ingredientId, name: food.name });
   const byName = (a: MealSwapPackFood, b: MealSwapPackFood) =>
     a.name.localeCompare(b.name) || (a.ingredientId < b.ingredientId ? -1 : 1);
-  const difference = count(now) - count(was);
   return {
-    standing: difference < 0 ? 'closes' : difference > 0 ? 'worsens' : 'same',
+    more: count(now) - count(was),
     closed: closed.sort(byName),
     opened: opened.sort(byName),
   };
 }
 
+/** What a dish does to the packs, as an offer says it. */
+export const saidOfPacks = ({ more, closed, opened }: PackEffect): MealSwapPacks => ({
+  standing: more < 0 ? 'closes' : more > 0 ? 'worsens' : 'same',
+  closed,
+  opened,
+});
+
 /**
- * Of `candidates`, in their order, those of the first standing of `PACK_ORDER` any of them has (`standingOf`): those
- * that close a pack where any does, else those that leave the packs as they are, else every one.
+ * Of `candidates`, in their order, those of the least rank any of them has (`packRank`): those that close a pack where
+ * any does, else those that leave the packs as they are, else those that leave the fewest more opened.
  */
-export function firstByPacks<T>(
-  candidates: readonly T[],
-  standingOf: (candidate: T) => PackStanding,
-): T[] {
-  for (const standing of PACK_ORDER) {
-    const of = candidates.filter((candidate) => standingOf(candidate) === standing);
-    if (of.length > 0) return of;
-  }
-  return [...candidates];
+export function firstByPacks<T>(candidates: readonly T[], rankOf: (candidate: T) => number): T[] {
+  const least = Math.min(...candidates.map(rankOf));
+  return candidates.filter((candidate) => rankOf(candidate) === least);
 }
 
 /**
- * The dish to offer, and what it does to the packs, as `full` counts it: `choose` picks of the dishes by their standings,
- * each dish standing as `quick` counts it, or as `full` did where it counted it. The dish chosen is counted fully; one
- * that comes out worse than it stood is weighed by what the full count found, and a dish is chosen again, until one
- * stands where its full count puts it, or better (a dish chosen again once counted fully). Without `full`, the quick
+ * The dishes of `offered` an offer picks among, by what each does to the packs (`rankOf`) and by the day: `nearest`
+ * gives of a list the dishes that bring the day nearest what it aims at. In a plan that wastes less or nothing the packs
+ * come first: of all the dishes, those that close a pack, or else those that leave the packs as they are, and of these
+ * the nearest. Where every dish leaves another pack opened, and in any other plan, the day comes first: of the nearest,
+ * those that do best by the packs.
+ */
+export function byPacksAndDay<T>(
+  offered: readonly T[],
+  nearest: (dishes: readonly T[]) => T[],
+  rankOf: (dish: T) => number,
+  wastesLess: boolean,
+): T[] {
+  return wastesLess && offered.some((dish) => rankOf(dish) <= 0)
+    ? nearest(firstByPacks(offered, rankOf))
+    : firstByPacks(nearest(offered), rankOf);
+}
+
+/**
+ * The dish to offer, and what it does to the packs, as `full` counts it: `choose` picks of the dishes by their ranks
+ * (`packRank`), each dish ranked as `quick` counts it, or as `full` did where it counted it. The dish chosen is counted
+ * fully; one that comes out worse than it stood is ranked by what the full count found, and a dish is chosen again, until
+ * one stands where its full count puts it, or better (a dish chosen again once counted fully). Without `full`, the quick
  * count is all there is to count, and the first dish chosen is offered.
  */
-export async function chooseByPacks<T extends { id: string }, P extends { standing: PackStanding }>(
-  choose: (standingOf: (dish: T) => PackStanding) => T,
+export async function chooseByPacks<T extends { id: string }, P extends { more: number }>(
+  choose: (rankOf: (dish: T) => number) => T,
   quick: (dish: T) => P | undefined,
   full: ((dish: T) => Promise<P>) | null,
 ): Promise<{ dish: T; packs: P | undefined }> {
   const counted = new Map<string, P>();
-  const standingOf = (dish: T): PackStanding =>
-    (counted.get(dish.id) ?? quick(dish))?.standing ?? 'same';
   for (;;) {
-    const dish = choose(standingOf);
+    const dish = choose((one) => packRank(counted.get(one.id) ?? quick(one)));
     const known = counted.get(dish.id);
     if (!full || known) return { dish, packs: known ?? quick(dish) };
-    const stood = standingOf(dish);
     const packs = await full(dish);
     counted.set(dish.id, packs);
-    if (PACK_ORDER.indexOf(packs.standing) <= PACK_ORDER.indexOf(stood)) return { dish, packs };
+    if (packRank(packs) <= packRank(quick(dish))) return { dish, packs };
   }
 }
