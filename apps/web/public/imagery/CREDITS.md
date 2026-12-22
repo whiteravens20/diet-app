@@ -28,6 +28,8 @@ share-alike term, so these adaptations impose no additional license obligations.
 
 ## Empty states
 
+The Android application shows these three as well, cut to the frame of its empty screens.
+
 | File                    | Title                                                  | Author      | Source                                                                                                                                                                | License                                                   |
 | ----------------------- | ------------------------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `empty-dashboard.webp`  | Healthy meal planning with fresh fruits and vegetables | Shixart1985 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Healthy_meal_planning_with_fresh_fruits_and_vegetables_in_a_bright_kitchen_setting.jpg)                   | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
