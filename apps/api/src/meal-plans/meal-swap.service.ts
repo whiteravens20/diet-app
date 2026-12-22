@@ -1058,8 +1058,9 @@ export class MealSwapService {
    * do to them, said as the swap itself does it. Every dish weighed is counted quickly (`quickCounts`, its days sized
    * again); the one chosen is then counted fully, by the swap itself, made and taken back (`tryOffer`), where the quick
    * count is not all a swap does (`OfferCount.exact`). A dish the full count finds worse than the quick one said is
-   * weighed by what the full count found, and chosen again: until a dish chosen is what its count said (a model's pick
-   * is chosen whatever it does). `quick` holds counts made already.
+   * weighed by what the full count found, and chosen again: until a dish chosen is what its count said, or a few were
+   * counted and the best of them is offered (`chooseByPacks`; a model's pick is chosen whatever it does). `quick` holds
+   * counts made already.
    */
   private async offerByPacks(
     userId: string,

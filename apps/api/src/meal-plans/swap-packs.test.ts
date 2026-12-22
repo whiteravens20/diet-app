@@ -6,6 +6,7 @@ import {
   byPacksAndDay,
   chooseByPacks,
   firstByPacks,
+  MOST_COUNTED,
   packEffect,
   packRank,
   saidOfPacks,
@@ -252,6 +253,15 @@ describe('chooseByPacks', () => {
       dish: 'b',
       more: 1,
     });
+  });
+
+  it('counts a few fully where each comes out worse, and offers the best of those it counted', async () => {
+    const quick = Object.fromEntries([...'abcdefgh'].map((id) => [id, 0]));
+    // g, past the few, would leave the packs as they are: it is never counted, so nothing is known of it.
+    const fully = { a: 2, b: 3, c: 1, d: 2, e: 1, f: 4, g: 0, h: 1 };
+
+    expect(MOST_COUNTED).toBe(6);
+    expect(await offer(quick, fully)).toEqual({ asked: 'abcdef', dish: 'c', more: 1 });
   });
 
   it("keeps a dish chosen whatever it does, counted fully once (a model's pick)", async () => {
