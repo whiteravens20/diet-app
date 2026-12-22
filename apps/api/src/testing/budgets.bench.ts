@@ -478,9 +478,11 @@ describe('the budgets of the server, at the reference catalogue', () => {
       ),
     );
     // 800 ms: a slower runner took its 19th of 20 from 394 ms to 610 on the same code; the statements hold a regression.
+    // An offer that makes the swap once asks about 130, half of them for the swap: 150 leaves room for a few that make it
+    // again.
     await measure(
       'POST /meal-plans/swap-meal/preview (no waste)',
-      { ms: 800, statements: 250 },
+      { ms: 800, statements: 150 },
       async (index) => {
         const meal = toSwap[(index * 7) % toSwap.length]!;
         return (
