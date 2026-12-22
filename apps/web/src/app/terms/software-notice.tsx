@@ -63,6 +63,12 @@ export function SoftwareNotice() {
           source: linkTo(ATTRIBUTION_URL),
         })}
       </p>
+      {/* Who took the photographs, and under what licence, is said on the list that stands among them. */}
+      <p>
+        {t.rich('photos', {
+          credits: linkTo(`${SOURCE_URL}/blob/HEAD/apps/web/public/imagery/CREDITS.md`),
+        })}
+      </p>
       <p>{t('warranty')}</p>
       <p>{t('changed')}</p>
       <p>

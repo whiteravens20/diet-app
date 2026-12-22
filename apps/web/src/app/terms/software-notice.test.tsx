@@ -1,9 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it } from 'vitest';
+import { IMAGERY } from '@/lib/imagery';
 import { aPublicConfig } from '@/testing/public-config';
 import en from '../../../messages/en.json';
 import pl from '../../../messages/pl.json';
@@ -55,6 +58,29 @@ describe('what the application says of itself under the terms', () => {
       );
       expect(notice).toHaveTextContent(MESSAGES[locale].terms.software.warranty);
       expect(notice).toHaveTextContent(MESSAGES[locale].terms.software.changed);
+    },
+  );
+
+  it.each([
+    ['en', 'The list of their authors and licences'],
+    ['pl', 'Lista ich autorów i\u00a0licencji'],
+  ] as const)(
+    'leads to the list of the photographs’ authors and licences among the photographs, in %s',
+    (locale, name) => {
+      const notice = renderIn(locale, null);
+
+      expect(within(notice).getByRole('link', { name })).toHaveAttribute(
+        'href',
+        'https://github.com/whiteravens20/diet-app/blob/HEAD/apps/web/public/imagery/CREDITS.md',
+      );
+      // The address leads to a file this source code has, with every photograph the pages show on it.
+      const credits = readFileSync(
+        path.resolve(process.cwd(), 'public/imagery/CREDITS.md'),
+        'utf8',
+      );
+      for (const photo of Object.values(IMAGERY)) {
+        expect(credits).toContain(`\`${path.basename(photo)}\``);
+      }
     },
   );
 

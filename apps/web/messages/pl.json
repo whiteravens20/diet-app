@@ -3656,7 +3656,8 @@
       "problems": "Błąd w oprogramowaniu albo pomysł na nie zgłoś w jego <issues>systemie zgłoszeń</issues>. Problem z bezpieczeństwem zgłoś prywatnie, jak opisuje <security>polityka bezpieczeństwa</security>.",
       "operator": "Sprawy tej instancji kieruj do jej operatora:",
       "operatorNotSet": "Operator tej instancji nie opublikował adresu kontaktowego.",
-      "products": "Wartości produktów z kodem kreskowym pochodzą z <off>Open Food Facts</off>, bazy dostępnej na licencji <odbl>Open Database License</odbl>, a jej zawartość na licencji <dbcl>Database Contents License</dbcl>. Wpisują je jej użytkownicy i mogą być błędne. Tabela produktów tej instancji to część tej bazy, udostępniana na tej samej licencji: powstaje z eksportu Open Food Facts przez wybór krajów i pominięcie tego, co nie może być prawdą, jak pokazuje <source>kod źródłowy</source>. Zawiera też to, co dodali użytkownicy tej instancji i co przyjęto po sprawdzeniu, bez informacji, kto co dodał; każde zalogowane konto może to pobrać ze strony swoich produktów."
+      "products": "Wartości produktów z kodem kreskowym pochodzą z <off>Open Food Facts</off>, bazy dostępnej na licencji <odbl>Open Database License</odbl>, a jej zawartość na licencji <dbcl>Database Contents License</dbcl>. Wpisują je jej użytkownicy i mogą być błędne. Tabela produktów tej instancji to część tej bazy, udostępniana na tej samej licencji: powstaje z eksportu Open Food Facts przez wybór krajów i pominięcie tego, co nie może być prawdą, jak pokazuje <source>kod źródłowy</source>. Zawiera też to, co dodali użytkownicy tej instancji i co przyjęto po sprawdzeniu, bez informacji, kto co dodał; każde zalogowane konto może to pobrać ze strony swoich produktów.",
+      "photos": "Zdjęcia jedzenia pochodzą z Wikimedia Commons. <credits>Lista ich autorów i licencji</credits> jest w kodzie źródłowym."
     }
   },
   "products": {

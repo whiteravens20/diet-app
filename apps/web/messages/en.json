@@ -3656,7 +3656,8 @@
       "problems": "A mistake in the software or an idea for it goes to its <issues>issue tracker</issues>. A security problem is reported privately, as its <security>security policy</security> describes.",
       "operator": "Anything about this instance goes to its operator:",
       "operatorNotSet": "The operator of this instance has not published a contact address.",
-      "products": "The figures of products with a barcode come from <off>Open Food Facts</off>, a database available under the <odbl>Open Database License</odbl>, its contents under the <dbcl>Database Contents License</dbcl>. They are written by its users and may be wrong. The instance's table of products is a part of that database, offered under the same licence: it is made from the export of Open Food Facts by choosing countries and leaving out what cannot be right, as the <source>source code</source> shows. It also holds what people of this instance added and its reviewers accepted, without saying who added what, which every signed-in account can download from the page of its products."
+      "products": "The figures of products with a barcode come from <off>Open Food Facts</off>, a database available under the <odbl>Open Database License</odbl>, its contents under the <dbcl>Database Contents License</dbcl>. They are written by its users and may be wrong. The instance's table of products is a part of that database, offered under the same licence: it is made from the export of Open Food Facts by choosing countries and leaving out what cannot be right, as the <source>source code</source> shows. It also holds what people of this instance added and its reviewers accepted, without saying who added what, which every signed-in account can download from the page of its products.",
+      "photos": "The food photographs come from Wikimedia Commons. <credits>The list of their authors and licences</credits> is in the source code."
     }
   },
   "products": {
