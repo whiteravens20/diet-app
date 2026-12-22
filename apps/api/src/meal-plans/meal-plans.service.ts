@@ -1620,9 +1620,13 @@ export class MealPlansService {
   /**
    * The other person's meals linked to `meals` as shared meals, holding the
    * same dish, as a change of a dish carries one to a meal: the meals a change
-   * asked for both takes to the other plan.
+   * asked for both takes to the other plan, each with the meal it is shared
+   * with (`of`).
    */
-  async partnersOf(userId: string, meals: readonly { id: string }[]): Promise<CookedMeal[]> {
+  async partnersOf(
+    userId: string,
+    meals: readonly { id: string }[],
+  ): Promise<(CookedMeal & { of: string })[]> {
     if (meals.length === 0) return [];
     const mine = await this.prisma.plannedMeal.findMany({
       where: { id: { in: meals.map((meal) => meal.id) }, sharedMealId: { not: null } },
@@ -1642,13 +1646,13 @@ export class MealPlansService {
       select: { id: true },
     });
     const dayIndex = new Map(days.map((day, index) => [day.id, index]));
-    return theirs
-      .filter((meal) =>
-        mine.some(
-          (one) => one.sharedMealId === meal.sharedMealId && one.recipeId === meal.recipeId,
-        ),
-      )
-      .map((meal) => ({
+    return theirs.flatMap((meal) => {
+      const of = mine.find(
+        (one) => one.sharedMealId === meal.sharedMealId && one.recipeId === meal.recipeId,
+      );
+      if (!of) return [];
+      return {
+        of: of.id,
         id: meal.id,
         dayId: meal.dayId,
         dayIndex: dayIndex.get(meal.dayId) ?? 0,
@@ -1659,7 +1663,8 @@ export class MealPlansService {
         skipped: isSkipped(meal.day),
         swapHistory: meal.swapHistory ?? [],
         held: (meal.recipe?.caloriesPerServing ?? 0) * meal.servings * meal.quantityScale,
-      }));
+      };
+    });
   }
 
   /**
@@ -2454,8 +2459,10 @@ export class MealPlansService {
         const meals = day.meals.map(
           (meal) => ({ ...meal, ...instead.get(meal.id) }) as RebalanceMealRow,
         );
+        // A meal given another dish is no longer eaten from a pot cooked already.
+        const left = new Map([...pots].filter(([mealId]) => !instead.has(mealId)));
         const { scales } = size(
-          countedRows(cappedBy(meals.map(toRebalanceRow), pots), meals, entered),
+          countedRows(cappedBy(meals.map(toRebalanceRow), left), meals, entered),
         );
         const sized = new Map<string, SizedMeal>();
         for (const meal of day.meals) {

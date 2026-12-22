@@ -70,6 +70,7 @@ import {
   MealPlansService,
   mayCarry,
   type CookedMeal,
+  type RebalanceMealRow,
 } from './meal-plans.service.js';
 import {
   sizingOfDay,
@@ -296,7 +297,6 @@ export class MealSwapService {
     const quick = await this.quickCounts(
       count,
       slot,
-      theirsToo,
       wastesLess ? pool : pool.slice(0, AI_SWAP_POOL),
     );
     const standingOf = (recipe: { id: string }) => quick.get(recipe.id)?.standing ?? 'same';
@@ -1009,7 +1009,8 @@ export class MealSwapService {
 
   /**
    * The packs of the plan's kitchen as an offer weighs dishes by them (`OfferCount`), read once for all it weighs:
-   * the kitchen, its foods named in `locale`, and how the days the swap changes are sized. Null for a plan that is gone.
+   * the kitchen, its foods named in `locale`, the other person's meals the swap reaches, where it is asked for both, and
+   * how each day it reaches is sized. Null for a plan that is gone.
    */
   private async countOf(
     slot: Slot,
@@ -1017,9 +1018,14 @@ export class MealSwapService {
     locale: Locale,
   ): Promise<OfferCount | null> {
     const { plan } = slot.meal.day;
-    const kitchen = await kitchenOfPlan(this.prisma, plan.profile!.userId, plan.id, locale);
+    const { userId } = plan.profile!;
+    const kitchen = await kitchenOfPlan(this.prisma, userId, plan.id, locale);
     if (!kitchen) return null;
-    const sizings = await this.sizingsOf(slot, theirs);
+    const own = [slot.meal, ...openCooking(slot)];
+    const partners = theirs ? await this.plans.partnersOf(userId, own) : [];
+    const sizings = new Map<string, Sizing | null>();
+    for (const dayId of new Set([...own, ...partners].map((meal) => meal.dayId)))
+      sizings.set(dayId, await this.plans.sizingWith(dayId, slot.today));
     // A plan of one person, not made for cooking ahead and not counting its packs, whose day is sized as `sizingWith`
     // works it out and which takes nothing out of the freezer nor has it to choose (`repickFreezer`): what a swap does
     // to its packs is the swap's dish in the meal's place and its day sized again, nothing else.
@@ -1037,15 +1043,15 @@ export class MealSwapService {
         day.meals.map((meal) => [meal.id, meal] as const),
       ),
     );
-    return { kitchen, rows, count: countOfKitchen(kitchen), sizings, exact };
+    return { kitchen, rows, count: countOfKitchen(kitchen), partners, sizings, exact };
   }
 
   /** What each of `recipes` in the place of the meal would do to the packs as the offer counts them quickly, by id. */
   private async quickCounts(
     count: OfferCount | null,
     slot: Slot,
-    theirs: Slot | null,
-    recipes: readonly SwapRecipe[],
+    recipes: readonly Offered[],
+    waived: Waived = {},
   ): Promise<Map<string, MealSwapPacks>> {
     const quick = new Map<string, MealSwapPacks>();
     if (!count || recipes.length === 0) return quick;
@@ -1056,13 +1062,13 @@ export class MealSwapService {
       count.kitchen.recipes,
     );
     for (const recipe of recipes)
-      quick.set(recipe.id, count.count.effect(heldInstead(count, slot, theirs, recipe)));
+      quick.set(recipe.id, count.count.effect(heldInstead(count, slot, recipe, waived)));
     return quick;
   }
 
   /**
    * The dish to offer, `choose`n of `weighed` by what each does to the packs (`firstByPacks`), and what the swap would
-   * do to them, said as the swap itself does it. Every dish weighed is counted quickly (`quickCounts`, its day sized
+   * do to them, said as the swap itself does it. Every dish weighed is counted quickly (`quickCounts`, its days sized
    * again); the one chosen is then counted fully, by the swap itself, made and taken back (`tryOffer`), where the quick
    * count is not all a swap does (`OfferCount.exact`). A dish the full count finds worse than the quick one said is
    * weighed by what the full count found, and chosen again: until a dish chosen is what its count said (a model's pick
@@ -1080,7 +1086,8 @@ export class MealSwapService {
     picked: ModelPick | null = null,
   ): Promise<{ replacement: Offered; packs: MealSwapPacks | undefined }> {
     if (!count) return { replacement: choose(() => 'same'), packs: undefined };
-    const counted = quick ?? (await this.quickCounts(count, slot, theirs, weighed));
+    const waived = waivedBy(asked);
+    const counted = quick ?? (await this.quickCounts(count, slot, weighed, waived));
     const { dish, packs } = await chooseByPacks(
       choose,
       (recipe) => counted.get(recipe.id),
@@ -1090,7 +1097,7 @@ export class MealSwapService {
     );
     return {
       replacement: dish,
-      packs: packs ?? (await this.quickCounts(count, slot, theirs, [dish])).get(dish.id),
+      packs: packs ?? (await this.quickCounts(count, slot, [dish], waived)).get(dish.id),
     };
   }
 
@@ -1138,15 +1145,6 @@ export class MealSwapService {
         message: 'The plan changed while this request was running. Reload it and try again.',
       });
     return packEffect(count.count.before, after);
-  }
-
-  /** How the days of the meal, and of the other person's of a shared one asked for both, would be sized: by day. */
-  private async sizingsOf(slot: Slot, theirs: Slot | null): Promise<Map<string, Sizing | null>> {
-    const sizings = new Map<string, Sizing | null>();
-    for (const one of [slot, ...(theirs ? [theirs] : [])])
-      if (!sizings.has(one.meal.dayId))
-        sizings.set(one.meal.dayId, await this.plans.sizingWith(one.meal.dayId, one.today));
-    return sizings;
   }
 
   /**
@@ -1227,16 +1225,6 @@ export class MealSwapService {
 
 type Slot = Awaited<ReturnType<MealSwapService['slot']>>;
 
-/** A recipe as a swap puts it in a meal's place: what the count of packs and the sizing of the day read of it. */
-type SwapRecipe = {
-  id: string;
-  caloriesPerServing: number;
-  proteinPerServing: number;
-  fatPerServing: number;
-  carbsPerServing: number;
-  labelPerServing: unknown;
-};
-
 /** How a day would be sized with some of its meals holding another dish (`MealPlansService.sizingWith`). */
 type Sizing = NonNullable<Awaited<ReturnType<MealPlansService['sizingWith']>>>;
 
@@ -1255,51 +1243,64 @@ interface OfferCount {
   /** The kitchen's meals, by id. */
   rows: Map<string, PackKitchen['own']['days'][number]['meals'][number]>;
   count: KitchenCount;
-  /** How each day the swap changes would be sized, by the day's id. */
+  /** The other person's meals of those the swap may give its dish, where it is asked for both. */
+  partners: Awaited<ReturnType<MealPlansService['partnersOf']>>;
+  /** How each day of all those meals would be sized, by the day's id. */
   sizings: Map<string, Sizing | null>;
   /** The quick count is all a swap does to the packs: no dish needs the swap made and taken back. */
   exact: boolean;
 }
 
 /**
- * How a swap would leave the meals of a kitchen: `recipe` in the place of the meal of `slot`, and of the other
- * person's of a shared one asked for both (`theirs`), each at the servings that come nearest to what it holds now,
- * without its plate, the rests of packs it took kept where the new dish holds their food (`settleNewRecipes`); each
- * day it is on sized again around it (`sizings`, by the day's id), every meal of it as the sizing leaves it.
+ * How a swap would leave the meals of a kitchen: `recipe` in the place of the meal of `slot` and, as taking the offer
+ * carries it, of the other meals of its cooking that may hold it (`takingIt`) and of the other person's of all those not
+ * eaten, where the swap is asked for both; each at the servings that come nearest to what it holds now, without its
+ * plate, the rests of packs it took kept where the new dish holds their food (`settleNewRecipes`); each day of those
+ * meals sized again (`sizings`), every meal of it as the sizing leaves it.
  */
 function heldInstead(
-  { kitchen, rows, sizings }: OfferCount,
+  { kitchen, rows, partners, sizings }: OfferCount,
   slot: Slot,
-  theirs: Slot | null,
-  recipe: SwapRecipe,
+  recipe: Offered,
+  waived: Waived,
 ): Map<string, HeldInstead> {
   const holds = new Set(
     kitchen.recipes.get(recipe.id)?.ingredients.map((line) => line.ingredientId) ?? [],
   );
+  const own = [
+    { id: slot.meal.id, dayId: slot.meal.dayId, held: slot.held },
+    ...takingIt(slot, recipe, waived),
+  ];
+  const theirs = partners.filter((meal) => own.some((one) => one.id === meal.of));
   const instead = new Map<string, HeldInstead>();
-  for (const one of [slot, ...(theirs ? [theirs] : [])]) {
-    const kept = restsOf(rows.get(one.meal.id)?.rests).filter((rest) =>
-      holds.has(rest.ingredientId),
-    );
+  const byDay = new Map(
+    [...own, ...theirs].map((meal) => [meal.dayId, new Map<string, Partial<RebalanceMealRow>>()]),
+  );
+  for (const { id, dayId, held } of [
+    ...own,
+    ...theirs.filter((meal) => mayCarry(meal, slot.today)),
+  ]) {
+    const kept = restsOf(rows.get(id)?.rests).filter((rest) => holds.has(rest.ingredientId));
     const swapped = {
       recipeId: recipe.id,
       source: 'CATALOGUE' as const,
-      servings: fitServings(recipe.caloriesPerServing, one.held),
+      servings: fitServings(recipe.caloriesPerServing, held),
       quantityScale: 1,
       rests: kept.length > 0 ? kept : null,
       plate: null,
     };
-    instead.set(one.meal.id, swapped);
-    const sizing = sizings.get(one.meal.dayId);
-    if (!sizing) continue;
-    for (const [mealId, sized] of sizing.size(new Map([[one.meal.id, { ...swapped, recipe }]])))
+    instead.set(id, swapped);
+    // A hold on the portion of the dish it replaces goes with that dish.
+    byDay.get(dayId)!.set(id, { ...swapped, recipe, portionHeld: false });
+  }
+  for (const [dayId, meals] of byDay)
+    for (const [mealId, sized] of sizings.get(dayId)?.size(meals) ?? [])
       if (rows.has(mealId))
         instead.set(mealId, {
           ...instead.get(mealId),
           ...(sized.quantityScale === undefined ? {} : { quantityScale: sized.quantityScale }),
           ...(sized.toppingKey === null ? { toppingKey: null, toppingAmount: null } : {}),
         });
-  }
   return instead;
 }
 

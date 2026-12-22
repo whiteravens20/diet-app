@@ -5,6 +5,7 @@ import {
   GeneratePlanRequest,
   SwapMealRequest,
   type MealPlan,
+  type MealType,
   type Profile,
 } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,18 +23,21 @@ import {
   packsOfPlan,
   readCountedRecipes,
   type HeldInstead,
+  type KitchenCount,
 } from './plan-packs-store.js';
 import { packEffect } from './swap-packs.js';
 
 /**
  * A swap and the packs of the plan's kitchen: what an offer says the swap does to them is what taking it does, all of
  * it, in every kind of plan; the swap an offer tries for that is taken back whole; and the quick count of the packs the
- * offer weighs dishes by gives what counting the whole kitchen again gives.
+ * offer weighs dishes by takes the meals as the swap leaves them, and gives what counting the whole kitchen again gives.
  */
 describe('a swap by the packs of the kitchen', () => {
   let t: TestApp;
   let user: TestUser;
   let profile: Profile;
+  /** The other person of the joint plans of a test, once one was made. */
+  let second: Profile | null;
   const today = new Date().toISOString().slice(0, 10);
 
   beforeAll(async () => {
@@ -51,6 +55,7 @@ describe('a swap by the packs of the kitchen', () => {
     await resetUserData(t.prisma);
     user = await aUser(t);
     profile = await aProfile(t, user);
+    second = null;
   });
 
   /** The meals of a plan a swap may give another dish: those of the catalogue not eaten. */
@@ -65,9 +70,9 @@ describe('a swap by the packs of the kitchen', () => {
   /** A plan from tomorrow of `days` days, made as `over` says. */
   const planOf = (over: Partial<GeneratePlanRequest>, of: Profile = profile, days = 4) =>
     aPlan(t, user, of, { startDate: dayAfter(today, 1), durationDays: days, ...over });
-  /** A joint plan of two profiles from tomorrow: the first person's plan. */
-  const jointPlan = async (): Promise<MealPlan> => {
-    const second = await aProfile(t, user, { name: 'Second' });
+  /** A joint plan of two profiles from tomorrow, made as `over` says: the first person's plan. */
+  const jointPlan = async (over: Partial<GeneratePlanRequest> = {}): Promise<MealPlan> => {
+    second ??= await aProfile(t, user, { name: 'Second' });
     const made = await t.app.get(PlanGenerationService).generate(
       user.id,
       'en',
@@ -76,6 +81,7 @@ describe('a swap by the packs of the kitchen', () => {
         withProfileId: second.id,
         startDate: dayAfter(today, 1),
         durationDays: 3,
+        ...over,
       }),
     );
     return read(made.id);
@@ -93,6 +99,10 @@ describe('a swap by the packs of the kitchen', () => {
       { name: 'wasting less', plan: () => planOf({ lessWaste: true }) },
       { name: 'wasting nothing', plan: () => planOf({ noWaste: true }) },
       { name: 'cooked ahead', plan: () => planOf({ mealPrepFriendly: true }) },
+      {
+        name: 'cooked ahead, wasting less',
+        plan: () => planOf({ mealPrepFriendly: true, lessWaste: true }),
+      },
       {
         // The catalogue of the tests has too few low-carb dishes: a plan made as usual, its diet low-carb then, its
         // days sized as the band sizes them, and the dishes offered whatever their diet.
@@ -126,7 +136,12 @@ describe('a swap by the packs of the kitchen', () => {
           return planOf({ respectInventory: true, lessWaste: true });
         },
       },
-      { name: 'made together, for both', plan: jointPlan, forAll: true },
+      { name: 'made together, for both', plan: () => jointPlan(), forAll: true },
+      {
+        name: 'made together and cooked ahead, for both',
+        plan: () => jointPlan({ mealPrepFriendly: true, durationDays: 4 }),
+        forAll: true,
+      },
     ];
     for (const kind of kinds) {
       let plan = await kind.plan();
@@ -179,6 +194,219 @@ describe('a swap by the packs of the kitchen', () => {
       }
       expect(offers, kind.name).toBeGreaterThan(1);
     }
+  });
+
+  describe('weighs a dish as taking it leaves the plan', () => {
+    /** What each meal of the plans holds. */
+    const portions = async (planIds: string[]) =>
+      new Map(
+        (
+          await t.prisma.plannedMeal.findMany({
+            where: { day: { planId: { in: planIds } } },
+            select: { id: true, recipeId: true, servings: true, quantityScale: true },
+          })
+        ).map(({ id, ...meal }) => [
+          id,
+          { ...meal, quantityScale: Number(meal.quantityScale.toFixed(6)) },
+        ]),
+      );
+
+    /**
+     * An offer for the meal, taken: what the offer's quick count took each meal of the plans to hold with the dish it
+     * offered, and what each holds once the offer is taken. `byHand` is a favourite picked for it.
+     */
+    const weighedAndTaken = async (
+      planId: string,
+      plannedMealId: string,
+      { forAll = false, byHand }: { forAll?: boolean; byHand?: string } = {},
+    ) => {
+      const strategy = byHand ? ('favorite' as const) : ('random' as const);
+      const swaps = t.app.get(MealSwapService);
+      const inside = swaps as unknown as {
+        countOf: (...args: unknown[]) => Promise<{ count: KitchenCount } | null>;
+      };
+      const real = inside.countOf.bind(swaps);
+      const weighed: ReadonlyMap<string, HeldInstead>[] = [];
+      const spy = vi.spyOn(inside, 'countOf').mockImplementation(async (...args) => {
+        const read = (await real(...args))!;
+        const { effect } = read.count;
+        read.count.effect = (instead) => {
+          weighed.push(instead);
+          return effect(instead);
+        };
+        return read;
+      });
+      const plan = await read(planId);
+      const planIds = [planId, ...(plan.joint ? [plan.joint.planId] : [])];
+      const before = await portions(planIds);
+      const offer = await swaps.preview(
+        user.id,
+        'en',
+        SwapMealRequest.parse({
+          planId,
+          plannedMealId,
+          strategy,
+          forAll,
+          ...(byHand ? { favoriteRecipeId: byHand } : {}),
+        }),
+      );
+      spy.mockRestore();
+      await swaps.apply(user.id, 'en', {
+        planId,
+        plannedMealId,
+        recipeId: offer.recipe.id,
+        revision: offer.revision,
+        strategy,
+        allowOffDiet: false,
+        together: (offer.cooking?.changes.length ?? 0) > 0,
+        forAll,
+      });
+      const instead = weighed.find((one) => one.get(plannedMealId)?.recipeId === offer.recipe.id)!;
+      const counted = new Map(
+        [...before].map(([id, meal]) => {
+          const now = instead.get(id);
+          return [
+            id,
+            {
+              recipeId: now?.recipeId ?? meal.recipeId,
+              servings: now?.servings ?? meal.servings,
+              quantityScale: Number((now?.quantityScale ?? meal.quantityScale).toFixed(6)),
+            },
+          ];
+        }),
+      );
+      return { offer, before, counted, after: await portions(planIds), instead };
+    };
+
+    /** A meal of a day of a plan cooked ahead: the first day's lunch is cooked for the second as well. */
+    const mealOf = (plan: MealPlan, day: number, type: MealType) =>
+      plan.days[day]!.meals.find((meal) => meal.mealType === type)!;
+    const lunchOf = (plan: MealPlan, day: number) => mealOf(plan, day, 'lunch');
+    /** The meals of the plans that hold another dish now than they did. */
+    const given = (
+      before: ReadonlyMap<string, { recipeId: string | null }>,
+      now: ReadonlyMap<string, { recipeId: string | null }>,
+    ) =>
+      [...now]
+        .filter(([id, meal]) => meal.recipeId !== before.get(id)!.recipeId)
+        .map(([id]) => id)
+        .sort();
+    /** The days of the plan aim at a tenth more than they hold: sizing one raises its portions. */
+    const aimHigher = async (planId: string) => {
+      for (const day of await t.prisma.mealPlanDay.findMany({ where: { planId } }))
+        await t.prisma.mealPlanDay.update({
+          where: { id: day.id },
+          data: { calorieTarget: Math.round(day.calorieTarget * 1.1) },
+        });
+    };
+
+    it('in every portion of its pot, each of their days sized around it', async () => {
+      const plan = await planOf({ mealPrepFriendly: true });
+      await aimHigher(plan.id);
+
+      const { offer, counted, after } = await weighedAndTaken(plan.id, lunchOf(plan, 0).id);
+
+      expect(offer.cooking!.changes).toHaveLength(1);
+      expect(after.get(lunchOf(plan, 1).id)!.recipeId).toBe(offer.recipe.id);
+      expect(counted).toEqual(after);
+    });
+
+    it('its portion free of the hold on the dish it replaces', async () => {
+      const plan = await planOf({ mealPrepFriendly: true });
+      const held = [lunchOf(plan, 0).id, lunchOf(plan, 1).id];
+      await t.prisma.plannedMeal.updateMany({
+        where: { id: { in: held } },
+        data: { portionHeld: true },
+      });
+      await aimHigher(plan.id);
+
+      const { counted, after } = await weighedAndTaken(plan.id, held[0]!);
+
+      for (const id of held) expect(after.get(id)!.quantityScale).toBeGreaterThan(1.02);
+      expect(counted).toEqual(after);
+    });
+
+    it('no more held to the pot of the dish it replaces, cooked already', async () => {
+      const plan = await planOf({ mealPrepFriendly: true });
+      await t.prisma.plannedMeal.updateMany({
+        where: { dayId: plan.days[0]!.id },
+        data: { eatenAt: new Date() },
+      });
+      await aimHigher(plan.id);
+      const fromPots = (await read(plan.id)).days[1]!.meals.filter((meal) => meal.pot !== null);
+      let past = 0;
+
+      for (const { id, pot } of fromPots) {
+        const { counted, after } = await weighedAndTaken(plan.id, id);
+
+        expect(counted).toEqual(after);
+        const { servings, quantityScale } = after.get(id)!;
+        if (servings * quantityScale > pot!.cooked + 0.02) past += 1;
+      }
+
+      // Some take more than the pot of the dish before held for them: they would have been held to it.
+      expect(past).toBeGreaterThan(0);
+    });
+
+    it("in every portion of its pot in both plans, where it is the other person's dish too, but one eaten", async () => {
+      const plan = await jointPlan({ mealPrepFriendly: true, durationDays: 4 });
+      const theirs = await read(plan.joint!.planId);
+      const eaten = lunchOf(theirs, 1).id;
+      const taking = [lunchOf(plan, 0).id, lunchOf(plan, 1).id, lunchOf(theirs, 0).id];
+
+      for (const someEaten of [false, true]) {
+        await aimHigher(plan.id);
+        await aimHigher(theirs.id);
+        await t.prisma.plannedMeal.update({
+          where: { id: eaten },
+          data: { eatenAt: someEaten ? new Date() : null },
+        });
+        const { offer, before, counted, after, instead } = await weighedAndTaken(
+          plan.id,
+          lunchOf(plan, 0).id,
+          { forAll: true },
+        );
+
+        expect(given(before, after)).toEqual([...taking, ...(someEaten ? [] : [eaten])].sort());
+        expect(given(before, counted)).toEqual(given(before, after));
+        for (const id of given(before, after))
+          expect(counted.get(id)).toMatchObject({
+            recipeId: offer.recipe.id,
+            servings: after.get(id)!.servings,
+          });
+        // Each meal the swap changes, on every day it changes, is counted as the day sized again leaves it.
+        const changed = [...after]
+          .filter(([id, meal]) => JSON.stringify(meal) !== JSON.stringify(before.get(id)))
+          .map(([id]) => id);
+        expect(changed.length).toBeGreaterThan(taking.length + 1);
+        expect(changed.filter((id) => !instead.has(id))).toEqual([]);
+      }
+    });
+
+    it('in no portion of its pot it may not stand on, in either plan', async () => {
+      const plan = await jointPlan({ mealPrepFriendly: true, durationDays: 4 });
+      const theirs = await read(plan.joint!.planId);
+      // The first day's dinner holds the dish of its lunch too, for both: one pot for the three meals of each.
+      await t.prisma.plannedMeal.updateMany({
+        where: { id: { in: [plan, theirs].map((of) => mealOf(of, 0, 'dinner').id) } },
+        data: { recipeId: lunchOf(plan, 0).recipe!.id },
+      });
+      const forLunch = await t.prisma.recipe.findFirstOrThrow({
+        where: { mealTypes: { equals: ['lunch'] }, id: { not: lunchOf(plan, 0).recipe!.id } },
+      });
+
+      const { offer, before, counted, after } = await weighedAndTaken(
+        plan.id,
+        lunchOf(plan, 0).id,
+        { forAll: true, byHand: forLunch.id },
+      );
+
+      expect(offer.cooking!.stays).toEqual([{ date: plan.days[0]!.date, mealType: 'dinner' }]);
+      expect(given(before, after)).toEqual(
+        [plan, theirs].flatMap((of) => [lunchOf(of, 0).id, lunchOf(of, 1).id]).sort(),
+      );
+      expect(given(before, counted)).toEqual(given(before, after));
+    });
   });
 
   it('keeps nothing of the swap an offer tries to say what it does to the packs', async () => {
