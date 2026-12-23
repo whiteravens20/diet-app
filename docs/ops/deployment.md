@@ -67,6 +67,14 @@ inside the image's own tree does not, and says so with `EROFS` in the service's 
 `db-init` and `data-init` run once at a start and end, unconfined: they migrate the database
 and own the data volume. `postgres`, `ollama` and `traefik` are as their images ship them.
 
+Each of the three may take so much memory and no more: 1 GB the API and the worker, 512 MB
+the web server (`API_MEMORY`, `WORKER_MEMORY` and `WEB_MEMORY` in `.env`), and 256 processes.
+A service that needs more is stopped and starts again, and the rest of the machine keeps what
+it has. Node takes about half of the limit for its heap. Measured in December 2026 under these
+limits: the API took at most 600 MB while eight people at once made, changed and listed plans of
+28 days for seven minutes, the worker 290 MB while it imported 1.7 million products, the web
+server 160 MB under the browser tests. `docker stats` shows what each takes on your machine.
+
 PostgreSQL, Ollama and Traefik are pinned in these files by version and digest, as the
 base image of the application is: the digest is what gets pulled, the version says what
 it is. To move one, read the version and its digest from the registry

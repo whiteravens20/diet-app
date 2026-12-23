@@ -106,6 +106,19 @@ describe('the Compose files', () => {
       }
   });
 
+  it('give each of the three a limit of memory, which .env can change, and one of processes', () => {
+    for (const file of FILES)
+      for (const [service, memory] of [
+        ['api', '${API_MEMORY:-1g}'],
+        ['worker', '${WORKER_MEMORY:-1g}'],
+        ['web', '${WEB_MEMORY:-512m}'],
+      ] as const) {
+        const lines = servicesOf(file).get(service)!;
+        expect(lines, `${file} ${service}`).toContain(`    mem_limit: ${memory}`);
+        expect(lines, `${file} ${service}`).toContain('    pids_limit: 256');
+      }
+  });
+
   it("keep the web's resized pictures where its own user can write them", () => {
     for (const file of FILES)
       expect(servicesOf(file).get('web')!.join('\n')).toContain(

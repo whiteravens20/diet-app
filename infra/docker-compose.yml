@@ -90,6 +90,10 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    # At most so much memory and so many processes, so that a fault in one service does not take the machine from the
+    # others: one that needs more memory than it may have is stopped and starts again. Node takes about half for its heap.
+    mem_limit: ${API_MEMORY:-1g}
+    pids_limit: 256
     env_file: ../.env
     environment:
       NODE_ENV: production
@@ -149,6 +153,9 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    # Limited as `api` is.
+    mem_limit: ${WORKER_MEMORY:-1g}
+    pids_limit: 256
     env_file: ../.env
     environment:
       NODE_ENV: production
@@ -181,6 +188,9 @@ services:
     tmpfs: ['/tmp', '/web/apps/web/.next/cache:uid=1000,gid=1000,mode=0755']
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    # Limited as `api` is.
+    mem_limit: ${WEB_MEMORY:-512m}
+    pids_limit: 256
     environment:
       # The two settings of the instance the web server is told, and nothing
       # else from .env: it holds none of the instance's secrets. Whether the
