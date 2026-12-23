@@ -660,7 +660,7 @@ describe('a row of a shopping list', () => {
     expect(atHome()).toHaveValue(50);
     expect(bought()).toHaveValue(70);
     expect(screen.getByText('80 g')).toBeInTheDocument();
-    expect(screen.getByText('(of 200 g)')).toBeInTheDocument();
+    expect(screen.getByText('(of 200)')).toBeInTheDocument();
   });
 
   it('leaves both fields empty on a row nobody has anything for', async () => {

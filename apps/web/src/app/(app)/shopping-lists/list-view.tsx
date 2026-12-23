@@ -141,7 +141,7 @@ export function ListView({
   categoryLabel: (key: string) => string;
   summaryLabel: (checked: number, total: number, kcal: number) => string;
   boughtLabel: string;
-  ofLabel: (amount: string) => string;
+  ofLabel: (count: number) => string;
   deleteLabel: string;
   deleteConfirm: string;
   printNotebookLabel: string;
@@ -598,7 +598,7 @@ function ItemRow({
   onToggle: () => void;
   formatQty: (qty: number, unit: DisplayUnit) => string;
   boughtLabel: string;
-  ofLabel: (amount: string) => string;
+  ofLabel: (count: number) => string;
   onPatch: (patch: RowPatch) => void;
 }) {
   const t = useTranslations('shoppingLists');
@@ -800,11 +800,7 @@ function ItemRow({
         <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
           <span className="tabular-nums text-muted-foreground">
             {rowAmount(remainingToBuy, item, formatQty)}
-            {showOfTotal && (
-              <span className="ml-1 text-xs">
-                {ofLabel(formatQty(item.totalQuantity, item.displayUnit))}
-              </span>
-            )}
+            {showOfTotal && <span className="ml-1 text-xs">{ofLabel(item.totalQuantity)}</span>}
           </span>
           <span className="flex items-center gap-x-3">
             {/* The packs are counted by the server from what it knows is at home: while that is being typed anew, they are not said. */}

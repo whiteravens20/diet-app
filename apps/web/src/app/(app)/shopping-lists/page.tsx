@@ -482,7 +482,7 @@ function ShoppingListsContent() {
               categoryLabel={(c) => (tCategory.has(c) ? tCategory(c) : c)}
               summaryLabel={(checked, total, kcal) => t('summary', { checked, total, kcal })}
               boughtLabel={t('bought')}
-              ofLabel={(amount) => t('ofTotal', { amount })}
+              ofLabel={(count) => t('ofTotal', { count })}
               deleteLabel={tCommon('delete')}
               deleteConfirm={t('deleteConfirm')}
               printNotebookLabel={t('printNotebook')}

@@ -1567,7 +1567,7 @@
     "notes": "Notatki",
     "foldHere": "Zegnij tutaj",
     "haveShort": "mam",
-    "ofTotal": "(z {amount})",
+    "ofTotal": "(z\u00a0{count, number, ::group-off})",
     "bought": "kupione",
     "boughtLoose": "kupione na wagę",
     "boughtLooseBox": "Kupione na wagę",

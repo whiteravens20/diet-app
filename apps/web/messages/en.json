@@ -1567,7 +1567,7 @@
     "notes": "Notes",
     "foldHere": "Fold here",
     "haveShort": "have",
-    "ofTotal": "(of {amount})",
+    "ofTotal": "(of {count, number, ::group-off})",
     "bought": "bought",
     "boughtLoose": "bought by weight",
     "boughtLooseBox": "Bought by weight",

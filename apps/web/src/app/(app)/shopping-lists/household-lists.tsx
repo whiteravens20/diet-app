@@ -395,7 +395,7 @@ export function HouseholdLists({
           categoryLabel={(c) => (tCategory.has(c) ? tCategory(c) : c)}
           summaryLabel={(checked, total, kcal) => tLists('summary', { checked, total, kcal })}
           boughtLabel={tLists('bought')}
-          ofLabel={(amount) => tLists('ofTotal', { amount })}
+          ofLabel={(count) => tLists('ofTotal', { count })}
           deleteLabel={tCommon('delete')}
           deleteConfirm={t('deleteConfirm')}
           printNotebookLabel={tLists('printNotebook')}

@@ -181,7 +181,7 @@ type BuildOpts = {
   boughtLabel: string;
   categoryLabel: (key: string) => string;
   formatQty: (qty: number, unit: DisplayUnit) => string;
-  ofLabel: (amount: string) => string;
+  ofLabel: (count: number) => string;
   haveLabel: string;
   mode: Mode;
 };
@@ -265,10 +265,7 @@ function buildPretty(opts: BuildOpts) {
           <Text style={prettyStyles.qty}>
             {rowAmount(i.toBuyQuantity, i, formatQty)}
             {i.alreadyHaveQuantity > 0 && (
-              <Text style={prettyStyles.qtyOf}>
-                {' '}
-                {ofLabel(formatQty(i.totalQuantity, i.displayUnit))}
-              </Text>
+              <Text style={prettyStyles.qtyOf}> {ofLabel(i.totalQuantity)}</Text>
             )}
             {packsStand(i) && (
               <Text style={prettyStyles.qtyOf}>
@@ -363,10 +360,7 @@ function buildFoldable(opts: BuildOpts) {
         <Text style={foldableStyles.qty}>
           {rowAmount(i.toBuyQuantity, i, formatQty)}
           {i.alreadyHaveQuantity > 0 && (
-            <Text style={foldableStyles.qtyOf}>
-              {' '}
-              {ofLabel(formatQty(i.totalQuantity, i.displayUnit))}
-            </Text>
+            <Text style={foldableStyles.qtyOf}> {ofLabel(i.totalQuantity)}</Text>
           )}
           {packsStand(i) && (
             <Text style={foldableStyles.qtyOf}>
