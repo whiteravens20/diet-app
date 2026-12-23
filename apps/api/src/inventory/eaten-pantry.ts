@@ -151,8 +151,9 @@ interface Share {
 /**
  * What each of `eatings` that offers takes of each food it ate, out of `stock` (pantry by profile, then food), as it is
  * shown (`pantryTake`): first every eating's own part, the lesser of what it ate and what its pantry holds; then of
- * what an eating still lacks, the lesser of that and what its lender's pantry holds after its own part. No food is
- * counted twice: what one takes is no longer there for the next.
+ * what an eating still lacks, the lesser of that and what its lender's pantry holds after its own part. What ate as much
+ * as is there takes all of it, to the last gram, and nothing takes more than is there: rounded to half a piece, 40 g of
+ * an onion would be 55 g. No food is counted twice: what one takes is no longer there for the next.
  */
 function sharesOf(
   eatings: readonly Eating[],
@@ -163,8 +164,9 @@ function sharesOf(
   const take = (profileId: string, ingredientId: string, wanted: number): number => {
     const ingredient = ingredients.get(ingredientId);
     const there = left.get(profileId)?.get(ingredientId) ?? 0;
-    if (!ingredient || wanted <= 0 || there <= 0) return 0;
-    const taken = pantryTake(Math.min(wanted, there), ingredient);
+    const asked = ingredient ? pantryTake(wanted, ingredient) : 0;
+    if (asked <= 0 || there <= 0) return 0;
+    const taken = wanted < there ? Math.min(asked, there) : there;
     left.get(profileId)!.set(ingredientId, there - taken);
     return taken;
   };

@@ -451,6 +451,59 @@ describe('what eating takes off the pantry', () => {
     ]);
   });
 
+  it.each([
+    // An egg is 55 g: to the nearest half, the first two read as more than is there, the last as less.
+    ['a part of a piece nearer to a whole one', 45, 1, 45],
+    ['a part of a piece nearer to half of one', 20, 0.5, 20],
+    ['a little over a piece', 60, 1, 60],
+    ['less than a quarter of a piece', 8, 0.5, 8],
+  ])(
+    'takes all the pantry holds, and says so, where more was eaten: %s',
+    async (_what, inPantry, pieces, weight) => {
+      const eggId = (await t.prisma.ingredient.findFirstOrThrow({ where: { slug: 'large-egg' } }))
+        .id;
+      await stock(eggId, inPantry);
+      const entry = (
+        await t
+          .http()
+          .post('/api/diary/entries')
+          .set(as(user))
+          .set('X-Client-Date', today)
+          .send({
+            profileId: profile.id,
+            date: today,
+            mealType: 'breakfast',
+            kind: 'ingredient',
+            ingredientId: eggId,
+            amount: { quantity: 2, unit: 'piece' },
+          })
+          .expect(201)
+      ).body as { id: string };
+      const ofEntry = `/api/diary/entries/${entry.id}`;
+      const all = { quantity: pieces, unit: 'piece', grams: weight };
+
+      expect((await pantry(ofEntry)).offer).toEqual([
+        expect.objectContaining({
+          eaten: { quantity: 2, unit: 'piece', grams: 110 },
+          held: all,
+          taken: all,
+        }),
+      ]);
+      expect((await pantry(ofEntry, 'take')).taken).toEqual([
+        expect.objectContaining({ taken: all }),
+      ]);
+      expect(
+        await t.prisma.inventoryItem.count({
+          where: { profileId: profile.id, ingredientId: eggId },
+        }),
+      ).toBe(0);
+
+      // Given back, the pantry holds what it held.
+      await pantry(ofEntry, 'return');
+      expect(await held(eggId)).toBeCloseTo(inPantry, 6);
+    },
+  );
+
   it('goes with a meal eaten into the diary when its plan is removed, and is given back from the entry', async () => {
     const plan = await chickenLunches(today, 1);
     await stock(chickenId, 1000);
