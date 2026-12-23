@@ -40,6 +40,12 @@ export interface ProductFields {
   scans: number | null;
 }
 
+/**
+ * How much of a text a product comes with is read, in characters: the longest name, two brands and a pack's words fit
+ * into it several times over.
+ */
+const MOST_READ = 1_000;
+
 /** The most of one product a pack or a serving is taken to hold; beyond it a number is a slip, or a pallet. */
 const MOST_AMOUNT = 100_000;
 
@@ -50,8 +56,9 @@ export const SEARCH_TEXT_PARTS = ' | ';
 const EARLIEST_CHANGE = 1_300_000_000;
 const LATEST_CHANGE = 4_000_000_000;
 
-const WHAT_A_PACK_HOLDS = /(\d+(?:[.,]\d+)?)\s*(kg|mg|g|ml|cl|dl|l)\b/i;
-const HOW_MANY_IN_A_PACK = /(\d+)\s*[x×*]\s*(?=\d)/i;
+// Each begins where a number begins, never within one.
+const WHAT_A_PACK_HOLDS = /(?<!\d)(\d+(?:[.,]\d+)?)\s*(kg|mg|g|ml|cl|dl|l)\b/i;
+const HOW_MANY_IN_A_PACK = /(?<!\d)(\d+)\s*[x×*]\s*(?=\d)/i;
 
 /** In the unit a product is measured in, how much of it one of these is. */
 const IN_ITS_UNIT: Record<string, { unit: ProductUnit; times: number }> = {
@@ -102,13 +109,14 @@ function brandOf(brands: string, name: string): string | null {
 export function productRowOf(fields: ProductFields): ProductRow | 'code' | 'name' {
   const code = productCodeOf(fields.code);
   if (code === null) return 'code';
-  const name = cleanText(fields.name, PRODUCT_TEXT_LIMITS.name);
+  const name = cleanText(fields.name.slice(0, MOST_READ), PRODUCT_TEXT_LIMITS.name);
   // A dot is no name, and neither is anything else without a letter or a digit.
   if (foldedProductText(name) === '') return 'name';
-  const brand = brandOf(fields.brands, name);
-  const words = packFromWords(fields.quantity);
+  const brand = brandOf(fields.brands.slice(0, MOST_READ), name);
+  const quantity = fields.quantity.slice(0, MOST_READ);
+  const words = packFromWords(quantity);
   const unit = fields.per ?? words.unit ?? 'g';
-  const pack = cleanText(fields.quantity, PRODUCT_TEXT_LIMITS.pack);
+  const pack = cleanText(quantity, PRODUCT_TEXT_LIMITS.pack);
   const changed =
     fields.changedAt !== null &&
     fields.changedAt >= EARLIEST_CHANGE &&

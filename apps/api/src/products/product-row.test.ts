@@ -77,6 +77,13 @@ describe('what the instance keeps of a product', () => {
     });
   });
 
+  it('an amount at the end of long words', () => {
+    expect(rowOf({ quantity: `${'opakowanie zbiorcze '.repeat(20)}6 x 330 ml` })).toMatchObject({
+      packAmount: 1980,
+      unit: 'ml',
+    });
+  });
+
   it('what the source says of its figures before what a pack says', () => {
     expect(rowOf({ quantity: '1 kg', per: 'ml' }).unit).toBe('ml');
   });
