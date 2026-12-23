@@ -251,6 +251,14 @@ const GENERATED_SECRETS = new Set([
   'DATA_ENCRYPTION_SECRET',
 ]);
 
+/** The secrets no two of which may hold one value, in the order of what a change of each costs. */
+const EACH_ITS_OWN = [
+  'REVIEWER_SESSION_SECRET',
+  'JWT_ACCESS_SECRET',
+  'AI_KEY_ENCRYPTION_SECRET',
+  'DATA_ENCRYPTION_SECRET',
+] as const;
+
 /** Why a secret cannot have been generated at random, or null when it looks random. */
 function whyNotRandom(value: string): string | null {
   if (/change[-_ ]?me/i.test(value)) return 'is a template placeholder';
@@ -277,17 +285,16 @@ function secretProblems(env: z.infer<typeof envSchema>): string[] {
   check('REVIEWER_SESSION_SECRET', env.REVIEWER_SESSION_SECRET, 32);
   check('AI_KEY_ENCRYPTION_SECRET', env.AI_KEY_ENCRYPTION_SECRET, 64);
   check('DATA_ENCRYPTION_SECRET', env.DATA_ENCRYPTION_SECRET, 64);
-  if (env.AI_KEY_ENCRYPTION_SECRET === env.DATA_ENCRYPTION_SECRET) {
-    problems.push('  AI_KEY_ENCRYPTION_SECRET: must differ from DATA_ENCRYPTION_SECRET.');
-  }
-  if (
-    env.REVIEWER_SESSION_SECRET !== undefined &&
-    env.REVIEWER_SESSION_SECRET === env.JWT_ACCESS_SECRET
-  ) {
-    problems.push(
-      '  REVIEWER_SESSION_SECRET: must differ from JWT_ACCESS_SECRET; leave it blank to have one derived.',
-    );
-  }
+  // One value for two purposes: whoever learns it by one of them has the other
+  // as well. Of two that share one, the one that is easier to change is named:
+  // the last can never be changed once there are accounts.
+  EACH_ITS_OWN.forEach((key, at) => {
+    const same = EACH_ITS_OWN.slice(at + 1).find((other) => env[other] === env[key]);
+    if (env[key] === undefined || !same) return;
+    const how =
+      key === 'REVIEWER_SESSION_SECRET' ? 'Leave it blank to have one derived.' : HOW_TO_GENERATE;
+    problems.push(`  ${key}: must differ from ${same}. ${how}`);
+  });
   // The database's password, of the role the API is given: with a template's,
   // whoever else sits on the database's network could sign in as the API. A
   // development database on the machine itself keeps the template's.

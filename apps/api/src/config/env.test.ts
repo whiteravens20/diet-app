@@ -261,14 +261,28 @@ describe('validateEnv', () => {
     );
   });
 
-  it('refuses two purposes sharing one secret', () => {
-    const base = valid();
-    expect(() =>
-      validateEnv({ ...base, AI_KEY_ENCRYPTION_SECRET: base.DATA_ENCRYPTION_SECRET }),
-    ).toThrow(/must differ/);
-    expect(() => validateEnv({ ...base, REVIEWER_SESSION_SECRET: base.JWT_ACCESS_SECRET })).toThrow(
-      /must differ/,
-    );
+  it.each([
+    ['REVIEWER_SESSION_SECRET', 'JWT_ACCESS_SECRET'],
+    ['REVIEWER_SESSION_SECRET', 'AI_KEY_ENCRYPTION_SECRET'],
+    ['REVIEWER_SESSION_SECRET', 'DATA_ENCRYPTION_SECRET'],
+    ['JWT_ACCESS_SECRET', 'AI_KEY_ENCRYPTION_SECRET'],
+    ['JWT_ACCESS_SECRET', 'DATA_ENCRYPTION_SECRET'],
+    ['AI_KEY_ENCRYPTION_SECRET', 'DATA_ENCRYPTION_SECRET'],
+  ])('refuses %s with the value of %s, and names both without it', (key, other) => {
+    // Long enough for either of them, so that nothing but the sharing is wrong.
+    const shared = String(valid().DATA_ENCRYPTION_SECRET);
+    const own = '1d7b3f90c4a86e25f7093b6cd18e4a72b05f9c3e61d8a47f2b90e5c3d761f8a4';
+    const said = (() => {
+      try {
+        validateEnv(valid({ DATA_ENCRYPTION_SECRET: own, [key]: shared, [other]: shared }));
+      } catch (err) {
+        return (err as Error).message;
+      }
+      return '';
+    })();
+    expect(said).toContain(`  ${key}: must differ from ${other}.`);
+    expect(said.match(/must differ/g)).toHaveLength(1);
+    expect(said).not.toContain(shared);
   });
 
   it('lets a test run use fixed secrets', () => {
