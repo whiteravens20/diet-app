@@ -844,17 +844,22 @@ The worker is the same image started as `node apps/api/dist/worker.js`. It serve
 requests and opens no port, and needs the same database and the same secrets as the API.
 Once when it starts and every hour after that it:
 
-- reminds the profiles that are due to log a weight;
+- reminds the profiles that are due: to log a weight, to cook ahead or take something out of
+  the freezer, to drink, to write the day down;
 - removes notifications nobody will look at again: read more than 60 days ago, or unread
   for a year;
 - removes what was said to be taken out of the freezer for a day, 60 days after that day;
 - removes personal recipes that were deleted, once nothing uses them any more;
-- removes the tokens of sessions that have ended, and links and sign-in challenges that
-  were used or have expired;
+- removes the tokens of sessions that have ended, and links, sign-in challenges and codes of
+  a browser's sign-in that were used or have expired;
+- removes what an addition sent twice is known by, a week after it was sent;
+- removes what the limits are counted from once it no longer counts: a call of a model after
+  a year, a product written and a mail sent after a day;
+- where lookups are on and nothing is imported, asks Open Food Facts about up to three codes
+  of products people wrote, each at most once a week: one it knows by then gives way to what
+  it says;
 - removes what no longer counts of the lookups of products: that an account asked, after a
-  day, and that a code was not known, after a week;
-- seals stored addresses and provider keys for the account each belongs to, which finds
-  something to do only after a database from before that was done has been restored.
+  day, that a code was not known, after a week, and a product nobody asked for in 90 days.
 
 A job that fails is logged as `<job> failed: <reason>`, does not keep the others from
 running, and is tried again an hour later.
