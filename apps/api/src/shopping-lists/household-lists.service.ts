@@ -42,7 +42,6 @@ import {
   settleRow,
   stillTaken,
   stored,
-  TRANSACTION,
   type StoredItem,
 } from './shopping-lists.service.js';
 import { followKitchen } from '../meal-plans/plan-write.js';
@@ -171,7 +170,7 @@ export class HouseholdListsService {
         left.filter((other) => other !== household.id),
       );
       return household.id;
-    }, TRANSACTION);
+    });
     return this.get(userId, locale, id, today);
   }
 
@@ -318,7 +317,7 @@ export class HouseholdListsService {
       }
       // What is bought by weight is each plan's to eat before any pack: their rests and the days they move follow.
       for (const planId of loosePlans) await followKitchen(tx, planId, isoDate(today));
-    }, TRANSACTION);
+    });
     return this.get(userId, locale, id, isoDate(today));
   }
 
@@ -347,7 +346,7 @@ export class HouseholdListsService {
       }
       await tx.shoppingList.deleteMany({ where: { householdId: id } });
       await tx.householdList.deleteMany({ where: { id } });
-    }, TRANSACTION);
+    });
   }
 
   private async loadOwned(userId: string, id: string): Promise<StoredHousehold> {

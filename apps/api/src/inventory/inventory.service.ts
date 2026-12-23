@@ -34,11 +34,7 @@ import { MEAL_ROW, packedOfDays, partnerPacked } from '../meal-plans/plan-packs-
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toIngredientDto } from '../ingredients/ingredients.service.js';
 import { assertRoomInPantry, assertWithinCeiling, lockPantry, newParcels } from './pantry-store.js';
-import {
-  forgetStock,
-  lockStockRows,
-  TRANSACTION,
-} from '../shopping-lists/shopping-lists.service.js';
+import { forgetStock, lockStockRows } from '../shopping-lists/shopping-lists.service.js';
 
 /**
  * Per-profile pantry, as the user keeps it by hand. Mutations are all
@@ -240,7 +236,7 @@ export class InventoryService {
         where: { id: row.id },
         include: this.withIngredient(locale),
       });
-    }, TRANSACTION);
+    });
     return this.toDto(updated, locale);
   }
 
@@ -353,7 +349,7 @@ export class InventoryService {
       await forgetStock(tx, gone.profileId, gone.ingredientId, gone);
       // A package gone from the freezer by hand: the plans that named it choose again.
       if (gone.frozen) await repickProfile(tx, gone.profileId, today ?? isoDate(new Date()));
-    }, TRANSACTION);
+    });
   }
 
   /**
@@ -404,7 +400,7 @@ export class InventoryService {
       }
       // Packages gone from the freezer: the plans that named them choose again.
       if (packages) await repickProfile(tx, profileId, today ?? isoDate(new Date()));
-    }, TRANSACTION);
+    });
   }
 
   /**

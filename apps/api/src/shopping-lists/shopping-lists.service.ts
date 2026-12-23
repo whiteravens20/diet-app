@@ -66,9 +66,6 @@ import { freezerOf } from '../meal-plans/generation-report.js';
 import { followKitchen } from '../meal-plans/plan-write.js';
 import { pieceFactorOf, pieceUsesOf } from '../meal-plans/whole-pieces-store.js';
 
-/** A list touches many pantry rows in one transaction; the default five seconds is too tight on a slow disk. */
-export const TRANSACTION = { timeout: 30_000, maxWait: 10_000 } as const;
-
 export type Tx = Prisma.TransactionClient;
 
 /** An ingredient row as the shopping code reads it. */
@@ -169,7 +166,7 @@ export class ShoppingListsService {
       const made = await makeList(tx, { id: plan.id, profileId }, from, to, null, today);
       await settleHouseholds(tx, made.leftHouseholds);
       return made.listId;
-    }, TRANSACTION);
+    });
 
     return this.get(userId, locale, listId, today);
   }
@@ -203,7 +200,7 @@ export class ShoppingListsService {
       await releaseLists(tx, list.plan.profile.id, [listId], await stillTaken(tx, [list], today));
       await tx.shoppingList.deleteMany({ where: { id: listId } });
       await settleHouseholds(tx, list.householdId ? [list.householdId] : []);
-    }, TRANSACTION);
+    });
   }
 
   async get(
@@ -283,7 +280,7 @@ export class ShoppingListsService {
       // What is bought by weight is the plan's to eat before any pack: its rests and the days they move follow at once.
       if (item.boughtLooseOn !== null || next.boughtLooseOn !== null)
         await followKitchen(tx, list.planId, isoDate(today));
-    }, TRANSACTION);
+    });
     return this.get(userId, locale, listId, isoDate(today));
   }
 

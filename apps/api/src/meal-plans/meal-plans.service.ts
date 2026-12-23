@@ -206,7 +206,6 @@ import {
   lockStockRows,
   releasePlanLists,
   settleHouseholds,
-  TRANSACTION,
 } from '../shopping-lists/shopping-lists.service.js';
 import { diaryDays, diaryOfDays, diaryOfPlans, type DiaryOnDay } from '../diary/diary-days.js';
 import { diaryMealOf, eatenMeals, entryOfEaten } from '../diary/eaten-meals.js';
@@ -683,7 +682,7 @@ export class MealPlansService {
             ] satisfies KeptLeft,
           },
         });
-    }, TRANSACTION);
+    });
     return this.get(userId, locale, planId, clientToday);
   }
 

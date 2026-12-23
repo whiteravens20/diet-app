@@ -6,6 +6,13 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import type { Env } from '../config/env.js';
 
+/**
+ * How long a transaction may wait for a connection and how long it may last, in milliseconds. Prisma's own two and five
+ * seconds are too tight for a plan of four weeks, or a list that touches many rows of a pantry, where the disk is slow or
+ * the machine is busy: the write would be cut off at the same place every time.
+ */
+const TRANSACTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
+
 /** How much of a slow statement is written to the log. */
 const MOST_OF_A_STATEMENT = 400;
 
@@ -33,6 +40,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     const slow = config.get('SLOW_QUERY_MS', { infer: true });
     super({
       adapter: new PrismaPg({ connectionString: config.get('DATABASE_URL', { infer: true }) }),
+      transactionOptions: TRANSACTIONS,
       ...(slow === undefined ? {} : { log: [{ emit: 'event' as const, level: 'query' as const }] }),
     });
     if (slow !== undefined) {
