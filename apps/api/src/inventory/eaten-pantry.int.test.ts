@@ -674,6 +674,63 @@ describe('what eating takes off the pantry', () => {
       expect(await chickenHeld()).toEqual([1000, 30]);
     });
 
+    it('takes the whole cloves of garlic the meal shows, and borrows one only where its own pantry lacks it', async () => {
+      const { mine } = await together();
+      const garlic = await t.prisma.ingredient.create({
+        data: {
+          slug: 'garlic',
+          name: 'Garlic',
+          category: 'vegetables',
+          canonicalUnit: 'g',
+          caloriesPer100: 149,
+          proteinPer100: 6.4,
+          fatPer100: 0.5,
+          carbsPer100: 33,
+          gramsPerPiece: 5,
+          displayUnit: 'clove',
+        },
+      });
+      // 12 g are 2.4 cloves, which nobody cuts: the meal shows two.
+      const dish = await t.prisma.recipe.create({
+        data: {
+          title: 'Roast garlic',
+          description: 'A dish of the tests.',
+          servings: 1,
+          mealTypes: ['lunch', 'dinner'],
+          steps: ['Roast.'],
+          prepMinutes: 5,
+          cookMinutes: 30,
+          origin: 'ai',
+          createdByUserId: user.id,
+          ingredients: { create: [{ ingredientId: garlic.id, quantity: 12, unit: 'g' }] },
+        },
+      });
+      await t.prisma.plannedMeal.update({
+        where: { id: mine.mealId },
+        data: { recipeId: dish.id },
+      });
+      await stock(garlic.id, 30, false, 10, ewa);
+      const own = await stock(garlic.id, 30);
+      await markPortion(mine, true);
+      const cloves = (count: number) => ({ quantity: count, unit: 'clove', grams: 5 * count });
+      const offered = async () => (await pantry(mine.path)).offer;
+
+      expect(await offered()).toEqual([
+        expect.objectContaining({ eaten: cloves(2), taken: cloves(2), borrowed: null }),
+      ]);
+
+      await t.prisma.inventoryItem.update({ where: { id: own.id }, data: { quantity: 5 } });
+      expect(await offered()).toEqual([
+        expect.objectContaining({
+          eaten: cloves(2),
+          taken: cloves(2),
+          borrowed: { amount: cloves(1), from: 'Ewa' },
+        }),
+      ]);
+      await pantry(mine.path, 'take');
+      expect([await held(garlic.id), await held(garlic.id, false, ewa)]).toEqual([0, 25]);
+    });
+
     it('takes what a meal of a plan made together that one person alone eats lacks off the other person’s pantry', async () => {
       // I eat four meals a day, Ewa three: my snack is mine alone.
       await t.prisma.profile.update({ where: { id: profile.id }, data: { mealCount: 4 } });

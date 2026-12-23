@@ -42,6 +42,8 @@ const NEVER_CUT: ReadonlySet<DisplayUnit> = new Set(['clove']);
 const EPSILON = 1e-6;
 
 const nearest = (value: number, step: number): number => Math.round(value / step) * step;
+/** What is never cut, in whole pieces: the nearest number and at least one, however little of one it is. */
+const uncut = (pieces: number): number => Math.max(1, nearest(pieces, 1));
 const up = (value: number, step: number): number => Math.ceil((value - EPSILON) / step) * step;
 const down = (value: number, step: number): number => Math.floor((value + EPSILON) / step) * step;
 
@@ -133,7 +135,7 @@ export function displayAmount(
   if (isCounted(ingredient)) {
     const pieces = converted(quantity, unit, 'piece', ingredient);
     if (pieces !== null && pieces > EPSILON && NEVER_CUT.has(ingredient.displayUnit)) {
-      const whole = Math.max(1, nearest(pieces, 1));
+      const whole = uncut(pieces);
       return {
         quantity: whole,
         unit: ingredient.displayUnit,
@@ -206,12 +208,15 @@ export function displayPantry(quantity: number, ingredient: DisplayedIngredient)
 /**
  * What taking `quantity`, in the canonical unit, off the pantry takes, back in the canonical unit: the amount as the
  * pantry shows it (`displayPantry`), to the gram, the millilitre or half a piece, since what is shown as taken is
- * what is taken; nothing where that comes to nothing.
+ * what is taken; nothing where that comes to nothing. Of what is never cut, the whole pieces a meal shows
+ * (`displayAmount`).
  */
 export function pantryTake(quantity: number, ingredient: DisplayedIngredient): number {
   const counted = inPantryUnit(quantity, ingredient);
   const { value, unit } = counted ?? { value: quantity, unit: ingredient.canonicalUnit };
-  const rounded = nearest(value, unit === 'piece' ? 0.5 : 1);
+  if (value <= EPSILON) return 0;
+  const whole = unit === 'piece' && isCounted(ingredient) && NEVER_CUT.has(ingredient.displayUnit);
+  const rounded = whole ? uncut(value) : nearest(value, unit === 'piece' ? 0.5 : 1);
   if (rounded <= EPSILON) return 0;
   return converted(rounded, unit, ingredient.canonicalUnit, ingredient) ?? rounded;
 }

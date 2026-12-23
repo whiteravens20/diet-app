@@ -236,6 +236,13 @@ describe('an amount of the pantry in the canonical unit', () => {
     expect(pantryTake(10, EGG)).toBe(0);
     expect(pantryTake(0, EGG)).toBe(0);
   });
+
+  it('is taken in the whole cloves the meal shows, of garlic, which nobody cuts', () => {
+    expect(pantryTake(8, GARLIC)).toBe(10);
+    expect(pantryTake(7, GARLIC)).toBe(5);
+    expect(pantryTake(1, GARLIC)).toBe(5);
+    expect(pantryTake(0, GARLIC)).toBe(0);
+  });
 });
 
 describe('a shopping row', () => {

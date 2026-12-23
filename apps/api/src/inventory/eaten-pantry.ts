@@ -182,12 +182,13 @@ function sharesOf(
   );
   eatings.forEach((eating, at) => {
     if (!eating.offering || !eating.lender) return;
-    for (const [ingredientId, share] of shares[at]!)
-      share.borrowed = take(
-        eating.lender.profileId,
-        ingredientId,
-        (eating.eaten.get(ingredientId) ?? 0) - share.own,
-      );
+    for (const [ingredientId, share] of shares[at]!) {
+      const ingredient = ingredients.get(ingredientId);
+      if (!ingredient) continue;
+      // Of what it takes in all, as it is shown: where its own pantry held enough, the rounding lacks nothing.
+      const inAll = pantryTake(eating.eaten.get(ingredientId) ?? 0, ingredient);
+      share.borrowed = take(eating.lender.profileId, ingredientId, inAll - share.own);
+    }
   });
   return shares;
 }
