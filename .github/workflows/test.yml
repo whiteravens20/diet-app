@@ -48,7 +48,7 @@ jobs:
       - run: npm run db:migrate
       - run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
         working-directory: apps/api
-      - run: npm run lint -- --filter=@diet-app/api
+      - run: npm run lint -- --filter=@diet-app/api --filter=@diet-app/shared
       - run: npm run typecheck -- --filter=@diet-app/api
       # Nothing is exported, kept as a file or declared as a dependency that
       # nothing uses, in any workspace: knip.jsonc names the entry points.
