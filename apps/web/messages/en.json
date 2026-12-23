@@ -1627,7 +1627,7 @@
     "jointHousehold": "A household list of both plans",
     "openHousehold": "Open the household list",
     "csvShares": "For whom",
-    "buyLater": "Of these, buy {packs, plural, one {{packs, number, ::group-off}\u00a0pack} other {{packs, number, ::group-off}\u00a0packs}} on {weekday, select, mon {Monday} tue {Tuesday} wed {Wednesday} thu {Thursday} fri {Friday} sat {Saturday} sun {Sunday} other {}} ({date}) at the earliest.",
+    "buyLater": "{of, select, all {Buy} other {Of these, buy {packs, plural, one {{packs, number, ::group-off}\u00a0pack} other {{packs, number, ::group-off}\u00a0packs}}}} on {weekday, select, mon {Monday} tue {Tuesday} wed {Wednesday} thu {Thursday} fri {Friday} sat {Saturday} sun {Sunday} other {}} ({date}) at the earliest.",
     "frozenKept": "Still in the freezer: {amount}. The plan does not thaw it.",
     "fromPantries": "From the pantry: {who}",
     "csvBuyLater": "When to buy",

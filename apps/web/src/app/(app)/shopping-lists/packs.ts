@@ -29,16 +29,22 @@ const weekdayOf = (day: string): (typeof WEEKDAYS)[number] =>
 
 /**
  * Of a row of fresh meat or fish, which of its packs to buy later than the
- * list's first day and from which day, one sentence each (`buyLater`): empty
- * for any other row, and once the row is ticked.
+ * list's first day and from which day, one sentence each (`buyLater`), which
+ * leaves the number out where that day has every pack of the row (`of`):
+ * empty for any other row, and once the row is ticked.
  */
 export const laterLines = (
   item: ShoppingListItem,
-  say: (values: { packs: number; weekday: string; date: string }) => string,
+  say: (values: { packs: number; of: 'all' | 'part'; weekday: string; date: string }) => string,
   dayShort: (day: string) => string,
 ): string[] =>
   item.checked
     ? []
     : item.buyLater.map(({ packs, from }) =>
-        say({ packs, weekday: weekdayOf(from), date: dayShort(from) }),
+        say({
+          packs,
+          of: packs === item.packs?.count ? 'all' : 'part',
+          weekday: weekdayOf(from),
+          date: dayShort(from),
+        }),
       );

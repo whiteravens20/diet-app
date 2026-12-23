@@ -1627,7 +1627,7 @@
     "jointHousehold": "Lista dla domu dla obu planów",
     "openHousehold": "Otwórz listę dla domu",
     "csvShares": "Dla kogo",
-    "buyLater": "Z\u00a0tego {packs, plural, one {{packs, number, ::group-off}\u00a0opakowanie} few {{packs, number, ::group-off}\u00a0opakowania} many {{packs, number, ::group-off}\u00a0opakowań} other {{packs, number, ::group-off}\u00a0opakowania}} kup najwcześniej {weekday, select, mon {w\u00a0poniedziałek} tue {we\u00a0wtorek} wed {w\u00a0środę} thu {w\u00a0czwartek} fri {w\u00a0piątek} sat {w\u00a0sobotę} sun {w\u00a0niedzielę} other {}} ({date}).",
+    "buyLater": "{of, select, all {Kup} other {Z\u00a0tego {packs, plural, one {{packs, number, ::group-off}\u00a0opakowanie} few {{packs, number, ::group-off}\u00a0opakowania} many {{packs, number, ::group-off}\u00a0opakowań} other {{packs, number, ::group-off}\u00a0opakowania}} kup}} najwcześniej {weekday, select, mon {w\u00a0poniedziałek} tue {we\u00a0wtorek} wed {w\u00a0środę} thu {w\u00a0czwartek} fri {w\u00a0piątek} sat {w\u00a0sobotę} sun {w\u00a0niedzielę} other {}} ({date}).",
     "frozenKept": "Jeszcze w\u00a0zamrażarce: {amount}. Plan tego nie rozmraża.",
     "fromPantries": "Ze spiżarni: {who}",
     "csvBuyLater": "Kiedy kupić",

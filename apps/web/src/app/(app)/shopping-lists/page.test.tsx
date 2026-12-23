@@ -455,6 +455,13 @@ describe('a row of fresh meat or fish needed on a later day', () => {
     expect(screen.getByText(spaced(later))).toBeInTheDocument();
   });
 
+  it('names the day alone where every pack of the row waits for it', async () => {
+    const one = { count: 1, size: 500, sizeUnit: 'g', quantity: 500 } as const;
+    await renderPage(aListOf([chicken({ packs: one })], []));
+
+    expect(screen.getByText(spaced('Buy on Friday (Jan 9) at the earliest.'))).toBeInTheDocument();
+  });
+
   it('says it of each day packs are bought on, and nothing once the row is ticked', async () => {
     await renderPage(
       aListOf(
