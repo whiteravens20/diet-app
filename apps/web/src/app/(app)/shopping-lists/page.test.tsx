@@ -482,7 +482,7 @@ describe('a row of fresh meat or fish needed on a later day', () => {
     await renderPage(aListOf([chicken({ frozenKept: 220 })], []));
 
     expect(
-      screen.getByText(spaced('220 g more stays in the freezer: the plan does not thaw it.')),
+      screen.getByText(spaced('Still in the freezer: 220 g. The plan does not thaw it.')),
     ).toBeInTheDocument();
   });
 
@@ -516,7 +516,7 @@ describe('a row of fresh meat or fish needed on a later day', () => {
   it('says nothing of the freezer where it keeps nothing of the food', async () => {
     await renderPage(aListOf([chicken()], []));
 
-    expect(screen.queryByText(/stays in the freezer/)).toBeNull();
+    expect(screen.queryByText(/in the freezer/)).toBeNull();
   });
 
   it('says nothing of when to buy a row that is ticked', async () => {
