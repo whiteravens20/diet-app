@@ -164,10 +164,8 @@ export function parseIngredientLine(text: string): ParsedLine {
     return { ok: false, problem: 'unknown-unit' };
   }
 
-  const name = rest
-    .replace(/^of\s+/i, '')
-    .replace(/\s*[,(].*$/, '')
-    .trim();
+  // What stands after a comma or a bracket is not the food's name.
+  const name = (rest.replace(/^of\s+/i, '').split(/[,(]/, 1)[0] ?? '').trim();
   if (name === '') return { ok: false, problem: 'no-name' };
   return {
     ok: true,

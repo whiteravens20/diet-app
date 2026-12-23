@@ -197,7 +197,7 @@ const slugOf = (ingredient: DataIngredient): string =>
   nameOf(ingredient, 'en')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-|-$/g, '');
 
 function nameOf(ingredient: DataIngredient, language: 'en' | 'pl'): string {
   if (typeof ingredient.name === 'string') return ingredient.name;

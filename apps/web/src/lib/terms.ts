@@ -106,7 +106,7 @@ const LETTER_AT_END = /(?:^|[\s(„"»])[wziaouWZIAOU] $/u;
  * tags, and where such a word ends the text before a tag, to the text after it ("i <a>").
  */
 function heldHtml(html: string, lang: string): string {
-  const parts = html.split(/(<[^>]*>)/);
+  const parts = html.split(/(<[^<>]*>)/);
   return parts
     .map((part, index) => {
       if (part.startsWith('<')) return part;

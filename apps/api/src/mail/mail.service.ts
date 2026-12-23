@@ -250,5 +250,5 @@ export class MailService implements OnApplicationShutdown {
 function reasonOf(err: unknown): string {
   const error = err as { code?: unknown; message?: unknown };
   const text = typeof error?.message === 'string' ? error.message : String(err);
-  return `${typeof error?.code === 'string' ? `${error.code}: ` : ''}${text.replace(/\S+@\S+/g, '<address>').slice(0, 200)}`;
+  return `${typeof error?.code === 'string' ? `${error.code}: ` : ''}${text.replace(/(?<!\S)\S+@\S+/g, '<address>').slice(0, 200)}`;
 }
