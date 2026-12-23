@@ -175,6 +175,8 @@ node scripts/check-markers.mjs   # rejects planning labels and dangling referenc
 
 Fix all lint errors before opening a PR. The CI gates are `prettier --check .` and `eslint --max-warnings 0`.
 
+ESLint also refuses a regular expression whose time grows with the square of the text it reads (`eslint.patterns.mjs`): one long row of digits would then hold the process that reads it. Give the pattern a place to begin (`\b`, `(?<!\d)`), bound its repetition (`{0,64}`), or read the text without one.
+
 ### TypeScript
 
 ```bash

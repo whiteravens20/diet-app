@@ -2,10 +2,12 @@
 
 // Next.js 16 ships eslint-config-next as a native flat config.
 import next from 'eslint-config-next';
+import patterns from '../../eslint.patterns.mjs';
 
 const config = [
   ...next,
   { ignores: ['.next/**', 'node_modules/**', 'next-env.d.ts'] },
+  patterns,
   {
     // What is imported or declared and never used is removed, as in the other workspaces.
     files: ['**/*.ts', '**/*.tsx'],
