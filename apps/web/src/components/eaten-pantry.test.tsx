@@ -344,13 +344,13 @@ describe('what eating takes off the pantry, asked once a meal is eaten or an ent
 
     const window = await theWindow(pl.eatenPantry.takeTitle);
     expect(
-      window.getByText(wholeText(spaced('zjedzone 150 g · w spiżarni 400 g · zdejmiesz 150 g'))),
+      window.getByText(wholeText(spaced('zjedzone: 150 g · w spiżarni: 400 g · zdejmiesz: 150 g'))),
     ).toBeInTheDocument();
     expect(
       window.getByText(
         wholeText(
           spaced(
-            'zjedzone 2 sztuki (110 g) · w spiżarni 6 sztuk (330 g) · zdejmiesz 2 sztuki (110 g)',
+            'zjedzone: 2 sztuki (110 g) · w spiżarni: 6 sztuk (330 g) · zdejmiesz: 2 sztuki (110 g)',
           ),
         ),
       ),

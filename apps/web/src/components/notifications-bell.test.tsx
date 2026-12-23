@@ -202,7 +202,7 @@ describe('NotificationsBell', () => {
         'Take out of the freezer tonight for tomorrow: Turkey breast, 4 packages (210, 200, 50, and 165 g), 625 g in all: for breakfast and lunch, and 150 g are kept for breakfast on Sunday.',
       );
       expect(said('cooking_reminder', reminder, pl as typeof messages, 'pl')).toBe(
-        'Wyjmij dziś z zamrażarki na jutro: Turkey breast, 4 paczki (210, 200, 50 i 165 g), razem 625 g: na śniadanie i obiad, a 150 g zostanie na śniadanie w niedzielę.',
+        'Wyjmij dziś z zamrażarki na jutro: Turkey breast, 4 paczki (210, 200, 50 i 165 g), razem 625 g: na śniadanie i obiad, a 150 g na śniadanie w niedzielę.',
       );
       // One package, which the day does not eat whole, of a plan's food eaten by nobody of the profile the next day.
       const one = {

@@ -566,7 +566,7 @@
     "thaw_reminder": "Wyjmij dziś z zamrażarki na jutro: {items}.",
     "thawSizes": "{numbers}\u00a0{unit, select, ml {ml} other {g}}",
     "thawParcels": "{count, plural, one {paczka {sizes}} few {{count, number, ::group-off}\u00a0paczki ({sizes}), razem {total}} many {{count, number, ::group-off}\u00a0paczek ({sizes}), razem {total}} other {{count, number, ::group-off}\u00a0paczki ({sizes}), razem {total}}}",
-    "thawFood": "{name}, {parcels}{hasMeals, select, yes {: na {meals}} other {}}{hasLater, select, yes {, a\u00a0{later} zostanie na {laterFor}} other {}}{hasLeft, select, yes {; {left} poza planem} other {}}",
+    "thawFood": "{name}, {parcels}{hasMeals, select, yes {: na {meals}} other {}}{hasLater, select, yes {, a\u00a0{later} na {laterFor}} other {}}{hasLeft, select, yes {; {left} poza planem} other {}}",
     "thawLaterFor": "{hasMeal, select, yes {{meal} {day}} other {następny dzień}}",
     "thawDay": {
       "mon": "w\u00a0poniedziałek",
@@ -1617,7 +1617,7 @@
       "merge": "<strong>{to}</strong> (zamiast: {from}) w {count, plural, one {{count, number, ::group-off}\u00a0posiłku} few {{count, number, ::group-off}\u00a0posiłkach} many {{count, number, ::group-off}\u00a0posiłkach} other {{count, number, ::group-off}\u00a0posiłku}} — do kupienia {packs, plural, one {o {packs, number, ::group-off}\u00a0opakowanie} few {o {packs, number, ::group-off}\u00a0opakowania} many {o {packs, number, ::group-off}\u00a0opakowań} other {o {packs, number, ::group-off}\u00a0opakowania}} mniej",
       "mergeHow": "Zamień to w planie.",
       "mergeThen": "Ta lista powie wtedy, że nie odpowiada już planowi i będzie można ją zaktualizować.",
-      "leftover": "<strong>{name}</strong>: z opakowania {size} zostanie {left}, a po otwarciu szybko się psuje",
+      "leftover": "<strong>{name}</strong>: reszta z opakowania {size} to {left}, a po otwarciu szybko się psuje",
       "leftoverHow": "Zobacz w planie, co by to zużyło.",
       "none": "Nic: żaden wiersz nie zastąpi innego i z żadnego opakowania nie zostanie ponad jedna piąta.",
       "errLoad": "Nie udało się przejrzeć listy."
@@ -1628,7 +1628,7 @@
     "openHousehold": "Otwórz listę dla domu",
     "csvShares": "Dla kogo",
     "buyLater": "Z\u00a0tego {packs, plural, one {{packs, number, ::group-off}\u00a0opakowanie} few {{packs, number, ::group-off}\u00a0opakowania} many {{packs, number, ::group-off}\u00a0opakowań} other {{packs, number, ::group-off}\u00a0opakowania}} kup najwcześniej {weekday, select, mon {w\u00a0poniedziałek} tue {we\u00a0wtorek} wed {w\u00a0środę} thu {w\u00a0czwartek} fri {w\u00a0piątek} sat {w\u00a0sobotę} sun {w\u00a0niedzielę} other {}} ({date}).",
-    "frozenKept": "W\u00a0zamrażarce zostaje jeszcze {amount}: plan tego nie rozmraża.",
+    "frozenKept": "Jeszcze w\u00a0zamrażarce: {amount}. Plan tego nie rozmraża.",
     "fromPantries": "Ze spiżarni: {who}",
     "csvBuyLater": "Kiedy kupić",
     "replacesPart": "Lista z tych dni jest częścią listy dla domu: {profiles}. Nowa lista zajmie jej miejsce, a lista dla domu straci część tego planu."
@@ -2040,11 +2040,11 @@
       "keepFor": "Dodaj do spiżarni: {name}, {amount}",
       "line": "Produkty nietrwałe po otwarciu: jadłospis zużywa {percent}% tego, co kupuje{wasted, plural, =0 {.} one {, a z {wasted, number, ::group-off}\u00a0opakowania zostaje ponad jedna piąta.} few {, a z {wasted, number, ::group-off}\u00a0opakowań zostaje ponad jedna piąta.} many {, a z {wasted, number, ::group-off}\u00a0opakowań zostaje ponad jedna piąta.} other {, a z {wasted, number, ::group-off}\u00a0opakowania zostaje ponad jedna piąta.}}",
       "lineJoint": "Produkty nietrwałe po otwarciu, liczone razem z\u00a0drugim planem ({name}): oba jadłospisy zużywają {percent}% tego, co kupują{wasted, plural, =0 {.} one {, a\u00a0z\u00a0{wasted, number, ::group-off}\u00a0opakowania zostaje ponad jedna piąta.} few {, a\u00a0z\u00a0{wasted, number, ::group-off}\u00a0opakowań zostaje ponad jedna piąta.} many {, a\u00a0z\u00a0{wasted, number, ::group-off}\u00a0opakowań zostaje ponad jedna piąta.} other {, a\u00a0z\u00a0{wasted, number, ::group-off}\u00a0opakowania zostaje ponad jedna piąta.}}",
-      "left": "{name}: zostaje {left} z opakowania {size}",
-      "leftMuch": "{name}: zostaje {left} z opakowania {size}, ponad jedna piąta",
-      "leftTotal": "{name}: zostaje razem {left} z {count, number, ::group-off} opakowań po {size}",
-      "leftTotalMuch": "{name}: zostaje razem {left} z {count, number, ::group-off} opakowań po {size}, z {much, plural, one {jednego} few {{much, number, ::group-off}} many {{much, number, ::group-off}} other {{much, number, ::group-off}}} ponad jedna piąta",
-      "leftTotalAllMuch": "{name}: zostaje razem {left} z {count, number, ::group-off} opakowań po {size}, z każdego ponad jedna piąta",
+      "left": "{name}: reszta z opakowania {size} to {left}",
+      "leftMuch": "{name}: reszta z opakowania {size} to {left}, ponad jedna piąta",
+      "leftTotal": "{name}: reszta z {count, number, ::group-off} opakowań po {size} to razem {left}",
+      "leftTotalMuch": "{name}: reszta z {count, number, ::group-off} opakowań po {size} to razem {left}, z {much, plural, one {jednego} few {{much, number, ::group-off}} many {{much, number, ::group-off}} other {{much, number, ::group-off}}} ponad jedna piąta",
+      "leftTotalAllMuch": "{name}: reszta z {count, number, ::group-off} opakowań po {size} to razem {left}, z każdego ponad jedna piąta",
       "allFinished": "Każde otwarte opakowanie jest zużyte do końca.",
       "explain": "Policzone z samego jadłospisu; to, co jest w domu, liczy lista zakupów. Opakowanie zużyte w czterech piątych uznaje się za zużyte: to, co z niego zostaje, nie jest powodem do kolejnego posiłku.",
       "explainFreezer": "Policzone z jadłospisu; to, co było w zamrażarce, gdy plan powstał, idzie najpierw, a resztę tego, co jest w domu, liczy lista zakupów. Opakowanie zużyte w czterech piątych uznaje się za zużyte: to, co z niego zostaje, nie jest powodem do kolejnego posiłku."
@@ -2079,16 +2079,16 @@
       "intoFreezerRest": "{amount} ({day})",
       "fromFreezer": "Z zamrażarki, z tego, co w niej było, gdy plan powstał: {items}.",
       "fromFreezerItem": "{name}, porcja {amount}",
-      "fromFreezerItemLeft": "{name}, porcja {amount}, z niej plan zje {eaten}",
+      "fromFreezerItemLeft": "{name}, porcja {amount}, z czego w planie {eaten}",
       "staysFrozenTitle": "Zostaje w\u00a0zamrażarce:",
-      "staysFrozenWhole": "{name}, {amount}{count, plural, one {} few {, {count, number, ::group-off}\u00a0paczki} many {, {count, number, ::group-off}\u00a0paczek} other {, {count, number, ::group-off}\u00a0paczki}}: w\u00a0dwa dni plan zje z\u00a0tego najwyżej {most}, a\u00a0rozmrożone trzeba zjeść w\u00a02\u00a0dni. Mrożąc, dziel na porcje do {most}.",
+      "staysFrozenWhole": "{name}, {amount}{count, plural, one {} few {, {count, number, ::group-off}\u00a0paczki} many {, {count, number, ::group-off}\u00a0paczek} other {, {count, number, ::group-off}\u00a0paczki}}: w\u00a0dwa dni plan zje z\u00a0tego nie więcej niż {most}, a\u00a0rozmrożone trzeba zjeść w\u00a02\u00a0dni. Mrożąc, dziel na porcje nie większe niż {most}.",
       "staysFrozenLater": "{name}, {amount}: zamrożone po ułożeniu planu, a\u00a0plan liczy zamrażarkę z\u00a0dnia, w\u00a0którym powstał. Ułóż plan ponownie, żeby z\u00a0tego skorzystał."
     },
     "useUp": {
       "ask": "Co by je zużyło?",
       "asking": "Szukam…",
       "swap": "<strong>{to}</strong> (zamiast: {from})",
-      "takes": "bierze o {amount} więcej: {name}, a z opakowania zostałoby {left}",
+      "takes": "bierze dodatkowo: {name}, {amount}; po zamianie reszta z opakowania to {left}",
       "energy": "Posiłek: {before, number, ::group-off} → {after, number, ::group-off} kcal · białko {proteinBefore, number, ::group-off} → {proteinAfter, number, ::group-off} g",
       "none": "Nic, co może zastąpić któryś posiłek, nie zostawiłoby mniej z tych opakowań.",
       "errLoad": "Nie udało się poszukać zamian."
@@ -2352,7 +2352,7 @@
     "effectThaw": "Zmieniło się, co wyjąć z\u00a0zamrażarki:",
     "effectFreeze": "Zmieniło się, co zamrozić:",
     "effectDay": "Pokaż dzień {day}",
-    "potRest": "W\u00a0garnku zostanie {servings, plural, one {{servings, number, ::group-off}\u00a0porcja} few {{servings, number, ::group-off}\u00a0porcje} many {{servings, number, ::group-off}\u00a0porcji} other {{servings, number, ::group-off}\u00a0porcji}}, {kcal, number, ::group-off}\u00a0kcal: to można zjeść następnego dnia.",
+    "potRest": "Reszta w\u00a0garnku: {servings, plural, one {{servings, number, ::group-off}\u00a0porcja} few {{servings, number, ::group-off}\u00a0porcje} many {{servings, number, ::group-off}\u00a0porcji} other {{servings, number, ::group-off}\u00a0porcji}}, {kcal, number, ::group-off}\u00a0kcal. Można ją zjeść następnego dnia.",
     "potHeld": "Z\u00a0garnka najwyżej {servings, plural, one {{servings, number, ::group-off}\u00a0porcja} few {{servings, number, ::group-off}\u00a0porcje} many {{servings, number, ::group-off}\u00a0porcji} other {{servings, number, ::group-off}\u00a0porcji}}: więcej nie ugotowano.",
     "potAction": "Resztka z\u00a0garnka…",
     "rewordButton": "Popraw tekst przepisu",
@@ -2561,14 +2561,14 @@
     "ruleUseBy": "Zamroź najpóźniej w\u00a0dniu z\u00a0„Należy spożyć do” na opakowaniu.",
     "ruleThaw": "Rozmrażaj w\u00a0lodówce.",
     "ruleRefreeze": "Rozmrożonego surowego mięsa ani ryby nie zamrażaj ponownie.",
-    "portionPlans": "Dziel na porcje do {amount}: tyle twoje plany jedzą tego najwyżej w\u00a0dwa dni, a\u00a0z\u00a0zamrażarki plan bierze tylko całe paczki.",
-    "portionPlan": "Część na później dziel na porcje do {amount}: tyle ten plan je tego najwyżej w\u00a0dwa dni, a\u00a0z\u00a0zamrażarki plan bierze tylko całe paczki."
+    "portionPlans": "Dziel na porcje nie większe niż {amount}: tyle twoje plany jedzą tego najwyżej w\u00a0dwa dni, a\u00a0z\u00a0zamrażarki plan bierze tylko całe paczki.",
+    "portionPlan": "Część na później dziel na porcje nie większe niż {amount}: tyle ten plan je tego najwyżej w\u00a0dwa dni, a\u00a0z\u00a0zamrażarki plan bierze tylko całe paczki."
   },
   "eatenPantry": {
     "takeTitle": "Zdejmij ze spiżarni to, co zjedzono",
     "takeNote": "Na ten dzień nie ma listy zakupów, więc spiżarnia sama nie odejmie tego, co zjedzono.",
     "byPerson": "Porcja każdej osoby schodzi najpierw z\u00a0jej spiżarni, a\u00a0to, czego w\u00a0niej brakuje, ze spiżarni drugiej osoby.",
-    "line": "zjedzone\u00a0{eaten}\u00a0· w\u00a0spiżarni\u00a0{held}\u00a0· zdejmiesz\u00a0{taken}",
+    "line": "zjedzone:\u00a0{eaten}\u00a0· w\u00a0spiżarni:\u00a0{held}\u00a0· zdejmiesz:\u00a0{taken}",
     "take": "Zdejmij ze spiżarni",
     "notNow": "Nie teraz",
     "giveBackTitle": "Oddaj do spiżarni",
@@ -3794,7 +3794,7 @@
   },
   "farBeyond": {
     "title": "Tyle na pewno?",
-    "need": "{amount} to około {weight}, a\u00a0lista potrzebuje {need}.",
+    "need": "{amount} to około {weight}. Potrzeba: {need}.",
     "pack": "{amount} to około {weight}, ponad trzy opakowania po {pack}.",
     "change": "Popraw",
     "save": "Zapisz"
