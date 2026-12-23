@@ -156,6 +156,7 @@ export function UseUp({
                       amount: amount(taken.amount, taken.unit),
                       name: fmt.text(taken.name),
                       left: amount(taken.left, taken.unit),
+                      packs: taken.packs,
                     }),
                   )
                   .join(DOT)}

@@ -115,6 +115,7 @@ describe('the swaps that would use up what a plan opens', () => {
           unit: 'g',
           amount: 150,
           left: 200,
+          packs: 1,
         },
       ]);
       expect(dinner!.takes).toEqual([
@@ -124,6 +125,7 @@ describe('the swaps that would use up what a plan opens', () => {
           unit: 'g',
           amount: 113,
           left: 238,
+          packs: 1,
         },
       ]);
       // A litre of milk and a pack of chicken are bought either way; more of the chicken is used.

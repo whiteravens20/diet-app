@@ -57,7 +57,31 @@ describe('the swaps that use up what a plan opens', () => {
     // 180 g of 500 were used: with the bowl 420 g are, and the pack counts as used.
     expect(swap!.before).toEqual({ bought: 500, used: 180, wasted: 1 });
     expect(swap!.after).toEqual({ bought: 500, used: 420, wasted: 0 });
-    expect([...swap!.takes]).toEqual([['beef', { amount: 240, left: 80 }]]);
+    expect([...swap!.takes]).toEqual([['beef', { amount: 240, left: 80, packs: 1 }]]);
+  });
+
+  it('add up what is left in every pack of a food, and say in how many of them', () => {
+    // A second pack of beef is opened on the last day, once the first no longer keeps.
+    const [swap] = useUpSwaps(
+      [beefDinner, lentilLunch([beefBowl])],
+      daily({ beef: [[3, 100]] }),
+      PACKS,
+      DAYS,
+    );
+
+    // 80 g are left of the first pack, 400 g of the second.
+    expect(swap!.takes.get('beef')).toEqual({ amount: 240, left: 480, packs: 2 });
+  });
+
+  it('leave no pack open where the recipe takes all that was left', () => {
+    const [swap] = useUpSwaps(
+      [beefDinner, lentilLunch([recipe('beef-stew', 700, { beef: 320 })])],
+      NOTHING,
+      PACKS,
+      DAYS,
+    );
+
+    expect(swap!.takes.get('beef')).toEqual({ amount: 320, left: 0, packs: 0 });
   });
 
   it('size the recipe to what the meal holds, as a swap does', () => {
@@ -70,7 +94,7 @@ describe('the swaps that use up what a plan opens', () => {
     );
 
     expect(swap).toMatchObject({ servings: 1.25, after: { bought: 500, used: 480, wasted: 0 } });
-    expect(swap!.takes.get('beef')).toEqual({ amount: 300, left: 20 });
+    expect(swap!.takes.get('beef')).toEqual({ amount: 300, left: 20, packs: 1 });
   });
 
   it('are none where the menu leaves no pack more than a fifth full', () => {

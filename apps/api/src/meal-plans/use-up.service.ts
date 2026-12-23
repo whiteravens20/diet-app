@@ -333,12 +333,14 @@ export class UseUpService {
         takes: [...swap.takes]
           .map(([ingredientId, taken]) => {
             const ingredient = known.get(ingredientId)!;
+            const left = Math.round(taken.left);
             return {
               ingredientId,
               name: pickIngredient(locale, ingredient.translations, ingredient.name),
               unit: ingredient.canonicalUnit,
               amount: Math.max(1, Math.round(taken.amount)),
-              left: Math.round(taken.left),
+              left,
+              packs: left === 0 ? 0 : taken.packs,
             };
           })
           .sort((a, b) => b.amount - a.amount),
@@ -418,7 +420,7 @@ export class UseUpService {
         facts:
           `${suggestion.date} ${suggestion.mealType.replace('_', ' ')}: "${suggestion.to.title}" in place of "${suggestion.from.title}" | ` +
           `meal ${suggestion.before.calories} -> ${suggestion.after.calories} kcal, protein ${suggestion.before.protein} -> ${suggestion.after.protein} g | ` +
-          `takes ${suggestion.takes.map((taken) => `${taken.amount} ${taken.unit} more of ${taken.name}, leaving ${taken.left} ${taken.unit} of its pack`).join(', ')} | ` +
+          `takes ${suggestion.takes.map((taken) => `${taken.amount} ${taken.unit} more of ${taken.name}, leaving ${taken.left} ${taken.unit} of its pack${taken.packs > 1 ? 's' : ''}`).join(', ')} | ` +
           `packs left more than a fifth full: ${suggestion.packs.before.wasted} -> ${suggestion.packs.after.wasted}` +
           labelFacts(suggestion),
       })),

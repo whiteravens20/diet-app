@@ -1809,9 +1809,10 @@ export const UseUpSuggestion = z.object({
   before: Nutrition,
   after: Nutrition,
   /**
-   * The packs the menu leaves more than a fifth of that the recipe takes
-   * from: how much more of each the menu would use, and what would then be
-   * left of its last pack, to the gram or millilitre.
+   * The foods the menu leaves more than a fifth of a pack of that the recipe
+   * takes: how much more of each the menu would use, and what would then be
+   * left of it in its packs, all of them together, to the gram or millilitre,
+   * and in how many of them: none where nothing is left.
    */
   takes: z
     .array(
@@ -1821,6 +1822,7 @@ export const UseUpSuggestion = z.object({
         unit: Unit,
         amount: z.number().int().min(1),
         left: z.number().int().min(0),
+        packs: z.number().int().min(0),
       }),
     )
     .min(1),

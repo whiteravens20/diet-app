@@ -2088,7 +2088,7 @@
       "ask": "Co by je zużyło?",
       "asking": "Szukam…",
       "swap": "<strong>{to}</strong> (zamiast: {from})",
-      "takes": "bierze dodatkowo: {name}, {amount}; po zamianie reszta z opakowania to {left}",
+      "takes": "bierze dodatkowo: {name}, {amount}; po zamianie {packs, plural, =0 {z\u00a0opakowania nic nie zostanie} one {reszta z\u00a0opakowania to {left}} few {reszta z\u00a0{packs, number, ::group-off}\u00a0opakowań to razem {left}} many {reszta z\u00a0{packs, number, ::group-off}\u00a0opakowań to razem {left}} other {reszta z\u00a0{packs, number, ::group-off}\u00a0opakowań to razem {left}}}",
       "energy": "Posiłek: {before, number, ::group-off} → {after, number, ::group-off} kcal · białko {proteinBefore, number, ::group-off} → {proteinAfter, number, ::group-off} g",
       "none": "Nic, co może zastąpić któryś posiłek, nie zostawiłoby mniej z tych opakowań.",
       "errLoad": "Nie udało się poszukać zamian."

@@ -60,13 +60,18 @@ export interface UseUpSwap {
   servings: number;
   before: PackTally;
   after: PackTally;
-  /** Of the packs the menu leaves more than a fifth of: how much more of each the swap takes, and what is then left of the last pack. */
-  takes: Map<string, { amount: number; left: number }>;
+  /**
+   * Of the foods the menu leaves more than a fifth of a pack of: how much more of each the swap takes, and what is then
+   * left of it in its packs, all of them together, and in how many of them.
+   */
+  takes: Map<string, { amount: number; left: number; packs: number }>;
 }
 
-/** What a menu leaves of an ingredient in its packs, all of them together. */
-const leftOf = (use: PackUse, ingredientId: string): number =>
-  use.open.reduce((sum, pack) => (pack.ingredientId === ingredientId ? sum + pack.left : sum), 0);
+/** What a menu leaves of an ingredient in its packs, all of them together, and in how many of them. */
+const leftOf = (use: PackUse, ingredientId: string): { left: number; packs: number } => {
+  const open = use.open.filter((pack) => pack.ingredientId === ingredientId);
+  return { left: open.reduce((sum, pack) => sum + pack.left, 0), packs: open.length };
+};
 
 /** `needs` with what one meal takes on its day taken away, or another meal's amounts added. */
 function changed(
@@ -155,11 +160,11 @@ export function useUpSwaps(
           (after.bought < best.after.bought ||
             (after.bought === best.after.bought && candidate.recipeId < best.recipeId)));
       if (!better) continue;
-      const takes = new Map<string, { amount: number; left: number }>();
+      const takes: UseUpSwap['takes'] = new Map();
       for (const ingredientId of leftOpen) {
         const more = (taken.get(ingredientId) ?? 0) - (meal.amounts.get(ingredientId) ?? 0);
         if (more > 1e-6)
-          takes.set(ingredientId, { amount: more, left: leftOf(withUse, ingredientId) });
+          takes.set(ingredientId, { amount: more, ...leftOf(withUse, ingredientId) });
       }
       best = {
         mealId: meal.id,

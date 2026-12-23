@@ -2088,7 +2088,7 @@
       "ask": "What would use them up?",
       "asking": "Looking…",
       "swap": "<strong>{to}</strong> in place of {from}",
-      "takes": "takes {amount} more of {name}, and {left} of its pack would be left",
+      "takes": "takes {amount} more of {name}, and {packs, plural, =0 {nothing of its pack} one {{left} of its pack} other {{left} in total of its {packs, number, ::group-off}\u00a0packs}} would be left",
       "energy": "The meal: {before, number, ::group-off} → {after, number, ::group-off} kcal · protein {proteinBefore, number, ::group-off} → {proteinAfter, number, ::group-off} g",
       "none": "Nothing that may take the place of a meal would leave less of these packs.",
       "errLoad": "Could not look for swaps."

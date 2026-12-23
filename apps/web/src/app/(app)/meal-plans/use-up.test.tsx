@@ -15,6 +15,15 @@ import { wholeText } from '@/testing/spaces';
 const texts = messages.mealPlans.useUp;
 const PLAN = '11111111-1111-4111-8111-111111111111';
 
+/** What a recipe takes more of the chicken, with `left` grams of it then left, in `packs` packs. */
+const chicken = (left: number, packs: number): UseUpSuggestion['takes'][number] => ({
+  ingredientId: 'chicken',
+  name: 'Chicken breast',
+  unit: 'g',
+  amount: 150,
+  left,
+  packs,
+});
 const aSuggestion = (
   mealType: UseUpSuggestion['mealType'],
   over: Partial<UseUpSuggestion> = {},
@@ -27,7 +36,7 @@ const aSuggestion = (
   servings: 1,
   before: { calories: 671, protein: 26, fat: 18, carbs: 96 },
   after: { calories: 600, protein: 45, fat: 14, carbs: 70 },
-  takes: [{ ingredientId: 'chicken', name: 'Chicken breast', unit: 'g', amount: 150, left: 200 }],
+  takes: [chicken(200, 1)],
   packs: {
     before: { bought: 1500, used: 650, wasted: 2 },
     after: { bought: 1500, used: 800, wasted: 2 },
@@ -116,6 +125,18 @@ describe('what would use up the packs a plan opens', () => {
     ).toBeInTheDocument();
     expect(
       swap.getByText(wholeText('The meal: 671 → 600 kcal · protein 26 → 45 g')),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['in several packs', 536, 2, '536 g in total of its 2 packs would be left'],
+    ['in none of its packs', 0, 0, 'nothing of its pack would be left'],
+  ])('says what is left of a food %s', async (_what, left, packs, said) => {
+    shown(found([aSuggestion('lunch', { takes: [chicken(left, packs)] })]));
+    await ask();
+
+    expect(
+      await screen.findByText(`takes 150 g more of Chicken breast, and ${said}`),
     ).toBeInTheDocument();
   });
 
