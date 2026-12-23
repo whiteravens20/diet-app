@@ -9,6 +9,7 @@ import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { SWAGGER_PATH, configureApp } from './app.setup.js';
+import { OneLineLogger } from './common/one-line-logger.js';
 import { describePosture, type Env } from './config/env.js';
 
 /**
@@ -24,7 +25,10 @@ function publishedContract(): OpenAPIObject | null {
 }
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    logger: new OneLineLogger(),
+  });
   const config = app.get(ConfigService) as ConfigService<Env, true>;
 
   configureApp(app);

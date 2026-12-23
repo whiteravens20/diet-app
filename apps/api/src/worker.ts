@@ -3,6 +3,7 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { OneLineLogger } from './common/one-line-logger.js';
 import { PrismaService } from './prisma/prisma.service.js';
 import { ProductImport } from './products/product-import.js';
 import { runJobs, workerJobs } from './worker.jobs.js';
@@ -16,9 +17,11 @@ import { WorkerModule } from './worker.module.js';
  * still up while a new one starts, leaves a job to whoever is at it.
  */
 async function bootstrap(): Promise<void> {
-  // No bufferLogs: this is a headless context with no logger attached to flush
-  // the buffer, so buffering would swallow every log — including scan errors.
-  const app = await NestFactory.createApplicationContext(WorkerModule);
+  // No bufferLogs: nothing flushes the buffer of a context without a server, so
+  // buffering would swallow every log — including scan errors.
+  const app = await NestFactory.createApplicationContext(WorkerModule, {
+    logger: new OneLineLogger(),
+  });
   const prisma = app.get(PrismaService);
   const logger = new Logger('Worker');
   const jobs = workerJobs(app, logger);
