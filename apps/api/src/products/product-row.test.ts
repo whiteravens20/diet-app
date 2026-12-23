@@ -84,6 +84,16 @@ describe('what the instance keeps of a product', () => {
     });
   });
 
+  it.each([
+    ['a pack of nothing but digits', { quantity: '1'.repeat(40_000) }],
+    ['a quarter of a million brands', { brands: 'a,'.repeat(250_000) }],
+  ])('%s as quickly as any other product', (_, given) => {
+    const started = performance.now();
+    productRowOf(fields(given));
+    // A few milliseconds: read to its end, either stopped everything else the process does.
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it('what the source says of its figures before what a pack says', () => {
     expect(rowOf({ quantity: '1 kg', per: 'ml' }).unit).toBe('ml');
   });

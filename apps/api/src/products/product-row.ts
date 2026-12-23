@@ -41,8 +41,8 @@ export interface ProductFields {
 }
 
 /**
- * How much of a text a product comes with is read, in characters: the longest name, two brands and a pack's words fit
- * into it several times over.
+ * How much of a text a product comes with is read, in characters. Anybody can write one of any length; the longest name,
+ * two brands and a pack's words fit into it several times over.
  */
 const MOST_READ = 1_000;
 
@@ -56,7 +56,7 @@ export const SEARCH_TEXT_PARTS = ' | ';
 const EARLIEST_CHANGE = 1_300_000_000;
 const LATEST_CHANGE = 4_000_000_000;
 
-// Each begins where a number begins, never within one.
+// Each begins where a number begins, never within one: a long row of digits is then read once, not once from each of them.
 const WHAT_A_PACK_HOLDS = /(?<!\d)(\d+(?:[.,]\d+)?)\s*(kg|mg|g|ml|cl|dl|l)\b/i;
 const HOW_MANY_IN_A_PACK = /(?<!\d)(\d+)\s*[x×*]\s*(?=\d)/i;
 
