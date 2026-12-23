@@ -3783,7 +3783,7 @@ describe('the calendar on the plan page', () => {
     await renderPage(aSupply(), [plan]);
 
     await userEvent.click(
-      await screen.findByRole('button', { name: /^Mon, Jan 5: 230\sof 2000\skcal/ }),
+      await screen.findByRole('button', { name: /^Mon, Jan\s5: 230\sof 2000\skcal/ }),
     );
 
     await vi.waitFor(() =>
@@ -3806,7 +3806,7 @@ describe('the calendar on the plan page', () => {
     expect(startDate).toHaveValue('2026-01-05');
     expect(startDate).not.toBeVisible();
 
-    await userEvent.click(await screen.findByRole('button', { name: /^Fri, Jan 9: no plan/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Fri, Jan\s9: no plan/ }));
 
     expect(startDate).toHaveValue('2026-01-09');
     expect(startDate).toBeVisible();
@@ -3933,7 +3933,7 @@ describe('the plan page, on what the planner proposes for a plan', () => {
     await userEvent.click(screen.getByRole('button', { name: messages.mealPlans.otherWays }));
 
     const dialog = within(
-      await screen.findByRole('dialog', { name: 'Other ways to fill Mon, Jan 5' }),
+      await screen.findByRole('dialog', { name: spaced('Other ways to fill Mon, Jan 5') }),
     );
     expect(post).toHaveBeenCalledWith(
       `/meal-plans/${plan.id}/days/${plan.days[0]!.id}/variations`,
@@ -4860,7 +4860,7 @@ describe('the plan page, on a dish cooked for two days and on what a change come
 
   it('opens the meal eaten from what was cooked with its own amounts', async () => {
     await opened(aPairOfDays());
-    await userEvent.click(screen.getByRole('button', { name: /^Tue, Jan 6(?!:)/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Tue, Jan\s6(?!:)/ }));
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Oat porridge' })[1]!);
 
@@ -4917,7 +4917,7 @@ describe('the plan page, on a dish cooked for two days and on what a change come
     };
     const spy = post();
     await opened(parted);
-    await userEvent.click(screen.getByRole('button', { name: /^Tue, Jan 6(?!:)/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Tue, Jan\s6(?!:)/ }));
 
     await userEvent.click(screen.getByRole('button', { name: /^Change: Toast/ }));
     await userEvent.click(screen.getByRole('button', { name: 'The same as Mon' }));
@@ -4937,7 +4937,7 @@ describe('the plan page, on a dish cooked for two days and on what a change come
   it('keeps the dishes of a day that is over, with what can still be done on it', async () => {
     onTheDay(TUESDAY);
     await opened(aPairOfDays());
-    await userEvent.click(screen.getByRole('button', { name: /^Mon, Jan 5(?!:)/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Mon, Jan\s5(?!:)/ }));
 
     expect(screen.getByText(messages.mealPlans.dayIsOver)).toBeVisible();
     expect(screen.getAllByRole('button', { name: ofAMeal('Change') })).toHaveLength(1);
@@ -4964,7 +4964,7 @@ describe('the plan page, on a dish cooked for two days and on what a change come
     const plan = aPairOfDays();
     plan.days[1]!.meals[0]!.eatenAt = null;
     await opened(plan);
-    await userEvent.click(screen.getByRole('button', { name: /^Tue, Jan 6(?!:)/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Tue, Jan\s6(?!:)/ }));
 
     const boxes = screen.getAllByRole('checkbox', { name: ofAMeal(messages.mealPlans.markEaten) });
     expect(boxes[0]).toBeEnabled();
@@ -6300,7 +6300,7 @@ describe('the plan page, on how a day is changed', () => {
       (await helpWindow()).getByRole('button', { name: messages.mealPlans.otherWays }),
     );
     const ways = within(
-      await screen.findByRole('dialog', { name: 'Other ways to fill Mon, Jan 5' }),
+      await screen.findByRole('dialog', { name: spaced('Other ways to fill Mon, Jan 5') }),
     );
     expect(screen.queryByRole('dialog', { name: help.title })).toBeNull();
     expect(post).toHaveBeenCalledWith(
@@ -6516,7 +6516,7 @@ describe('the plan page, after a change that answers with the plan', () => {
     await unfoldDay();
     await userEvent.click(screen.getByRole('button', { name: messages.mealPlans.otherWays }));
     const dialog = within(
-      await screen.findByRole('dialog', { name: 'Other ways to fill Mon, Jan 5' }),
+      await screen.findByRole('dialog', { name: spaced('Other ways to fill Mon, Jan 5') }),
     );
     await userEvent.click(
       await dialog.findByRole('button', { name: messages.mealPlans.variations.take }),

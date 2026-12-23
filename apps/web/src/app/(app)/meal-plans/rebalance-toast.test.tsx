@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MealPlanDay, RebalanceResult } from '@diet-app/shared';
 import messages from '../../../../messages/en.json';
 import { RebalanceToast, type PlanWord } from './rebalance-toast';
-import { wholeText } from '@/testing/spaces';
+import { spaced, wholeText } from '@/testing/spaces';
 
 const texts = messages.mealPlans;
 type Rebalance = NonNullable<RebalanceResult['rebalance']>;
@@ -128,7 +128,7 @@ describe('the card that says what a change of a plan came to', () => {
 
     expect(screen.getByText(texts.effectThaw, { exact: false })).toBeInTheDocument();
     expect(screen.getByText(texts.effectFreeze, { exact: false })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Show the day Thu, Nov 26' }));
+    await userEvent.click(screen.getByRole('button', { name: spaced('Show the day Thu, Nov 26') }));
     expect(showDay).toHaveBeenCalledWith('2026-11-26');
   });
 

@@ -74,37 +74,48 @@ export const readersZone = (): string => Intl.DateTimeFormat().resolvedOptions()
 /** A negative number with the minus sign, as print sets it, where Intl writes a hyphen: "−2", not "-2". */
 const minus = (text: string): string => text.replace('-', '\u2212');
 
+/** A date with the number of its day held to its month, "5 sty", "Jan 5", so that no line breaks between the two. */
+const heldDay = (date: string): string =>
+  date.replace(/([\d\p{L}]\.?) (?=\p{L}|\d{1,2}(?!\d))/gu, '$1\u00a0');
+
 export function useFormat(): Format {
   const format = useFormatter();
   const locale = useLocale();
   return useMemo(
     () => ({
       day: (day) =>
-        format.dateTime(utcDay(day), {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-          timeZone: 'UTC',
-        }),
-      date: (day) => format.dateTime(utcDay(day), { dateStyle: 'medium', timeZone: 'UTC' }),
+        heldDay(
+          format.dateTime(utcDay(day), {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'UTC',
+          }),
+        ),
+      date: (day) =>
+        heldDay(format.dateTime(utcDay(day), { dateStyle: 'medium', timeZone: 'UTC' })),
       dayShort: (day) =>
-        format.dateTime(utcDay(day), { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+        heldDay(format.dateTime(utcDay(day), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
       dayMonth: (day) =>
-        format.dateTime(utcDay(day), { day: 'numeric', month: 'long', timeZone: 'UTC' }),
+        heldDay(format.dateTime(utcDay(day), { day: 'numeric', month: 'long', timeZone: 'UTC' })),
       month: (day) =>
         format.dateTime(utcDay(day), { month: 'long', year: 'numeric', timeZone: 'UTC' }),
       weekday: (day, form = 'short') =>
         format.dateTime(utcDay(day), { weekday: form, timeZone: 'UTC' }),
       dates: (from, to) =>
-        format.dateTimeRange(utcDay(from), utcDay(to), { dateStyle: 'medium', timeZone: 'UTC' }),
+        heldDay(
+          format.dateTimeRange(utcDay(from), utcDay(to), { dateStyle: 'medium', timeZone: 'UTC' }),
+        ),
       moment: (iso) =>
-        format.dateTime(new Date(iso), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-          timeZone: readersZone(),
-        }),
+        heldDay(
+          format.dateTime(new Date(iso), {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+            timeZone: readersZone(),
+          }),
+        ),
       dayOf: (iso) =>
-        format.dateTime(new Date(iso), { dateStyle: 'medium', timeZone: readersZone() }),
+        heldDay(format.dateTime(new Date(iso), { dateStyle: 'medium', timeZone: readersZone() })),
       time: (iso) =>
         format.dateTime(new Date(iso), { timeStyle: 'short', timeZone: readersZone() }),
       hour: (hour) =>

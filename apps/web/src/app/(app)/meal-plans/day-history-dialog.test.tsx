@@ -9,7 +9,7 @@ import type { DayEvent, DayHistory } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import messages from '../../../../messages/en.json';
 import { DayHistoryDialog, type HistoryOf } from './day-history-dialog';
-import { wholeText } from '@/testing/spaces';
+import { spaced, wholeText } from '@/testing/spaces';
 
 const texts = messages.dayHistory;
 const PLAN = '11111111-1111-4111-8111-111111111111';
@@ -143,7 +143,7 @@ describe("a day's history", () => {
       await screen.findByText('After a change of Nov 24 the rest of a pack this day shares moved.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: texts.undo })).toHaveAccessibleDescription(
-      `${texts.undoPortions} It also undoes the change of Nov 24.`,
+      spaced(`${texts.undoPortions} It also undoes the change of Nov 24.`),
     );
   });
 

@@ -62,8 +62,9 @@ async function open(days: PlanCalendarDay[] = [], answer?: () => Promise<unknown
   };
 }
 
-/** The cell of a day, by how it begins when it is read out. */
-const cell = (says: RegExp) => screen.getByRole('button', { name: says });
+/** The cell of a day, by how it begins when it is read out, its spaces read as plain ones. */
+const cell = (says: RegExp) =>
+  screen.getByRole('button', { name: (name) => says.test(plain(name)) });
 
 describe("the calendar of a profile's plans", () => {
   afterEach(() => {
@@ -216,7 +217,7 @@ describe("the calendar of a profile's plans", () => {
     fails = false;
     await userEvent.click(screen.getByRole('button', { name: messages.common.retry }));
 
-    expect(await screen.findByRole('button', { name: /^Mon, Jan 12: 2190/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Mon, Jan\s12: 2190/ })).toBeInTheDocument();
   });
 });
 
@@ -239,14 +240,14 @@ describe('the calendar read again', () => {
         </QueryClientProvider>
       </NextIntlClientProvider>,
     );
-    await screen.findByRole('button', { name: /^Mon, Jan 12: 2190/ });
+    await screen.findByRole('button', { name: /^Mon, Jan\s12: 2190/ });
 
     // A change of a plan has the calendar read again, and the read fails.
     fails = true;
     await client.invalidateQueries({ queryKey: ['meal-plans'] });
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Mon, Jan 12: 2190/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mon, Jan\s12: 2190/ })).toBeInTheDocument();
     fails = false;
     await userEvent.click(screen.getByRole('button', { name: messages.common.retry }));
     await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
@@ -266,7 +267,7 @@ describe('the days of the calendar, for somebody who uses the keyboard', () => {
   it('are one stop of the Tab key: the day it is', async () => {
     await open();
 
-    expect(inTabOrder().map((day) => day.getAttribute('aria-label'))).toEqual([
+    expect(inTabOrder().map((day) => plain(day.getAttribute('aria-label')))).toEqual([
       expect.stringMatching(/^Wed, Jan 14:/),
     ]);
   });

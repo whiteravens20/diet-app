@@ -49,6 +49,31 @@ describe('dates, numbers and units, as the language of the application writes th
     expect(shown((f) => f.dates('2026-01-05', '2026-01-11'), 'pl')).toBe('5–11 sty 2026');
   });
 
+  it.each([
+    ['en', 'Jan\u00a05', 'January\u00a05', 'Dec\u00a029, 2025', 'Jan\u00a04, 2026'],
+    ['pl', '5\u00a0sty', '5\u00a0stycznia', '29\u00a0gru 2025', '4\u00a0sty 2026'],
+  ] as const)(
+    "holds the number of a day to its month in %s, and lets a line break before the date's other parts",
+    (locale, short, long, from, to) => {
+      const raw = (what: (format: Format) => string) => shown(what, locale, { raw: true });
+
+      expect(raw((f) => f.dayShort('2026-01-05'))).toBe(short);
+      expect(raw((f) => f.dayMonth('2026-01-05'))).toBe(long);
+      expect(raw((f) => f.day('2026-01-05'))).toMatch(new RegExp(`^\\S+ ${short}$`, 'u'));
+      expect(raw((f) => f.date('2026-01-05'))).toMatch(new RegExp(`^${short},? 2026$`, 'u'));
+      expect(raw((f) => f.dayOf('2026-01-05T12:00:00Z'))).toMatch(
+        new RegExp(`^${short},? 2026$`, 'u'),
+      );
+      expect(raw((f) => f.moment('2026-01-05T12:00:00Z'))).toMatch(
+        new RegExp(`^${short},? 2026, `, 'u'),
+      );
+      const dates = raw((f) => f.dates('2025-12-29', '2026-01-04'));
+      expect(dates.startsWith(from), dates).toBe(true);
+      expect(dates.endsWith(to), dates).toBe(true);
+      expect(raw((f) => f.month('2026-01-05'))).toMatch(/^\S+ 2026$/u);
+    },
+  );
+
   it('names the month and the weekday of a calendar day, whatever the time zone', () => {
     for (const zone of ['UTC', 'America/Los_Angeles', 'Pacific/Auckland']) {
       process.env.TZ = zone;

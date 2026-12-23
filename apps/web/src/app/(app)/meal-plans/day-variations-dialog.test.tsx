@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { DayVariationsDialog } from './day-variations-dialog';
-import { plain, wholeText } from '@/testing/spaces';
+import { plain, spaced, wholeText } from '@/testing/spaces';
 
 const texts = messages.mealPlans.variations;
 const PLAN = '11111111-1111-4111-8111-111111111111';
@@ -108,7 +108,7 @@ async function opened(
     </NextIntlClientProvider>,
   );
   const dialog = within(
-    await screen.findByRole('dialog', { name: 'Other ways to fill Tue, Jan 6' }),
+    await screen.findByRole('dialog', { name: spaced('Other ways to fill Tue, Jan 6') }),
   );
   await vi.waitFor(() => expect(post).toHaveBeenCalledWith(PATH, { weigh: false }));
   return { dialog, post, onClose, onChanged };
