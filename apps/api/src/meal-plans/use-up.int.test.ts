@@ -173,6 +173,52 @@ describe('the swaps that would use up what a plan opens', () => {
       );
     });
 
+    it('are for every meal what its own rule takes: a breakfast without meat, and a lunch with it, whichever is asked first', async () => {
+      // The chicken is a breakfast for this test. The porridges open no pack: the first day's chicken alone is open.
+      await t.prisma.recipe.update({
+        where: { slug: CHICKEN_RICE },
+        data: { mealTypes: ['breakfast', 'lunch', 'dinner'] },
+      });
+      await menu(0, ['oat-porridge-with-banana', CHICKEN_RICE, TOFU_BOWL]);
+      await menu(1, ['oat-porridge-with-banana', STEW, BAKED_TOFU]);
+      const kept = await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } });
+      const offeredWith = async (options: Record<string, boolean>) => {
+        await t.prisma.mealPlan.update({
+          where: { id: plan.id },
+          data: { options: { ...(kept.options as object), ...options } },
+        });
+        const { suggestions: found } = await suggestions();
+        return found.map((one) => [one.mealType, one.to.title]).sort();
+      };
+      const lunchAndDinner = [
+        ['dinner', 'Chicken rice broccoli'],
+        ['lunch', 'Chicken rice broccoli'],
+      ];
+      try {
+        // A plan that holds its breakfasts to nothing is offered the chicken for them too.
+        expect(await offeredWith({})).toEqual([
+          ['breakfast', 'Chicken rice broccoli'],
+          ...lunchAndDinner,
+        ]);
+        // The rest of the first day eaten, its breakfast is the first meal the recipes are read for, and then its lunch.
+        for (const first of ['breakfast', 'lunch']) {
+          for (const meal of ['breakfast', 'lunch', 'dinner'])
+            await t.prisma.plannedMeal.update({
+              where: { id: mealOf(0, meal).id },
+              data: { eatenAt: meal === first ? null : new Date() },
+            });
+          expect(await offeredWith({ meatlessBreakfasts: true }), `${first} first`).toEqual(
+            lunchAndDinner,
+          );
+        }
+      } finally {
+        await t.prisma.recipe.update({
+          where: { slug: CHICKEN_RICE },
+          data: { mealTypes: ['lunch', 'dinner'] },
+        });
+      }
+    });
+
     it('leave alone what was eaten and what lies before the day it is', async () => {
       await t.prisma.plannedMeal.update({
         where: { id: mealOf(1, 'lunch').id },

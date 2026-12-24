@@ -3,6 +3,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  fitsMeatless,
   PlanOptions,
   type LabelFigure,
   type LabelTotals,
@@ -167,18 +168,23 @@ export class UseUpService {
       ).cookings)
         for (const place of places) cookedOnDay.set(place.meal.id, places[0]!.day);
 
-    // The recipes the profile may be given, read once: which of them is for a meal is asked of each as the meals come.
+    // The recipes the profile may be given at some meal, read once: which of them is for a meal, and what the plan
+    // holds a breakfast to, is asked of each as the meals come.
     let everyRecipe: Row[] | null = null;
     const poolFor = async (mealType: string): Promise<Row[]> => {
       if (everyRecipe === null) {
         everyRecipe = await this.prisma.recipe.findMany({
-          where: poolWhere(restrictions, mealType, { meal: true }),
+          where: poolWhere(restrictions, mealType, { meal: true, meatless: true }),
           select: RECIPE,
           orderBy: { id: 'asc' },
         });
         everyRecipe.forEach(learn);
       }
-      return everyRecipe.filter((recipe) => recipe.mealTypes.includes(mealType));
+      return everyRecipe.filter(
+        (recipe) =>
+          recipe.mealTypes.includes(mealType) &&
+          fitsMeatless(recipe.dietTags, mealType, restrictions.meatlessBreakfasts),
+      );
     };
 
     const fixed = new Map<string, number[]>();
