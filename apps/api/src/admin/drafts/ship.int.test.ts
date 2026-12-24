@@ -520,6 +520,7 @@ describe('shipping approved drafts', () => {
         prepMinutes: 5,
         cookMinutes: 5,
         difficulty: 'easy',
+        traits: { taste: 'savoury', form: 'plate', starchBase: 'none' },
         ingredients: curated.ingredients.map((line) => ({
           ingredientId: line.ingredientId,
           quantity: line.quantity,

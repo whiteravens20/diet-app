@@ -110,6 +110,7 @@ async function aRecipeOfTheirOwn(account: Account, chicken = 120): Promise<strin
     prepMinutes: 10,
     cookMinutes: 20,
     difficulty: 'easy',
+    traits: { taste: 'savoury', form: 'plate', starchBase: 'none' },
     ingredients: lines.map((line) => ({
       ingredientId: line.ingredient.id,
       quantity: line.quantity,
@@ -331,6 +332,7 @@ describe('a recipe the shared library already has', () => {
       prepMinutes: 5,
       cookMinutes: 5,
       difficulty: 'easy',
+      traits: { taste: 'savoury', form: 'plate', starchBase: 'none' },
       // The same lines, in another order.
       ingredients: [...porridge.ingredients].reverse().map((line) => ({
         ingredientId: line.ingredientId,

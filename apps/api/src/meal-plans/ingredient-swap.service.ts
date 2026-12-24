@@ -35,10 +35,13 @@ import { INGREDIENT_SWAP, SWAP_REWRITE } from '../ai/operations.js';
 import {
   energyShares,
   movedBy,
+  proposeTraits,
   recipeFacts,
   splitDistance,
   substituteAmount,
   toCanonical,
+  traitsAfterSwap,
+  traitsOf,
   UnitConversionError,
   type RecipeFacts,
 } from '../engine/index.js';
@@ -243,6 +246,7 @@ export class IngredientSwapService {
         cookMinutes: recipe.cookMinutes,
         difficulty: recipe.difficulty,
         cuisine: recipe.cuisine,
+        traits: s.traits,
         facts,
       },
       restrictions.avoidedRecipeIds,
@@ -549,6 +553,15 @@ export class IngredientSwapService {
       ingredient: ingredientOf.get(line.ingredientId)!,
     }));
     const facts: RecipeFacts = recipeFacts(heldLines, recipe.servings);
+    // The dish it leaves is still the dish it was, as far as the substitute allows: sweet, a soup, on its starch.
+    const titles = [recipe.title, ...recipe.translations.map((translation) => translation.title)];
+    const traits = traitsAfterSwap(
+      traitsOf(recipe, () => proposeTraits(titles, recipe.ingredients)),
+      titles,
+      heldLines,
+      from,
+      to,
+    );
     const before: Nutrition = {
       calories: recipe.caloriesPerServing,
       protein: recipe.proteinPerServing,
@@ -597,6 +610,7 @@ export class IngredientSwapService {
       merged,
       lines,
       facts,
+      traits,
       before,
       moved: movedBy(before, facts.perServing),
       violations: SubstitutionViolation.options.filter((violation) => found.includes(violation)),

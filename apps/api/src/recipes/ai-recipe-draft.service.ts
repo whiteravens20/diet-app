@@ -24,6 +24,7 @@ import {
 } from '@diet-app/shared';
 import {
   kitchenAmount,
+  proposeTraits,
   recipeFacts,
   UnitConversionError,
   type RecipeFacts,
@@ -291,16 +292,14 @@ export class AiRecipeDraftService {
 
     // Nutrition, allergens and diets are the engine's, from the ingredient
     // table: the model authors none of them.
+    const lines = resolved.map((line) => ({
+      quantity: line.quantity,
+      unit: line.unit,
+      ingredient: ingById.get(line.ingredientId)!,
+    }));
     let facts: RecipeFacts;
     try {
-      facts = recipeFacts(
-        resolved.map((line) => ({
-          quantity: line.quantity,
-          unit: line.unit,
-          ingredient: ingById.get(line.ingredientId)!,
-        })),
-        payload.servings,
-      );
+      facts = recipeFacts(lines, payload.servings);
     } catch (err) {
       if (!(err instanceof UnitConversionError)) throw err;
       throw new BadRequestException({
@@ -371,6 +370,10 @@ export class AiRecipeDraftService {
         difficulty: payload.difficulty,
         // The cuisine it was asked for, which the prompt asks a dish of; else the one the model named for the dish.
         cuisine: req.cuisine ?? draft.cuisine,
+        traits: proposeTraits(
+          targetLocales.map((lc) => payload.titles[lc]!),
+          lines,
+        ),
         ingredients: resolved,
         facts,
       },

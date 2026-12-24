@@ -143,6 +143,31 @@ describe('restoring what an instance added to its catalogue', () => {
     ]);
   });
 
+  it('gives a recipe of a file from before traits those its lines and title suggest, and keeps one the file says', async () => {
+    aBatch('older.json', [
+      aRow(),
+      aRow({
+        slug: 'banana-rice',
+        title: { en: 'Rice with a banana', pl: 'Ryż z bananem' },
+        form: 'plate',
+        ingredients: [
+          { slug: 'white-rice', quantity: 150, unit: 'g', note: null },
+          { slug: 'banana', quantity: 240, unit: 'g', note: null },
+        ],
+      }),
+    ]);
+
+    await restore();
+
+    expect(
+      (await curated()).map(({ slug, taste, form, starchBase }) => [slug, taste, form, starchBase]),
+    ).toEqual([
+      // Read from its title it would be a porridge or a dessert.
+      ['banana-rice', 'sweet', 'plate', 'rice'],
+      ['tomato-rice', 'savoury', 'plate', 'rice'],
+    ]);
+  });
+
   it('can be run again: a recipe the library has is written over from its file and keeps its id', async () => {
     await aRecipeDraft(t, { status: 'APPROVED' });
     const shipping = await ship('recipe');

@@ -348,10 +348,11 @@ describe("the traits of a recipe of one's own", () => {
     const other = await written({ title: 'Kurczak z ryżem na talerzu' });
     (other.ingredients as { quantity: number }[])[2]!.quantity = 70;
     const proposed = (await write(other).expect(201)).body as Recipe;
+    // Stored as it is read: a plan of sweet breakfasts asks the database for the taste.
     expect(await t.prisma.recipe.findUniqueOrThrow({ where: { id: proposed.id } })).toMatchObject({
-      taste: null,
-      form: null,
-      starchBase: null,
+      taste: 'savoury',
+      form: 'plate',
+      starchBase: 'rice',
     });
     expect(
       (await t.http().get(`/api/recipes/${proposed.id}`).set(as(user)).expect(200)).body.traits,
@@ -439,6 +440,7 @@ describe("an edit of a recipe of one's own", () => {
       prepMinutes: 5,
       cookMinutes: 10,
       difficulty: 'easy',
+      traits: { taste: 'savoury', form: 'plate', starchBase: 'none' },
       ingredients: [
         {
           ingredientId: await ingredientId('chicken-breast'),
@@ -470,6 +472,7 @@ describe("an edit of a recipe of one's own", () => {
       prepMinutes: 5,
       cookMinutes: 10,
       difficulty: 'easy',
+      traits: { taste: 'savoury', form: 'plate', starchBase: 'none' },
       ingredients: [
         {
           ingredientId: await ingredientId('chicken-breast'),
@@ -522,6 +525,7 @@ describe("an edit of a recipe of one's own", () => {
         prepMinutes: 5,
         cookMinutes: 10,
         difficulty: 'easy',
+        traits: { taste: 'savoury', form: 'plate', starchBase: 'none' },
         ingredients: [
           {
             ingredientId: await ingredientId('chicken-breast'),
@@ -622,6 +626,26 @@ describe("an edit of a recipe of one's own", () => {
         id: swapped.id,
         steps: ['Usmaż kurczaka.'],
       });
+    });
+
+    it('takes them in place from a form that names the traits it read, and a trait changed as a new version', async () => {
+      const swapped = await swappedInAPlan();
+      const before = await swapped.read('pl');
+      expect(before.traits).toEqual({ taste: 'savoury', form: 'plate', starchBase: 'none' });
+
+      const worded = (
+        await edit(
+          swapped.id,
+          asItStands(before, { ...before.traits, steps: ['Usmaż kurczaka.'] }),
+        ).expect(200)
+      ).body as Recipe;
+      const salad = (
+        await edit(swapped.id, asItStands(worded, { ...before.traits, form: 'salad' })).expect(200)
+      ).body as Recipe;
+
+      expect(worded.id).toBe(swapped.id);
+      expect(salad.id).not.toBe(swapped.id);
+      expect(salad.traits).toMatchObject({ form: 'salad' });
     });
 
     it("are refused for any other recipe of one's own, for markup, and for a recipe of somebody else", async () => {

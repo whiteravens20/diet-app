@@ -21,6 +21,7 @@ import type { Ingredient } from '@prisma/client';
 import {
   proposeTraits,
   recipeFacts,
+  traitsOf,
   UnitConversionError,
   type RecipeFacts,
 } from '../engine/index.js';
@@ -205,6 +206,10 @@ export class OwnRecipesService {
     );
     if (!checked.ok) throw invalid(checked.problems);
     const { recipe } = checked;
+    const lines = recipe.ingredients.map((line, index) => ({
+      ...line,
+      ingredient: ingredients[index]!,
+    }));
     return {
       userId,
       ...kind,
@@ -224,17 +229,14 @@ export class OwnRecipesService {
       cookMinutes: recipe.cookMinutes,
       difficulty: recipe.difficulty,
       cuisine: input.cuisine,
-      traits: { taste: input.taste, form: input.form, starchBase: input.starchBase },
+      traits: traitsOf(input, () => proposeTraits([recipe.titles[locale]!], lines)),
       ingredients: recipe.ingredients.map((line, index) => ({
         ingredientId: ingredients[index]!.id,
         quantity: line.quantity,
         unit: line.unit,
         note: line.note,
       })),
-      facts: factsOf(
-        recipe.ingredients.map((line, index) => ({ ...line, ingredient: ingredients[index]! })),
-        recipe.servings,
-      ),
+      facts: factsOf(lines, recipe.servings),
     };
   }
 
@@ -264,7 +266,7 @@ export class OwnRecipesService {
   }
 }
 
-/** Whether `input` says of a recipe what `stored` holds, its words aside. */
+/** Whether `input` says of a recipe what `stored` holds, its words aside: a trait it leaves open stays as it is. */
 function onlyWordsDiffer(
   stored: {
     servings: number;
@@ -288,9 +290,9 @@ function onlyWordsDiffer(
     stored.cookMinutes === input.cookMinutes &&
     stored.difficulty === input.difficulty &&
     stored.cuisine === input.cuisine &&
-    stored.taste === input.taste &&
-    stored.form === input.form &&
-    stored.starchBase === input.starchBase &&
+    stored.taste === (input.taste ?? stored.taste) &&
+    stored.form === (input.form ?? stored.form) &&
+    stored.starchBase === (input.starchBase ?? stored.starchBase) &&
     stored.ingredients.length === input.ingredients.length &&
     stored.ingredients.every((line, index) => {
       const given = input.ingredients[index]!;

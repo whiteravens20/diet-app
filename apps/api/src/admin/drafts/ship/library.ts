@@ -22,6 +22,8 @@
  * then mend them all.
  */
 import type { Prisma } from '@prisma/client';
+import type { DishTraits } from '@diet-app/shared';
+import { proposeTraits, traitsOf } from '../../../engine/dish-traits.js';
 import { recipeFacts, servingColumns, type RecipeFacts } from '../../../engine/recipe-facts.js';
 import { UnitConversionError } from '../../../engine/units.js';
 import { computeFingerprint } from '../fingerprint.js';
@@ -47,6 +49,8 @@ export interface LibraryRecipe {
     note: string | null;
   }[];
   facts: RecipeFacts;
+  /** The dish's taste, form and starch base: those the content sets, each left out as its lines and titles suggest. */
+  traits: DishTraits;
   fingerprint: string;
 }
 
@@ -96,6 +100,8 @@ export async function assessForLibrary(
     select: {
       id: true,
       slug: true,
+      name: true,
+      category: true,
       canonicalUnit: true,
       gramsPerPiece: true,
       density: true,
@@ -194,6 +200,22 @@ export async function assessForLibrary(
         note: line.note ?? null,
       })),
       facts,
+      traits: traitsOf(
+        {
+          taste: content.taste ?? null,
+          form: content.form ?? null,
+          starchBase: content.starchBase ?? null,
+        },
+        () =>
+          proposeTraits(
+            Object.values(content.title),
+            content.ingredients.map((line) => ({
+              quantity: line.quantity,
+              unit: line.unit,
+              ingredient: bySlug.get(line.slug)!,
+            })),
+          ),
+      ),
       fingerprint,
     },
   };
@@ -225,9 +247,7 @@ export async function writeToLibrary(tx: Db, recipe: LibraryRecipe, own?: string
     cookMinutes: content.cookMinutes,
     difficulty: content.difficulty,
     cuisine: content.cuisine ?? null,
-    taste: content.taste ?? null,
-    form: content.form ?? null,
-    starchBase: content.starchBase ?? null,
+    ...recipe.traits,
     allergens: facts.allergens,
     origin: 'curated' as const,
     sourceUrl: content.source?.url ?? null,

@@ -1,7 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it, vi } from 'vitest';
-import { proposeTraits, traitsOf, type TraitsIngredient, type TraitsLine } from './dish-traits.js';
+import {
+  proposeTraits,
+  traitsAfterSwap,
+  traitsOf,
+  type TraitsIngredient,
+  type TraitsLine,
+} from './dish-traits.js';
 
 const food = (slug: string, category: string, caloriesPer100: number): TraitsIngredient => ({
   slug,
@@ -47,6 +53,13 @@ const ONION_RINGS = food(
 const OAT_COOKIES = food('cookies-oatmeal-soft-with-raisins', 'grains', 443);
 const COCONUT_FLOUR = food('flour-coconut', 'nuts_seeds', 443);
 const PITA = food('pita-bread-white', 'grains', 275);
+const ALMONDS = food('almonds', 'nuts_seeds', 579);
+const CINNAMON = food('cinnamon', 'spices', 247);
+const BACON = food('bacon', 'meat', 417);
+const ONION = food('onion', 'vegetables', 40);
+const SALT = food('salt', 'spices', 0);
+const GINGER = food('ginger', 'spices', 80);
+const COCOA = food('cocoa-powder', 'pantry', 228);
 
 const line = (ingredient: TraitsIngredient, quantity: number): TraitsLine => ({
   quantity,
@@ -168,6 +181,52 @@ describe('the traits a dish is proposed', () => {
     ).toBe('plate');
   });
 
+  const taste = (title: string, ...lines: TraitsLine[]) => proposeTraits([title], lines).taste;
+
+  it('an egg says nothing by itself: sweet with fruit or cinnamon, savoury with onion or bacon', () => {
+    expect(
+      taste('Almond and cinnamon pancakes', line(EGG, 110), line(ALMONDS, 20), line(CINNAMON, 2)),
+    ).toBe('sweet');
+    expect(
+      taste('Pieczony twaróg z truskawkami', line(EGG, 55), line(CURD, 100), line(HONEY, 10)),
+    ).toBe('sweet');
+    expect(taste('Sweet omelette', line(EGG, 110), line(STRAWBERRIES, 80))).toBe('sweet');
+    expect(taste('Omelette', line(EGG, 110), line(MILK, 20))).toBe('savoury');
+    expect(taste('Pancakes', line(EGG, 55), line(HONEY, 10), line(ONION, 60))).toBe('savoury');
+    expect(taste('Pancakes', line(EGG, 55), line(HONEY, 10), line(BACON, 40))).toBe('savoury');
+  });
+
+  it('eggs a title names as cooked for themselves are savoury beside fruit, in either language', () => {
+    for (const title of [
+      'Boiled eggs with strawberries',
+      'Scrambled eggs with banana',
+      'Jajka na miękko z truskawkami',
+      'Jajecznica z borówkami',
+      'Jajko sadzone z bananem',
+    ]) {
+      expect(taste(title, line(EGG, 110), line(STRAWBERRIES, 80)), title).toBe('savoury');
+    }
+    // A title about eggs in another dish is not one of them.
+    expect(taste('Egg pancakes with strawberries', line(EGG, 110), line(STRAWBERRIES, 80))).toBe(
+      'sweet',
+    );
+  });
+
+  it('a pinch of salt or some ginger leaves a sweet dish sweet, and makes none of a savoury one', () => {
+    expect(taste('Oats', line(OATS, 50), line(BANANA, 100), line(SALT, 1))).toBe('sweet');
+    expect(taste('Oats', line(OATS, 50), line(HONEY, 10), line(GINGER, 3))).toBe('sweet');
+    expect(taste('Oats', line(OATS, 50), line(SALT, 1), line(GINGER, 3))).toBe('savoury');
+  });
+
+  it('an avocado is savoury but in a mousse of cocoa', () => {
+    expect(taste('Mus kakaowy', line(AVOCADO, 100), line(COCOA, 10), line(BANANA, 80))).toBe(
+      'sweet',
+    );
+    expect(taste('Avocado with strawberries', line(AVOCADO, 100), line(STRAWBERRIES, 80))).toBe(
+      'savoury',
+    );
+  });
+
   it('a savoury dish whose title names a dessert is a plate, a porridge stays a porridge', () => {
     expect(
       proposeTraits(
@@ -213,5 +272,44 @@ describe("a recipe's traits as read", () => {
         starchBase: 'none',
       },
     );
+  });
+});
+
+describe('the traits of a dish one ingredient of which gave place to another', () => {
+  const PORRIDGE = { taste: 'sweet', form: 'porridge_dessert', starchBase: 'groats' } as const;
+  const TITLE = ['Oats with blueberries'];
+  const swap = (from: TraitsIngredient, to: TraitsIngredient) =>
+    traitsAfterSwap(
+      PORRIDGE,
+      TITLE,
+      [line(OATS, 60), line(MILK, 180), line(BLUEBERRIES, 80)].map((one) =>
+        one.ingredient === from ? line(to, one.quantity) : one,
+      ),
+      from,
+      to,
+    );
+
+  it('are those it had: a sweet dish stays sweet, whatever its lines alone would say', () => {
+    expect(swap(BLUEBERRIES, BANANA)).toEqual(PORRIDGE);
+    // Almonds are neither sweet nor savoury: read anew, oats with milk and almonds would be savoury.
+    expect(swap(BLUEBERRIES, ALMONDS)).toEqual(PORRIDGE);
+  });
+
+  it('turn savoury where something savoury came in', () => {
+    expect(swap(BLUEBERRIES, TOMATO)).toEqual({ ...PORRIDGE, taste: 'savoury' });
+    expect(swap(MILK, BACON)).toEqual({ ...PORRIDGE, taste: 'savoury' });
+    // An egg is not: it binds the oats.
+    expect(swap(MILK, EGG)).toEqual(PORRIDGE);
+  });
+
+  it('take the starch that came in place of the one that left', () => {
+    expect(swap(OATS, BREAD)).toEqual({ ...PORRIDGE, starchBase: 'bread' });
+  });
+
+  it('keep the form set on it, which its title does not say', () => {
+    const plate = { taste: 'savoury', form: 'plate', starchBase: 'none' } as const;
+    expect(
+      traitsAfterSwap(plate, ['Zupa krem z dyni'], [line(ZUCCHINI, 500)], PUMPKIN, ZUCCHINI),
+    ).toEqual(plate);
   });
 });

@@ -957,8 +957,11 @@ model Recipe {
   cuisine            String?
   allergens          String[]     @default([])
   // The dish's taste, form and starch base (`DishTraits` of the shared
-  // contract): what may be put on its plate. Null where nobody set them; the
-  // recipe is then read with the traits its ingredients and title suggest.
+  // contract): what may be put on its plate, and whether a plan of sweet
+  // breakfasts may hold it. Every recipe is written with all three: those set,
+  // each left open as its ingredients and title suggest. Null only on a row
+  // from before that, until a start of the application reads it
+  // (`RecipeTraitsFill`).
   taste              String?
   form               String?
   starchBase         String?

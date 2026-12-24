@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, type Difficulty, type Unit } from '@prisma/client';
+import type { DishTraits } from '@diet-app/shared';
 import { draftTraitsOf } from '../admin/drafts/draft-traits.js';
 import { computeFingerprint } from '../admin/drafts/fingerprint.js';
 import { servingColumns, type RecipeFacts } from '../engine/recipe-facts.js';
@@ -71,8 +72,8 @@ export interface PersonalRecipe {
   difficulty: Difficulty;
   /** The cuisine the recipe was asked for, or the one of the recipe it was made from. */
   cuisine?: string | null;
-  /** The dish's taste, form and starch base where its owner set them; each left out is read as proposed. */
-  traits?: { taste: string | null; form: string | null; starchBase: string | null };
+  /** The dish's taste, form and starch base: those its owner set, each left open as its ingredients and title suggest. */
+  traits: DishTraits;
   ingredients: { ingredientId: string; quantity: number; unit: Unit; note: string | null }[];
   /** Worked out by the engine from the ingredients above. */
   facts: RecipeFacts;
@@ -472,9 +473,7 @@ export class PersonalRecipesService {
         cookMinutes: recipe.cookMinutes,
         difficulty: recipe.difficulty,
         cuisine: recipe.cuisine ?? null,
-        taste: recipe.traits?.taste ?? null,
-        form: recipe.traits?.form ?? null,
-        starchBase: recipe.traits?.starchBase ?? null,
+        ...recipe.traits,
         allergens: recipe.facts.allergens,
         origin: recipe.origin,
         modelAssisted: recipe.modelAssisted ?? false,

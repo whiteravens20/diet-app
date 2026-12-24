@@ -472,7 +472,8 @@ something than the dish gives:
 pancakes among them) or `none`. A key that is left out is read as the
 ingredients and the title suggest: the starch that brings at least a tenth of
 the dish's energy, sweet only where something sweet is in it and nothing
-savoury, the form its title names in either language. Something put on the
+savoury (an egg, a pinch of salt and ginger are neither), the form its title
+names in either language. Something put on the
 plate never adds a second starch, keeps the dish's taste and suits its form, so
 a key that the suggestion gets wrong is worth writing. The curation queue
 writes all three for a draft, as the administrator approved them.

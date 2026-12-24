@@ -205,6 +205,28 @@ describe('drafting a recipe with a model', () => {
     expect(asked.recipe.cuisine).toBe('italian');
   });
 
+  it('stores the taste, form and starch its lines and title suggest, for a plan of sweet breakfasts to find', async () => {
+    const lines = ['rolled-oats', 'oat-drink', 'banana'];
+    t.model.reply({
+      text: (request) =>
+        JSON.stringify(
+          draft(request, {
+            titles: { en: 'Oats with a banana' },
+            mealTypes: ['breakfast'],
+            ingredients: lines.map((slug) => ({ slug, quantity: 80, unit: 'g', note: null })),
+          }),
+        ),
+    });
+
+    const { recipe } = await ask({ mealType: 'breakfast' });
+
+    expect(await t.prisma.recipe.findUniqueOrThrow({ where: { id: recipe.id } })).toMatchObject({
+      taste: 'sweet',
+      form: 'porridge_dessert',
+      starchBase: 'groats',
+    });
+  });
+
   it("stores the text as a model's, in every language it was written in", async () => {
     t.model.reply({
       text: (request) => {

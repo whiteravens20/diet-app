@@ -23,10 +23,12 @@ import {
   ProteinKind,
   Unit,
   WebAddress,
+  type DishTraits,
   type LabelTotals,
   type RecipeDietTag,
 } from '@diet-app/shared';
 import { z } from 'zod';
+import { proposeTraits, traitsOf, type TraitsLine } from '../../engine/dish-traits.js';
 import { recipeFacts, type FactsLine } from '../../engine/recipe-facts.js';
 import { computeFingerprint } from '../drafts/fingerprint.js';
 import { IngredientOverrideFile } from '../drafts/ship/ingredient-overrides.writer.js';
@@ -144,6 +146,8 @@ interface CatalogueRecipe {
   allergens: string[];
   /** The diets the recipe qualifies for, worked out from its ingredients. */
   dietTags: RecipeDietTag[];
+  /** The dish's taste, form and starch base: those the data sets, each left out as its ingredients and title suggest. */
+  traits: DishTraits;
 }
 
 export interface Catalogue {
@@ -445,6 +449,7 @@ export function readCatalogue(dir: string = resolveDataDir()): {
 
       const lines: CatalogueRecipe['lines'] = [];
       const factLines: FactsLine[] = [];
+      const traitLines: TraitsLine[] = [];
       seed.ingredients.forEach((line, j) => {
         const ref = line.slug ?? line.name!;
         const ingredient = find(ref);
@@ -479,6 +484,11 @@ export function readCatalogue(dir: string = resolveDataDir()): {
           return;
         }
         factLines.push(factLine);
+        traitLines.push({
+          quantity: line.quantity,
+          unit: line.unit,
+          ingredient: { ...factLine.ingredient, ...ingredient, name: ingredient.enName },
+        });
         lines.push({
           slug: ingredient.slug,
           quantity: line.quantity,
@@ -514,6 +524,14 @@ export function readCatalogue(dir: string = resolveDataDir()): {
         labelPerServing: facts.labelPerServing,
         allergens: facts.allergens,
         dietTags: facts.dietTags,
+        traits: traitsOf(
+          {
+            taste: seed.taste ?? null,
+            form: seed.form ?? null,
+            starchBase: seed.starchBase ?? null,
+          },
+          () => proposeTraits(Object.values(seed.title), traitLines),
+        ),
       });
     });
   }

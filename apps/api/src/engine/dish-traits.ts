@@ -11,8 +11,10 @@
  *    groats, bread) that brings the most of the dish's energy, from a tenth
  *    of it: a spoon of flour in a sauce makes no base.
  *  - The taste is sweet where something sweet is in it (fruit, honey, sugar,
- *    chocolate) and nothing savoury (meat, fish, an egg, a vegetable, a
- *    cheese of a savoury kind, salt, garlic, herbs); savoury otherwise.
+ *    chocolate, cinnamon) and nothing savoury (meat, fish, a vegetable, a
+ *    cheese of a savoury kind, garlic, herbs); savoury otherwise. An egg, a
+ *    pinch of salt and ginger say nothing: they are in an omelette with cheese
+ *    and in a cake. Eggs a title names as cooked for themselves are savoury.
  *  - The form follows the title in either language (a soup, a salad, a
  *    sandwich, a porridge or a dessert), a salad or a toast served beside the
  *    dish leaving it a plate; a sweet dish its title names no form of is a
@@ -60,19 +62,26 @@ const NOT_STARCH =
   /rice-vinegar|rice-wine|(oat|rice)-(milk|drink)|almond-flour|flour-almond|coconut-flour|flour-coconut|soy-flour|flour-soy|oat-bran|(^|-)sauce($|-)|cookie/;
 
 const SWEET =
-  /honey|sugar|maple|chocolate|cocoa|jam|date|raisin|vanilla|syrup|sweetener|stevia|cranberr/;
+  /honey|sugar|maple|chocolate|cocoa|jam|date|raisin|vanilla|cinnamon|syrup|sweetener|stevia|cranberr/;
 const SWEET_FRUIT =
   /banana|apple|berr|pear|mango|peach|plum|cherr|grape|kiwi|orange|mandarin|pineapple|melon|apricot|fig|strawberr|raspberr|blueberr|blackberr/;
 const SAVOURY = new RegExp(
   [
-    'garlic|onion|shallot|leek|salt|pepper(?!mint)|soy-sauce|cumin|paprika|curry|chili|chilli',
+    'garlic|onion|shallot|leek|pepper(?!mint)|soy-sauce|cumin|paprika|curry|chili|chilli',
     'cheddar|feta|parmesan|gouda|mozzarella|halloumi|anchov|olive(?!-oil)|caper|mustard',
-    'ketchup|vinegar|tahini|miso|ginger|turmeric|coriander|basil|oregano|thyme|rosemary|dill',
+    'ketchup|vinegar|tahini|miso|turmeric|coriander|basil|oregano|thyme|rosemary|dill',
     'parsley|chive|bay-leaf|marjoram|caraway|stock|broth|bouillon|tomato|cucumber|spinach|kale',
     'broccoli|cabbage|zucchini|courgette|eggplant|lettuce|arugula|rocket|mushroom|bell-pepper',
-    'radish|celery|asparagus|cauliflower|bean|lentil|chickpea|pea($|s$|-)|corn|edamame|tempeh|egg|avocado|bacon|ham',
+    'radish|celery|asparagus|cauliflower|bean|lentil|chickpea|pea($|s$|-)|corn|edamame|tempeh|bacon|ham',
   ].join('|'),
 );
+const EGG = /(^|-)eggs?($|-)/;
+/** Eggs cooked for themselves, by the words of a title in either language: savoury beside fruit too. */
+const EGGS_THEMSELVES =
+  /(boiled|poached|scrambled|fried) eggs?|shakshuk|jajecznic|szakszuk|jaj\w* (na mięk|na tward|sadz|w koszul|gotow|smaż)/i;
+/** Savoury, but beside chocolate, which it makes a mousse of. */
+const AVOCADO = /avocado/;
+const CHOCOLATE = /cocoa|chocolate/;
 const SAVOURY_CATEGORIES: ReadonlySet<string> = new Set(['meat', 'fish']);
 
 /**
@@ -141,17 +150,29 @@ function starchBaseOf(lines: readonly TraitsLine[]): StarchBase {
   return most >= STARCH_BASE_FROM ? best : 'none';
 }
 
-/** The taste a dish's lines suggest. */
-function tasteOf(lines: readonly TraitsLine[]): DishTraits['taste'] {
+/** Which ingredients make a dish of these titles and lines a savoury one. */
+function savouryIn(
+  titles: readonly string[],
+  lines: readonly TraitsLine[],
+): (ingredient: TraitsIngredient) => boolean {
+  const eggsThemselves = titles.some((title) => EGGS_THEMSELVES.test(title));
+  const chocolate = lines.some(({ ingredient }) => CHOCOLATE.test(kindOf(ingredient)));
+  return (ingredient) => {
+    const kind = kindOf(ingredient);
+    if (EGG.test(kind)) return eggsThemselves;
+    if (AVOCADO.test(kind)) return !chocolate;
+    return SAVOURY.test(kind) || SAVOURY_CATEGORIES.has(ingredient.category);
+  };
+}
+
+/** The taste a dish's titles and lines suggest. */
+function tasteOf(titles: readonly string[], lines: readonly TraitsLine[]): DishTraits['taste'] {
+  const isSavoury = savouryIn(titles, lines);
   const sweet = lines.some(({ ingredient }) => {
     const kind = kindOf(ingredient);
     return SWEET.test(kind) || (ingredient.category === 'fruits' && SWEET_FRUIT.test(kind));
   });
-  const savoury = lines.some(
-    ({ ingredient }) =>
-      SAVOURY.test(kindOf(ingredient)) || SAVOURY_CATEGORIES.has(ingredient.category),
-  );
-  return sweet && !savoury ? 'sweet' : 'savoury';
+  return sweet && !lines.some(({ ingredient }) => isSavoury(ingredient)) ? 'sweet' : 'savoury';
 }
 
 /** The form a dish's titles and taste suggest. */
@@ -171,8 +192,30 @@ function formOf(titles: readonly string[], taste: DishTraits['taste']): RecipeFo
 
 /** The traits a dish's titles (in every language it has) and ingredient lines suggest. */
 export function proposeTraits(titles: readonly string[], lines: readonly TraitsLine[]): DishTraits {
-  const taste = tasteOf(lines);
+  const taste = tasteOf(titles, lines);
   return { taste, form: formOf(titles, taste), starchBase: starchBaseOf(lines) };
+}
+
+/**
+ * The traits of a dish one ingredient of which gave place to another. It keeps
+ * its form, and a sweet dish stays sweet unless what came in is savoury; the
+ * taste of any other, and the starch where a starch left or came, are read anew.
+ */
+export function traitsAfterSwap(
+  before: DishTraits,
+  titles: readonly string[],
+  lines: readonly TraitsLine[],
+  from: TraitsIngredient,
+  to: TraitsIngredient,
+): DishTraits {
+  const read = proposeTraits(titles, lines);
+  const staysSweet = before.taste === 'sweet' && !savouryIn(titles, lines)(to);
+  const starchMoved = starchKindOf(from) !== 'none' || starchKindOf(to) !== 'none';
+  return {
+    taste: staysSweet ? 'sweet' : read.taste,
+    form: before.form,
+    starchBase: starchMoved ? read.starchBase : before.starchBase,
+  };
 }
 
 /** A recipe's traits as it is read: those set on it, each missing one (or one no longer known) as proposed. */
