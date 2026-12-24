@@ -72,7 +72,7 @@ Everything Diet App does, in more words than the [README](../README.md) has room
 
 ## Where the recipes come from
 
-The repository holds a fixed base of 330 reviewed recipes, in `data/recipes.json` and
+The repository holds a fixed base of 364 reviewed recipes, in `data/recipes.json` and
 `data/recipes/` (see [data/README.md](../data/README.md)). Every instance starts from it, and
 it changes only in this repository.
 

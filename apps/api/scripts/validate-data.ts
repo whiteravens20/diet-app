@@ -150,13 +150,16 @@ if (thin.length > 0) {
 }
 console.log(`\n  every pair has the ${COVERAGE_FLOOR} recipes a week needs, or more`);
 
-// Breakfasts without meat or fish: every diet is offered them, so every diet has a week's worth of them.
+// Breakfasts without meat or fish, and sweet ones: every diet is offered both, so every diet has a week's worth of each.
 const breakfasts = catalogue.recipes.map((r) => ({
   dietTags: r.dietTags,
   mealTypes: r.seed.mealTypes,
   taste: r.traits.taste,
 }));
-for (const [rule, called] of [['meatless', 'breakfasts without meat or fish']] as const) {
+for (const [rule, called] of [
+  ['meatless', 'breakfasts without meat or fish'],
+  ['sweet', 'sweet breakfasts'],
+] as const) {
   const kept = breakfastsPerDiet(breakfasts, rule);
   console.log(`\n  ${called}: ${diets.map((diet) => `${diet} ${kept[diet]}`).join(', ')}`);
   const few = diets.filter((diet) => kept[diet] < COVERAGE_FLOOR);

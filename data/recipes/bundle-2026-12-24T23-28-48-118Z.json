@@ -1,0 +1,2276 @@
+[
+  {
+    "slug": "curd-cheese-pancakes-with-cinnamon-and-strawberries",
+    "title": {
+      "en": "Curd cheese pancakes with cinnamon and strawberries",
+      "pl": "Placuszki twarogowe z cynamonem i truskawkami"
+    },
+    "description": {
+      "en": "Soft pancakes of curd cheese and eggs, scented with cinnamon and topped with fresh strawberries.",
+      "pl": "Miękkie placuszki z twarogu i jajek, pachnące cynamonem, ze świeżymi truskawkami na wierzchu."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 10,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "curd-cheese",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Mash the curd cheese with the eggs and cinnamon until almost smooth.",
+        "Warm the oil in a non-stick pan over medium-low heat and spoon in small rounds of the batter.",
+        "Fry for about 3 minutes on each side, until golden and set in the middle.",
+        "Slice the strawberries and serve them over the warm pancakes."
+      ],
+      "pl": [
+        "Rozgnieć twaróg z jajkami i cynamonem, aż masa będzie prawie gładka.",
+        "Rozgrzej oliwę na patelni z powłoką nieprzywierającą na średnio małym ogniu i nakładaj małe porcje masy.",
+        "Smaż około 3 minut z każdej strony, aż placuszki się zarumienią i zetną w środku.",
+        "Pokrój truskawki i podaj je na ciepłych placuszkach."
+      ]
+    }
+  },
+  {
+    "slug": "baked-tofu-and-egg-pudding-with-strawberries",
+    "title": {
+      "en": "Baked tofu and egg pudding with strawberries",
+      "pl": "Pieczony pudding z tofu i jajek z truskawkami"
+    },
+    "description": {
+      "en": "A soft pudding of blended tofu and eggs, baked with strawberries, chia, and cinnamon.",
+      "pl": "Miękki pudding ze zblendowanego tofu i jajek, pieczony z truskawkami, chia i cynamonem."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 25,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "chia-seeds",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "rapeseed-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 180°C and grease a small baking dish with the oil.",
+        "Blend the tofu with the eggs and cinnamon until smooth, then stir in the chia seeds.",
+        "Fold in half of the strawberries, sliced, and pour the mixture into the dish.",
+        "Bake for 25 minutes, until set in the middle, and serve warm with the rest of the strawberries."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 180°C i natłuść olejem małe naczynie do pieczenia.",
+        "Zblenduj tofu z jajkami i cynamonem na gładko, a potem wmieszaj nasiona chia.",
+        "Dodaj połowę pokrojonych truskawek i przelej masę do naczynia.",
+        "Piecz 25 minut, aż środek się zetnie. Podaj na ciepło z resztą truskawek."
+      ]
+    }
+  },
+  {
+    "slug": "cocoa-breakfast-cheesecake-with-strawberries",
+    "title": {
+      "en": "Cocoa breakfast cheesecake with strawberries",
+      "pl": "Kakaowy sernik śniadaniowy z truskawkami"
+    },
+    "description": {
+      "en": "A light baked cheesecake without a crust: curd cheese, eggs, and cocoa, with strawberries on top.",
+      "pl": "Lekki pieczony sernik bez spodu: twaróg, jajka i kakao, a na wierzchu truskawki."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 25,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "curd-cheese",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 3,
+        "unit": "piece"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 180°C and grease a small baking dish with a little of the oil.",
+        "Blend the curd cheese with the eggs, cocoa powder, honey, and the rest of the oil until smooth.",
+        "Pour the mixture into the dish and bake for 25 minutes, until just set in the middle.",
+        "Leave to cool for 10 minutes, then cut into portions and top with the sliced strawberries."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 180°C i natłuść małe naczynie do pieczenia odrobiną oliwy.",
+        "Zblenduj twaróg z jajkami, kakao, miodem i resztą oliwy na gładką masę.",
+        "Przelej masę do naczynia i piecz 25 minut, aż zetnie się w środku.",
+        "Odstaw na 10 minut, pokrój na porcje i podaj z pokrojonymi truskawkami."
+      ]
+    }
+  },
+  {
+    "slug": "pumpkin-seed-and-cinnamon-pancake-with-strawberries",
+    "title": {
+      "en": "Pumpkin seed and cinnamon pancake with strawberries",
+      "pl": "Placek z pestek dyni z cynamonem i truskawkami"
+    },
+    "description": {
+      "en": "A pancake of ground pumpkin seeds, eggs, and chia, with cinnamon and fresh strawberries.",
+      "pl": "Placek ze zmielonych pestek dyni, jajek i chia, z cynamonem i świeżymi truskawkami."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 8,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "chia-seeds",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Grind the pumpkin seeds to a coarse meal.",
+        "Whisk the eggs with the ground seeds, chia seeds, and cinnamon, then leave the batter for 5 minutes to thicken.",
+        "Heat the oil in a non-stick pan over medium-low heat, pour in the batter, and fry for 3 to 4 minutes on each side.",
+        "Serve warm with the sliced strawberries."
+      ],
+      "pl": [
+        "Zmiel pestki dyni na grubą mąkę.",
+        "Roztrzep jajka ze zmielonymi pestkami, nasionami chia i cynamonem, a potem odstaw masę na 5 minut, żeby zgęstniała.",
+        "Rozgrzej oliwę na patelni z powłoką nieprzywierającą na średnio małym ogniu, wlej masę i smaż po 3–4 minuty z każdej strony.",
+        "Podaj na ciepło z pokrojonymi truskawkami."
+      ]
+    }
+  },
+  {
+    "slug": "golden-cinnamon-tofu-with-walnuts-and-strawberries",
+    "title": {
+      "en": "Golden cinnamon tofu with walnuts and strawberries",
+      "pl": "Smażone tofu z cynamonem, orzechami włoskimi i truskawkami"
+    },
+    "description": {
+      "en": "Cubes of tofu fried golden with cinnamon, with warm walnuts and fresh strawberries.",
+      "pl": "Kostki tofu usmażone na złoto z cynamonem, z ciepłymi orzechami włoskimi i świeżymi truskawkami."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 10,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 180,
+        "unit": "g"
+      },
+      {
+        "slug": "walnuts",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "rapeseed-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Pat the tofu dry and cut it into small cubes.",
+        "Heat the oil in a non-stick pan and fry the tofu for about 8 minutes, turning, until golden on all sides.",
+        "Add the chopped walnuts and the cinnamon and stir for another minute.",
+        "Serve warm with the sliced strawberries."
+      ],
+      "pl": [
+        "Osusz tofu i pokrój je w małą kostkę.",
+        "Rozgrzej olej na patelni z powłoką nieprzywierającą i smaż tofu około 8 minut, obracając, aż zezłoci się z każdej strony.",
+        "Dodaj posiekane orzechy włoskie i cynamon i mieszaj jeszcze minutę.",
+        "Podaj na ciepło z pokrojonymi truskawkami."
+      ]
+    }
+  },
+  {
+    "slug": "almond-chia-pudding-with-strawberries",
+    "title": {
+      "en": "Almond chia pudding with strawberries",
+      "pl": "Migdałowy pudding chia z truskawkami"
+    },
+    "description": {
+      "en": "Chia seeds set overnight in home-blended almond milk with cinnamon, topped with strawberries.",
+      "pl": "Nasiona chia napęczniałe przez noc w domowym mleku migdałowym z cynamonem, podane z truskawkami."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "almonds",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "chia-seeds",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Blend the almonds with 200 ml of water and the cinnamon for a minute, until milky.",
+        "Pour into a jar, stir in the chia seeds, and stir again after 5 minutes so that no lumps form.",
+        "Chill for at least 2 hours, best overnight.",
+        "Stir the pudding and top with the sliced strawberries."
+      ],
+      "pl": [
+        "Blenduj migdały z 200 ml wody i cynamonem przez minutę, aż powstanie mleko.",
+        "Przelej do słoika, wsyp nasiona chia i wymieszaj, a po 5 minutach zamieszaj jeszcze raz, żeby nie było grudek.",
+        "Wstaw do lodówki na co najmniej 2 godziny, najlepiej na noc.",
+        "Wymieszaj pudding i podaj z pokrojonymi truskawkami."
+      ]
+    }
+  },
+  {
+    "slug": "cocoa-and-avocado-mousse-with-chia-and-strawberries",
+    "title": {
+      "en": "Cocoa and avocado mousse with chia and strawberries",
+      "pl": "Mus kakaowo-awokadowy z chia i truskawkami"
+    },
+    "description": {
+      "en": "A dark, silky mousse of avocado, cocoa, and chia, with strawberries and crunchy pumpkin seeds.",
+      "pl": "Ciemny, aksamitny mus z awokado, kakao i chia, z truskawkami i chrupiącymi pestkami dyni."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "avocado",
+        "quantity": 0.5,
+        "unit": "piece"
+      },
+      {
+        "slug": "chia-seeds",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Stir the chia seeds into 120 ml of water and leave for 10 minutes, until they swell.",
+        "Blend the avocado flesh with the soaked chia seeds, cocoa powder, and cinnamon until smooth.",
+        "Spoon the mousse into a bowl and chill it for a while if you have the time.",
+        "Top with the sliced strawberries and the pumpkin seeds."
+      ],
+      "pl": [
+        "Wsyp nasiona chia do 120 ml wody, wymieszaj i odstaw na 10 minut, aż napęcznieją.",
+        "Zblenduj miąższ awokado z napęczniałymi nasionami chia, kakao i cynamonem na gładki mus.",
+        "Przełóż mus do miseczki i, jeśli masz czas, schłodź go w lodówce.",
+        "Dodaj pokrojone truskawki i posyp pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "cocoa-tofu-and-avocado-cream-with-strawberries",
+    "title": {
+      "en": "Cocoa tofu and avocado cream with strawberries",
+      "pl": "Krem kakaowy z tofu i awokado z truskawkami"
+    },
+    "description": {
+      "en": "A thick chocolate-coloured cream of tofu and avocado, with strawberries and crunchy pumpkin seeds.",
+      "pl": "Gęsty krem w kolorze czekolady, z tofu i awokado, z truskawkami i chrupiącymi pestkami dyni."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "avocado",
+        "quantity": 0.5,
+        "unit": "piece"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 6,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 15,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Blend the tofu, avocado flesh, cocoa powder, and cinnamon with 3 tablespoons of water until smooth and thick.",
+        "Spoon the cream into a bowl.",
+        "Top with the sliced strawberries and the pumpkin seeds."
+      ],
+      "pl": [
+        "Zblenduj tofu, miąższ awokado, kakao i cynamon z 3 łyżkami wody na gładki, gęsty krem.",
+        "Przełóż krem do miseczki.",
+        "Dodaj pokrojone truskawki i posyp pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "cocoa-almond-and-walnut-breakfast-cake",
+    "title": {
+      "en": "Cocoa, almond, and walnut breakfast cake",
+      "pl": "Kakaowe ciasto śniadaniowe z migdałami i orzechami włoskimi"
+    },
+    "description": {
+      "en": "A moist cocoa cake of eggs and ground nuts, baked without flour and served with strawberries.",
+      "pl": "Wilgotne ciasto kakaowe z jajek i zmielonych migdałów, upieczone bez mąki i podane z truskawkami."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 20,
+    "difficulty": "medium",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 4,
+        "unit": "piece"
+      },
+      {
+        "slug": "almonds",
+        "quantity": 45,
+        "unit": "g"
+      },
+      {
+        "slug": "walnuts",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 10,
+        "unit": "ml"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 60,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 180°C and grease a small baking dish with a little of the oil.",
+        "Grind the almonds and chop the walnuts.",
+        "Beat the eggs until frothy, then fold in the ground almonds, cocoa powder, cinnamon, and the rest of the oil.",
+        "Pour the batter into the dish, scatter the walnuts over it, and bake for 20 minutes, until set.",
+        "Leave to cool for 10 minutes and serve with the strawberries."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 180°C i natłuść małe naczynie do pieczenia odrobiną oliwy.",
+        "Zmiel migdały i posiekaj orzechy włoskie.",
+        "Ubij jajka, aż się spienią, a potem wmieszaj zmielone migdały, kakao, cynamon i resztę oliwy.",
+        "Przelej masę do naczynia, posyp orzechami i piecz 20 minut, aż ciasto się zetnie.",
+        "Odstaw na 10 minut i podaj z truskawkami."
+      ]
+    }
+  },
+  {
+    "slug": "cinnamon-omelette-with-walnuts-and-strawberries",
+    "title": {
+      "en": "Sweet cinnamon omelette with walnuts and strawberries",
+      "pl": "Słodki omlet cynamonowy z orzechami włoskimi i truskawkami"
+    },
+    "description": {
+      "en": "A fluffy cinnamon omelette folded over strawberries and toasted walnuts.",
+      "pl": "Puszysty omlet cynamonowy złożony na pół, z truskawkami i podprażonymi orzechami włoskimi."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 7,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "plate",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "walnuts",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "chia-seeds",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Toast the chopped walnuts in a dry non-stick pan for 2 minutes, then set them aside.",
+        "Beat the eggs with the chia seeds and cinnamon until frothy.",
+        "Heat the oil in the same pan over medium-low heat, pour in the eggs, and cook until almost set.",
+        "Spread the sliced strawberries and the walnuts over one half, fold the omelette, and serve at once."
+      ],
+      "pl": [
+        "Podpraż posiekane orzechy włoskie na suchej patelni z powłoką nieprzywierającą przez 2 minuty i odłóż je.",
+        "Ubij jajka z nasionami chia i cynamonem, aż się spienią.",
+        "Rozgrzej oliwę na tej samej patelni, na średnio małym ogniu, wlej jajka i smaż, aż prawie się zetną.",
+        "Rozłóż na jednej połowie pokrojone truskawki i orzechy, złóż omlet i od razu podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "cocoa-greek-yogurt-with-strawberries-and-almonds",
+    "title": {
+      "en": "Cocoa Greek yogurt with strawberries and almonds",
+      "pl": "Kakaowy jogurt grecki z truskawkami i migdałami"
+    },
+    "description": {
+      "en": "Thick yogurt stirred with cocoa, with sweet strawberries and crunchy almonds.",
+      "pl": "Gęsty jogurt wymieszany z kakao, ze słodkimi truskawkami i chrupiącymi migdałami."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "greek-yogurt",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "almonds",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 6,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Stir the cocoa powder and honey into the Greek yogurt until smooth.",
+        "Slice the strawberries and arrange them on top.",
+        "Sprinkle with the chopped almonds."
+      ],
+      "pl": [
+        "Wymieszaj jogurt grecki z kakao i miodem na gładko.",
+        "Pokrój truskawki i ułóż je na wierzchu.",
+        "Posyp posiekanymi migdałami."
+      ]
+    }
+  },
+  {
+    "slug": "greek-yogurt-with-blueberries-pumpkin-seeds-and-chia",
+    "title": {
+      "en": "Greek yogurt with blueberries, pumpkin seeds, and chia",
+      "pl": "Jogurt grecki z borówkami, pestkami dyni i chia"
+    },
+    "description": {
+      "en": "Thick yogurt with blueberries, a little honey, and seeds in place of nuts.",
+      "pl": "Gęsty jogurt z borówkami, odrobiną miodu i pestkami zamiast orzechów."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "greek-yogurt",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "blueberries",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "chia-seeds",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 5,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Stir the chia seeds into the Greek yogurt and leave for 5 minutes.",
+        "Add the blueberries and the pumpkin seeds.",
+        "Drizzle with the honey."
+      ],
+      "pl": [
+        "Wmieszaj nasiona chia do jogurtu greckiego i odstaw na 5 minut.",
+        "Dodaj borówki i pestki dyni.",
+        "Polej miodem."
+      ]
+    }
+  },
+  {
+    "slug": "toast-with-curd-cheese-strawberries-and-honey",
+    "title": {
+      "en": "Toast with curd cheese, strawberries, and honey",
+      "pl": "Grzanki z twarogiem, truskawkami i miodem"
+    },
+    "description": {
+      "en": "Crisp toast with creamy curd cheese, strawberries, and honey, ready in ten minutes.",
+      "pl": "Chrupiące grzanki z kremowym twarogiem, truskawkami i miodem, gotowe w dziesięć minut."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 7,
+    "cookMinutes": 3,
+    "difficulty": "easy",
+    "cuisine": "polish",
+    "taste": "sweet",
+    "form": "sandwich",
+    "starchBase": "bread",
+    "ingredients": [
+      {
+        "slug": "whole-grain-bread",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "curd-cheese",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 12,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Mash the curd cheese with the Greek yogurt until creamy.",
+        "Toast the bread until crisp and spread it with the curd cheese.",
+        "Top with the sliced strawberries and the pumpkin seeds and drizzle with the honey."
+      ],
+      "pl": [
+        "Rozgnieć twaróg z jogurtem greckim na krem.",
+        "Opiecz chleb na chrupko i posmaruj go twarogiem.",
+        "Ułóż na wierzchu pokrojone truskawki, posyp pestkami dyni i polej miodem."
+      ]
+    }
+  },
+  {
+    "slug": "blueberry-tofu-cream-with-walnuts",
+    "title": {
+      "en": "Blueberry tofu cream with walnuts",
+      "pl": "Krem borówkowy z tofu z orzechami włoskimi"
+    },
+    "description": {
+      "en": "A violet cream of tofu and blueberries with a little lemon and crunchy walnuts.",
+      "pl": "Fioletowy krem z tofu i borówek, z odrobiną cytryny i chrupiącymi orzechami włoskimi."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 8,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "blueberries",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "walnuts",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "lemon-juice",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Blend the tofu with two thirds of the blueberries, the lemon juice, and the cinnamon until smooth.",
+        "Spoon the cream into a bowl and add the rest of the blueberries.",
+        "Top with the chopped walnuts."
+      ],
+      "pl": [
+        "Zblenduj tofu z dwiema trzecimi borówek, sokiem z cytryny i cynamonem na gładki krem.",
+        "Przełóż krem do miseczki i dodaj resztę borówek.",
+        "Posyp posiekanymi orzechami włoskimi."
+      ]
+    }
+  },
+  {
+    "slug": "strawberry-tofu-cream-with-pumpkin-seeds",
+    "title": {
+      "en": "Strawberry tofu cream with pumpkin seeds",
+      "pl": "Krem truskawkowy z tofu z pestkami dyni"
+    },
+    "description": {
+      "en": "Tofu blended with ripe strawberries into a pink cream, finished with pumpkin seeds.",
+      "pl": "Tofu zblendowane z dojrzałymi truskawkami na różowy krem, z pestkami dyni na wierzchu."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 8,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "tofu",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Blend the tofu with two thirds of the strawberries and the cinnamon until smooth.",
+        "Spoon the cream into a bowl and top with the rest of the strawberries, sliced.",
+        "Sprinkle with the pumpkin seeds."
+      ],
+      "pl": [
+        "Zblenduj tofu z dwiema trzecimi truskawek i cynamonem na gładki krem.",
+        "Przełóż krem do miseczki i dodaj resztę truskawek pokrojonych w plasterki.",
+        "Posyp pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "overnight-oats-with-curd-cheese-apple-and-cinnamon",
+    "title": {
+      "en": "Overnight oats with curd cheese, apple, and cinnamon",
+      "pl": "Owsianka nocna z twarogiem, jabłkiem i cynamonem"
+    },
+    "description": {
+      "en": "Oats soaked overnight in yogurt and curd cheese, with grated apple, honey, and cinnamon.",
+      "pl": "Płatki owsiane namoczone przez noc w jogurcie z twarogiem, z tartym jabłkiem, miodem i cynamonem."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "rolled-oats",
+        "quantity": 35,
+        "unit": "g"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "curd-cheese",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "apple",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Mash the curd cheese with the Greek yogurt, honey, and 50 ml of water.",
+        "Grate the apple and stir it in with the rolled oats and the cinnamon.",
+        "Cover and chill overnight, or for at least 3 hours.",
+        "Stir before serving."
+      ],
+      "pl": [
+        "Rozgnieć twaróg z jogurtem greckim, miodem i 50 ml wody.",
+        "Zetrzyj jabłko i wmieszaj je razem z płatkami owsianymi i cynamonem.",
+        "Przykryj i wstaw do lodówki na noc albo na co najmniej 3 godziny.",
+        "Wymieszaj przed podaniem."
+      ]
+    }
+  },
+  {
+    "slug": "curd-cheese-and-oat-pancakes-with-banana",
+    "title": {
+      "en": "Curd cheese and oat pancakes with banana",
+      "pl": "Placuszki twarogowo-owsiane z bananem"
+    },
+    "description": {
+      "en": "Filling pancakes of curd cheese, oats, and ripe banana, sweet without added sugar.",
+      "pl": "Sycące placuszki z twarogu, płatków owsianych i dojrzałego banana, słodkie bez dodatku cukru."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 15,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "plate",
+    "starchBase": "bread",
+    "ingredients": [
+      {
+        "slug": "curd-cheese",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "rolled-oats",
+        "quantity": 70,
+        "unit": "g"
+      },
+      {
+        "slug": "banana",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Mash two thirds of the banana and mix it with the curd cheese, eggs, and cinnamon.",
+        "Stir in the rolled oats and leave the batter for 10 minutes to thicken.",
+        "Heat the oil in a non-stick pan over medium-low heat and fry small pancakes for 3 minutes on each side, until golden.",
+        "Slice the rest of the banana and serve it on the pancakes."
+      ],
+      "pl": [
+        "Rozgnieć dwie trzecie banana i wymieszaj z twarogiem, jajkami i cynamonem.",
+        "Wsyp płatki owsiane, wymieszaj i odstaw masę na 10 minut, żeby zgęstniała.",
+        "Rozgrzej oliwę na patelni z powłoką nieprzywierającą na średnio małym ogniu i smaż małe placuszki po 3 minuty z każdej strony, aż się zezłocą.",
+        "Pokrój resztę banana i podaj na placuszkach."
+      ]
+    }
+  },
+  {
+    "slug": "baked-curd-cheese-with-quinoa-and-orange",
+    "title": {
+      "en": "Baked curd cheese with quinoa and orange",
+      "pl": "Pieczony twaróg z komosą ryżową i pomarańczą"
+    },
+    "description": {
+      "en": "A light bake of curd cheese and fluffy quinoa, with honey and juicy orange.",
+      "pl": "Lekka zapiekanka z twarogu i puszystej komosy ryżowej, z miodem i soczystą pomarańczą."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 40,
+    "difficulty": "medium",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "curd-cheese",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "quinoa",
+        "quantity": 70,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "orange",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Rinse the quinoa and simmer it in 200 ml of water for 15 minutes, until the water is gone, then let it cool a little.",
+        "Heat the oven to 180°C and peel and dice the orange.",
+        "Whisk the eggs with the honey and cinnamon, then stir in the curd cheese and the quinoa.",
+        "Fold in half of the orange and spread the mixture in a small baking dish.",
+        "Bake for 25 minutes, until set, and serve with the rest of the orange."
+      ],
+      "pl": [
+        "Opłucz komosę ryżową i gotuj ją 15 minut w 200 ml wody, aż wchłonie cały płyn, a potem lekko przestudź.",
+        "Rozgrzej piekarnik do 180°C, a pomarańczę obierz i pokrój w kostkę.",
+        "Roztrzep jajka z miodem i cynamonem, a potem wmieszaj twaróg i komosę.",
+        "Dodaj połowę pomarańczy i rozłóż masę w małym naczyniu do pieczenia.",
+        "Piecz 25 minut, aż masa się zetnie. Podaj z resztą pomarańczy."
+      ]
+    }
+  },
+  {
+    "slug": "baked-oats-with-cottage-cheese-banana-and-blueberries",
+    "title": {
+      "en": "Baked oats with cottage cheese, banana, and blueberries",
+      "pl": "Pieczona owsianka z serkiem wiejskim, bananem i borówkami"
+    },
+    "description": {
+      "en": "A soft, golden oat bake with cottage cheese, sweet banana, and warm blueberries.",
+      "pl": "Miękka, złocista owsianka z piekarnika, z serkiem wiejskim, słodkim bananem i ciepłymi borówkami."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 30,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "rolled-oats",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "slug": "cottage-cheese",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "banana",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "blueberries",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 180°C.",
+        "Mash the banana in a bowl and mix it with the eggs, cottage cheese, honey, and cinnamon.",
+        "Stir in the rolled oats and half of the blueberries, then spread the mixture in a small baking dish.",
+        "Scatter the rest of the blueberries on top and bake for 30 minutes, until set and golden.",
+        "Leave for 5 minutes before serving."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 180°C.",
+        "Rozgnieć banana w misce i wymieszaj go z jajkami, serkiem wiejskim, miodem i cynamonem.",
+        "Wsyp płatki owsiane i połowę borówek, wymieszaj i rozłóż masę w małym naczyniu do pieczenia.",
+        "Posyp resztą borówek i piecz 30 minut, aż owsianka się zetnie i zezłoci.",
+        "Odstaw na 5 minut przed podaniem."
+      ]
+    }
+  },
+  {
+    "slug": "creamy-oats-with-tofu-blueberries-and-chia",
+    "title": {
+      "en": "Creamy oats with tofu, blueberries, and chia",
+      "pl": "Kremowa owsianka z tofu, borówkami i chia"
+    },
+    "description": {
+      "en": "Oats cooked with blended tofu for a creamy, filling bowl, with blueberries.",
+      "pl": "Owsianka gotowana ze zblendowanym tofu, kremowa i sycąca, z borówkami."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 10,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "rolled-oats",
+        "quantity": 45,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "blueberries",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "chia-seeds",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Blend the tofu with 100 ml of water until smooth.",
+        "Simmer the rolled oats in 150 ml of water for 5 minutes, stirring.",
+        "Stir in the blended tofu, chia seeds, and cinnamon and cook for 2 more minutes, until creamy.",
+        "Spoon into a bowl and top with the blueberries."
+      ],
+      "pl": [
+        "Zblenduj tofu ze 100 ml wody na gładko.",
+        "Gotuj płatki owsiane w 150 ml wody przez 5 minut, mieszając.",
+        "Wmieszaj zblendowane tofu, nasiona chia i cynamon i gotuj jeszcze 2 minuty, aż owsianka będzie kremowa.",
+        "Przełóż do miski i dodaj borówki."
+      ]
+    }
+  },
+  {
+    "slug": "baked-cocoa-oats-with-banana-and-strawberries",
+    "title": {
+      "en": "Baked cocoa oats with banana and strawberries",
+      "pl": "Pieczona owsianka kakaowa z bananem i truskawkami"
+    },
+    "description": {
+      "en": "A chocolate oat bake with a soft, pudding-like middle and fresh strawberries.",
+      "pl": "Owsianka kakaowa z piekarnika, miękka w środku jak budyń, ze świeżymi truskawkami."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 30,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "rolled-oats",
+        "quantity": 90,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "banana",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "rapeseed-oil",
+        "quantity": 5,
+        "unit": "ml"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 180°C and grease a small baking dish with the oil.",
+        "Blend the tofu, banana, and cocoa powder with 100 ml of water until smooth.",
+        "Stir in the rolled oats and half of the strawberries, sliced, and spread the mixture in the dish.",
+        "Sprinkle with the pumpkin seeds and bake for 30 minutes, until set at the edges.",
+        "Leave for 5 minutes and serve with the rest of the strawberries."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 180°C i natłuść olejem małe naczynie do pieczenia.",
+        "Zblenduj tofu, banana i kakao ze 100 ml wody na gładką masę.",
+        "Wsyp płatki owsiane i połowę pokrojonych truskawek, wymieszaj i rozłóż masę w naczyniu.",
+        "Posyp pestkami dyni i piecz 30 minut, aż brzegi się zetną.",
+        "Odstaw na 5 minut i podaj z resztą truskawek."
+      ]
+    }
+  },
+  {
+    "slug": "warm-quinoa-with-apple-tofu-and-pumpkin-seeds",
+    "title": {
+      "en": "Warm quinoa with apple, tofu, and pumpkin seeds",
+      "pl": "Ciepła komosa ryżowa z jabłkiem, tofu i pestkami dyni"
+    },
+    "description": {
+      "en": "Quinoa simmered with apple, raisins, and cinnamon, with crumbled tofu and pumpkin seeds.",
+      "pl": "Komosa ryżowa gotowana z jabłkiem, rodzynkami i cynamonem, z pokruszonym tofu i pestkami dyni."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 20,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "quinoa",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "apple",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "raisins",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Rinse the quinoa and simmer it, covered, in 150 ml of water for 12 minutes.",
+        "Add the diced apple, raisins, and cinnamon and cook for 5 more minutes, until the quinoa is tender.",
+        "Crumble in the tofu and warm it through for a minute.",
+        "Spoon into a bowl and sprinkle with the pumpkin seeds."
+      ],
+      "pl": [
+        "Opłucz komosę ryżową i gotuj ją pod przykryciem w 150 ml wody przez 12 minut.",
+        "Dodaj jabłko pokrojone w kostkę, rodzynki i cynamon i gotuj jeszcze 5 minut, aż komosa będzie miękka.",
+        "Wkrusz tofu i podgrzewaj przez minutę.",
+        "Przełóż do miski i posyp pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "millet-porridge-with-tofu-strawberries-and-orange",
+    "title": {
+      "en": "Creamy millet porridge with strawberries and orange",
+      "pl": "Kremowa jaglanka z truskawkami i pomarańczą"
+    },
+    "description": {
+      "en": "Millet blended with tofu into a creamy porridge, with strawberries and orange.",
+      "pl": "Kasza jaglana zblendowana z tofu na kremową jaglankę, z truskawkami i pomarańczą."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 20,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "millet",
+        "quantity": 55,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "strawberries",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "orange",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "chia-seeds",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Rinse the millet with hot water and simmer it in 250 ml of water for 20 minutes, until soft.",
+        "Add the tofu and cinnamon and blend until creamy, then stir in the chia seeds.",
+        "Peel and dice the orange and slice the strawberries.",
+        "Spoon the porridge into a bowl and top with the fruit."
+      ],
+      "pl": [
+        "Opłucz kaszę jaglaną gorącą wodą i gotuj ją w 250 ml wody przez 20 minut, aż będzie miękka.",
+        "Dodaj tofu i cynamon i zblenduj na krem, a potem wmieszaj nasiona chia.",
+        "Obierz pomarańczę i pokrój ją w kostkę, a truskawki w plasterki.",
+        "Przełóż jaglankę do miski i dodaj owoce."
+      ]
+    }
+  },
+  {
+    "slug": "toast-with-cocoa-tofu-cream-and-banana",
+    "title": {
+      "en": "Toast with cocoa tofu cream and banana",
+      "pl": "Grzanki z kakaowym kremem z tofu i bananem"
+    },
+    "description": {
+      "en": "Crisp whole-grain toast with a chocolate-like tofu cream and slices of banana.",
+      "pl": "Chrupiące pełnoziarniste grzanki z kakaowym kremem z tofu i plasterkami banana."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 3,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "sandwich",
+    "starchBase": "bread",
+    "ingredients": [
+      {
+        "slug": "whole-grain-bread",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "tofu",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "banana",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 6,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Blend the tofu with the cocoa powder, cinnamon, and a third of the banana until smooth.",
+        "Toast the bread until crisp.",
+        "Spread the cream over the toast and top with the rest of the banana, sliced."
+      ],
+      "pl": [
+        "Zblenduj tofu z kakao, cynamonem i jedną trzecią banana na gładki krem.",
+        "Opiecz chleb, aż będzie chrupiący.",
+        "Posmaruj grzanki kremem i ułóż na nich resztę banana pokrojoną w plasterki."
+      ]
+    }
+  },
+  {
+    "slug": "sweet-buckwheat-with-apple-raisins-and-pumpkin-seeds",
+    "title": {
+      "en": "Sweet buckwheat with apple, raisins, and pumpkin seeds",
+      "pl": "Kasza gryczana na słodko z jabłkiem, rodzynkami i pestkami dyni"
+    },
+    "description": {
+      "en": "Buckwheat simmered with apple, raisins, and cinnamon, finished with crunchy pumpkin seeds.",
+      "pl": "Kasza gryczana gotowana z jabłkiem, rodzynkami i cynamonem, z chrupiącymi pestkami dyni."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 18,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "buckwheat-groats",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "apple",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "raisins",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Rinse the buckwheat groats and simmer them, covered, in 200 ml of water for 12 minutes.",
+        "Add the diced apple, raisins, and cinnamon and cook for 5 more minutes, until the apple is soft.",
+        "Spoon into a bowl and sprinkle with the pumpkin seeds."
+      ],
+      "pl": [
+        "Opłucz kaszę gryczaną i gotuj ją pod przykryciem w 200 ml wody przez 12 minut.",
+        "Dodaj jabłko pokrojone w kostkę, rodzynki i cynamon i gotuj jeszcze 5 minut, aż jabłko zmięknie.",
+        "Przełóż do miski i posyp pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "cocoa-quinoa-with-orange-and-pumpkin-seeds",
+    "title": {
+      "en": "Cocoa quinoa with orange and pumpkin seeds",
+      "pl": "Kakaowa komosa ryżowa z pomarańczą i pestkami dyni"
+    },
+    "description": {
+      "en": "Quinoa cooked with cocoa and raisins, with juicy orange and crunchy pumpkin seeds.",
+      "pl": "Komosa ryżowa gotowana z kakao i rodzynkami, z soczystą pomarańczą i chrupiącymi pestkami dyni."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 18,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "quinoa",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "orange",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "raisins",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 6,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 25,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Rinse the quinoa and simmer it, covered, in 180 ml of water with the raisins for 15 minutes, until tender.",
+        "Stir in the cocoa powder and cinnamon and cook for another minute.",
+        "Peel and dice the orange and fold half of it in.",
+        "Spoon into a bowl and top with the rest of the orange and the pumpkin seeds."
+      ],
+      "pl": [
+        "Opłucz komosę ryżową i gotuj ją z rodzynkami pod przykryciem w 180 ml wody przez 15 minut, aż będzie miękka.",
+        "Wmieszaj kakao i cynamon i gotuj jeszcze minutę.",
+        "Obierz pomarańczę, pokrój ją w kostkę i połowę wmieszaj do komosy.",
+        "Przełóż do miski, dodaj resztę pomarańczy i posyp pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "baked-rice-with-curd-cheese-and-apple",
+    "title": {
+      "en": "Baked rice with curd cheese and apple",
+      "pl": "Ryż zapiekany z twarogiem i jabłkiem"
+    },
+    "description": {
+      "en": "Soft rice baked with curd cheese, cinnamon apples, and raisins, as many remember it from childhood.",
+      "pl": "Miękki ryż zapieczony z twarogiem, jabłkiem z cynamonem i rodzynkami, jak z dzieciństwa."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 40,
+    "difficulty": "medium",
+    "cuisine": "polish",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "rice",
+    "ingredients": [
+      {
+        "slug": "white-rice",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "curd-cheese",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 1,
+        "unit": "piece"
+      },
+      {
+        "slug": "whole-milk",
+        "quantity": 100,
+        "unit": "ml"
+      },
+      {
+        "slug": "apple",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "slug": "raisins",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 2,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Simmer the rice in 250 ml of water for about 15 minutes, until soft, then let it cool a little.",
+        "Heat the oven to 180°C.",
+        "Mix the curd cheese with the egg, milk, and raisins, then stir in the rice.",
+        "Grate the apple coarsely and mix it with the cinnamon.",
+        "Spread half of the rice in a small baking dish, cover it with the apple and then with the rest of the rice.",
+        "Sprinkle with the pumpkin seeds and bake for 25 minutes, until golden."
+      ],
+      "pl": [
+        "Gotuj ryż w 250 ml wody około 15 minut, aż będzie miękki, a potem lekko go przestudź.",
+        "Rozgrzej piekarnik do 180°C.",
+        "Wymieszaj twaróg z jajkiem, mlekiem i rodzynkami, a potem dodaj ryż.",
+        "Zetrzyj jabłko na grubych oczkach i wymieszaj z cynamonem.",
+        "Rozłóż połowę ryżu w małym naczyniu do pieczenia, przykryj jabłkiem, a potem resztą ryżu.",
+        "Posyp pestkami dyni i piecz 25 minut, aż wierzch się zezłoci."
+      ]
+    }
+  },
+  {
+    "slug": "greek-yogurt-with-orange-oats-and-walnuts",
+    "title": {
+      "en": "Greek yogurt with orange, oats, and walnuts",
+      "pl": "Jogurt grecki z pomarańczą, płatkami owsianymi i orzechami włoskimi"
+    },
+    "description": {
+      "en": "Creamy yogurt with juicy orange, soft oats, honey, and walnuts.",
+      "pl": "Kremowy jogurt z soczystą pomarańczą, miękkimi płatkami owsianymi, miodem i orzechami włoskimi."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 8,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "cuisine": "greek",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "greek-yogurt",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "orange",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "rolled-oats",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "slug": "walnuts",
+        "quantity": 12,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 8,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Stir the rolled oats into the Greek yogurt and leave for 5 minutes to soften.",
+        "Peel and dice the orange and fold half of it in.",
+        "Top with the rest of the orange and the chopped walnuts and drizzle with the honey."
+      ],
+      "pl": [
+        "Wymieszaj płatki owsiane z jogurtem greckim i odstaw na 5 minut, żeby zmiękły.",
+        "Obierz pomarańczę, pokrój ją w kostkę i połowę wmieszaj do jogurtu.",
+        "Dodaj resztę pomarańczy i posiekane orzechy włoskie, a na koniec polej miodem."
+      ]
+    }
+  },
+  {
+    "slug": "cocoa-banana-oats-with-pumpkin-seeds",
+    "title": {
+      "en": "Cocoa and banana oats with pumpkin seeds",
+      "pl": "Owsianka kakaowa z bananem i pestkami dyni"
+    },
+    "description": {
+      "en": "Warm cocoa oats sweetened with ripe banana, with toasted pumpkin seeds on top.",
+      "pl": "Ciepła owsianka kakaowa, słodka od dojrzałego banana, z prażonymi pestkami dyni na wierzchu."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 5,
+    "cookMinutes": 8,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "rolled-oats",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "slug": "banana",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 6,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 25,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Toast the pumpkin seeds in a dry pan for 2 minutes, until they begin to pop.",
+        "Mash half of the banana in a small saucepan and stir in the rolled oats, cocoa powder, and 250 ml of water.",
+        "Bring to a gentle simmer and cook for about 6 minutes, stirring, until creamy.",
+        "Spoon into a bowl and top with the rest of the banana, sliced, and the pumpkin seeds."
+      ],
+      "pl": [
+        "Praż pestki dyni na suchej patelni przez 2 minuty, aż zaczną strzelać.",
+        "Rozgnieć połowę banana w małym rondlu i wymieszaj z płatkami owsianymi, kakao i 250 ml wody.",
+        "Doprowadź do lekkiego wrzenia i gotuj około 6 minut, mieszając, aż owsianka zgęstnieje.",
+        "Przełóż do miski, dodaj resztę banana pokrojoną w plasterki i posyp pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "cocoa-curd-cheese-cream-with-banana",
+    "title": {
+      "en": "Cocoa curd cheese cream with banana",
+      "pl": "Krem twarogowy z kakao i bananem"
+    },
+    "description": {
+      "en": "Curd cheese and yogurt blended with cocoa and banana into a cream like chocolate mousse.",
+      "pl": "Twaróg i jogurt zblendowane z kakao i bananem na krem jak mus czekoladowy."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 8,
+    "cookMinutes": 0,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "none",
+    "ingredients": [
+      {
+        "slug": "curd-cheese",
+        "quantity": 125,
+        "unit": "g"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 75,
+        "unit": "g"
+      },
+      {
+        "slug": "banana",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "cocoa-powder",
+        "quantity": 8,
+        "unit": "g"
+      },
+      {
+        "slug": "pumpkin-seeds",
+        "quantity": 10,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Blend the curd cheese, Greek yogurt, cocoa powder, and half of the banana until smooth.",
+        "Spoon the cream into a bowl.",
+        "Top with the rest of the banana, sliced, and the pumpkin seeds."
+      ],
+      "pl": [
+        "Zblenduj twaróg, jogurt grecki, kakao i połowę banana na gładki krem.",
+        "Przełóż krem do miseczki.",
+        "Dodaj resztę banana pokrojoną w plasterki i posyp pestkami dyni."
+      ]
+    }
+  },
+  {
+    "slug": "apple-oat-crumble-with-greek-yogurt",
+    "title": {
+      "en": "Apple oat crumble with Greek yogurt",
+      "pl": "Jabłka pod owsianą kruszonką z jogurtem greckim"
+    },
+    "description": {
+      "en": "Baked cinnamon apples under a crisp oat crumble, with a big spoonful of cold yogurt.",
+      "pl": "Pieczone jabłka z cynamonem pod chrupiącą owsianą kruszonką, z dużą łyżką zimnego jogurtu."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "apple",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "slug": "rolled-oats",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 15,
+        "unit": "ml"
+      },
+      {
+        "slug": "honey",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 2,
+        "unit": "g"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 300,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 190°C.",
+        "Dice the apple, mix it with half of the cinnamon in a small baking dish, and add 2 tablespoons of water.",
+        "Rub the oil and honey into the rolled oats with the rest of the cinnamon until clumps form.",
+        "Scatter the crumble over the apple and bake for 25 minutes, until golden.",
+        "Serve warm with the Greek yogurt."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 190°C.",
+        "Pokrój jabłka w kostkę, wymieszaj w małym naczyniu do pieczenia z połową cynamonu i dodaj 2 łyżki wody.",
+        "Wetrzyj oliwę i miód w płatki owsiane z resztą cynamonu, aż powstaną grudki.",
+        "Posyp kruszonką jabłka i piecz 25 minut, aż się zezłoci.",
+        "Podaj na ciepło z jogurtem greckim."
+      ]
+    }
+  },
+  {
+    "slug": "oat-and-yogurt-pancakes-with-blueberries",
+    "title": {
+      "en": "Oat and yogurt pancakes with blueberries",
+      "pl": "Placuszki owsiane na jogurcie z borówkami"
+    },
+    "description": {
+      "en": "Fluffy oat pancakes with blueberries inside and a drizzle of honey.",
+      "pl": "Puszyste placuszki owsiane z borówkami w środku i odrobiną miodu na wierzchu."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 12,
+    "difficulty": "easy",
+    "cuisine": "american",
+    "taste": "sweet",
+    "form": "plate",
+    "starchBase": "bread",
+    "ingredients": [
+      {
+        "slug": "rolled-oats",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "blueberries",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Grind the rolled oats to a coarse flour.",
+        "Whisk the eggs with the Greek yogurt and cinnamon, stir in the ground oats, and leave for 5 minutes.",
+        "Fold in the blueberries.",
+        "Heat the oil in a non-stick pan over medium heat and fry small pancakes for 2 to 3 minutes on each side, until golden.",
+        "Drizzle with the honey and serve."
+      ],
+      "pl": [
+        "Zmiel płatki owsiane na grubą mąkę.",
+        "Roztrzep jajka z jogurtem greckim i cynamonem, wsyp zmielone płatki, wymieszaj i odstaw na 5 minut.",
+        "Delikatnie wmieszaj borówki.",
+        "Rozgrzej oliwę na patelni z powłoką nieprzywierającą na średnim ogniu i smaż małe placuszki po 2–3 minuty z każdej strony, aż się zezłocą.",
+        "Polej miodem i podawaj."
+      ]
+    }
+  },
+  {
+    "slug": "baked-oats-with-apple-raisins-and-cinnamon",
+    "title": {
+      "en": "Baked oats with apple, raisins, and cinnamon",
+      "pl": "Pieczona owsianka z jabłkiem, rodzynkami i cynamonem"
+    },
+    "description": {
+      "en": "Like apple pie in a bowl: oats baked with apple, raisins, and cinnamon.",
+      "pl": "Smakuje jak szarlotka: płatki owsiane zapieczone z jabłkiem, rodzynkami i cynamonem."
+    },
+    "servings": 2,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 10,
+    "cookMinutes": 30,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "porridge_dessert",
+    "starchBase": "groats",
+    "ingredients": [
+      {
+        "slug": "rolled-oats",
+        "quantity": 90,
+        "unit": "g"
+      },
+      {
+        "slug": "whole-milk",
+        "quantity": 200,
+        "unit": "ml"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "greek-yogurt",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "slug": "apple",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "slug": "raisins",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 2,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Heat the oven to 180°C.",
+        "Whisk the eggs with the milk, cinnamon, and half of the Greek yogurt.",
+        "Stir in the rolled oats, the raisins, and the diced apple, then pour into a small baking dish.",
+        "Bake for 30 minutes, until set and golden.",
+        "Leave for 5 minutes and serve with the rest of the yogurt."
+      ],
+      "pl": [
+        "Rozgrzej piekarnik do 180°C.",
+        "Roztrzep jajka z mlekiem, cynamonem i połową jogurtu greckiego.",
+        "Dodaj płatki owsiane, rodzynki i jabłko pokrojone w kostkę, wymieszaj i przelej do małego naczynia do pieczenia.",
+        "Piecz 30 minut, aż owsianka się zetnie i zezłoci.",
+        "Odstaw na 5 minut i podaj z resztą jogurtu."
+      ]
+    }
+  },
+  {
+    "slug": "french-toast-with-apple-and-cinnamon",
+    "title": {
+      "en": "French toast with apple and cinnamon",
+      "pl": "Tosty francuskie z jabłkiem i cynamonem"
+    },
+    "description": {
+      "en": "Whole-grain bread soaked in egg and milk, fried golden and topped with warm cinnamon apples.",
+      "pl": "Pełnoziarnisty chleb namoczony w jajku z mlekiem, usmażony na złoto i podany z ciepłym jabłkiem z cynamonem."
+    },
+    "servings": 1,
+    "mealTypes": [
+      "breakfast",
+      "second_breakfast"
+    ],
+    "prepMinutes": 8,
+    "cookMinutes": 12,
+    "difficulty": "easy",
+    "taste": "sweet",
+    "form": "plate",
+    "starchBase": "bread",
+    "ingredients": [
+      {
+        "slug": "whole-grain-bread",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "slug": "large-egg",
+        "quantity": 2,
+        "unit": "piece"
+      },
+      {
+        "slug": "whole-milk",
+        "quantity": 60,
+        "unit": "ml"
+      },
+      {
+        "slug": "apple",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "slug": "honey",
+        "quantity": 5,
+        "unit": "g"
+      },
+      {
+        "slug": "olive-oil",
+        "quantity": 5,
+        "unit": "ml"
+      },
+      {
+        "slug": "cinnamon",
+        "quantity": 1,
+        "unit": "g"
+      }
+    ],
+    "steps": {
+      "en": [
+        "Whisk the eggs with the milk in a shallow dish and soak the slices of bread for a minute on each side, until it is all taken up.",
+        "Heat the oil in a non-stick pan over medium heat and fry the bread for about 3 minutes on each side, until golden, then set it aside.",
+        "Slice the apple, put it in the same pan with the cinnamon and 2 tablespoons of water, and cook for 4 minutes, until soft.",
+        "Top the toast with the warm apple and drizzle with the honey."
+      ],
+      "pl": [
+        "Roztrzep jajka z mlekiem w płaskim naczyniu i namocz kromki chleba po minucie z każdej strony, aż wchłoną cały płyn.",
+        "Rozgrzej oliwę na patelni z powłoką nieprzywierającą na średnim ogniu i smaż kromki około 3 minut z każdej strony, aż się zezłocą, a potem je odłóż.",
+        "Pokrój jabłko w plasterki, włóż na tę samą patelnię z cynamonem i 2 łyżkami wody i duś 4 minuty, aż zmięknie.",
+        "Ułóż ciepłe jabłko na tostach i polej miodem."
+      ]
+    }
+  }
+]

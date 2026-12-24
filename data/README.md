@@ -35,7 +35,9 @@ carbohydrate than it holds less its fibre. Balanced and high-protein plans take 
 `npm run data:lint` prints how many recipes each diet can draw on for each meal,
 and fails when a diet has fewer than six for a meal: a week without the same dish
 twice, and room to swap
-([`apps/api/src/engine/coverage.ts`](../apps/api/src/engine/coverage.ts)). It also refuses two recipes of the same making: the
+([`apps/api/src/engine/coverage.ts`](../apps/api/src/engine/coverage.ts)). It asks as many of each diet's
+breakfasts without meat or fish and of its sweet ones, which a plan may hold its
+breakfasts to. It also refuses two recipes of the same making: the
 same ingredients and amounts, for the same meals and servings, under two names;
 and a recipe whose English text tells another dish than its list holds: a title,
 a description or a step that names an ingredient the list lacks ("a pinch of

@@ -74,7 +74,7 @@ are in [docs/INSTALL.md](docs/INSTALL.md#production-deploy-pre-built-images).
   figures.
 - **Label figures** — fibre, sugars, salt and saturated fat of every serving and day, with limits of your own.
 - **Products with a barcode** — from Open Food Facts, asked through your server, so it never sees who asks.
-- **Recipes** — 330 reviewed recipes, your own written by hand, and drafts a model writes, checked number by number.
+- **Recipes** — 364 reviewed recipes, your own written by hand, and drafts a model writes, checked number by number.
 - **Shopping lists and a pantry** — by aisle, counted the way one shops, with what is at home taken off.
 - **Swaps and proposals** — another dish for a meal, the day kept on its target and the offer saying what it does to
   the packs.
