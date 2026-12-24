@@ -43,7 +43,7 @@ import { dailyNeeds, plannable } from './catalogue-plans.js';
 const SEEDS = 20;
 const DAYS = 7;
 const TARGETS = [1400, 2000];
-const HOLDS = [0.5, 0.75, 1, 1.25, 1.5];
+const HOLDS = [0.5, 1, 2, 3, 4];
 const PACES = [0, 0.5, 1, 2];
 
 const dataDir = process.argv[2] ?? join(__dirname, '../../../data');

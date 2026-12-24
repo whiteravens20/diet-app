@@ -391,17 +391,17 @@ export const LESS_WASTE_WEIGHTS: ScoreWeights = {
  * behind the level were made with: a meal that takes from an open pack wins
  * over one that does not almost whatever else the two are. So heavy, they
  * leave a day to dishes that open no pack, which hold less protein than those
- * that do: the hold of a day's protein (`proteinHold`) weighs twice as much as
- * in a plan made as ever. On the catalogue of 330 recipes, at 1400 and 2000
- * kcal, the days that held less than four fifths of their protein went from
- * 27.7 to 5.7 % of the balanced ones, from 46.3 to 39.9 % of the high-protein
- * ones, from 9.0 to 5.2 % of the low-carb ones and from 3.9 to 0.2 % of the
- * Mediterranean ones, as many days or fewer off their split, the packs used
- * within a point (`scripts/tune-protein-weights.ts`). Past it the packs used
- * fall, by three points on keto at 1.5, and more balanced and vegetarian days
- * come off their split.
+ * that do: the hold of a day's protein (`proteinHold`) weighs six times as much
+ * as in a plan made as ever. On the catalogue of 364 recipes, at 1400 and 2000
+ * kcal, against twice as much the days that held less than four fifths of their
+ * protein went from 17.1 to 3.1 % of the balanced ones, from 39.5 to 17.6 % of
+ * the high-protein ones, from 5.4 to 3.3 % of the vegetarian ones, from 5.4 to
+ * 1.5 % of the low-carb ones and from 3.6 to 1.7 % of the vegan ones. It costs
+ * two points of the packs used, and on the balanced and keto diets three points
+ * more of the days come off their split (`scripts/tune-protein-weights.ts`).
+ * Past it more vegetarian and low-carb days come off theirs.
  */
-export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3, proteinHold: 1 };
+export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3, proteinHold: 3 };
 
 /**
  * What a plan that wastes less does against one that does not, on each diet
@@ -409,7 +409,7 @@ export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3,
  * packs closed after the planner (`closePacks`), the rests of packs put into
  * the meals that finish them (`packRests`) and what it freezes of meat and fish
  * and does not eat in the week counting as not used, as `scripts/tune-pantry-weight.ts`
- * measured them on the base catalogue (330 recipes, weeks of 2000 kcal at three
+ * measured them on the base catalogue (364 recipes, weeks of 2000 kcal at three
  * to five meals a day, a pantry of eight of the diet's ingredients): the rows
  * "now" and 0.60 of its table, the different recipes of a week as the share
  * they fall by. Measured again whenever the weights, the closing, the rests or
@@ -417,13 +417,13 @@ export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3,
  * client says what the option costs before it is chosen.
  */
 export const LESS_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
-  balanced: { pantry: { now: 31, less: 61 }, packs: { now: 76, less: 89 }, fewerRecipes: 20 },
-  high_protein: { pantry: { now: 44, less: 58 }, packs: { now: 79, less: 91 }, fewerRecipes: 16 },
-  low_carb: { pantry: { now: 60, less: 72 }, packs: { now: 74, less: 90 }, fewerRecipes: 23 },
-  vegetarian: { pantry: { now: 37, less: 64 }, packs: { now: 83, less: 90 }, fewerRecipes: 21 },
-  vegan: { pantry: { now: 52, less: 71 }, packs: { now: 82, less: 89 }, fewerRecipes: 25 },
-  keto: { pantry: { now: 54, less: 61 }, packs: { now: 67, less: 85 }, fewerRecipes: 19 },
-  mediterranean: { pantry: { now: 48, less: 65 }, packs: { now: 70, less: 87 }, fewerRecipes: 23 },
+  balanced: { pantry: { now: 33, less: 57 }, packs: { now: 79, less: 89 }, fewerRecipes: 19 },
+  high_protein: { pantry: { now: 39, less: 56 }, packs: { now: 79, less: 92 }, fewerRecipes: 16 },
+  low_carb: { pantry: { now: 57, less: 68 }, packs: { now: 75, less: 91 }, fewerRecipes: 22 },
+  vegetarian: { pantry: { now: 43, less: 64 }, packs: { now: 79, less: 91 }, fewerRecipes: 21 },
+  vegan: { pantry: { now: 52, less: 68 }, packs: { now: 82, less: 91 }, fewerRecipes: 23 },
+  keto: { pantry: { now: 53, less: 57 }, packs: { now: 67, less: 84 }, fewerRecipes: 22 },
+  mediterranean: { pantry: { now: 46, less: 69 }, packs: { now: 65, less: 84 }, fewerRecipes: 19 },
 };
 
 /**
@@ -434,13 +434,13 @@ export const LESS_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
  * in the week counting as not used). `less` is the level's own figure.
  */
 export const NO_WASTE_EFFECT: Record<NamedDiet, LessWasteEffect> = {
-  balanced: { pantry: { now: 31, less: 45 }, packs: { now: 76, less: 93 }, fewerRecipes: 40 },
-  high_protein: { pantry: { now: 44, less: 50 }, packs: { now: 79, less: 95 }, fewerRecipes: 31 },
-  low_carb: { pantry: { now: 60, less: 53 }, packs: { now: 74, less: 94 }, fewerRecipes: 42 },
-  vegetarian: { pantry: { now: 37, less: 45 }, packs: { now: 83, less: 94 }, fewerRecipes: 45 },
-  vegan: { pantry: { now: 52, less: 43 }, packs: { now: 82, less: 95 }, fewerRecipes: 57 },
-  keto: { pantry: { now: 54, less: 42 }, packs: { now: 67, less: 89 }, fewerRecipes: 40 },
-  mediterranean: { pantry: { now: 48, less: 50 }, packs: { now: 70, less: 93 }, fewerRecipes: 36 },
+  balanced: { pantry: { now: 33, less: 40 }, packs: { now: 79, less: 94 }, fewerRecipes: 38 },
+  high_protein: { pantry: { now: 39, less: 40 }, packs: { now: 79, less: 95 }, fewerRecipes: 30 },
+  low_carb: { pantry: { now: 57, less: 53 }, packs: { now: 75, less: 94 }, fewerRecipes: 39 },
+  vegetarian: { pantry: { now: 43, less: 47 }, packs: { now: 79, less: 94 }, fewerRecipes: 42 },
+  vegan: { pantry: { now: 52, less: 47 }, packs: { now: 82, less: 93 }, fewerRecipes: 51 },
+  keto: { pantry: { now: 53, less: 41 }, packs: { now: 67, less: 88 }, fewerRecipes: 42 },
+  mediterranean: { pantry: { now: 46, less: 50 }, packs: { now: 65, less: 93 }, fewerRecipes: 35 },
 };
 
 /** A day that is this far from its split, or further, gets nothing for it. */
