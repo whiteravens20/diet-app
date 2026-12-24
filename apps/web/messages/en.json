@@ -1765,7 +1765,7 @@
     "planSummary": "{days}-day plan · {dietType}",
     "showPlan": "Show the days of this plan",
     "hidePlan": "Hide the days of this plan",
-    "planMeta": "From {date} · {kcal, number, ::group-off} kcal/day avg · {pct}% ingredient reuse",
+    "planMeta": "From {date} · {kcal, number, ::group-off} kcal/day on average · {pct}% ingredient reuse",
     "pages": "Pages of the list of plans",
     "pageNewer": "Newer plans",
     "pageOlder": "Older plans",

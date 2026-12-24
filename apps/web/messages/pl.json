@@ -1765,7 +1765,7 @@
     "planSummary": "{days, plural, one {Plan na {days, number, ::group-off} dzień} few {Plan na {days, number, ::group-off} dni} many {Plan na {days, number, ::group-off} dni} other {Plan na {days, number, ::group-off} dnia}} · {dietType}",
     "showPlan": "Pokaż dni tego planu",
     "hidePlan": "Ukryj dni tego planu",
-    "planMeta": "Od {date} · śr. {kcal, number, ::group-off} kcal/dzień · {pct}% ponownego użycia składników",
+    "planMeta": "Od {date} · średnio {kcal, number, ::group-off} kcal/dzień · {pct}% ponownego użycia składników",
     "pages": "Strony listy planów",
     "pageNewer": "Nowsze plany",
     "pageOlder": "Starsze plany",
