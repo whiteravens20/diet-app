@@ -1089,7 +1089,9 @@ function MealSection({
                     {DOT}
                     {held(t('mealKcal', { kcal: entry.nutrition.calories }))}
                     {DOT}
-                    {heldRuns(t('entryMacros', entry.nutrition))}
+                    {/* Each named by its letter, as the line has room for; a screen reader is told its name. */}
+                    <span aria-hidden>{heldRuns(t('entryMacros', entry.nutrition))}</span>
+                    <span className="sr-only">{t('entryMacrosSaid', entry.nutrition)}</span>
                     {entry.estimated && (
                       <>
                         {DOT}

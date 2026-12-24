@@ -705,6 +705,7 @@
       "daysName": "diary-days"
     },
     "entryMacros": "P {protein, number, ::group-off} g · F {fat, number, ::group-off} g · C {carbs, number, ::group-off} g",
+    "entryMacrosSaid": "protein {protein, number, ::group-off}\u00a0g, fat {fat, number, ::group-off}\u00a0g, carbohydrate {carbs, number, ::group-off}\u00a0g",
     "servingsShown": "{count, plural, one {{count, number, ::group-off}\u00a0serving} other {{count, number, ::group-off}\u00a0servings}}",
     "estimated": "estimate",
     "edit": "Change",
@@ -1771,6 +1772,7 @@
     "pageOf": "Page {page} of {pages}",
     "recalculate": "Make again…",
     "calorieLine": "<figure>{kcal, number, ::group-off}</figure> /\u00a0{target, number, ::group-off}\u00a0kcal {delta}",
+    "calorieLineSaid": "{kcal, number, ::group-off}\u00a0of\u00a0{target, number, ::group-off}\u00a0kcal{off, select, yes {, {delta}} other {}}",
     "changeDay": "Change day…",
     "otherWays": "Other ways…",
     "changeMeal": "Change",

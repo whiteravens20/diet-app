@@ -705,6 +705,7 @@
       "daysName": "dziennik-dni"
     },
     "entryMacros": "B {protein, number, ::group-off} g · T {fat, number, ::group-off} g · W {carbs, number, ::group-off} g",
+    "entryMacrosSaid": "białko {protein, number, ::group-off}\u00a0g, tłuszcz {fat, number, ::group-off}\u00a0g, węglowodany {carbs, number, ::group-off}\u00a0g",
     "servingsShown": "{count, plural, one {{count, number, ::group-off}\u00a0porcja} few {{count, number, ::group-off}\u00a0porcje} many {{count, number, ::group-off}\u00a0porcji} other {{count, number, ::group-off}\u00a0porcji}}",
     "estimated": "szacunek",
     "edit": "Zmień",
@@ -1771,6 +1772,7 @@
     "pageOf": "Strona {page} z {pages}",
     "recalculate": "Ułóż ponownie…",
     "calorieLine": "<figure>{kcal, number, ::group-off}</figure> /\u00a0{target, number, ::group-off}\u00a0kcal {delta}",
+    "calorieLineSaid": "{kcal, number, ::group-off}\u00a0z\u00a0{target, number, ::group-off}\u00a0kcal{off, select, yes {, {delta}} other {}}",
     "changeDay": "Zmień dzień…",
     "otherWays": "Inne warianty…",
     "changeMeal": "Zmień",

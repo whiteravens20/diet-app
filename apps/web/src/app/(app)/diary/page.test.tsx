@@ -239,6 +239,16 @@ describe('the diary', () => {
     expect(screen.getByText(texts.planOnTarget)).toBeInTheDocument();
   });
 
+  it("tells a screen reader an entry's macronutrients by their names, where its line shows a letter of each", async () => {
+    await renderPage();
+
+    const lunch = within(screen.getByRole('region', { name: 'Lunch' }));
+    expect(lunch.getByText(wholeText('P 19 g · F 10 g · C 34 g'))).toHaveAttribute('aria-hidden');
+    expect(
+      lunch.getByText(spaced('protein 19 g, fat 10 g, carbohydrate 34 g')),
+    ).toBeInTheDocument();
+  });
+
   it("puts the day's water after what was eaten, and the week in sum after the water", async () => {
     await renderPage();
     const dinner = screen.getByRole('region', { name: 'Dinner' });

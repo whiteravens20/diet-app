@@ -687,24 +687,36 @@ export function PlanCard({
             ) : (
               // The day's figure read as the diary reads its own, large, without a bar: the plan holds the day at its
               // target, so a bar would stand at its mark day after day. Off its target the whole line is an error's.
-              // Under the date on a phone, every day alike; beside it where there is room.
-              <span
-                className={`basis-full text-sm font-medium tabular-nums sm:basis-auto ${
-                  day.offTarget === null ? 'text-muted-foreground' : 'text-destructive'
-                }`}
-              >
-                {apart(
-                  t.rich('calorieLine', {
+              // Under the date on a phone, every day alike; beside it where there is room. A screen reader is told it in
+              // words, with how far off its target the day is only where it is off.
+              <>
+                <span
+                  aria-hidden
+                  className={`basis-full text-sm font-medium tabular-nums sm:basis-auto ${
+                    day.offTarget === null ? 'text-muted-foreground' : 'text-destructive'
+                  }`}
+                >
+                  {apart(
+                    t.rich('calorieLine', {
+                      kcal: day.dayNutrition.calories,
+                      target: day.calorieTarget,
+                      delta: fmt.signed(day.calorieDelta),
+                      figure: largeFigure(
+                        '',
+                        day.offTarget === null ? 'text-foreground' : 'text-destructive',
+                      ),
+                    }),
+                  )}
+                </span>
+                <span className="sr-only">
+                  {t('calorieLineSaid', {
                     kcal: day.dayNutrition.calories,
                     target: day.calorieTarget,
+                    off: Math.round(day.calorieDelta) === 0 ? 'no' : 'yes',
                     delta: fmt.signed(day.calorieDelta),
-                    figure: largeFigure(
-                      '',
-                      day.offTarget === null ? 'text-foreground' : 'text-destructive',
-                    ),
-                  }),
-                )}
-              </span>
+                  })}
+                </span>
+              </>
             )}
           </span>
         </button>

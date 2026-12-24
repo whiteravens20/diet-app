@@ -4190,6 +4190,15 @@ describe('the plan page, on how a plan reads', () => {
     calorieTarget: 2000,
   };
 
+  it('tells a screen reader what a day holds in words, and how far off its target it is only where it is off', async () => {
+    onTheDay('2026-01-06');
+    const plan = daysLong(2);
+    await open({ ...plan, days: [plan.days[0]!, { ...plan.days[1]!, calorieDelta: 0.4 }] });
+
+    expect(headOf(plan, '2026-01-05')).toHaveAccessibleName(/230.of.2000.kcal, −1770$/);
+    expect(headOf(plan, '2026-01-06')).toHaveAccessibleName(/230.of.2000.kcal$/);
+  });
+
   it("shows each day by its head, with today's alone unfolded, and any number of days may be", async () => {
     onTheDay('2026-01-06');
     const plan = daysLong(3);
