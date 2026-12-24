@@ -23,13 +23,14 @@ const stickingOut = (page: Page): Promise<string[]> =>
       return false;
     };
     const out: string[] = [];
-    for (const element of document.querySelectorAll('body *')) {
-      const holdsText = [...element.childNodes].some(
-        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-      );
-      if (!holdsText || element.closest('select') || unseen(element)) continue;
+    // Each piece of text by itself: a line may hold one of its words for a screen reader alone.
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const element = texts.currentNode.parentElement;
+      if (!texts.currentNode.textContent?.trim() || !element) continue;
+      if (element.closest('select') || unseen(element)) continue;
       const range = document.createRange();
-      range.selectNodeContents(element);
+      range.selectNodeContents(texts.currentNode);
       const { right, width } = range.getBoundingClientRect();
       if (!width) continue;
       const box = element.closest('dialog, [class*="rounded-"]');
