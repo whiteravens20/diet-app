@@ -399,9 +399,17 @@ describe('the diary', () => {
     address.search = `profile=${PROFILE}&date=${yesterday}`;
     await renderPage();
     const user = userEvent.setup();
+    // The line a screen reader says again as it changes names the day gone to: an arrow says only what it does.
+    const named = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
+    const said = (date: string) =>
+      [...document.querySelectorAll('p[aria-live="polite"]')].some(
+        (line) => plain(line.textContent) === named.format(new Date(`${date}T00:00:00Z`)),
+      );
+    expect(said(yesterday)).toBe(true);
 
     await user.click(screen.getByRole('button', { name: texts.previousDay }));
     await screen.findByDisplayValue(dayAfter(TODAY, -2));
+    expect(said(dayAfter(TODAY, -2))).toBe(true);
     await user.click(screen.getByRole('button', { name: texts.today }));
     await screen.findByDisplayValue(TODAY);
 

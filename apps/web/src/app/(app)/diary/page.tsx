@@ -654,7 +654,10 @@ function DayPicker({
         {t('today')}
       </Button>
       {children}
-      <p className="w-full text-sm font-medium sm:w-auto sm:pb-2">{fmt.date(date)}</p>
+      {/* The day gone to is said as it changes: the arrows keep the focus and say only what they do. */}
+      <p aria-live="polite" className="w-full text-sm font-medium sm:w-auto sm:pb-2">
+        {fmt.date(date)}
+      </p>
     </div>
   );
 }
