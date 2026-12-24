@@ -108,6 +108,8 @@ export function recipeDraft(locales: number): Operation {
 
 const BATCH_WAIT_MS = 180_000;
 const BATCH_ANSWER_TOKENS = 6_000;
+/** The room a call of a recipe batch leaves for a little thinking, which counts against its cap. */
+const BATCH_THINKING_TOKENS = 1_500;
 
 const recipeTokens = (locales: number): number => 400 + 700 * locales;
 const nameTokens = (locales: number): number => 40 + 40 * locales;
@@ -117,13 +119,17 @@ export function recipesPerCall(locales: number): number {
   return Math.max(1, Math.floor(BATCH_ANSWER_TOKENS / recipeTokens(locales)));
 }
 
-/** `recipes` curated-recipe drafts in one answer. */
+/**
+ * `recipes` curated-recipe drafts in one answer. The model is asked for a little thinking, as for a user's draft: left
+ * as it is set up, one that thinks at length over a hard ask spends the whole cap before the last recipe is written.
+ */
 export function recipeBatch(recipes: number, locales: number, temperature: number): Operation {
   return {
     name: 'admin-recipe-batch',
-    maxTokens: 200 + recipes * recipeTokens(locales),
+    maxTokens: 200 + BATCH_THINKING_TOKENS + recipes * recipeTokens(locales),
     temperature,
     timeoutMs: BATCH_WAIT_MS,
+    reasoning: 'low',
   };
 }
 

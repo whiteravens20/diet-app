@@ -53,17 +53,14 @@ describe('the limits of a user request', () => {
     expect(recipeDraft(2).maxTokens).toBeGreaterThan(recipeDraft(1).maxTokens);
   });
 
-  it('asks for an answer without thinking, a draft with a little, and a run of the panel as the model is set up', () => {
+  it('asks for an answer without thinking, a recipe with a little, and the names and texts of the panel as the model is set up', () => {
     for (const operation of operations.slice(0, 6)) {
       expect(operation.reasoning, operation.name).toBe('none');
     }
     expect(recipeDraft(1).reasoning).toBe('low');
     expect(recipeDraft(2).reasoning).toBe('low');
-    for (const run of [
-      recipeBatch(3, 2, 0.2),
-      ingredientNames(20, 1, 0.2),
-      recipeTranslation(6, 0.2),
-    ]) {
+    expect(recipeBatch(3, 2, 0.2).reasoning).toBe('low');
+    for (const run of [ingredientNames(20, 1, 0.2), recipeTranslation(6, 0.2)]) {
       expect(run.reasoning, run.name).toBeUndefined();
     }
   });
@@ -71,6 +68,15 @@ describe('the limits of a user request', () => {
   it('leaves a draft room for its thinking: the 564 tokens measured, beside what the answer needs', () => {
     // An answer in two languages took up to 1,141 tokens with its thinking (2026-11-06).
     expect(recipeDraft(2).maxTokens).toBeGreaterThanOrEqual(1_141 + 1_000);
+  });
+
+  it('leaves a batch as much room for its thinking, whatever number of recipes it asks for', () => {
+    const answer = (recipes: number) =>
+      recipes * (recipeBatch(2, 2, 0.2).maxTokens - recipeBatch(1, 2, 0.2).maxTokens);
+    for (const recipes of [1, 2, 3])
+      expect(recipeBatch(recipes, 2, 0.2).maxTokens - answer(recipes)).toBeGreaterThanOrEqual(
+        1_500,
+      );
   });
 });
 
@@ -85,7 +91,8 @@ describe('the size of an admin batch', () => {
     for (const locales of [1, 2, 3, 5]) {
       const recipes = recipeBatch(recipesPerCall(locales), locales, 0.2);
       const names = ingredientNames(namesPerCall(locales), locales, 0.2);
-      expect(recipes.maxTokens).toBeLessThanOrEqual(6_200);
+      // The answer itself, beside the room for its thinking.
+      expect(recipes.maxTokens - 1_500).toBeLessThanOrEqual(6_200);
       expect(names.maxTokens).toBeLessThanOrEqual(6_200);
     }
   });

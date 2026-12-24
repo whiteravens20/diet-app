@@ -47,15 +47,15 @@ Every request to a model carries three limits, set per kind of request in
 runs on a provider's defaults, save the temperature of one made to Anthropic
 directly (below).
 
-| Request                                | Wait           | Output cap                                                                   | Temperature |
-| -------------------------------------- | -------------- | ---------------------------------------------------------------------------- | ----------- |
-| AI meal swap, AI ingredient suggestion | 60 s           | 400 tokens                                                                   | 0.2         |
-| Weighing what the planner proposes     | 60 s           | 700 tokens                                                                   | 0.2         |
-| Recipe draft from prompt               | 60 s           | 2,800 tokens for one language, 1,200 more for each further one               | 0.7         |
-| Swap rewrite                           | 20 s           | 3,000 tokens                                                                 | 0.3         |
-| Admin recipe batch                     | 180 s per call | about 1,100 tokens per recipe in one language, 700 more for each further one | 0.2         |
-| Admin ingredient names                 | 180 s per call | about 80 tokens per name in one language                                     | 0.2         |
-| Admin missing language                 | 180 s per call | 300 tokens and 120 more for each step of the recipe                          | 0.2         |
+| Request                                | Wait           | Output cap                                                                              | Temperature |
+| -------------------------------------- | -------------- | --------------------------------------------------------------------------------------- | ----------- |
+| AI meal swap, AI ingredient suggestion | 60 s           | 400 tokens                                                                              | 0.2         |
+| Weighing what the planner proposes     | 60 s           | 700 tokens                                                                              | 0.2         |
+| Recipe draft from prompt               | 60 s           | 2,800 tokens for one language, 1,200 more for each further one                          | 0.7         |
+| Swap rewrite                           | 20 s           | 3,000 tokens                                                                            | 0.3         |
+| Admin recipe batch                     | 180 s per call | 1,500 tokens, and about 1,100 per recipe in one language, 700 more for each further one | 0.2         |
+| Admin ingredient names                 | 180 s per call | about 80 tokens per name in one language                                                | 0.2         |
+| Admin missing language                 | 180 s per call | 300 tokens and 120 more for each step of the recipe                                     | 0.2         |
 
 - **Names written again cost a little more going in.** The model is told the names people
   refused for an ingredient, up to the last five, each with up to 200 characters of its reason,
@@ -87,7 +87,8 @@ directly (below).
   more without the setting, in the time that is left. A recipe draft carries
   `reasoning.effort: "low"`: a little thinking keeps it to what was asked
   (measured below), and its cap holds a thousand tokens more than the answer
-  needs. The runs of the administrator's panel carry no such setting, and
+  needs. A recipe batch of the administrator's panel carries it as well, with
+  1,500 tokens of room. The panel's other runs carry no such setting, and
   neither do requests made to OpenAI, Anthropic or Ollama directly: what a
   setting does there was not measured.
 - **A model that translates writes words and nothing else.** The run that
@@ -328,10 +329,13 @@ those of the day, per million tokens.
 
 - **A model that thinks before it answers may write nothing.** Four of the
   seven spent the output cap of a call on thinking and returned an empty
-  answer. A run of the panel sends a model no setting for how long it may
-  think, so for the recipe batch choose a model that answers directly or
-  thinks briefly by default. A run says so as `answer-cut-off`; stop it, since
-  every call is paid for.
+  answer. On 2026-12-24 the best of them did as well: asked for sweet keto
+  breakfasts, a hard ask, `openai/gpt-6-luna` came back empty from call after
+  call, 45 to 70 seconds each. A recipe batch has since asked for a little
+  thinking (`reasoning.effort: "low"`), and the same calls came back whole in
+  about 11 seconds: 65 of the 68 recipes asked for, for $0.123. The other
+  models of the table were not tried with it. A run whose answers are cut off
+  says so as `answer-cut-off`; stop it, since every call is paid for.
 - **Price is no guide.** The model that did best was the cheapest of the
   seven; the dearest one that answered wrote the least.
 - **What the table does not say.** Model ids and prices change within weeks:
