@@ -77,6 +77,15 @@ export type NamedDiet = z.infer<typeof NamedDiet>;
 const Share = z.number().int().min(0).max(100);
 
 /**
+ * A rule of breakfasts a plan may be made under (`breakfastRule`): how many breakfasts of the shared catalogue keep to
+ * it on each diet, and the fewest a diet needs to be offered it.
+ */
+const BreakfastsOffered = z.object({
+  least: z.number().int().min(1),
+  byDiet: z.record(DietType, z.number().int().min(0)),
+});
+
+/**
  * What a plan that wastes less (`GeneratePlanRequest.lessWaste`) does on a
  * diet, in hundredths: the share of the pantry's stock a week of it uses and
  * the share of the opened packs that keep badly, each as a plan has it
@@ -207,12 +216,11 @@ export const PublicConfig = z.object({
     /**
      * Breakfasts without meat or fish (`PlanOptions.meatlessBreakfasts`): how many breakfasts of the shared catalogue
      * each diet may choose from without them, and the fewest a diet needs to be offered the setting (`least`). The
-     * vegetarian and vegan diets hold neither at any meal (`meatlessHolds`).
+     * vegetarian and vegan diets hold neither at any meal (`meatFreeDiet`).
      */
-    meatlessBreakfasts: z.object({
-      least: z.number().int().min(1),
-      byDiet: z.record(DietType, z.number().int().min(0)),
-    }),
+    meatlessBreakfasts: BreakfastsOffered,
+    /** The same of sweet breakfasts (`PlanOptions.sweetBreakfasts`): the sweet ones each diet may choose from. */
+    sweetBreakfasts: BreakfastsOffered,
   }),
   /**
    * What a profile may hold that came after the first clients. A client offers each part where the instance names it

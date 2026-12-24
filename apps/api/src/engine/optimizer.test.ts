@@ -1601,7 +1601,7 @@ describe('a plan whose breakfasts are without meat or fish', () => {
     new Set(result.assignments.filter((a) => a.slot === 'breakfast').map((a) => a.recipeId));
 
   it('takes every breakfast from the recipes with the vegetarian tag, and the second breakfast as ever', () => {
-    const result = optimisePlan(input({ meatlessBreakfasts: true }));
+    const result = optimisePlan(input({ breakfasts: 'meatless' }));
     expect(breakfasts(result)).toEqual(new Set(['b-eggs']));
     expect(result.assignments.filter((a) => a.slot === 'second_breakfast')).toHaveLength(28);
   });
@@ -1613,7 +1613,7 @@ describe('a plan whose breakfasts are without meat or fish', () => {
   it('keeps a breakfast with meat pinned by hand', () => {
     const days = uniformDays(28, ['breakfast', 'second_breakfast', 'lunch', 'dinner'], 2200);
     days[3] = { ...days[3]!, lockedSlots: [{ slot: 'breakfast', recipeId: 'b-ham' }] };
-    const result = optimisePlan(input({ meatlessBreakfasts: true, days }));
+    const result = optimisePlan(input({ breakfasts: 'meatless', days }));
     expect(
       result.assignments.find((a) => a.dayIndex === 3 && a.slot === 'breakfast')?.recipeId,
     ).toBe('b-ham');
@@ -1628,7 +1628,7 @@ describe('a plan whose breakfasts are without meat or fish', () => {
     const run = () =>
       optimisePlan(
         input({
-          meatlessBreakfasts: true,
+          breakfasts: 'meatless',
           recipes: input().recipes.filter((r) => r.id !== 'b-eggs'),
         }),
       );
@@ -1639,8 +1639,58 @@ describe('a plan whose breakfasts are without meat or fish', () => {
       expect((err as OptimizerError).gap).toEqual({
         slot: 'breakfast',
         dietType: 'balanced',
-        meatless: true,
+        breakfasts: 'meatless',
       });
     }
+  });
+});
+
+describe('a plan whose breakfasts are sweet', () => {
+  const as = (taste: string, dietTags: string[], r: OptimizerRecipe): OptimizerRecipe => ({
+    ...r,
+    taste,
+    dietTags,
+  });
+  /** Two sweet breakfasts, a savoury one without meat, one marked sweet that holds bacon, one of no taste, over four weeks. */
+  const input = (over: Partial<OptimizerInput> = {}): OptimizerInput => ({
+    ...baseInput,
+    recipes: [
+      as('sweet', ['vegetarian'], recipe('b-oats', ['breakfast'], 450)),
+      as('sweet', ['vegetarian'], recipe('b-pancakes', ['breakfast'], 480)),
+      as('savoury', ['vegetarian'], recipe('b-eggs', ['breakfast'], 470)),
+      as('sweet', [], recipe('b-bacon-pancakes', ['breakfast'], 460)),
+      { ...recipe('b-unread', ['breakfast'], 455), dietTags: ['vegetarian'] },
+      as('savoury', [], recipe('sb-ham', ['second_breakfast'], 250)),
+      ...baseInput.recipes.filter((r) => !r.mealTypes.includes('breakfast')),
+    ],
+    days: uniformDays(28, ['breakfast', 'second_breakfast', 'lunch', 'dinner'], 2200),
+    maxConsecutiveDaysSameMeal: 28,
+    maxTimesPerWeekSameMeal: 7,
+    breakfasts: 'sweet',
+    ...over,
+  });
+  const at = (result: ReturnType<typeof optimisePlan>, slot: string) =>
+    new Set(result.assignments.filter((a) => a.slot === slot).map((a) => a.recipeId));
+
+  it('takes every breakfast from the sweet dishes without meat or fish, and the second breakfast as ever', () => {
+    const result = optimisePlan(input());
+    expect(at(result, 'breakfast')).toEqual(new Set(['b-oats', 'b-pancakes']));
+    expect(at(result, 'second_breakfast')).toEqual(new Set(['sb-ham']));
+  });
+
+  it('takes savoury ones as well where the plan does not ask', () => {
+    const taken = at(optimisePlan(input({ breakfasts: null })), 'breakfast');
+    expect([...taken].some((id) => id !== 'b-oats' && id !== 'b-pancakes')).toBe(true);
+  });
+
+  it('names a breakfast it cannot fill with a sweet dish as such', () => {
+    const none = input({ recipes: input().recipes.filter((r) => r.taste !== 'sweet') });
+    let gap: unknown;
+    try {
+      optimisePlan(none);
+    } catch (err) {
+      gap = (err as OptimizerError).gap;
+    }
+    expect(gap).toEqual({ slot: 'breakfast', dietType: 'balanced', breakfasts: 'sweet' });
   });
 });

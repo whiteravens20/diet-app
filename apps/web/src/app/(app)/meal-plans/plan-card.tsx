@@ -76,15 +76,16 @@ import { DOT, held } from '@/lib/figure-line';
 import { bandValues, carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
 import { kindValues } from '@/lib/macro-kinds';
 
-/** Fetched when a plan is printed: the sheet is drawn for the printer alone. */
 /**
- * A conflict of a meal that is the user's own choice, not something ruled out since: a breakfast with meat or fish set
- * by hand in a plan whose breakfasts are without them. It is said quietly, and nothing of the day or plan is to check.
+ * A conflict of a meal that is the user's own choice, not something ruled out since: a breakfast set by hand that is not
+ * what the plan holds its breakfasts to, one with meat or fish, or a savoury one where they are sweet. It is said
+ * quietly, and nothing of the day or plan is to check.
  */
 const CHOSEN_BY_HAND: ReadonlySet<
   MealPlan['days'][number]['meals'][number]['restrictionConflicts'][number]
-> = new Set(['meat_at_breakfast']);
+> = new Set(['meat_at_breakfast', 'savoury_breakfast']);
 
+/** Fetched when a plan is printed: the sheet is drawn for the printer alone. */
 const PlanPrintSheet = dynamic(() => import('./plan-print').then((sheet) => sheet.PlanPrintSheet), {
   ssr: false,
 });
@@ -2122,8 +2123,10 @@ export function PlanCard({
           {(plan.options.allowRelaxations.length > 0 ||
             pantryLine ||
             plan.options.lessWaste ||
+            plan.report?.breakfastsApart ||
             (plan.report?.apart.length ?? 0) > 0) && (
             <div className="space-y-1 text-xs text-muted-foreground">
+              {plan.report?.breakfastsApart && <p>{t('jointBreakfastsApart')}</p>}
               {(plan.report?.apart.length ?? 0) > 0 && (
                 <p>
                   {t('jointApart', {

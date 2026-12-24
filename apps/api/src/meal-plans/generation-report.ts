@@ -33,6 +33,8 @@ export const StoredReport = z.object({
   pantry: PantryUse,
   /** Of a joint plan, the times of day planned apart (`GenerationReport.apart`); none on a report kept before. */
   apart: z.array(MealType).default([]),
+  /** Of a joint plan, breakfast is apart as only one of the two has sweet ones (`GenerationReport.breakfastsApart`). */
+  breakfastsApart: z.boolean().default(false),
   /**
    * How many meals the plan's days were made with where a day has none of its own: what a day that lost a meal, or
    * gave one to a meal of the user's own, is still set for (`planMealCount`). Null on a report kept before.
@@ -153,6 +155,7 @@ export function reportOf(
     sameAgain: [],
     pantry,
     apart: [],
+    breakfastsApart: false,
     mealCount: null,
     freezer,
   };
@@ -177,6 +180,7 @@ export function withDaysAgain(
     sameAgain: [...ofOtherDays(kept.sameAgain), ...fresh.sameAgain],
     pantry: kept.pantry,
     apart: kept.apart,
+    breakfastsApart: kept.breakfastsApart,
     mealCount: kept.mealCount,
     freezer: kept.freezer,
   };
@@ -235,5 +239,6 @@ export function shownReport(kept: unknown, days: readonly MealPlanDay[]): Genera
     sameAgain: standing(report.sameAgain).map(({ date, slot }) => ({ date, slot })),
     pantry: report.pantry,
     apart: report.apart,
+    breakfastsApart: report.breakfastsApart,
   };
 }

@@ -429,7 +429,7 @@ describe('the profile the steps make', () => {
       // The planner with the diary, where nothing else is chosen.
       diaryOnly: false,
       // Breakfasts without meat or fish, shown ticked on the vegetarian diet, are kept as they were set: off.
-      preferences: { allergens: ['peanuts'], meatlessBreakfasts: false },
+      preferences: { allergens: ['peanuts'], meatlessBreakfasts: false, sweetBreakfasts: false },
     });
     await vi.waitFor(() =>
       expect(onMade).toHaveBeenCalledWith(expect.objectContaining({ id: 'made', name: 'Anna' })),
@@ -455,6 +455,23 @@ describe('the profile the steps make', () => {
     expect(sent()).toMatchObject({
       dietType: 'balanced',
       preferences: { meatlessBreakfasts: true },
+    });
+  });
+
+  it('keeps sweet breakfasts where they are ticked, without a word on meat or fish', async () => {
+    const { sent } = open();
+    await aBody();
+    await next();
+    await next();
+    await userEvent.click(screen.getByRole('checkbox', { name: messages.sweetBreakfasts.label }));
+    const meatless = screen.getByRole('checkbox', { name: messages.meatlessBreakfasts.label });
+    expect(meatless).toBeChecked();
+    expect(meatless).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
+
+    expect(sent()).toMatchObject({
+      preferences: { meatlessBreakfasts: false, sweetBreakfasts: true },
     });
   });
 
@@ -491,7 +508,7 @@ describe('the profile the steps make', () => {
     // What was chosen before stays as it was chosen.
     expect(sent()).toMatchObject({
       diaryOnly: true,
-      preferences: { allergens: ['peanuts'], meatlessBreakfasts: false },
+      preferences: { allergens: ['peanuts'], meatlessBreakfasts: false, sweetBreakfasts: false },
     });
   });
 

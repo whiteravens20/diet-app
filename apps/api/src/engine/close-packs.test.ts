@@ -47,6 +47,8 @@ const chickenRice = recipe('chicken-rice', ['lunch'], 500, { chicken: 250 });
 const lentilSoup = recipe('lentil-soup', ['dinner'], 500, { lentils: 120 });
 const chickenSalad = recipe('chicken-salad', ['dinner'], 500, { chicken: 250 });
 const RECIPES = [chickenRice, lentilSoup, chickenSalad];
+/** What makes a dish a sweet breakfast. */
+const SWEET = { taste: 'sweet', dietTags: ['vegetarian'] };
 
 const days = (count: number, more: Partial<OptimizerDay> = {}): OptimizerDay[] =>
   Array.from({ length: count }, () => ({
@@ -204,6 +206,37 @@ describe('closing the packs of a plan', () => {
       'chicken-rice',
       'lentil-soup',
     ]);
+  });
+
+  it("brings in no breakfast the plan's rule of breakfasts does not take", () => {
+    const egg = (id: string, more: Partial<OptimizerRecipe>) =>
+      recipe(id, ['breakfast'], 500, { chicken: 250 }, more);
+    const porridge = recipe('porridge', ['breakfast'], 500, {}, SWEET);
+    const morning = (recipes: OptimizerRecipe[], breakfasts: ClosingPlan['breakfasts']) =>
+      recipesOf(
+        closePacks({
+          plans: [
+            plan({
+              recipes: [chickenRice, porridge, ...recipes],
+              days: days(1, { mealSlots: ['breakfast', 'lunch'] }),
+              assignments: [placed(0, 'breakfast', 'porridge'), placed(0, 'lunch', 'chicken-rice')],
+              breakfasts,
+            }),
+          ],
+          packs: PACKS,
+        })[0]!,
+      )[0];
+    const savoury = egg('savoury', { taste: 'savoury', dietTags: ['vegetarian'] });
+    const withMeat = egg('with-meat', { taste: 'sweet', dietTags: [] });
+    const sweet = egg('sweet', SWEET);
+
+    // Each finishes the pack the lunch opens: what the rule takes comes in, and nothing else.
+    expect(morning([savoury], null)).toBe('savoury');
+    expect(morning([savoury], 'meatless')).toBe('savoury');
+    expect(morning([savoury], 'sweet')).toBe('porridge');
+    expect(morning([withMeat], 'meatless')).toBe('porridge');
+    expect(morning([withMeat], 'sweet')).toBe('porridge');
+    expect(morning([savoury, withMeat, sweet], 'sweet')).toBe('sweet');
   });
 
   it('keeps the day near its split: no further than 0.02 past where the planner left it', () => {

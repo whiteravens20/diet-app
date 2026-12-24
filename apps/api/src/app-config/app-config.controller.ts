@@ -108,6 +108,7 @@ export class AppConfigController {
         // The diets whose carbohydrate is a ceiling, which the engine counts less its fibre (`countedMacros`).
         carbsLessFibre: NamedDiet.options.filter((diet) => carbFloor(diet) !== null),
         meatlessBreakfasts: { least: COVERAGE_FLOOR, byDiet: catalogue.meatlessBreakfasts },
+        sweetBreakfasts: { least: COVERAGE_FLOOR, byDiet: catalogue.sweetBreakfasts },
       },
       profiles: {
         diaryOnly: true,

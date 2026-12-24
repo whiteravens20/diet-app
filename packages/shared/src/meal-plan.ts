@@ -81,6 +81,8 @@ export const UnfilledMeal = z.object({
   ruledOut: z.number().int().min(0),
   /** The meal is a breakfast of a plan whose breakfasts are without meat or fish: none without them was left. */
   meatless: z.boolean().optional(),
+  /** The meal is a breakfast of a plan whose breakfasts are sweet: no sweet one was left. */
+  sweet: z.boolean().optional(),
 });
 export type UnfilledMeal = z.infer<typeof UnfilledMeal>;
 
@@ -190,11 +192,20 @@ export const GeneratePlanRequest = z
     /**
      * Breakfasts without meat or fish: every breakfast the planner chooses carries the recipe's `vegetarian` tag (no
      * meat, no fish or seafood; eggs and dairy yes), the second breakfast and every other meal as they are. A breakfast
-     * set by hand (a pin, a favourite set) stays. Nothing on the vegetarian and vegan diets (`meatlessHolds`). Left
+     * set by hand (a pin, a favourite set) stays. Nothing on the vegetarian and vegan diets (`breakfastRule`). Left
      * out: the profile's preference (`ProfilePreferences.meatlessBreakfasts`); of a plan made together, on where
      * either profile's is, for both plans. The plan keeps it (`PlanOptions.meatlessBreakfasts`).
      */
     meatlessBreakfasts: z.boolean().optional(),
+    /**
+     * Sweet breakfasts: every breakfast the planner chooses is a sweet dish (`Recipe.traits.taste`) without meat or
+     * fish, whatever `meatlessBreakfasts` says, the second breakfast and every other meal as they are. A breakfast set
+     * by hand stays, as above. Left out: the profile's preference (`ProfilePreferences.sweetBreakfasts`). Of a plan
+     * made together it is the first plan's alone: the other person's follows their own preference, and where only one
+     * of the two has sweet breakfasts each plan has a breakfast of its own (`GenerationReport.breakfastsApart`). The
+     * plan keeps it (`PlanOptions.sweetBreakfasts`).
+     */
+    sweetBreakfasts: z.boolean().optional(),
     /**
      * Variety floor: max total times any one recipe may appear across the
      * whole plan window. Omitted = no floor.
@@ -312,6 +323,8 @@ export const PlanOptions = z.object({
    * of it, a swap and every other change of its breakfasts follow. A plan made before it was offered has it off.
    */
   meatlessBreakfasts: z.boolean().default(false),
+  /** Its breakfasts are sweet (see `GeneratePlanRequest.sweetBreakfasts`), and followed as above. */
+  sweetBreakfasts: z.boolean().default(false),
   maxRepeatsPerRecipe: z.number().int().nullable(),
   /** The limits that may give way when the plan is made again. */
   allowRelaxations: z.array(PlanRelaxation),
@@ -349,6 +362,12 @@ export const GenerationReport = z.object({
    * every other plan.
    */
   apart: z.array(MealType),
+  /**
+   * Of a joint plan, breakfast is planned apart in each plan because only one of
+   * them has sweet breakfasts (`PlanOptions.sweetBreakfasts`): a choice of theirs,
+   * so `apart` does not name it.
+   */
+  breakfastsApart: z.boolean(),
 });
 export type GenerationReport = z.infer<typeof GenerationReport>;
 
@@ -467,13 +486,21 @@ export const PlannedMeal = z.object({
    * now avoids, an ingredient it now skips, or the recipe itself marked to
    * avoid; or, on a day from today not eaten yet, a dish outside the diet the
    * profile has now where the plan was made for another (`MealPlan.dietMoved`);
-   * or a breakfast with meat or fish in a plan whose breakfasts are without
-   * them, set there by hand (`meat_at_breakfast`). A plan is never rewritten
-   * behind the user's back, so the meal stays and says so. Empty for a meal
-   * that is still fine, and for a custom meal.
+   * or a breakfast set there by hand that the plan's rule of breakfasts would
+   * not take (`breakfastRule`): one with meat or fish (`meat_at_breakfast`), or
+   * a savoury one where they are sweet (`savoury_breakfast`). A plan is never
+   * rewritten behind the user's back, so the meal stays and says so. Empty for
+   * a meal that is still fine, and for a custom meal.
    */
   restrictionConflicts: z.array(
-    z.enum(['allergen', 'excluded_ingredient', 'avoided', 'diet', 'meat_at_breakfast']),
+    z.enum([
+      'allergen',
+      'excluded_ingredient',
+      'avoided',
+      'diet',
+      'meat_at_breakfast',
+      'savoury_breakfast',
+    ]),
   ),
   /**
    * The ingredients of this meal that the profile would rather not eat, as

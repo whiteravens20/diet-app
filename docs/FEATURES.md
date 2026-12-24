@@ -15,7 +15,9 @@ Everything Diet App does, in more words than the [README](../README.md) has room
   packs that do not keep against what it uses of them. Asked to waste less, a plan leans
   much harder on the pantry and on those packs, for fewer different recipes in a week, as
   the form says in figures for the diet before it is made. A plan made for cooking ahead
-  has a dish cooked once for two days. A day of a plan under way can be set apart (a
+  has a dish cooked once for two days. Breakfasts can be sweet ones alone, or without meat or
+  fish, by the profile or for one plan; of two people planned together only one may want
+  them sweet, and each then has a breakfast of their own. A day of a plan under way can be set apart (a
   training or rest day, skipped, another number of meals, a target of its own), with what
   that does to its meals said before it is saved. A change of a day fits its portions to its
   target again, except the portions the user locked, and each day keeps the history of its

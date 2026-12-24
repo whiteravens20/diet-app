@@ -3,7 +3,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  fitsMeatless,
+  fitsBreakfast,
   PlanOptions,
   type LabelFigure,
   type LabelTotals,
@@ -174,7 +174,7 @@ export class UseUpService {
     const poolFor = async (mealType: string): Promise<Row[]> => {
       if (everyRecipe === null) {
         everyRecipe = await this.prisma.recipe.findMany({
-          where: poolWhere(restrictions, mealType, { meal: true, meatless: true }),
+          where: poolWhere(restrictions, mealType, { meal: true, breakfast: true }),
           select: RECIPE,
           orderBy: { id: 'asc' },
         });
@@ -183,7 +183,7 @@ export class UseUpService {
       return everyRecipe.filter(
         (recipe) =>
           recipe.mealTypes.includes(mealType) &&
-          fitsMeatless(recipe.dietTags, mealType, restrictions.meatlessBreakfasts),
+          fitsBreakfast(recipe, mealType, restrictions.breakfasts),
       );
     };
 

@@ -18,9 +18,10 @@ import {
 import { api } from '@/lib/api';
 import { useProfileForm } from '@/lib/use-profile-form';
 import { useErrorText } from '@/lib/use-error-text';
+import type { BreakfastChoice } from '@/lib/breakfasts';
 import { boundsIn, toKilograms, useWeightUnit } from '@/lib/weight-unit';
 import { AllergenPicker } from '@/components/allergen-picker';
-import { MeatlessBreakfasts } from '@/components/meatless-breakfasts';
+import { BreakfastChoices } from '@/components/breakfast-choices';
 import { CaloriePreviewPanel, useCaloriePreview } from '@/components/calorie-preview';
 import {
   BodyFields,
@@ -51,7 +52,7 @@ const LAST = STEPS.length - 1;
 
 /** What a new profile is made with, as the form sends it: what it leaves out, the API starts at its default. */
 type NewProfile = Omit<ProfileInput, 'preferences'> & {
-  preferences: { allergens: Allergen[]; meatlessBreakfasts: boolean };
+  preferences: { allergens: Allergen[] } & BreakfastChoice;
 };
 
 /**
@@ -76,12 +77,16 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
   const [step, setStep] = useState(0);
   // The allergens are chosen in a picker, not typed into a field of the form.
   const [allergens, setAllergens] = useState<Allergen[]>([]);
-  // Breakfasts without meat or fish, shown by the diet chosen above.
+  // What the breakfasts are held to, shown by the diet chosen above.
   const [diet, setDiet] = useState<DietType>('balanced');
-  const [meatless, setMeatless] = useState(false);
+  const [breakfasts, setBreakfasts] = useState<BreakfastChoice>({
+    meatlessBreakfasts: false,
+    sweetBreakfasts: false,
+  });
   // The diary alone puts the planner's fields of the last step out of sight; what they hold is still sent.
   const [diaryOnly, setDiaryOnly] = useState(false);
   const tMeatless = useTranslations('meatlessBreakfasts');
+  const tSweet = useTranslations('sweetBreakfasts');
   const [error, setError] = useState<string | null>(null);
   const shown = useCaloriePreview(typed?.figures ?? null);
 
@@ -181,7 +186,7 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
       cookingReminders: true,
       waterReminders: false,
       diaryOnly,
-      preferences: { allergens, meatlessBreakfasts: meatless },
+      preferences: { allergens, ...breakfasts },
     });
   }
 
@@ -314,13 +319,13 @@ export function FirstProfile({ onMade }: { onMade: (made: Profile) => void }) {
                   />
                 </div>
                 <div className={cn('sm:col-span-2', diaryOnly && 'hidden')}>
-                  <MeatlessBreakfasts
-                    id="first-meatless"
+                  <BreakfastChoices
+                    id="first-breakfasts"
                     diet={diet}
-                    checked={meatless}
+                    value={breakfasts}
                     disabled={save.isPending}
-                    onChange={setMeatless}
-                    hint={tMeatless('profileHint')}
+                    onChange={(change) => setBreakfasts((now) => ({ ...now, ...change }))}
+                    hints={{ meatless: tMeatless('profileHint'), sweet: tSweet('profileHint') }}
                   />
                 </div>
               </div>

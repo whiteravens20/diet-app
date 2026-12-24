@@ -48,21 +48,39 @@ export function fitsDiet(dietTags: readonly string[], diet: DietType): boolean {
   return !RecipeDietTag.safeParse(diet).success || dietTags.includes(diet);
 }
 
-/**
- * Whether a plan's breakfasts without meat or fish (`PlanOptions.meatlessBreakfasts`) hold anything on `diet`: not on
- * the vegetarian and vegan diets, whose breakfasts hold neither already.
- */
-export function meatlessHolds(diet: DietType, meatlessBreakfasts: boolean): boolean {
-  return meatlessBreakfasts && diet !== 'vegetarian' && diet !== 'vegan';
+/** Whether a diet holds neither meat nor fish at any meal: the vegetarian and the vegan one. */
+export function meatFreeDiet(diet: DietType): boolean {
+  return diet === 'vegetarian' || diet === 'vegan';
 }
 
 /**
- * Whether a recipe may be a plan's `meal` where its breakfasts are without meat or fish (`meatlessHolds`): a breakfast
- * carries the recipe's `vegetarian` tag (no meat, no fish or seafood; eggs and dairy yes), and every other meal is as
- * it was.
+ * What a plan holds its breakfasts to beside its diet: `sweet` dishes (`PlanOptions.sweetBreakfasts`), dishes without
+ * meat or fish (`meatless`, `PlanOptions.meatlessBreakfasts`), or nothing (null). A sweet breakfast has neither meat
+ * nor fish, so sweet breakfasts are the narrower rule and come first; on a diet without either (`meatFreeDiet`) the
+ * other one has nothing to hold.
  */
-export function fitsMeatless(dietTags: readonly string[], meal: string, holds: boolean): boolean {
-  return !holds || meal !== 'breakfast' || dietTags.includes('vegetarian');
+export type BreakfastRule = 'sweet' | 'meatless' | null;
+
+export function breakfastRule(
+  diet: DietType,
+  asked: { meatlessBreakfasts: boolean; sweetBreakfasts: boolean },
+): BreakfastRule {
+  if (asked.sweetBreakfasts) return 'sweet';
+  return asked.meatlessBreakfasts && !meatFreeDiet(diet) ? 'meatless' : null;
+}
+
+/**
+ * Whether a recipe may be a plan's `meal` under its rule of breakfasts: a breakfast carries the recipe's `vegetarian`
+ * tag (no meat, no fish or seafood; eggs and dairy yes) under either rule and is a sweet dish (`RecipeTaste`) under
+ * the sweet one, and every other meal is as it was.
+ */
+export function fitsBreakfast(
+  recipe: { dietTags: readonly string[]; taste?: string | null },
+  meal: string,
+  rule: BreakfastRule,
+): boolean {
+  if (rule === null || meal !== 'breakfast') return true;
+  return recipe.dietTags.includes('vegetarian') && (rule !== 'sweet' || recipe.taste === 'sweet');
 }
 
 /** Weekly fat-loss target in kg. Drives the daily calorie deficit. */

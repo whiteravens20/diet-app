@@ -17,11 +17,11 @@ import { en, readCatalogue } from '../src/admin/seed/catalogue.js';
 import { givenAsCooked, LEAST_ENERGY_OF_A_DRY_STAPLE } from '../src/admin/seed/dry-staples.js';
 import { givenAsCookedMeat, MOST_PROTEIN_OF_RAW_MEAT } from '../src/admin/seed/raw-meat.js';
 import {
+  breakfastsPerDiet,
   COMMON_EXCLUSIONS,
   COVERAGE_FLOOR,
   MACRO_OUT_OF_REACH,
   macroReachByDiet,
-  meatlessBreakfastsPerDiet,
   recipesPerDietAndMeal,
   recipesPerScenario,
   SCENARIO_FLOOR,
@@ -151,16 +151,29 @@ if (thin.length > 0) {
 console.log(`\n  every pair has the ${COVERAGE_FLOOR} recipes a week needs, or more`);
 
 // Breakfasts without meat or fish: every diet is offered them, so every diet has a week's worth of them.
-const meatless = meatlessBreakfastsPerDiet(
-  catalogue.recipes.map((r) => ({ dietTags: r.dietTags, mealTypes: r.seed.mealTypes })),
+const breakfasts = catalogue.recipes.map((r) => ({
+  dietTags: r.dietTags,
+  mealTypes: r.seed.mealTypes,
+  taste: r.traits.taste,
+}));
+for (const [rule, called] of [['meatless', 'breakfasts without meat or fish']] as const) {
+  const kept = breakfastsPerDiet(breakfasts, rule);
+  console.log(`\n  ${called}: ${diets.map((diet) => `${diet} ${kept[diet]}`).join(', ')}`);
+  const few = diets.filter((diet) => kept[diet] < COVERAGE_FLOOR);
+  if (few.length > 0) {
+    console.error(
+      `\n✗ ${few.length} diet(s) have fewer than the ${COVERAGE_FLOOR} ${called} a week needs: ${few.map((diet) => `${diet} ${kept[diet]}`).join(', ')}`,
+    );
+    process.exit(1);
+  }
+}
+// A sweet dish holds neither meat nor fish: the switch of sweet breakfasts says so.
+const sweetWithMeat = catalogue.recipes.filter(
+  (r) => r.traits.taste === 'sweet' && !r.dietTags.includes('vegetarian'),
 );
-console.log(
-  `\n  breakfasts without meat or fish: ${diets.map((diet) => `${diet} ${meatless[diet]}`).join(', ')}`,
-);
-const fewMeatless = diets.filter((diet) => meatless[diet] < COVERAGE_FLOOR);
-if (fewMeatless.length > 0) {
+if (sweetWithMeat.length > 0) {
   console.error(
-    `\n✗ ${fewMeatless.length} diet(s) have fewer than the ${COVERAGE_FLOOR} breakfasts without meat or fish a week needs: ${fewMeatless.map((diet) => `${diet} ${meatless[diet]}`).join(', ')}`,
+    `\n✗ ${sweetWithMeat.length} sweet recipe(s) hold meat or fish: ${sweetWithMeat.map((r) => r.slug).join(', ')}`,
   );
   process.exit(1);
 }

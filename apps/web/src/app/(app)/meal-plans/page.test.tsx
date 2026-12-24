@@ -86,6 +86,7 @@ const profile: Profile = {
       sugarsAtMost: null,
     },
     meatlessBreakfasts: false,
+    sweetBreakfasts: false,
   },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -219,10 +220,18 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
     lessWaste: false,
     noWaste: false,
     meatlessBreakfasts: false,
+    sweetBreakfasts: false,
     maxRepeatsPerRecipe: null,
     allowRelaxations: [],
   },
-  report: { relaxations: [], singleCandidate: [], sameAgain: [], pantry: 'empty', apart: [] },
+  report: {
+    relaxations: [],
+    singleCandidate: [],
+    sameAgain: [],
+    pantry: 'empty',
+    apart: [],
+    breakfastsApart: false,
+  },
   macroKinds: null,
   revision: 0,
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -572,6 +581,16 @@ describe('the plan page, where the catalogue is short of recipes', () => {
     ).toBeInTheDocument();
   });
 
+  it('names a sweet breakfast as what is missing, and where turning it off would help', async () => {
+    await refusedWith({ slot: 'breakfast', dietType: 'keto', ruledOut: 4, sweet: true });
+
+    expect(
+      await screen.findByText(
+        'The profile\'s allergens, skipped ingredients and avoided recipes rule out every sweet breakfast on the "Keto" diet, so the plan could not be made. Turn off "Sweet breakfasts" in the advanced options or in the profile, or choose another diet.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('says so when the recipes exist and the profile rules every one of them out', async () => {
     await refusedWith({ slot: 'lunch', dietType: 'vegan', ruledOut: 3 });
 
@@ -816,6 +835,7 @@ describe('the plan page, on a plan and how it was made', () => {
           sameAgain: [],
           pantry: 'counted',
           apart: [],
+          breakfastsApart: false,
         },
       }),
     );
@@ -836,7 +856,14 @@ describe('the plan page, on a plan and how it was made', () => {
     const sameAgain = [{ date: '2026-01-05', slot: 'breakfast' as const }];
     await open(
       aPlan({
-        report: { relaxations: [], singleCandidate: [], sameAgain, pantry: 'empty', apart: [] },
+        report: {
+          relaxations: [],
+          singleCandidate: [],
+          sameAgain,
+          pantry: 'empty',
+          apart: [],
+          breakfastsApart: false,
+        },
       }),
     );
 
@@ -853,6 +880,7 @@ describe('the plan page, on a plan and how it was made', () => {
           sameAgain: one,
           pantry: 'empty',
           apart: [],
+          breakfastsApart: false,
         },
       }),
     );
@@ -895,7 +923,16 @@ describe('the plan page, on a plan and how it was made', () => {
     ['unused', messages.mealPlans.pantryUnused],
   ] as const)('says why the pantry did not count when the reason is %s', async (pantry, line) => {
     await open(
-      aPlan({ report: { relaxations: [], singleCandidate: [], sameAgain: [], pantry, apart: [] } }),
+      aPlan({
+        report: {
+          relaxations: [],
+          singleCandidate: [],
+          sameAgain: [],
+          pantry,
+          apart: [],
+          breakfastsApart: false,
+        },
+      }),
     );
 
     expect(screen.getByText(line)).toBeInTheDocument();
@@ -3732,6 +3769,62 @@ describe('the plan page, on what a plan is made for', () => {
       );
       expect((await sent()).meatlessBreakfasts).toBe(false);
     });
+
+    describe('and sweet ones', () => {
+      const sweet = () => screen.getByRole('checkbox', { name: messages.sweetBreakfasts.label });
+
+      it("start from the profile's preference, and hold the other setting ticked while they are on", async () => {
+        profile.preferences = { ...preferences, sweetBreakfasts: true };
+        await renderPage();
+        await balanced();
+
+        expect(sweet()).toBeChecked();
+        expect(sweet()).toHaveAccessibleDescription(messages.sweetBreakfasts.planHint);
+        expect(screen.getByText(messages.mealPlans.advanced.legendSweet)).toBeInTheDocument();
+        expect(box()).toBeChecked();
+        expect(box()).toBeDisabled();
+        expect(box()).toHaveAccessibleDescription(messages.meatlessBreakfasts.sweetAlready);
+        // What is sent of meat and fish is what the form keeps, not the tick it shows.
+        expect(await sent()).toMatchObject({ sweetBreakfasts: true, meatlessBreakfasts: false });
+      });
+
+      it('give the other setting back as it was once they are off', async () => {
+        await renderPage();
+        await balanced();
+        await userEvent.click(box());
+        await userEvent.click(sweet());
+        expect(box()).toBeDisabled();
+        await userEvent.click(sweet());
+
+        expect(box()).toBeEnabled();
+        expect(box()).toBeChecked();
+        expect(await sent()).toMatchObject({ sweetBreakfasts: false, meatlessBreakfasts: true });
+      });
+
+      it('are off on a diet with too few of them, which leaves the other setting free', async () => {
+        profile.preferences = { ...preferences, sweetBreakfasts: true };
+        const plans = aPublicConfig().plans;
+        await renderPage(aSupply(), [], 'none', {
+          plans: {
+            ...plans,
+            sweetBreakfasts: {
+              ...plans.sweetBreakfasts,
+              byDiet: { ...plans.sweetBreakfasts.byDiet, balanced: 1 },
+            },
+          },
+        });
+        await balanced();
+
+        expect(sweet()).not.toBeChecked();
+        expect(sweet()).toBeDisabled();
+        expect(sweet()).toHaveAccessibleDescription(
+          'This diet has too few sweet breakfasts: 1, and it needs at least 6.',
+        );
+        expect(box()).toBeEnabled();
+        expect(box()).not.toBeChecked();
+        expect((await sent()).sweetBreakfasts).toBe(false);
+      });
+    });
   });
 
   it('says the number the operator set for the repeats of a recipe, and sends none of its own: the server applies it', async () => {
@@ -4231,26 +4324,32 @@ describe('the plan page, on how a plan reads', () => {
     expect(headOf(plan, '2026-01-06')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('says a breakfast with meat chosen by hand quietly, and counts nothing on its day or plan to check', async () => {
-    onTheDay('2026-03-01');
-    const plan = daysLong(2);
-    const day = plan.days[1]!;
-    plan.days[1] = {
-      ...day,
-      meals: day.meals.map((meal, at) =>
-        at === 0 ? { ...meal, restrictionConflicts: ['meat_at_breakfast'] } : meal,
-      ),
-    };
-    await open(plan);
+  it.each([
+    ['with meat', 'meat_at_breakfast'],
+    ['savoury where they are sweet', 'savoury_breakfast'],
+  ] as const)(
+    'says a breakfast %s chosen by hand quietly, and counts nothing on its day or plan to check',
+    async (_, conflict) => {
+      onTheDay('2026-03-01');
+      const plan = daysLong(2);
+      const day = plan.days[1]!;
+      plan.days[1] = {
+        ...day,
+        meals: day.meals.map((meal, at) =>
+          at === 0 ? { ...meal, restrictionConflicts: [conflict] } : meal,
+        ),
+      };
+      await open(plan);
 
-    expect(headOf(plan, '2026-01-06')).not.toHaveTextContent(messages.mealPlans.dayToCheck);
-    expect(screen.queryByRole('alert')).toBeNull();
-    await userEvent.click(headOf(plan, '2026-01-06'));
-    const chip = screen.getByText(plain(messages.mealPlans.conflictChip.meat_at_breakfast));
-    expect(chip).not.toHaveClass('text-destructive');
-    const hint = screen.getByText(plain(messages.mealPlans.conflictHint.meat_at_breakfast));
-    expect(hint).not.toHaveClass('text-destructive');
-  });
+      expect(headOf(plan, '2026-01-06')).not.toHaveTextContent(messages.mealPlans.dayToCheck);
+      expect(screen.queryByRole('alert')).toBeNull();
+      await userEvent.click(headOf(plan, '2026-01-06'));
+      const chip = screen.getByText(plain(messages.mealPlans.conflictChip[conflict]));
+      expect(chip).not.toHaveClass('text-destructive');
+      const hint = screen.getByText(plain(messages.mealPlans.conflictHint[conflict]));
+      expect(hint).not.toHaveClass('text-destructive');
+    },
+  );
 
   it('says on the head of a folded day that it holds what the profile has ruled out', async () => {
     onTheDay('2026-03-01');
@@ -5216,6 +5315,55 @@ describe('the plan page, on a plan made together with another profile', () => {
     expect(post.mock.calls.at(-1)![1]).toMatchObject({ withProfileId: ewa.id, cookApart: false });
   });
 
+  describe('with sweet breakfasts', () => {
+    const preferences = profile.preferences;
+    afterEach(() => {
+      profile.preferences = preferences;
+    });
+    const box = (label: string) => screen.getByRole('checkbox', { name: label });
+    /** The form of a balanced plan of the first profile, who prefers sweet breakfasts, with Ewa's, who prefers `theirs`. */
+    const withEwa = async (theirs: boolean) => {
+      profile.preferences = { ...preferences, sweetBreakfasts: true };
+      otherProfiles = [{ ...ewa, preferences: { ...ewa.preferences, sweetBreakfasts: theirs } }];
+      const generate = await renderPage(aSupply(), []);
+      await userEvent.selectOptions(screen.getByLabelText(messages.mealPlans.diet), 'balanced');
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: messages.mealPlans.jointPlanWith }),
+        'Ewa',
+      );
+      return generate;
+    };
+
+    it('are the first plan’s alone, and leave meat and fish a question for the other', async () => {
+      const post = vi.spyOn(api, 'post').mockResolvedValue(aPlan() as never);
+      const generate = await withEwa(false);
+
+      const sweet = box(messages.sweetBreakfasts.label);
+      expect(sweet).toBeChecked();
+      expect(sweet).toHaveAccessibleDescription(
+        `For ${profile.name}'s plan alone. The other plan (Ewa) follows its own profile; where only one person has sweet breakfasts, each gets a breakfast of their own.`,
+      );
+      expect(box(messages.meatlessBreakfasts.label)).toBeEnabled();
+      expect(box(messages.meatlessBreakfasts.label)).not.toBeChecked();
+      await userEvent.click(generate);
+
+      expect(post.mock.calls.at(-1)![1]).toMatchObject({
+        withProfileId: ewa.id,
+        sweetBreakfasts: true,
+        meatlessBreakfasts: false,
+      });
+    });
+
+    it('settle meat and fish where both prefer them', async () => {
+      await withEwa(true);
+
+      expect(box(messages.meatlessBreakfasts.label)).toBeDisabled();
+      expect(box(messages.meatlessBreakfasts.label)).toHaveAccessibleDescription(
+        messages.meatlessBreakfasts.sweetAlready,
+      );
+    });
+  });
+
   it('offers no plan together where the account has one profile', async () => {
     otherProfiles = [];
     await renderPage(aSupply(), []);
@@ -5574,12 +5722,31 @@ describe('the plan page, on a plan made together with another profile', () => {
         sameAgain: [],
         pantry: 'empty',
         apart: ['breakfast'],
+        breakfastsApart: false,
       },
     });
 
     expect(
       screen.getByText('Planned apart, as no dish suits both: breakfast.'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(messages.mealPlans.jointBreakfastsApart)).toBeNull();
+  });
+
+  it('says that breakfasts are apart because one person alone has sweet ones', async () => {
+    await open({
+      ...together(),
+      report: {
+        relaxations: [],
+        singleCandidate: [],
+        sameAgain: [],
+        pantry: 'empty',
+        apart: [],
+        breakfastsApart: true,
+      },
+    });
+
+    expect(screen.getByText(messages.mealPlans.jointBreakfastsApart)).toBeInTheDocument();
+    expect(screen.queryByText(/no dish suits both/)).toBeNull();
   });
 });
 

@@ -79,6 +79,7 @@ export const CLIENT_NAMESPACES = {
     'shoppingLists',
     'split',
     'swap',
+    'sweetBreakfasts',
     'themeToggle',
     'units',
     'water',

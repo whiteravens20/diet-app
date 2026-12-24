@@ -15,8 +15,9 @@ import {
   MealCountKey,
   MealType,
   VARIETY_DEPTH,
+  fitsBreakfast,
   fitsDiet,
-  fitsMeatless,
+  type BreakfastRule,
   type CatalogueSupply,
   type LabelTotals,
   type Macros,
@@ -58,11 +59,16 @@ export function recipesPerDietAndMeal(
 }
 
 /**
- * For each diet, how many breakfasts without meat or fish a plan of it may choose from: those with the `vegetarian`
- * tag (`fitsMeatless`). A diet with fewer than `COVERAGE_FLOOR` is not offered breakfasts without meat or fish.
+ * For each diet, how many breakfasts a plan of it may choose from under a rule of breakfasts (`fitsBreakfast`): those
+ * without meat or fish, or the sweet ones. A diet with fewer than `COVERAGE_FLOOR` is not offered the rule.
  */
-export function meatlessBreakfastsPerDiet(
-  recipes: readonly { dietTags: readonly string[]; mealTypes: readonly string[] }[],
+export function breakfastsPerDiet(
+  recipes: readonly {
+    dietTags: readonly string[];
+    mealTypes: readonly string[];
+    taste?: string | null;
+  }[],
+  rule: Exclude<BreakfastRule, null>,
 ): Record<DietType, number> {
   return Object.fromEntries(
     DietType.options.map((diet) => [
@@ -71,7 +77,7 @@ export function meatlessBreakfastsPerDiet(
         (recipe) =>
           recipe.mealTypes.includes('breakfast') &&
           fitsDiet(recipe.dietTags, diet) &&
-          fitsMeatless(recipe.dietTags, 'breakfast', true),
+          fitsBreakfast(recipe, 'breakfast', rule),
       ).length,
     ]),
   ) as Record<DietType, number>;

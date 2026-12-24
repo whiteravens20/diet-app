@@ -12,11 +12,11 @@ import { randomInt } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma } from '@prisma/client';
 import {
+  breakfastRule,
+  fitsBreakfast,
   fitsDiet,
-  fitsMeatless,
   MAX_PLANS_PER_PROFILE,
   MEAL_SLOTS_BY_COUNT,
-  meatlessHolds,
   PlanOptions,
   RegenerateDayRequest,
   RegenerateRequest,
@@ -212,6 +212,7 @@ export class PlanGenerationService {
       // Left out of the request, the profile's preference: the form starts from it.
       meatlessBreakfasts:
         req.meatlessBreakfasts ?? profile.preferences?.meatlessBreakfasts ?? false,
+      sweetBreakfasts: req.sweetBreakfasts ?? profile.preferences?.sweetBreakfasts ?? false,
       maxRepeatsPerRecipe: req.maxRepeatsPerRecipe ?? null,
       allowRelaxations: req.allowRelaxations,
     };
@@ -263,6 +264,7 @@ export class PlanGenerationService {
       lessWaste: req.lessWaste,
       noWaste: req.noWaste,
       meatlessBreakfasts: options.meatlessBreakfasts,
+      sweetBreakfasts: options.sweetBreakfasts,
       maxRepeatsPerRecipe: req.maxRepeatsPerRecipe,
       allowRelaxations: req.allowRelaxations,
       seed,
@@ -327,6 +329,11 @@ export class PlanGenerationService {
     const meatlessBreakfasts =
       req.meatlessBreakfasts ??
       profiles.some((profile) => profile.preferences?.meatlessBreakfasts === true);
+    // Sweet ones are each person's own: the form says the first plan's, and the other follows their preference.
+    const sweetBreakfasts = [
+      req.sweetBreakfasts ?? profiles[0].preferences?.sweetBreakfasts ?? false,
+      profiles[1].preferences?.sweetBreakfasts ?? false,
+    ];
     const start = new Date(req.startDate);
     // The second follows its own profile; the rest of what was asked holds for both.
     const asked = [
@@ -366,6 +373,7 @@ export class PlanGenerationService {
           lessWaste: req.lessWaste,
           noWaste: req.noWaste,
           meatlessBreakfasts,
+          sweetBreakfasts: sweetBreakfasts[index]!,
           maxRepeatsPerRecipe: req.maxRepeatsPerRecipe ?? null,
           allowRelaxations: req.allowRelaxations,
         };
@@ -395,6 +403,7 @@ export class PlanGenerationService {
       lessWaste: req.lessWaste,
       noWaste: req.noWaste,
       meatlessBreakfasts,
+      sweetBreakfasts: side.options.sweetBreakfasts,
       maxRepeatsPerRecipe: req.maxRepeatsPerRecipe,
       allowRelaxations: req.allowRelaxations,
       seed: side.seed,
@@ -418,9 +427,11 @@ export class PlanGenerationService {
       preferences: second.profile.preferences,
       profileId: second.profile.id,
     };
+    // Breakfast is each plan's own where only one of them has sweet ones.
+    const toShare = sharedTimes(bothHave, first.options, second.options);
     // A shared time the first plan cannot be filled at, held to what both may be given, is planned apart, and the
     // plan made again without it.
-    let sharedAsked = bothHave;
+    let sharedAsked = toShare;
     let drawnFirst: Drawn;
     for (;;) {
       try {
@@ -438,7 +449,7 @@ export class PlanGenerationService {
       }
     }
     const shared = drawnFirst.shared;
-    const apart = bothHave.filter((slot) => !shared.includes(slot));
+    const apart = toShare.filter((slot) => !shared.includes(slot));
     // The second plan's meals at the shared times are the first plan's dishes.
     const atShared = drawnFirst.closing.assignments.filter((placed) =>
       shared.includes(placed.slot),
@@ -494,7 +505,12 @@ export class PlanGenerationService {
             reuseScore: result.ingredientReuseScore,
             options: side.options,
             seed: side.seed,
-            report: { ...result.report, apart, mealCount: side.mealCount },
+            report: {
+              ...result.report,
+              apart,
+              breakfastsApart: toShare.length < bothHave.length,
+              mealCount: side.mealCount,
+            },
             jointPlanId: joint.id,
             days: { create: buildDays(side.days, result.assignments) },
           },
@@ -1284,8 +1300,12 @@ export class PlanGenerationService {
       const date = isoDate(mine.plan.days[dayIndex]!.date);
       const other = theirIndex.get(date);
       if (other === undefined || mine.days[dayIndex]!.skip || theirs.days[other]!.skip) continue;
-      const slots = mine.days[dayIndex]!.mealSlots.filter((slot) =>
-        theirs.days[other]!.mealSlots.includes(slot),
+      const slots = sharedTimes(
+        mine.days[dayIndex]!.mealSlots.filter((slot) =>
+          theirs.days[other]!.mealSlots.includes(slot),
+        ),
+        mine.made,
+        theirs.made,
       );
       if (slots.length > 0) sharedOn.set(date, slots);
     }
@@ -1437,6 +1457,7 @@ export class PlanGenerationService {
       lessWaste: prepared.lessWaste,
       noWaste: prepared.noWaste,
       meatlessBreakfasts: prepared.made.meatlessBreakfasts,
+      sweetBreakfasts: prepared.made.sweetBreakfasts,
       maxRepeatsPerRecipe: prepared.made.maxRepeatsPerRecipe ?? undefined,
       allowRelaxations: prepared.allowRelaxations,
       dropIneligibleLocks: prepared.dropIneligibleLocks,
@@ -1811,8 +1832,9 @@ export class PlanGenerationService {
       lessWaste?: boolean;
       /** Of a plan that wastes less, the stricter level: it wastes nothing (`NO_WASTE`). */
       noWaste?: boolean;
-      /** Its breakfasts are without meat or fish (`PlanOptions.meatlessBreakfasts`), where its diet has them at all. */
+      /** Its breakfasts are without meat or fish, or sweet (`PlanOptions`): what they are held to follows (`breakfastRule`). */
       meatlessBreakfasts?: boolean;
+      sweetBreakfasts?: boolean;
       /**
        * What stays in the plan takes of the packs, and of a joint plan made again
        * alone what the other plan takes: what closing the packs counts with.
@@ -1843,7 +1865,10 @@ export class PlanGenerationService {
   ): Promise<Drawn> {
     // The level of a plan that wastes less, where it is one.
     const level = !opts.lessWaste ? null : opts.noWaste ? NO_WASTE : LESS_WASTE;
-    const meatless = meatlessHolds(opts.dietType, opts.meatlessBreakfasts ?? false);
+    const breakfasts = breakfastRule(opts.dietType, {
+      meatlessBreakfasts: opts.meatlessBreakfasts ?? false,
+      sweetBreakfasts: opts.sweetBreakfasts ?? false,
+    });
     const once = <T>(of: string, read: () => Promise<T>): Promise<T> =>
       opts.shared ? opts.shared.once(of, read) : read();
     const loaded = await once('recipes', () =>
@@ -2062,7 +2087,7 @@ export class PlanGenerationService {
             // The kinds the profile judges its macros by are held as the plan is made.
             kinds: storedMacroKinds(profile.macroKinds),
             mealPrepFriendly: opts.mealPrepFriendly,
-            meatlessBreakfasts: meatless,
+            breakfasts,
             labelLimits: labelLimitsOf(profile.preferences),
             favoriteIngredientIds,
             dislikedIngredientIds: disliked,
@@ -2145,7 +2170,7 @@ export class PlanGenerationService {
           assignments: sized,
           split,
           dietType: opts.dietType,
-          meatlessBreakfasts: meatless,
+          breakfasts,
           mealPrepFriendly: opts.mealPrepFriendly,
           limits: {
             consecutive: caps.consecutive,
@@ -2252,11 +2277,11 @@ export class PlanGenerationService {
               (r) =>
                 r.mealTypes.includes(gap.slot) &&
                 fitsDiet(r.dietTags, gap.dietType) &&
-                fitsMeatless(r.dietTags, gap.slot, gap.meatless === true),
+                fitsBreakfast(r, gap.slot, gap.breakfasts ?? null),
             ).length
           : 0;
-        // A breakfast held to recipes without meat or fish is named as one: making the plan without that would help.
-        const what = gap?.meatless ? 'breakfast without meat or fish' : gap?.slot;
+        // A breakfast held to a rule of its own is named as one: making the plan without that would help.
+        const what = gap?.breakfasts ? RULED_BREAKFAST[gap.breakfasts].named : gap?.slot;
         // Fewer meals a day help only with a meal that the shortest day does not have.
         const fewerMeals =
           gap && !MEAL_SLOTS_BY_COUNT[2]!.includes(gap.slot) ? ' or fewer meals a day' : '';
@@ -2267,7 +2292,16 @@ export class PlanGenerationService {
             : ruledOut === 0
               ? `There is no recipe for ${what} on the ${gap.dietType} diet. Choose another diet${fewerMeals}.`
               : `Every recipe for ${what} on the ${gap.dietType} diet (${ruledOut}) is ruled out by this profile's allergens, skipped ingredients or avoided recipes.`,
-          ...(gap ? { details: { ...gap, ruledOut } satisfies UnfilledMeal } : {}),
+          ...(gap
+            ? {
+                details: {
+                  slot: gap.slot,
+                  dietType: gap.dietType,
+                  ruledOut,
+                  ...(gap.breakfasts ? RULED_BREAKFAST[gap.breakfasts].details : {}),
+                } satisfies UnfilledMeal,
+              }
+            : {}),
         });
       }
       throw err;
@@ -2449,7 +2483,7 @@ export class PlanGenerationService {
      */
     requirementsByRecipe: Map<string, Array<{ ingredientId: string; canonicalQuantity: number }>>;
     /** Every recipe the user may be given at all, before the profile's allergens, skipped ingredients and avoided recipes took any out. */
-    beforeProfileRules: Array<{ mealTypes: string[]; dietTags: string[] }>;
+    beforeProfileRules: Array<{ mealTypes: string[]; dietTags: string[]; taste: string | null }>;
     /** The pack of each ingredient of the pool whose opened pack does not keep, in the ingredient's canonical unit. */
     perishablePacks: Map<string, Pack>;
   }> {
@@ -2478,6 +2512,7 @@ export class PlanGenerationService {
         servings: true,
         mealTypes: true,
         dietTags: true,
+        taste: true,
         allergens: true,
         caloriesPerServing: true,
         proteinPerServing: true,
@@ -2548,6 +2583,7 @@ export class PlanGenerationService {
       slug: r.slug,
       mealTypes: r.mealTypes as MealType[],
       dietTags: r.dietTags,
+      taste: r.taste,
       caloriesPerServing: r.caloriesPerServing,
       proteinPerServing: r.proteinPerServing,
       fatPerServing: r.fatPerServing,
@@ -2990,6 +3026,23 @@ async function linkShared(
       },
     });
   }
+}
+
+/** A breakfast no recipe was left for under a rule of its own, as the refusal names it and says it (`UnfilledMeal`). */
+const RULED_BREAKFAST = {
+  sweet: { named: 'sweet breakfast', details: { sweet: true } },
+  meatless: { named: 'breakfast without meat or fish', details: { meatless: true } },
+} as const;
+
+/** Of the times of day both plans of a joint plan have, those they share: not breakfast where only one has sweet ones. */
+function sharedTimes(
+  bothHave: MealType[],
+  one: Pick<PlanOptions, 'sweetBreakfasts'>,
+  other: Pick<PlanOptions, 'sweetBreakfasts'>,
+): MealType[] {
+  return one.sweetBreakfasts === other.sweetBreakfasts
+    ? bothHave
+    : bothHave.filter((slot) => slot !== 'breakfast');
 }
 
 /** The times of day a refusal to fill a plan names: of a meal with no recipe left, or of the meals outside a limit. */

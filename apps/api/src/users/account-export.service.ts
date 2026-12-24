@@ -121,6 +121,7 @@ export class AccountExportService {
                 inventoryBiasResetEvery: preferences.inventoryBiasResetEvery,
                 labelLimits: labelLimitsOf(preferences),
                 meatlessBreakfasts: preferences.meatlessBreakfasts,
+                sweetBreakfasts: preferences.sweetBreakfasts,
               }
             : null,
         }),

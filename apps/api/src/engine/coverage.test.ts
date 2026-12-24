@@ -2,10 +2,10 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  breakfastsPerDiet,
   COMMON_EXCLUSIONS,
   MACRO_OUT_OF_REACH,
   macroReachByDiet,
-  meatlessBreakfastsPerDiet,
   recipesPerDietAndMeal,
   recipesPerScenario,
   supplyByMealCount,
@@ -238,17 +238,33 @@ describe('how well the catalogue serves a diet at a number of meals a day', () =
   });
 });
 
-describe('the breakfasts without meat or fish of each diet', () => {
+describe('the breakfasts of each diet that keep to a rule of breakfasts', () => {
+  const recipes = [
+    { dietTags: ['vegetarian', 'vegan'], mealTypes: ['breakfast'], taste: 'sweet' },
+    {
+      dietTags: ['vegetarian', 'keto', 'low_carb'],
+      mealTypes: ['breakfast', 'second_breakfast'],
+      taste: 'savoury',
+    },
+    { dietTags: ['keto', 'low_carb'], mealTypes: ['breakfast'], taste: 'sweet' },
+    { dietTags: ['vegetarian'], mealTypes: ['second_breakfast', 'snack'], taste: 'sweet' },
+  ];
+
+  it('counts the sweet ones without meat or fish', () => {
+    expect(breakfastsPerDiet(recipes, 'sweet')).toEqual({
+      balanced: 1,
+      high_protein: 1,
+      custom: 1,
+      vegetarian: 1,
+      vegan: 1,
+      keto: 0,
+      low_carb: 0,
+      mediterranean: 0,
+    });
+  });
+
   it('counts the breakfasts with the vegetarian tag a plan of each diet may choose from', () => {
-    const counts = meatlessBreakfastsPerDiet([
-      { dietTags: ['vegetarian', 'vegan'], mealTypes: ['breakfast'] },
-      {
-        dietTags: ['vegetarian', 'keto', 'low_carb'],
-        mealTypes: ['breakfast', 'second_breakfast'],
-      },
-      { dietTags: ['keto', 'low_carb'], mealTypes: ['breakfast'] },
-      { dietTags: ['vegetarian'], mealTypes: ['second_breakfast', 'snack'] },
-    ]);
+    const counts = breakfastsPerDiet(recipes, 'meatless');
     expect(counts).toMatchObject({
       balanced: 2,
       high_protein: 2,

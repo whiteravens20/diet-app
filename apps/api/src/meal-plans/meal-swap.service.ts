@@ -144,13 +144,13 @@ export function holdsAbout(caloriesPerServing: number, held: number): boolean {
 /**
  * What the user waived by asking: "show all my favourites" drops the diet for
  * the pools, and for one favourite picked by hand the meal as well; a
- * favourite picked by hand keeps a breakfast with meat or fish where the
- * plan's breakfasts are without them, as a pin does. Allergens, skipped
- * ingredients and the avoid mark are never waived.
+ * favourite picked by hand is not held to the plan's rule of breakfasts, as
+ * a pin is not. Allergens, skipped ingredients and the avoid mark are never
+ * waived.
  */
 function waivedBy(req: { strategy: SwapMealRequest['strategy']; allowOffDiet: boolean }): Waived {
   return req.strategy === 'favorite'
-    ? { diet: req.allowOffDiet, meal: req.allowOffDiet, meatless: true }
+    ? { diet: req.allowOffDiet, meal: req.allowOffDiet, breakfast: true }
     : { diet: req.allowOffDiet };
 }
 

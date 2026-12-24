@@ -66,6 +66,7 @@ const aProfile = (name: string, over: Partial<Profile> = {}): Profile => ({
       sugarsAtMost: null,
     },
     meatlessBreakfasts: false,
+    sweetBreakfasts: false,
   },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -1088,7 +1089,7 @@ describe('the profile page, on the cuisines a profile likes', () => {
   });
 });
 
-describe('the profile page, on breakfasts without meat or fish', () => {
+describe('the profile page, on what breakfasts are held to', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -1116,6 +1117,32 @@ describe('the profile page, on breakfasts without meat or fish', () => {
     expect(box()).toBeChecked();
     expect(box()).toBeDisabled();
     expect(box()).toHaveAccessibleDescription(messages.meatlessBreakfasts.already);
+  });
+
+  it('keeps sweet breakfasts by themselves: the preference of meat and fish is no part of the change', async () => {
+    await renderPage([aProfile('Me', { dietType: 'balanced' })], 2);
+    const patch = vi
+      .spyOn(api, 'patch')
+      .mockImplementation(() => Promise.resolve(aProfile('Me') as never));
+    const sweet = screen.getByRole('checkbox', { name: messages.sweetBreakfasts.label });
+    expect(sweet).not.toBeChecked();
+    expect(sweet).toHaveAccessibleDescription(messages.sweetBreakfasts.profileHint);
+
+    await userEvent.click(sweet);
+
+    expect(patch).toHaveBeenCalledWith(expect.stringMatching(/\/preferences$/), {
+      sweetBreakfasts: true,
+    });
+  });
+
+  it('shows it ticked and fixed while breakfasts are sweet, whatever it keeps', async () => {
+    const me = aProfile('Me', { dietType: 'balanced' });
+    await renderPage([{ ...me, preferences: { ...me.preferences, sweetBreakfasts: true } }], 2);
+
+    expect(screen.getByRole('checkbox', { name: messages.sweetBreakfasts.label })).toBeChecked();
+    expect(box()).toBeChecked();
+    expect(box()).toBeDisabled();
+    expect(box()).toHaveAccessibleDescription(messages.meatlessBreakfasts.sweetAlready);
   });
 });
 

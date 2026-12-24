@@ -457,9 +457,10 @@ place of canned ones, and canned ones never that of fresh.
 
 ## What a dish is
 
-A recipe may say what kind of dish it is, which decides what may be put on its
-plate beside it when two people eat it together and one of them needs more of
-something than the dish gives:
+A recipe may say what kind of dish it is, which decides whether a plan of sweet
+breakfasts may hold it, and what may be put on its plate beside it when two
+people eat it together and one of them needs more of something than the dish
+gives:
 
 ```json
 "taste": "savoury", "form": "plate", "starchBase": "rice"
@@ -473,7 +474,8 @@ pancakes among them) or `none`. A key that is left out is read as the
 ingredients and the title suggest: the starch that brings at least a tenth of
 the dish's energy, sweet only where something sweet is in it and nothing
 savoury (an egg, a pinch of salt and ginger are neither), the form its title
-names in either language. Something put on the
+names in either language. A sweet dish holds neither meat nor fish: the
+data lint refuses one that does. Something put on the
 plate never adds a second starch, keeps the dish's taste and suits its form, so
 a key that the suggestion gets wrong is worth writing. The curation queue
 writes all three for a draft, as the administrator approved them.

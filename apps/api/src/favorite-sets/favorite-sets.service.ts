@@ -150,8 +150,8 @@ export class FavoriteSetsService {
     for (const [mealType, recipeId] of slotEntries) {
       const recipe = recipeById.get(recipeId);
       const found: Violation[] = recipe
-        ? // A set is chosen by hand: a breakfast of it with meat or fish stays, as a pin does.
-          violations(recipe, restrictions, mealType, { meatless: true })
+        ? // A set is chosen by hand: its breakfast stays whatever the plan holds its breakfasts to, as a pin does.
+          violations(recipe, restrictions, mealType, { breakfast: true })
         : ['not_available'];
       if (found.includes('not_available')) {
         throw new NotFoundException({

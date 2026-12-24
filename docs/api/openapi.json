@@ -19695,6 +19695,9 @@
           "meatlessBreakfasts": {
             "type": "boolean"
           },
+          "sweetBreakfasts": {
+            "type": "boolean"
+          },
           "maxRepeatsPerRecipe": {
             "type": "integer",
             "minimum": 1,
@@ -19805,6 +19808,9 @@
             "items": {
               "$ref": "#/components/schemas/MealType"
             }
+          },
+          "breakfastsApart": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -19812,7 +19818,8 @@
           "singleCandidate",
           "sameAgain",
           "pantry",
-          "apart"
+          "apart",
+          "breakfastsApart"
         ],
         "additionalProperties": false
       },
@@ -25126,6 +25133,10 @@
             "default": false,
             "type": "boolean"
           },
+          "sweetBreakfasts": {
+            "default": false,
+            "type": "boolean"
+          },
           "maxRepeatsPerRecipe": {
             "anyOf": [
               {
@@ -25154,6 +25165,7 @@
           "lessWaste",
           "noWaste",
           "meatlessBreakfasts",
+          "sweetBreakfasts",
           "maxRepeatsPerRecipe",
           "allowRelaxations"
         ],
@@ -25690,7 +25702,8 @@
                 "excluded_ingredient",
                 "avoided",
                 "diet",
-                "meat_at_breakfast"
+                "meat_at_breakfast",
+                "savoury_breakfast"
               ]
             }
           },
@@ -26950,7 +26963,8 @@
                 "saturatedFatAtMost": null,
                 "sugarsAtMost": null
               },
-              "meatlessBreakfasts": false
+              "meatlessBreakfasts": false,
+              "sweetBreakfasts": false
             },
             "$ref": "#/components/schemas/ProfilePreferences"
           },
@@ -27251,7 +27265,8 @@
                 "saturatedFatAtMost": null,
                 "sugarsAtMost": null
               },
-              "meatlessBreakfasts": false
+              "meatlessBreakfasts": false,
+              "sweetBreakfasts": false
             },
             "$ref": "#/components/schemas/ProfilePreferencesInput"
           }
@@ -27557,6 +27572,10 @@
           "meatlessBreakfasts": {
             "default": false,
             "type": "boolean"
+          },
+          "sweetBreakfasts": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -27572,7 +27591,8 @@
           "kindLimits",
           "inventoryBiasResetEvery",
           "labelLimits",
-          "meatlessBreakfasts"
+          "meatlessBreakfasts",
+          "sweetBreakfasts"
         ],
         "additionalProperties": false
       },
@@ -27684,6 +27704,10 @@
             "$ref": "#/components/schemas/LabelLimitsInput"
           },
           "meatlessBreakfasts": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sweetBreakfasts": {
             "default": false,
             "type": "boolean"
           }
@@ -27830,6 +27854,9 @@
             }
           },
           "meatlessBreakfasts": {
+            "type": "boolean"
+          },
+          "sweetBreakfasts": {
             "type": "boolean"
           }
         },
@@ -28105,6 +28132,9 @@
                 "$ref": "#/components/schemas/LabelLimitsInput"
               },
               "meatlessBreakfasts": {
+                "type": "boolean"
+              },
+              "sweetBreakfasts": {
                 "type": "boolean"
               }
             },
@@ -28472,6 +28502,40 @@
                   "byDiet"
                 ],
                 "additionalProperties": false
+              },
+              "sweetBreakfasts": {
+                "type": "object",
+                "properties": {
+                  "least": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "byDiet": {
+                    "type": "object",
+                    "propertyNames": {
+                      "$ref": "#/components/schemas/DietType"
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "required": [
+                      "balanced",
+                      "high_protein",
+                      "low_carb",
+                      "vegetarian",
+                      "vegan",
+                      "keto",
+                      "mediterranean",
+                      "custom"
+                    ]
+                  }
+                },
+                "required": [
+                  "least",
+                  "byDiet"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -28483,7 +28547,8 @@
               "waste",
               "splits",
               "carbsLessFibre",
-              "meatlessBreakfasts"
+              "meatlessBreakfasts",
+              "sweetBreakfasts"
             ],
             "additionalProperties": false
           },

@@ -760,6 +760,8 @@ model ProfilePreference {
   sugarsAtMost               Float?
   // Breakfasts without meat or fish: the next plan's form starts from it (PlanOptions.meatlessBreakfasts keeps a plan's).
   meatlessBreakfasts         Boolean  @default(false)
+  // Sweet breakfasts, without meat or fish whatever the one above says: a plan starts from it the same way.
+  sweetBreakfasts            Boolean  @default(false)
 }
 
 // ── Curated product database (SEED DATA — source of truth) ────────────────────

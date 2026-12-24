@@ -9,8 +9,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import {
+  fitsBreakfast,
   fitsDiet,
-  fitsMeatless,
   Locale as LocaleEnum,
   PlanOptions,
   SubstitutionViolation,
@@ -579,6 +579,7 @@ export class IngredientSwapService {
       id: recipe.id,
       mealTypes: recipe.mealTypes,
       dietTags: facts.dietTags,
+      taste: traits.taste,
       allergens: facts.allergens,
       createdByUserId: userId,
       deletedAt: null,
@@ -588,8 +589,10 @@ export class IngredientSwapService {
     const waived = {
       diet: !fitsDiet(recipe.dietTags, planOfDay(meal.day, meal.day.plan).dietType),
       meal: !recipe.mealTypes.includes(meal.mealType),
-      // A breakfast with meat or fish chosen by hand stays one: only one without them is held to it.
-      meatless: !fitsMeatless(recipe.dietTags, meal.mealType, restrictions.meatlessBreakfasts),
+      // A breakfast the plan's rule would not take, chosen by hand, stays one. A substitute is chosen by hand as well:
+      // one that makes a sweet breakfast savoury is let in, and only meat or fish is not.
+      breakfast: !fitsBreakfast(recipe, meal.mealType, restrictions.breakfasts),
+      savoury: true,
     };
     const found = violations(
       candidate,

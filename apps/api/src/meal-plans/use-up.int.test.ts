@@ -207,9 +207,10 @@ describe('the swaps that would use up what a plan opens', () => {
               where: { id: mealOf(0, meal).id },
               data: { eatenAt: meal === first ? null : new Date() },
             });
-          expect(await offeredWith({ meatlessBreakfasts: true }), `${first} first`).toEqual(
-            lunchAndDinner,
-          );
+          for (const rule of ['meatlessBreakfasts', 'sweetBreakfasts'])
+            expect(await offeredWith({ [rule]: true }), `${rule}, ${first} first`).toEqual(
+              lunchAndDinner,
+            );
         }
       } finally {
         await t.prisma.recipe.update({

@@ -30,10 +30,11 @@
  * the way.
  */
 import {
+  fitsBreakfast,
   fitsDiet,
-  fitsMeatless,
   KCAL_PER_GRAM,
   PLAN_RELAXATIONS,
+  type BreakfastRule,
   type DietType,
   type LabelLimits,
   type LabelTotals,
@@ -80,6 +81,8 @@ export interface OptimizerRecipe {
   mealTypes: MealType[];
   /** The diets the recipe qualifies for; see `fitsDiet` for the ones that need no tag. */
   dietTags: string[];
+  /** Whether the dish is sweet or savoury (`RecipeTaste`). Left out: no plan of sweet breakfasts takes it for one. */
+  taste?: string | null;
   caloriesPerServing: number;
   proteinPerServing: number;
   fatPerServing: number;
@@ -190,10 +193,10 @@ export interface OptimizerInput {
   kinds?: MacroKinds | null;
   mealPrepFriendly: boolean;
   /**
-   * Breakfasts without meat or fish (`meatlessHolds` of the plan's setting): every breakfast is a recipe with the
-   * `vegetarian` tag. Omitted: as any other meal.
+   * What every breakfast the planner chooses is held to (`breakfastRule` of the plan's settings): sweet, or without
+   * meat or fish. Omitted or null: as any other meal.
    */
-  meatlessBreakfasts?: boolean;
+  breakfasts?: BreakfastRule;
   /**
    * The limits the profile sets on a day's fibre, sugars, salt and saturated fat, in grams: a row of
    * `NUTRIENT_ROWS` keeps to the profile's own where it is set. Omitted or null: where each starts.
@@ -450,10 +453,10 @@ export class OptimizerError extends Error {
   constructor(
     message: string,
     /**
-     * The meal no recipe could fill and the diet it was wanted for, when that is what went wrong; `meatless` where it
-     * is a breakfast held to recipes without meat or fish (`OptimizerInput.meatlessBreakfasts`).
+     * The meal no recipe could fill and the diet it was wanted for, when that is what went wrong; `breakfasts` where it
+     * is a breakfast held to a rule of its own (`OptimizerInput.breakfasts`).
      */
-    readonly gap?: { slot: MealType; dietType: DietType; meatless?: boolean },
+    readonly gap?: { slot: MealType; dietType: DietType; breakfasts?: BreakfastRule },
     /**
      * The meals that could only be filled by letting limits give way that may
      * not, with everything that gave way at each, and the limits that may not.
@@ -493,12 +496,12 @@ function eligible(
   recipe: OptimizerRecipe,
   slot: MealType,
   dietType: DietType,
-  meatlessBreakfasts: boolean,
+  breakfasts: BreakfastRule,
 ): boolean {
   return (
     recipe.mealTypes.includes(slot) &&
     fitsDiet(recipe.dietTags, dietType) &&
-    fitsMeatless(recipe.dietTags, slot, meatlessBreakfasts)
+    fitsBreakfast(recipe, slot, breakfasts)
   );
 }
 
@@ -725,7 +728,7 @@ function fill(
     let found = eligibleBySlot.get(slot);
     if (!found) {
       found = input.recipes.filter((r) =>
-        eligible(r, slot, input.dietType, input.meatlessBreakfasts ?? false),
+        eligible(r, slot, input.dietType, input.breakfasts ?? null),
       );
       eligibleBySlot.set(slot, found);
     }
@@ -907,7 +910,7 @@ function fill(
           throw new OptimizerError(`no eligible recipe for ${slot} (diet ${input.dietType})`, {
             slot,
             dietType: input.dietType,
-            ...(slot === 'breakfast' && input.meatlessBreakfasts ? { meatless: true } : {}),
+            ...(slot === 'breakfast' && input.breakfasts ? { breakfasts: input.breakfasts } : {}),
           });
         }
         if (candidates.length === 1) report.singleCandidate.push({ dayIndex: day, slot });

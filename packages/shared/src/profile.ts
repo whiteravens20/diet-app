@@ -123,6 +123,11 @@ const preferenceFields = {
    * (`PlanOptions.meatlessBreakfasts`). Nothing on the vegetarian and vegan diets, whose breakfasts hold neither.
    */
   meatlessBreakfasts: z.boolean(),
+  /**
+   * Sweet breakfasts: a new plan starts from it and keeps it the same way (`PlanOptions.sweetBreakfasts`). They have
+   * neither meat nor fish, so `meatlessBreakfasts` says nothing while it is on, and stays as it was.
+   */
+  sweetBreakfasts: z.boolean(),
 };
 
 /** What a new profile prefers until it says otherwise. */
@@ -140,6 +145,7 @@ const PREFERENCE_DEFAULTS = {
   inventoryBiasResetEvery: 5,
   labelLimits: NO_LABEL_LIMITS,
   meatlessBreakfasts: false,
+  sweetBreakfasts: false,
 } satisfies { [Key in keyof typeof preferenceFields]: z.infer<(typeof preferenceFields)[Key]> };
 
 /** Free-form preference bundle attached to a profile. A part that a new profile leaves out starts at its default. */
@@ -177,6 +183,7 @@ export const ProfilePreferences = z.object({
   meatlessBreakfasts: preferenceFields.meatlessBreakfasts.default(
     PREFERENCE_DEFAULTS.meatlessBreakfasts,
   ),
+  sweetBreakfasts: preferenceFields.sweetBreakfasts.default(PREFERENCE_DEFAULTS.sweetBreakfasts),
 });
 export type ProfilePreferences = z.infer<typeof ProfilePreferences>;
 
@@ -378,11 +385,12 @@ export const ProfileUpdate = z
     // Protein per kilogram came later still: left out, the split that is sent is the custom diet's way.
     customProteinPerKg: profileFields.customProteinPerKg.default(null),
     // The limits of a label came after the clients that send every other part: left out, they
-    // stay as they are; so do breakfasts without meat or fish, which came later still.
+    // stay as they are; so do breakfasts without meat or fish and sweet ones, which came later still.
     preferences: z.object({
       ...preferenceFields,
       labelLimits: LabelLimits.optional(),
       meatlessBreakfasts: preferenceFields.meatlessBreakfasts.optional(),
+      sweetBreakfasts: preferenceFields.sweetBreakfasts.optional(),
     }),
   })
   .refine(hasItsSplit, SPLIT_MISSING);

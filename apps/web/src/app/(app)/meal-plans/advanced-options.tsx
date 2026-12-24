@@ -18,7 +18,8 @@ import {
 import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { useFormat } from '@/lib/use-format';
 import { OptionalFrame } from '@/components/ui/input';
-import { MeatlessBreakfasts } from '@/components/meatless-breakfasts';
+import { BreakfastChoices } from '@/components/breakfast-choices';
+import type { BreakfastChoice } from '@/lib/breakfasts';
 
 /** A favourite recipe usable as a lock target. */
 export interface LockableRecipe {
@@ -120,7 +121,7 @@ export function AdvancedOptions({
   onChange,
   withoutDays = false,
   leastTarget = MIN_CALORIE_TARGET,
-  meatless,
+  breakfasts,
   week = null,
 }: {
   dates: string[];
@@ -137,20 +138,22 @@ export function AdvancedOptions({
   /** The least a day's own target may be typed at, as the plan's own: what this body may type (`leastTypedTarget`). */
   leastTarget?: number;
   /**
-   * Breakfasts without meat or fish for the whole plan: the plan's diet, what the form holds (the profile's preference,
-   * or either profile's of a plan made together, until it is changed here), and the change.
+   * What the breakfasts of the whole plan are held to: the plan's diet, what the form holds (the profile's preference
+   * until it is changed here), and the change. Of a plan made together, whose it is: without meat or fish is for both
+   * plans, on where either profile prefers it, and sweet for the first alone (`joint`, with whether the other's are).
    */
-  meatless?: {
+  breakfasts?: {
     diet: DietType;
-    checked: boolean;
-    joint: boolean;
-    onChange: (meatless: boolean) => void;
+    value: BreakfastChoice;
+    joint: { name: string; other: string; otherSweet: boolean } | null;
+    onChange: (change: Partial<BreakfastChoice>) => void;
   };
   /** The kinds of the days of the profile's week (`Profile.weekKinds`): a day no kind was chosen for shows its own. */
   week?: WeekKinds | null;
 }) {
   const t = useTranslations('mealPlans.advanced');
   const tMeatless = useTranslations('meatlessBreakfasts');
+  const tSweet = useTranslations('sweetBreakfasts');
   const tLimit = useTranslations('mealPlans.limit');
   const tMeal = useTranslations('enums.mealType');
   const fmt = useFormat();
@@ -184,18 +187,32 @@ export function AdvancedOptions({
                 <li>{t('legendLock')}</li>
               </>
             )}
-            {meatless && <li>{t('legendMeatless')}</li>}
+            {breakfasts && (
+              <>
+                <li>{t('legendMeatless')}</li>
+                <li>{t('legendSweet')}</li>
+              </>
+            )}
             <li>{t('legendVariety', { most })}</li>
           </ul>
         </div>
 
-        {meatless && (
-          <MeatlessBreakfasts
-            id="adv-meatless"
-            diet={meatless.diet}
-            checked={meatless.checked}
-            onChange={meatless.onChange}
-            hint={tMeatless(meatless.joint ? 'planHintJoint' : 'planHint')}
+        {breakfasts && (
+          <BreakfastChoices
+            id="adv-breakfasts"
+            diet={breakfasts.diet}
+            value={breakfasts.value}
+            onChange={breakfasts.onChange}
+            hints={{
+              meatless: tMeatless(breakfasts.joint ? 'planHintJoint' : 'planHint'),
+              sweet: breakfasts.joint
+                ? tSweet('planHintJoint', {
+                    name: breakfasts.joint.name,
+                    other: breakfasts.joint.other,
+                  })
+                : tSweet('planHint'),
+            }}
+            sweetForAll={breakfasts.joint?.otherSweet ?? true}
           />
         )}
 

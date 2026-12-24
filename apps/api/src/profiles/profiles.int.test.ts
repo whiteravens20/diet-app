@@ -629,16 +629,19 @@ describe('changing a profile', () => {
       DEFAULT_PROFILES_PER_ACCOUNT,
     );
   });
-  it('keeps breakfasts without meat or fish where a whole profile from a client of before leaves them out', async () => {
-    await patch({ meatlessBreakfasts: true }).expect(200);
-    // What a client from before the setting sends: every other preference.
-    const older: Record<string, unknown> = { ...(await stored()).preferences };
-    delete older.meatlessBreakfasts;
+  it.each(['meatlessBreakfasts', 'sweetBreakfasts'] as const)(
+    'keeps %s where a whole profile from a client of before leaves them out',
+    async (setting) => {
+      await patch({ [setting]: true }).expect(200);
+      // What a client from before the setting sends: every other preference.
+      const older: Record<string, unknown> = { ...(await stored()).preferences };
+      delete older[setting];
 
-    await put({ ...whole(), preferences: older }).expect(200);
+      await put({ ...whole(), preferences: older }).expect(200);
 
-    expect((await stored()).preferences.meatlessBreakfasts).toBe(true);
-  });
+      expect((await stored()).preferences[setting]).toBe(true);
+    },
+  );
 
   describe('with grams that stand', () => {
     // 150 g of protein, 70 g of fat, 220 g of carbohydrate: 600 + 630 + 880 = 2110 kcal, 1.875 g of protein a kilogram.

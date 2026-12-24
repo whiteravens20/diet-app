@@ -66,6 +66,7 @@ describe('the limits of a plan', () => {
       sameAgain: [],
       pantry: 'empty',
       apart: [],
+      breakfastsApart: false,
     });
     // The limit gave way where it had to, and nowhere else.
     const breakfasts = made.days.map(
@@ -121,6 +122,7 @@ describe('the limits of a plan', () => {
       sameAgain: [],
       pantry: 'empty',
       apart: [],
+      breakfastsApart: false,
     });
     await t.prisma.profilePreference.update({
       where: { profileId: profile.id },
@@ -213,6 +215,7 @@ describe('the limits of a plan', () => {
       sameAgain: [],
       pantry: 'empty',
       apart: [],
+      breakfastsApart: false,
     });
   });
 
@@ -261,6 +264,7 @@ describe('the limits of a plan', () => {
       sameAgain: [],
       pantry: 'empty',
       apart: [],
+      breakfastsApart: false,
     });
   });
 

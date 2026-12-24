@@ -677,6 +677,7 @@ export class ProfilesService {
       saturatedFatAtMost: number | null;
       sugarsAtMost: number | null;
       meatlessBreakfasts: boolean;
+      sweetBreakfasts: boolean;
     } | null;
   }): Profile {
     return {
@@ -735,6 +736,7 @@ export class ProfilesService {
         inventoryBiasResetEvery: row.preferences?.inventoryBiasResetEvery ?? 5,
         labelLimits: labelLimitsOf(row.preferences),
         meatlessBreakfasts: row.preferences?.meatlessBreakfasts ?? false,
+        sweetBreakfasts: row.preferences?.sweetBreakfasts ?? false,
       },
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
