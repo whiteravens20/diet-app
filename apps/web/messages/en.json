@@ -2884,6 +2884,8 @@
     "prefsFor": "Preferences for:",
     "markFavorite": "Mark as favorite",
     "markAvoid": "Mark to avoid",
+    "markFavoriteOf": "Mark as favorite: {name}",
+    "markAvoidOf": "Mark to avoid: {name}",
     "clearMark": "Clear mark",
     "prefsSaveFailed": "Could not save ingredient preference.",
     "cuisine": "{cuisine} cuisine",

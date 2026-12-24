@@ -2884,6 +2884,8 @@
     "prefsFor": "Preferencje dla:",
     "markFavorite": "Oznacz jako ulubiony",
     "markAvoid": "Oznacz do unikania",
+    "markFavoriteOf": "Oznacz jako ulubiony: {name}",
+    "markAvoidOf": "Oznacz do unikania: {name}",
     "clearMark": "Usuń oznaczenie",
     "prefsSaveFailed": "Nie udało się zapisać preferencji składnika.",
     "cuisine": "Kuchnia: {cuisine}",

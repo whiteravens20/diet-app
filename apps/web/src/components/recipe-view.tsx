@@ -363,7 +363,7 @@ export function RecipeView({
                         type="button"
                         title={isFav ? t('clearMark') : t('markFavorite')}
                         aria-pressed={isFav}
-                        aria-label={t('markFavorite')}
+                        aria-label={t('markFavoriteOf', { name: i.name })}
                         disabled={savePrefs.isPending}
                         onClick={() => toggleIngredientPref(i.ingredientId, 'favorite')}
                         className={
@@ -381,7 +381,7 @@ export function RecipeView({
                         type="button"
                         title={isExcl ? t('clearMark') : t('markAvoid')}
                         aria-pressed={isExcl}
-                        aria-label={t('markAvoid')}
+                        aria-label={t('markAvoidOf', { name: i.name })}
                         disabled={savePrefs.isPending}
                         onClick={() => toggleIngredientPref(i.ingredientId, 'avoid')}
                         className={

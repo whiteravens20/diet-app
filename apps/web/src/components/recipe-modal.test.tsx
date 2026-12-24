@@ -34,13 +34,19 @@ const oats = {
   source: null as { url: string | null; license: string } | null,
 };
 
-/** The window of the recipe, opened; `answer` is what the API says of it, `meal` what a meal of a plan gives it. */
+/**
+ * The window of the recipe, opened; `answer` is what the API says of it, `meal` what a meal of a plan gives it, `profiles`
+ * those of the account.
+ */
 function renderWindow(
   answer: () => Promise<unknown>,
   meal: Pick<Parameters<typeof RecipeModal>[0], 'amounts' | 'portion' | 'pot' | 'shared'> = {},
+  profiles: unknown[] = [],
 ) {
   vi.spyOn(api, 'get').mockImplementation((path: string) =>
-    path === `/recipes/${RECIPE}` ? (answer() as never) : Promise.resolve([] as never),
+    path === `/recipes/${RECIPE}`
+      ? (answer() as never)
+      : Promise.resolve((path === '/profiles' ? profiles : []) as never),
   );
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -100,6 +106,40 @@ describe('the window of a recipe', () => {
       'url("/drawings/dish-plate-fill.webp")',
       'url("/drawings/dish-plate-line.webp")',
     ]);
+  });
+
+  it('says on the two marks of each ingredient which one they are of', async () => {
+    const line = (ingredientId: string, name: string) => ({
+      ingredientId,
+      name,
+      quantity: 60,
+      unit: 'g',
+      display: { quantity: 60, unit: 'g' },
+      note: null,
+    });
+    const oatFlakes = '22222222-2222-4222-8222-222222222222';
+    const banana = '33333333-3333-4333-8333-333333333333';
+    const dialog = renderWindow(
+      () =>
+        Promise.resolve({
+          ...oats,
+          ingredients: [line(oatFlakes, 'Oats'), line(banana, 'Banana')],
+        }),
+      {},
+      [
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          name: 'Ala',
+          preferences: { favoriteIngredientIds: [banana], excludedIngredientIds: [] },
+        },
+      ],
+    );
+
+    const mark = (name: string) => dialog.findByRole('button', { name, hidden: true });
+    expect(await mark('Mark as favorite: Oats')).toHaveAttribute('aria-pressed', 'false');
+    expect(await mark('Mark as favorite: Banana')).toHaveAttribute('aria-pressed', 'true');
+    expect(await mark('Mark to avoid: Oats')).toHaveAttribute('aria-pressed', 'false');
+    expect(await mark('Mark to avoid: Banana')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('says nothing of where a recipe written here is from', async () => {
