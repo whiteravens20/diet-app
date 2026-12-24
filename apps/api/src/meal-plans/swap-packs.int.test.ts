@@ -87,67 +87,67 @@ describe('a swap by the packs of the kitchen', () => {
     return read(made.id);
   };
 
-  it('says in its offer what taking it does to the packs, all a swap does, in every kind of plan', async () => {
-    const swaps = t.app.get(MealSwapService);
-    const kinds: {
-      name: string;
-      plan: () => Promise<MealPlan>;
-      forAll?: boolean;
-      allowOffDiet?: boolean;
-    }[] = [
-      { name: 'made as usual', plan: () => planOf({}) },
-      { name: 'wasting less', plan: () => planOf({ lessWaste: true }) },
-      { name: 'wasting nothing', plan: () => planOf({ noWaste: true }) },
-      { name: 'cooked ahead', plan: () => planOf({ mealPrepFriendly: true }) },
-      {
-        name: 'cooked ahead, wasting less',
-        plan: () => planOf({ mealPrepFriendly: true, lessWaste: true }),
+  it.each<{
+    name: string;
+    plan: () => Promise<MealPlan>;
+    forAll?: boolean;
+    allowOffDiet?: boolean;
+  }>([
+    { name: 'made as usual', plan: () => planOf({}) },
+    { name: 'wasting less', plan: () => planOf({ lessWaste: true }) },
+    { name: 'wasting nothing', plan: () => planOf({ noWaste: true }) },
+    { name: 'cooked ahead', plan: () => planOf({ mealPrepFriendly: true }) },
+    {
+      name: 'cooked ahead, wasting less',
+      plan: () => planOf({ mealPrepFriendly: true, lessWaste: true }),
+    },
+    {
+      // The catalogue of the tests has too few low-carb dishes: a plan made as usual, its diet low-carb then, its
+      // days sized as the band sizes them, and the dishes offered whatever their diet.
+      name: 'of a low-carb diet',
+      plan: async () => {
+        const made = await planOf({});
+        await t.prisma.mealPlan.update({
+          where: { id: made.id },
+          data: { dietType: 'low_carb' },
+        });
+        return read(made.id);
       },
-      {
-        // The catalogue of the tests has too few low-carb dishes: a plan made as usual, its diet low-carb then, its
-        // days sized as the band sizes them, and the dishes offered whatever their diet.
-        name: 'of a low-carb diet',
-        plan: async () => {
-          const made = await planOf({});
-          await t.prisma.mealPlan.update({
-            where: { id: made.id },
-            data: { dietType: 'low_carb' },
-          });
-          return read(made.id);
-        },
-        allowOffDiet: true,
+      allowOffDiet: true,
+    },
+    {
+      name: 'with chicken in the freezer',
+      plan: async () => {
+        const chicken = await t.prisma.ingredient.findFirstOrThrow({
+          where: { slug: 'chicken-breast' },
+        });
+        await t.prisma.inventoryItem.create({
+          data: {
+            profileId: profile.id,
+            ingredientId: chicken.id,
+            quantity: 300,
+            unit: 'g',
+            bestBefore: new Date(dayAfter(today, 30)),
+            frozen: true,
+          },
+        });
+        return planOf({ respectInventory: true, lessWaste: true });
       },
-      {
-        name: 'with chicken in the freezer',
-        plan: async () => {
-          const chicken = await t.prisma.ingredient.findFirstOrThrow({
-            where: { slug: 'chicken-breast' },
-          });
-          await t.prisma.inventoryItem.create({
-            data: {
-              profileId: profile.id,
-              ingredientId: chicken.id,
-              quantity: 300,
-              unit: 'g',
-              bestBefore: new Date(dayAfter(today, 30)),
-              frozen: true,
-            },
-          });
-          return planOf({ respectInventory: true, lessWaste: true });
-        },
-      },
-      { name: 'made together, for both', plan: () => jointPlan(), forAll: true },
-      {
-        name: 'made together and cooked ahead, for both',
-        plan: () => jointPlan({ mealPrepFriendly: true, durationDays: 4 }),
-        forAll: true,
-      },
-    ];
-    for (const kind of kinds) {
-      let plan = await kind.plan();
+    },
+    { name: 'made together, for both', plan: () => jointPlan(), forAll: true },
+    {
+      name: 'made together and cooked ahead, for both',
+      plan: () => jointPlan({ mealPrepFriendly: true, durationDays: 4 }),
+      forAll: true,
+    },
+  ])(
+    'says in its offer what taking it does to the packs, all a swap does, in a plan $name',
+    async ({ plan: make, forAll = false, allowOffDiet = false }) => {
+      const swaps = t.app.get(MealSwapService);
+      let plan = await make();
       let offers = 0;
       const meals = toSwap(plan)
-        .filter((meal) => !kind.forAll || meal.shared !== null)
+        .filter((meal) => !forAll || meal.shared !== null)
         .slice(0, 3);
       for (const { id } of meals) {
         // The offers one after another, as asking again gives them, each taken on the plan the last one left.
@@ -164,8 +164,8 @@ describe('a swap by the packs of the kitchen', () => {
                 plannedMealId: id,
                 strategy: 'random',
                 skip: shown,
-                forAll: kind.forAll ?? false,
-                allowOffDiet: kind.allowOffDiet ?? false,
+                forAll,
+                allowOffDiet,
               }),
             )
             // A meal no other dish may take the place of has nothing to offer.
@@ -182,21 +182,19 @@ describe('a swap by the packs of the kitchen', () => {
             recipeId: offer.recipe.id,
             revision: offer.revision,
             strategy: 'random',
-            allowOffDiet: kind.allowOffDiet ?? false,
+            allowOffDiet,
             // As taking the offer does: the other meals of the same cooking too, where it names some.
             together: (offer.cooking?.changes.length ?? 0) > 0,
-            forAll: kind.forAll ?? false,
+            forAll,
           });
           const after = (await packsOfPlan(t.prisma, user.id, plan.id, 'en'))!;
-          expect(offer.packs, `${kind.name}, offer ${ask + 1}`).toEqual(
-            saidOfPacks(packEffect(before, after)),
-          );
+          expect(offer.packs, `offer ${ask + 1}`).toEqual(saidOfPacks(packEffect(before, after)));
           offers += 1;
         }
       }
-      expect(offers, kind.name).toBeGreaterThan(1);
-    }
-  });
+      expect(offers).toBeGreaterThan(1);
+    },
+  );
 
   describe('weighs a dish as taking it leaves the plan', () => {
     /** What each meal of the plans holds. */
