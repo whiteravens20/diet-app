@@ -354,7 +354,7 @@ export function IngredientSubstituteModal({
             <p className="mb-1 text-sm font-medium">{t('stepDelta')}</p>
             {preview.isLoading && <p className="text-xs text-muted-foreground">{t('computing')}</p>}
             {preview.error && (
-              <p className="text-xs text-destructive">
+              <p role="alert" className="text-xs text-destructive">
                 {worded(preview.error, t('previewFailed'))}
               </p>
             )}
@@ -463,7 +463,11 @@ export function IngredientSubstituteModal({
             </label>
             <ListNote listed={listed} className="mt-3" />
             <div className="mt-3 flex items-center justify-end gap-2">
-              {error && <span className="text-xs text-destructive">{error}</span>}
+              {error && (
+                <span role="alert" className="text-xs text-destructive">
+                  {error}
+                </span>
+              )}
               <Button
                 type="button"
                 disabled={

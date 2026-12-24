@@ -56,8 +56,16 @@ export function ProfileCard({ me, onSaved }: { me: SessionUser; onSaved: () => v
           <Button type="submit" disabled={save.isPending}>
             {save.isPending ? t('saveProfile') + '…' : t('saveProfile')}
           </Button>
-          {saved && <p className="text-xs text-success">{t('profileSaved')}</p>}
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {saved && (
+            <p role="status" className="text-xs text-success">
+              {t('profileSaved')}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
+          )}
         </form>
       </CardContent>
     </Card>

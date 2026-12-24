@@ -190,7 +190,11 @@ export function ApplyFavoriteSetButton({
           </label>
         </div>
       )}
-      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <div className="mt-3 flex justify-end gap-2">
         <Button
           type="button"

@@ -220,7 +220,11 @@ export function AdminPanel() {
                 />
               </Field>
             )}
-            {loginError && <p className="text-sm text-destructive">{loginError}</p>}
+            {loginError && (
+              <p role="alert" className="text-sm text-destructive">
+                {loginError}
+              </p>
+            )}
             <Button type="submit" className="w-full">
               {t('signIn')}
             </Button>

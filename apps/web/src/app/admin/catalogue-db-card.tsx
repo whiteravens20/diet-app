@@ -203,8 +203,16 @@ export function CatalogueDbCard({
             <p>{t.rich('updateExplain', { code: (chunks) => <code>{chunks}</code> })}</p>
           </Explain>
           {updating && progress && <ProgressBar state={progress} stageLabel={stageLabel} />}
-          {lastUpdate && <p className="text-xs text-success">{heldRuns(lastUpdate)}</p>}
-          {updateError && <p className="text-xs text-destructive">{updateError}</p>}
+          {lastUpdate && (
+            <p role="status" className="text-xs text-success">
+              {heldRuns(lastUpdate)}
+            </p>
+          )}
+          {updateError && (
+            <p role="alert" className="text-xs text-destructive">
+              {updateError}
+            </p>
+          )}
         </div>
       </CardContent>
     </Card>

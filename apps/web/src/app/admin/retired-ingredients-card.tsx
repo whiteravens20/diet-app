@@ -60,7 +60,11 @@ export function RetiredIngredientsCard({
             {error}
           </p>
         )}
-        {done && <p className="text-xs text-success">{done}</p>}
+        {done && (
+          <p role="status" className="text-xs text-success">
+            {done}
+          </p>
+        )}
         <ul className="space-y-3">
           {retired.map((ingredient) => (
             <RetiredRow

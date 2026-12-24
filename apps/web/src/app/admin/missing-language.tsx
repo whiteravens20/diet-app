@@ -178,7 +178,11 @@ export function MissingLanguage({ onWritten }: { onWritten: () => void | Promise
           </p>
         )}
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </ToolSection>
   );
 }

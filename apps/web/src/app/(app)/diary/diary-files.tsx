@@ -157,7 +157,7 @@ export default function DiaryFiles({ profileId }: { profileId: string }) {
             </Field>
           </div>
           {!fits && (
-            <p className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-destructive">
               {heldRuns(t('wrongSpan', { days: DIARY_DAYS_BACK }))}
             </p>
           )}

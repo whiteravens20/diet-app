@@ -114,7 +114,11 @@ function ResetPasswordInner() {
             <li>• {tRules('case')}</li>
             <li>• {tRules('digit')}</li>
           </ul>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? t('submitting') : t('newPasswordSubmit')}
           </Button>

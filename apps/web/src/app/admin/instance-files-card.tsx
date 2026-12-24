@@ -71,7 +71,11 @@ export function InstanceFilesCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
         {state && (
           <InstanceData
             state={state}

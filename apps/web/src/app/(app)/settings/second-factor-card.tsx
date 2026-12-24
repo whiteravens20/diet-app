@@ -251,7 +251,11 @@ export function SecondFactorCard() {
 
         {step.at === 'codes' && (
           <div className="space-y-3">
-            {step.fresh && <p className="text-sm font-medium text-success">{t('onNow')}</p>}
+            {step.fresh && (
+              <p role="status" className="text-sm font-medium text-success">
+                {t('onNow')}
+              </p>
+            )}
             <p className="text-sm font-medium">{t('recoveryTitle')}</p>
             <p className="text-sm text-muted-foreground">{t('recoveryBody')}</p>
             <ul

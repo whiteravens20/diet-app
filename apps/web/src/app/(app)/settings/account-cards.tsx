@@ -123,8 +123,16 @@ export function PasswordCard() {
             <Button type="submit" disabled={change.isPending}>
               {change.isPending ? t('changingPassword') : t('changePassword')}
             </Button>
-            {done && <p className="mt-2 text-xs text-success">{t('passwordChanged')}</p>}
-            {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+            {done && (
+              <p role="status" className="mt-2 text-xs text-success">
+                {t('passwordChanged')}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                {error}
+              </p>
+            )}
           </div>
         </form>
       </CardContent>
@@ -200,7 +208,9 @@ export function EmailCard({ me }: { me: SessionUser }) {
         {!me.emailVerified && emailEnabled && (
           <div>
             {resendDone ? (
-              <p className="text-xs text-success">{t('resendVerificationSent')}</p>
+              <p role="status" className="text-xs text-success">
+                {t('resendVerificationSent')}
+              </p>
             ) : (
               <Button
                 type="button"
@@ -220,7 +230,9 @@ export function EmailCard({ me }: { me: SessionUser }) {
 
         {/* Change email — gated entirely on SMTP being configured. */}
         {sent ? (
-          <p className="text-xs text-success">{t('changeEmailSent')}</p>
+          <p role="status" className="text-xs text-success">
+            {t('changeEmailSent')}
+          </p>
         ) : emailEnabled ? (
           editing ? (
             <form onSubmit={onSubmit} className="grid grid-cols-1 max-w-md gap-3 sm:grid-cols-2">
@@ -265,7 +277,11 @@ export function EmailCard({ me }: { me: SessionUser }) {
           <p className="text-xs italic text-muted-foreground">{t('changeEmailDisabled')}</p>
         )}
 
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
       </CardContent>
     </Card>
   );
@@ -372,7 +388,11 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
                 {tCommon('cancel')}
               </Button>
             </div>
-            {error && <p className="text-xs text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-xs text-destructive">
+                {error}
+              </p>
+            )}
           </div>
         )}
       </CardContent>

@@ -275,7 +275,8 @@ describe('signing in to an account with two-step sign-in', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByLabelText('Password')).toBeInTheDocument();
-    expect(screen.getByText(messages.errors.INVALID_SIGN_IN_CHALLENGE)).toBeInTheDocument();
+    // Read out as it comes: the form it stands in is not the one that was sent.
+    expect(screen.getByRole('alert')).toHaveTextContent(messages.errors.INVALID_SIGN_IN_CHALLENGE);
   });
 
   it('lets the visitor go back to the password', async () => {

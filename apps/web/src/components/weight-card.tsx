@@ -166,7 +166,11 @@ export function WeightCard({ profile }: { profile: Profile }) {
                   )
                 : t('referenceHint', { registered: inUnit(shownWeight(profile.weightKg, unit)) })}
             </p>
-            {error && <p className="text-xs text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-xs text-destructive">
+                {error}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" size="sm" disabled={log.isPending || typed.trim() === ''}>
                 {log.isPending ? t('logging') : t('log')}

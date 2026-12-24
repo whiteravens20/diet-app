@@ -332,7 +332,11 @@ export function RecipeView({
               </select>
             </div>
           )}
-          {prefsError && <p className="mb-2 text-xs text-destructive">{prefsError}</p>}
+          {prefsError && (
+            <p role="alert" className="mb-2 text-xs text-destructive">
+              {prefsError}
+            </p>
+          )}
           <ul className="space-y-1 text-sm">
             {(amounts ?? recipe.ingredients).map((i) => {
               const isFav = favIngredientSet.has(i.ingredientId);

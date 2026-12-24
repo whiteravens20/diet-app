@@ -449,7 +449,11 @@ export function ListView({
           </div>
         </div>
       )}
-      {pdfError && <p className="px-4 py-2 text-sm text-destructive">{pdfError}</p>}
+      {pdfError && (
+        <p role="alert" className="px-4 py-2 text-sm text-destructive">
+          {pdfError}
+        </p>
+      )}
       {/* Said where it happened, and read out: a text on the clipboard cannot be seen. */}
       <p role="status" className={copied ? 'px-4 py-2 text-sm text-muted-foreground' : 'sr-only'}>
         {copied

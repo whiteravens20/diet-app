@@ -196,7 +196,11 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
           </div>
         )}
 
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

@@ -488,7 +488,11 @@ function StandingGramsFields({
           </Field>
         ))}
       </div>
-      {errorOf?.('grams') && <p className="text-sm text-destructive">{errorOf('grams')}</p>}
+      {errorOf?.('grams') && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorOf('grams')}
+        </p>
+      )}
       {band && <p className="text-xs text-muted-foreground">{t('gramsBand')}</p>}
     </div>
   );

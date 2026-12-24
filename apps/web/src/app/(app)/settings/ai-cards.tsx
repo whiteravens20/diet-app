@@ -227,8 +227,16 @@ export function AiAssistantCard({ me }: { me: SessionUser }) {
         )}
 
         {save.isPending && <p className="text-xs text-muted-foreground">{t('aiModeSaving')}</p>}
-        {saved && <p className="text-xs text-success">{t('aiModeSaved')}</p>}
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {saved && (
+          <p role="status" className="text-xs text-success">
+            {t('aiModeSaved')}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
       </CardContent>
     </Card>
   );
@@ -348,7 +356,11 @@ export function AiProvidersCard() {
             {t('aiAddProvider')}
           </Button>
         )}
-        {!editing && error && <p className="text-xs text-destructive">{error}</p>}
+        {!editing && error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
       </CardContent>
     </Card>
   );
@@ -589,6 +601,7 @@ function ProviderForm({
       </div>
       {testResult && (
         <p
+          role="status"
           className={cn(
             'text-xs sm:col-span-2',
             testResult.ok ? 'text-success' : 'text-destructive',
@@ -615,7 +628,11 @@ function ProviderForm({
             )}
           </p>
         )}
-      {error && <p className="text-xs text-destructive sm:col-span-2">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-destructive sm:col-span-2">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

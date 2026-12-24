@@ -68,7 +68,11 @@ export function RemoveWithoutIngredient({
           {said}
         </p>
       )}
-      {error && <p className="text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

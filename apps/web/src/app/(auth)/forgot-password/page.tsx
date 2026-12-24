@@ -104,7 +104,11 @@ export default function ForgotPasswordPage() {
           {needsToken && turnstile?.siteKey && (
             <TurnstileWidget key={widgetKey} siteKey={turnstile.siteKey} onToken={setToken} />
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <Button type="submit" className="w-full" disabled={loading || (needsToken && !token)}>
             {loading ? t('submitting') : t('resetSubmit')}
           </Button>

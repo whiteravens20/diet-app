@@ -110,7 +110,8 @@ export function WaterCard({ profile, day = localDate() }: { profile: Profile; da
           <Skeleton className="h-10" />
         ) : (
           <>
-            <p className="text-lg font-semibold tabular-nums">
+            {/* Read out as it changes: what a press of an amount came to. */}
+            <p aria-live="polite" className="text-lg font-semibold tabular-nums">
               {shown.target === null
                 ? t('drunkNoTarget', { drunk: liters(shown.ml) })
                 : t('drunk', { drunk: liters(shown.ml), target: liters(shown.target) })}

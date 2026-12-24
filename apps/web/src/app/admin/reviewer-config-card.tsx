@@ -216,7 +216,11 @@ export function ReviewerConfigCard() {
               </div>
             </form>
 
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
           </>
         )}
       </CardContent>

@@ -167,7 +167,11 @@ function ReviewLoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
           >
             {submitting ? t('loginSubmitting') : t('login')}
           </Button>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
           <p className="text-xs text-muted-foreground">{t('loginHint')}</p>
         </form>
       </CardContent>

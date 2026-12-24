@@ -146,7 +146,11 @@ export function ConfirmEmailNotice() {
               </p>
             )}
             {sent && <p className="text-muted-foreground">{t('sent')}</p>}
-            {error && <p className="text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button

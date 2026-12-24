@@ -88,7 +88,10 @@ describe("the water of a profile's day", () => {
   it('says what was drunk against the target, and how far that goes', async () => {
     shown(aDay());
 
-    expect(plain((await screen.findByText(/of 2 L$/)).textContent)).toBe('0.5 L of 2 L');
+    const total = await screen.findByText(/of 2 L$/);
+    expect(plain(total.textContent)).toBe('0.5 L of 2 L');
+    // Read out as it changes: what a press of an amount came to.
+    expect(total).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByRole('progressbar', { name: texts.title })).toHaveAttribute(
       'aria-valuenow',
       '500',

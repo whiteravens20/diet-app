@@ -360,7 +360,10 @@ function LibraryRecipeRow({
             </p>
           )}
           {notice && (
-            <p className={`text-xs ${notice.warning ? 'text-warning' : 'text-success'}`}>
+            <p
+              role="status"
+              className={`text-xs ${notice.warning ? 'text-warning' : 'text-success'}`}
+            >
               {notice.text}
             </p>
           )}

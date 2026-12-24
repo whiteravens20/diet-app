@@ -194,7 +194,11 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
                 );
               })}
             </fieldset>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             <div className="flex gap-2">
               <Button type="submit" size="sm" disabled={create.isPending}>
                 {t('save')}

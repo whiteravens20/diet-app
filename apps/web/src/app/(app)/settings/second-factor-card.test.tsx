@@ -135,9 +135,11 @@ describe('two-step sign-in in the settings of an account', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(CODES);
+    // Read out as the codes take the form's place, and again once they are copied.
+    expect(screen.getByRole('status')).toHaveTextContent(m.onNow);
     await userEvent.click(screen.getByRole('button', { name: m.copy }));
     expect(written).toHaveBeenCalledWith(CODES.join('\n'));
-    expect(await screen.findByRole('status')).toHaveTextContent(m.copied);
+    expect(await screen.findByText(m.copied)).toHaveAttribute('role', 'status');
 
     await userEvent.click(screen.getByRole('button', { name: m.saved }));
     expect(screen.queryByText(CODES[0]!)).toBeNull();

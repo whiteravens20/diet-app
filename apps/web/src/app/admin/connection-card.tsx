@@ -52,7 +52,11 @@ export function ConnectionCard() {
         <Explain>
           <p>{t('intro')}</p>
         </Explain>
-        {error && <p className="text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        )}
         {connection && (
           <>
             {connection.countedAsProxy && (
