@@ -3524,7 +3524,8 @@ describe('the plan page, on what a plan is made for', () => {
     expect(
       screen.getByText(spaced(messages.mealPlans.planChoicesHintOwnTargets, { start: true })),
     ).toBeInTheDocument();
-    expect(screen.getByText(spaced(messages.mealPlans.ownTargetsSaved))).toBeInTheDocument();
+    // The fields of the targets are fetched as they are first asked for.
+    expect(await screen.findByText(spaced(messages.mealPlans.ownTargetsSaved))).toBeInTheDocument();
     expect(
       screen.queryByText(spaced(messages.mealPlans.planChoicesHint, { start: true })),
     ).toBeNull();
