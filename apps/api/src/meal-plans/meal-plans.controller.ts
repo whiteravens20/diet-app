@@ -349,8 +349,9 @@ export class MealPlansController {
   /**
    * What changing the settings of a day would do: its target, and which of
    * its meals stay, change their amount, get another recipe or go. Nothing is
-   * written. Asked again as the settings are changed in a window, so it is
-   * held to what a window asks for in a minute.
+   * kept: where no recipe is drawn, the figures are those of the change
+   * itself, made and taken back. Asked again as the settings are changed in a
+   * window, so it is held to what a window asks for in a minute.
    */
   @Post(':id/days/:dayId/settings/preview')
   @HttpCode(200)

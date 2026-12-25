@@ -34,6 +34,7 @@ import { calorieInputOf } from '../profiles/calorie-input.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StoredReport, withDaysAgain } from './generation-report.js';
 import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.service.js';
+import { OffersInTurn } from './offers-in-turn.js';
 import {
   aimOfDay,
   dayMealCount,
@@ -48,7 +49,6 @@ import {
   planOfDay,
   plateAsJson,
   shownTargetOfDay,
-  wholeAddition,
 } from './plan-days.js';
 import { PlanGenerationService } from './plan-generation.service.js';
 import {
@@ -60,12 +60,15 @@ import {
   weeksOfPlan,
   type WeekPlanDay,
 } from './plan-weeks.js';
-import { writePlan } from './plan-write.js';
+import { tryPlans, writePlan } from './plan-write.js';
 import { heldTimes } from './reroll-reading.js';
-import { toppingKcal } from './toppings-store.js';
-import type { PieceUse } from '../engine/whole-pieces.js';
+import {
+  toppingFiguresOf,
+  toppingFoodsOf,
+  toppingKcal,
+  type ToppingFoods,
+} from './toppings-store.js';
 import { pieceUsesOf, piecedDays } from './whole-pieces-store.js';
-import { potsOfPlan } from './pots.js';
 import { knownFiber } from '../engine/label-totals.js';
 
 /** What a meal's recipe is read for here: what a serving holds, with the fibre a diet may take off, and how long it takes. */
@@ -119,9 +122,10 @@ export class DaySettingsService {
     private readonly prisma: PrismaService,
     private readonly generation: PlanGenerationService,
     private readonly plans: MealPlansService,
+    private readonly inTurn: OffersInTurn,
   ) {}
 
-  /** What changing the settings of a day to `settings` would do. Nothing is written. */
+  /** What changing the settings of a day to `settings` would do. Nothing is kept. */
   async preview(
     userId: string,
     planId: string,
@@ -132,60 +136,32 @@ export class DaySettingsService {
     const context = await this.read(userId, planId, dayId, clientToday);
     const { plan, day, date } = context;
     const change = this.change(context, settings);
-    const fateOf = new Map(change.fates.map((fate) => [fate.mealId, fate]));
-    const left = day.meals.filter((meal) => fateOf.get(meal.id)!.fate !== 'removed');
     // What the diary holds for the day is eaten, and counts as the day's view counts it.
     const entered =
-      (await diaryDays(this.prisma, plan.profileId, day.date, day.date, planId)).get(date) ?? null;
-    // What the day comes to is known here only where no recipe is drawn; a skipped day has no target to fit.
-    // The dishes that stay are sized as the change sizes them: no one past twice the portion the plan gave it, nor
-    // past what a pot cooked already holds for it.
-    const resized =
+      (await diaryDays(this.prisma, plan.profileId, day.date, day.date, planId)).get(date)
+        ?.nutrition.calories ?? 0;
+    // What the day comes to is known here only where no recipe is drawn. Where its dishes take other portions, the
+    // change is made and taken back: the plates and toppings of a joint plan, the rests of packs and the pots shared
+    // with other days follow a sizing, and a figure worked out without them is not what the day then holds.
+    const tried =
       change.drawn.length === 0 && change.resizes
-        ? this.plans.resizedDay(
-            left,
-            { calorieTarget: change.target, overrides: change.overrides, aim: day.aim },
-            entered,
-            plan,
-            await potsOfPlan(this.prisma, planId, context.today),
-            change.least,
-          )
+        ? await this.inTurn.run(userId, () => this.tried(context, change, entered))
         : null;
-    // What the pots take whole once the dishes are sized as the change sizes them, a meal it takes away gone.
-    const piecesThen = resized
-      ? await pieceUsesOf(
-          this.prisma,
-          left.map((meal) => meal.id),
-          new Map([
-            ...resized.scales,
-            ...change.fates
-              .filter((fate) => fate.fate === 'removed')
-              .map((fate) => [fate.mealId, 0] as const),
-          ]),
-        )
-      : new Map<string, PieceUse[]>();
+    const left = day.meals.filter(
+      (meal) => change.fates.find((fate) => fate.mealId === meal.id)!.fate !== 'removed',
+    );
     const dayCalories =
       change.drawn.length > 0
         ? null
-        : resized
-          ? Math.round(
-              resized.kcal +
-                left.reduce(
-                  (sum, meal) => sum + wholeAddition(piecesThen.get(meal.id) ?? [], 'calories'),
-                  0,
-                ),
-            )
-          : left.reduce((sum, meal) => sum + mealNutrition(meal).calories, 0) +
-            (await toppingKcal(this.prisma, left)) +
-            (entered?.nutrition.calories ?? 0);
+        : (tried?.calories ??
+          (await caloriesOf(this.prisma, [{ id: dayId, meals: left }])).get(dayId)! + entered);
     const meals = change.fates.map((fate) => {
       const meal = left.find((one) => one.id === fate.mealId);
-      if (fate.fate !== 'resized' || !resized || !meal) return fate;
-      const now = meal.quantityScale;
-      const then = resized.scales.get(meal.id) ?? now;
+      const then = tried?.meals.find((one) => one.id === fate.mealId);
+      if (fate.fate !== 'resized' || !meal || !then) return fate;
       const servings = {
-        now: hundredths(meal.servings * now),
-        then: hundredths(meal.servings * then),
+        now: hundredths(meal.servings * meal.quantityScale),
+        then: hundredths(then.servings * then.quantityScale),
       };
       // A dish the change cannot move, one at a bound of its portion, stays as it is.
       if (servings.now === servings.then) return { ...fate, fate: 'stays' as const };
@@ -193,22 +169,10 @@ export class DaySettingsService {
         ...fate,
         portion: {
           servings,
-          calories: {
-            now: mealNutrition(meal).calories,
-            then: mealNutrition({
-              ...meal,
-              quantityScale: then,
-              pieces: piecesThen.get(meal.id) ?? [],
-            }).calories,
-          },
+          calories: { now: mealNutrition(meal).calories, then: mealNutrition(then).calories },
         },
       };
     });
-    // A day its dishes cannot bring into its window from below: the rest may go to the days after it.
-    const short =
-      resized && !settings.skip && dayCalories! < change.target * (1 - REBALANCE_TOLERANCE)
-        ? await this.shortOf(context, change, resized.scales, dayCalories!, clientToday)
-        : null;
     const changesMeals =
       change.added.length > 0 || change.fates.some((fate) => fate.fate !== 'stays');
     const lists = changesMeals
@@ -244,7 +208,7 @@ export class DaySettingsService {
         dayCalories === null || settings.skip
           ? null
           : Math.abs(dayCalories - change.target) <= REBALANCE_TOLERANCE * change.target,
-      short,
+      short: tried?.short ?? null,
       listOutOfDate: lists > 0,
       unchanged: change.unchanged,
       cooking: cookingChange(
@@ -259,57 +223,54 @@ export class DaySettingsService {
   }
 
   /**
-   * What a day falls short of its new target by (`DaySettingsPreview.short`),
-   * and what spreading it over the next days of the plan does: the same sizing
-   * of the plan's rest that the change runs with `spreadShort` (`planRest`), on
-   * the plan with this day as the change leaves it.
+   * What a change that draws no recipe comes to: made as `apply` makes it (`write`), read, and taken back. Where the
+   * day's dishes cannot bring it into its window from below, it is made once more with what is missing spread over the
+   * next days of the plan (`DaySettingsPreview.short`), which says what each of them takes.
    */
-  private async shortOf(
+  private async tried(
     context: Context,
     change: Change,
-    scales: ReadonlyMap<string, number>,
-    dayCalories: number,
-    clientToday: string | null,
-  ): Promise<DaySettingsPreview['short']> {
-    const kcal = Math.round(change.target - dayCalories);
-    const planned = await this.plans.planRest(
-      this.prisma,
-      context.plan.id,
-      context.date,
-      clientToday ?? this.plans.today(),
-      {
-        dayId: context.day.id,
-        day: { calorieTarget: change.target, overrides: change.overrides },
-        scales,
-        gone: new Set(
-          change.fates.filter((fate) => fate.fate === 'removed').map((fate) => fate.mealId),
+    /** What the diary holds for the day, in kcal. */
+    entered: number,
+  ): Promise<{ meals: DayMeal[]; calories: number; short: DaySettingsPreview['short'] }> {
+    const { plan, day, date, today } = context;
+    const made = <R>(spreadShort: boolean, read: (tx: Prisma.TransactionClient) => Promise<R>) =>
+      tryPlans(
+        this.prisma,
+        [{ planId: plan.id, revision: plan.revision }],
+        today,
+        (tx) => this.write(tx, context, change, { spreadShort }),
+        read,
+      );
+    const later = plan.days.filter((one) => isoDate(one.date) > date);
+    const laterHold = async (tx: Prisma.TransactionClient) =>
+      caloriesOf(
+        tx,
+        await daysOf(
+          tx,
+          later.map((one) => one.id),
         ),
-      },
+      );
+    const alone = await made(false, async (tx) => {
+      const [sized] = await daysOf(tx, [day.id]);
+      const calories = (await caloriesOf(tx, [sized!])).get(day.id)! + entered;
+      const short = calories < change.target * (1 - REBALANCE_TOLERANCE);
+      return { meals: sized!.meals, calories, later: short ? await laterHold(tx) : null };
+    });
+    const { meals, calories } = alone;
+    if (!alone.later) return { meals, calories, short: null };
+    const kcal = Math.round(change.target - calories);
+    const spread = await made(true, laterHold);
+    const taking = later.flatMap((one) => {
+      const takes = spread.get(one.id)! - alone.later!.get(one.id)!;
+      return takes > 0 ? [{ date: isoDate(one.date), takes }] : [];
+    });
+    const taken = Math.min(
+      kcal,
+      taking.reduce((sum, one) => sum + one.takes, 0),
     );
-    // What the pots of the days after it take whole counts as each day's view counts it, before the sizing and after.
-    const following = (planned?.dayRows ?? []).filter((day) => day.id !== context.day.id);
-    const laterMeals = following.flatMap((day) => day.rows.map((row) => row.id));
-    const [wholeBefore, wholeAfter] = await Promise.all([
-      pieceUsesOf(this.prisma, laterMeals),
-      pieceUsesOf(this.prisma, laterMeals, planned?.result.scales),
-    ]);
-    const whole = (
-      uses: ReadonlyMap<string, readonly PieceUse[]>,
-      day: (typeof following)[number],
-    ) => day.rows.reduce((sum, row) => sum + wholeAddition(uses.get(row.id) ?? [], 'calories'), 0);
-    let takes = 0;
-    const taking: string[] = [];
-    for (const day of following) {
-      const { before, after } = planned!.kcal.get(day.id)!;
-      const moved = after + whole(wholeAfter, day) - (before + whole(wholeBefore, day));
-      if (moved < 0.5) continue;
-      takes += moved;
-      taking.push(day.date);
-    }
-    const taken = Math.min(kcal, Math.round(takes));
     // Why no day takes part, where none does: the plan ends with this day, its days after it are all skipped, or they
     // are at the top of their windows already.
-    const later = context.plan.days.filter((one) => isoDate(one.date) > context.date);
     const none =
       taking.length > 0
         ? null
@@ -319,15 +280,53 @@ export class DaySettingsService {
             ? ('skipped' as const)
             : ('full' as const);
     return {
-      kcal,
-      spread: {
-        days: taking.length,
-        takes: taken,
-        left: kcal - taken,
-        listOutOfDate: await this.listCovers(context.plan.id, taking),
-        none,
+      meals,
+      calories,
+      short: {
+        kcal,
+        spread: {
+          days: taking.length,
+          takes: taken,
+          left: kcal - taken,
+          listOutOfDate: await this.listCovers(
+            plan.id,
+            taking.map((one) => one.date),
+          ),
+          none,
+        },
       },
     };
+  }
+
+  /**
+   * Write a change that draws no recipe: the day's target and settings, the meals it takes away, and the portions of
+   * the dishes that stay.
+   */
+  private async write(
+    tx: Prisma.TransactionClient,
+    context: Context,
+    change: Change,
+    {
+      spreadShort,
+      evened = new Map(),
+    }: {
+      spreadShort: boolean;
+      /** The targets of an evened week, where the change evens it out (`evened`). */
+      evened?: ReadonlyMap<string, number>;
+    },
+  ): Promise<void> {
+    const { plan, day, date, today } = context;
+    await tx.mealPlanDay.update({
+      where: { id: day.id },
+      data: { calorieTarget: change.target, overrides: asJson(change.overrides) },
+    });
+    await tx.plannedMeal.deleteMany({ where: { id: { in: goneOf(change) } } });
+    // The dishes that stay, brought to the day's target.
+    if (change.resizes)
+      await this.plans.rebalanceDayInternal(day.id, tx, today, new Map(), change.least);
+    await this.evenOthers(tx, context, evened);
+    // What the day falls short of goes to the days after it, inside their windows.
+    if (spreadShort) await this.plans.rebalanceRestInternal(plan.id, tx, date, today);
   }
 
   /** Whether a shopping list of the plan covers one of `dates`. */
@@ -514,42 +513,10 @@ export class DaySettingsService {
     );
     if (change.unchanged && !othersChange)
       return this.plans.changedPlan(userId, locale, planId, null);
-    const gone = change.fates
-      .filter((fate) => fate.fate === 'removed' || fate.fate === 'redrawn')
-      .map((fate) => fate.mealId);
 
     if (change.drawn.length === 0) {
-      await writePlan(
-        this.prisma,
-        planId,
-        request.revision,
-        clientToday ?? this.plans.today(),
-        'day-settings',
-        async (tx) => {
-          await tx.mealPlanDay.update({
-            where: { id: dayId },
-            data: { calorieTarget: change.target, overrides: asJson(change.overrides) },
-          });
-          if (gone.length > 0) await tx.plannedMeal.deleteMany({ where: { id: { in: gone } } });
-          // The dishes that stay, brought to the day's target.
-          if (change.resizes)
-            await this.plans.rebalanceDayInternal(
-              dayId,
-              tx,
-              clientToday ?? this.plans.today(),
-              new Map(),
-              change.least,
-            );
-          await this.evenOthers(tx, context, evened);
-          // What the day falls short of goes to the days after it, inside their windows.
-          if (request.spreadShort)
-            await this.plans.rebalanceRestInternal(
-              planId,
-              tx,
-              context.date,
-              clientToday ?? this.plans.today(),
-            );
-        },
+      await writePlan(this.prisma, planId, request.revision, context.today, 'day-settings', (tx) =>
+        this.write(tx, context, change, { spreadShort: request.spreadShort, evened }),
       );
       return this.plans.changedPlan(userId, locale, planId, request.revision);
     }
@@ -646,7 +613,7 @@ export class DaySettingsService {
         where: { id: dayId },
         data: { calorieTarget: change.target, overrides: asJson(spec.overrides) },
       });
-      await tx.plannedMeal.deleteMany({ where: { id: { in: gone } } });
+      await tx.plannedMeal.deleteMany({ where: { id: { in: goneOf(change) } } });
       // The servings stay the plan's portion, which a dish grows from at most twice: the change moves its scale.
       if (change.resizes) {
         for (const meal of dishes)
@@ -722,23 +689,9 @@ export class DaySettingsService {
     if (!plan?.profile || plan.profile.userId !== userId)
       throw new NotFoundException({ error: 'PLAN_NOT_FOUND', message: 'Meal plan not found.' });
     const index = plan.days.findIndex((one) => one.id === dayId);
-    const found =
-      index < 0
-        ? null
-        : await this.prisma.mealPlanDay.findUnique({
-            where: { id: dayId },
-            include: { meals: { include: { recipe: RECIPE } } },
-          });
-    if (!found)
+    const [day] = index < 0 ? [] : await daysOf(this.prisma, [dayId]);
+    if (!day)
       throw new NotFoundException({ error: 'DAY_NOT_FOUND', message: 'Plan day not found.' });
-    // What the day's meals come to counts their pots' eggs and tortillas whole.
-    const [day] = piecedDays(
-      [found],
-      await pieceUsesOf(
-        this.prisma,
-        found.meals.map((meal) => meal.id),
-      ),
-    );
     const date = isoDate(day.date);
     const today = clientToday ?? this.plans.today();
     // Dates in this form compare as text.
@@ -873,6 +826,51 @@ export class DaySettingsService {
     return { overrides, target, fates, added, drawn, resizes, least, unchanged };
   }
 }
+
+/** The days of `ids` with their meals, what each holds and its pot's eggs and tortillas, taken whole, beside it. */
+async function daysOf(
+  db: Pick<Prisma.TransactionClient, 'mealPlanDay' | '$queryRaw'>,
+  ids: readonly string[],
+) {
+  const days = await db.mealPlanDay.findMany({
+    where: { id: { in: [...ids] } },
+    include: { meals: { include: { recipe: RECIPE } } },
+  });
+  return piecedDays(
+    days,
+    await pieceUsesOf(
+      db,
+      days.flatMap((day) => day.meals.map((meal) => meal.id)),
+    ),
+  );
+}
+
+/** What the meals of each of `days` hold, in kcal, their toppings among it, as the day's view counts them: by the day. */
+async function caloriesOf(
+  db: Pick<Prisma.TransactionClient, 'ingredient'>,
+  days: readonly { id: string; meals: readonly DayMeal[] }[],
+): Promise<Map<string, number>> {
+  const topped = days.some((day) => day.meals.some((meal) => meal.toppingKey !== null));
+  const foods: ToppingFoods = topped ? await toppingFoodsOf(db) : new Map();
+  return new Map(
+    days.map((day) => [
+      day.id,
+      day.meals.reduce(
+        (sum, meal) =>
+          sum +
+          mealNutrition(meal).calories +
+          (toppingFiguresOf(meal, foods)?.nutrition.calories ?? 0),
+        0,
+      ),
+    ]),
+  );
+}
+
+/** The meals a change takes off the day: those that go, and those whose place another recipe takes. */
+const goneOf = (change: Change): string[] =>
+  change.fates
+    .filter((fate) => fate.fate === 'removed' || fate.fate === 'redrawn')
+    .map((fate) => fate.mealId);
 
 /**
  * What a usual day of the day's week is against the plan's target, as the

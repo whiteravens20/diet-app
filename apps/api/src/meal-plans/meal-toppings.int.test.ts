@@ -15,7 +15,7 @@ import {
   type ShoppingList,
 } from '@diet-app/shared';
 import { Prisma } from '@prisma/client';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TOPPING_BY_KEY, toppingRefusal } from '../engine/toppings.js';
 import type { ModelRequest } from '../testing/fake-model.js';
 import { seedCatalogue } from '../testing/catalogue.js';
@@ -699,6 +699,68 @@ describe('a topping on one plate of a joint plan', () => {
 
     expect(preview.unchanged).toBe(true);
     expect(preview.dayCalories).toBe(day!.dayNutrition.calories);
+  });
+
+  describe('on days sized again', () => {
+    let adams: MealPlan;
+    let today: () => string;
+
+    beforeEach(async () => {
+      adams = await read((await together(await veganEwa(), adam)).joint!.planId);
+      const plans = t.app.get(MealPlansService);
+      today = plans.today;
+      plans.today = () => adams.days[0]!.date;
+    });
+
+    afterEach(() => {
+      t.app.get(MealPlansService).today = today;
+    });
+
+    it('counts in what another target of its day comes to, given, changed or taken off as the change does it', async () => {
+      const given = (day: MealPlanDay) =>
+        day.meals.flatMap(({ topping }) =>
+          topping ? [[topping.key, topping.ingredient.quantity]] : [],
+        );
+      let [held, moved] = [0, 0];
+      for (const [index, { id }] of adams.days.entries()) {
+        const before = (await read(adams.id)).days.find((day) => day.id === id)!;
+        const settings = {
+          dayType: 'normal',
+          skip: false,
+          mealCount: before.mealCount,
+          calorieTarget: Math.round(before.calorieTarget) + [500, -400, 900][index % 3]!,
+          cookTimeBudgetMinutes: null,
+          useUpBy: false,
+        };
+        const said: DaySettingsPreview = (
+          await t
+            .http()
+            .post(`/api/meal-plans/${adams.id}/days/${id}/settings/preview`)
+            .set(as(user))
+            .send(settings)
+            .expect(200)
+        ).body;
+        await t
+          .http()
+          .put(`/api/meal-plans/${adams.id}/days/${id}/settings`)
+          .set(as(user))
+          .send({ ...settings, revision: said.revision })
+          .expect(200);
+
+        const after = (await read(adams.id)).days.find((day) => day.id === id)!;
+        expect(said.dayCalories).toBe(after.dayNutrition.calories);
+        for (const meal of said.meals)
+          if (meal.portion)
+            expect(meal.portion.calories.then).toBe(
+              after.meals.find((one) => one.id === meal.mealId)!.nutrition.calories,
+            );
+        if (given(after).length > 0) held += 1;
+        if (JSON.stringify(given(after)) !== JSON.stringify(given(before))) moved += 1;
+      }
+      // A day with a topping after the change is among them, and one the change gave another, or took it off.
+      expect(held).toBeGreaterThan(0);
+      expect(moved).toBeGreaterThan(0);
+    });
   });
 
   it('is drawn again with the days made again for both, and goes with a dish made again for one alone', async () => {

@@ -968,7 +968,7 @@ export const DayMealFate = z.object({
 });
 export type DayMealFate = z.infer<typeof DayMealFate>;
 
-/** What a change of a day's settings would do, as `POST /meal-plans/:id/days/:dayId/settings/preview` answers it. Nothing is written. */
+/** What a change of a day's settings would do, as `POST /meal-plans/:id/days/:dayId/settings/preview` answers it. Nothing is kept. */
 export const DaySettingsPreview = z.object({
   /** The plan's revision this is for: handed back with the change. */
   revision: z.number().int().min(0),
@@ -983,9 +983,10 @@ export const DaySettingsPreview = z.object({
   /** The meals the day would gain, in the order they are eaten: a recipe is drawn for each. */
   added: z.array(MealType),
   /**
-   * What the day would hold where the change draws no recipe, its portions
-   * worked out as the change would work them out. Null where recipes are
-   * drawn: what they hold is known once they are.
+   * What the day would hold where the change draws no recipe, as the change
+   * itself leaves it: its portions, plates and toppings, and the rests of
+   * packs that move with them. Null where recipes are drawn: what they hold
+   * is known once they are.
    */
   dayCalories: z.number().nullable(),
   /** Whether that is inside the tenth either side of the new target that a plan is held to. Null with `dayCalories`. */

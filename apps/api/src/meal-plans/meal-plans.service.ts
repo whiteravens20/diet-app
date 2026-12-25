@@ -2517,22 +2517,13 @@ export class MealPlansService {
    * is spread over the others inside their windows, no dish past twice its
    * portion. A day before `today` is done with: its meals stay as they are. A
    * skipped day takes no part. What the profile's diary holds for a day counts
-   * as eaten. `instead` stands for one day as a change of its settings would
-   * leave it: its target and settings, the scales of its dishes, the meals it
-   * loses. Nothing is written: the preview of a change and the change itself
-   * read the same.
+   * as eaten. Nothing is written.
    */
-  async planRest(
-    db: Prisma.TransactionClient | PrismaService,
+  private async planRest(
+    db: Prisma.TransactionClient,
     planId: string,
     from: string,
     today: string,
-    instead?: {
-      dayId: string;
-      day: { calorieTarget: number; overrides: unknown };
-      scales: ReadonlyMap<string, number>;
-      gone: ReadonlySet<string>;
-    },
   ) {
     const plan = await db.mealPlan.findUnique({
       where: { id: planId },
@@ -2556,31 +2547,18 @@ export class MealPlansService {
     // What lies before the day asked for is not changed after the fact.
     const days = plan.days.filter((d) => isoDate(d.date) >= from && !isSkipped(d));
     const diary = await diaryOfDays(db, plan.profileId, days, plan.id);
-    const dayRows = days.map((d) => {
-      const changed = instead?.dayId === d.id ? instead : undefined;
-      const settings = changed
-        ? { ...d, calorieTarget: changed.day.calorieTarget, overrides: changed.day.overrides }
-        : d;
-      return {
-        id: d.id,
-        date: isoDate(d.date),
-        target: settings.calorieTarget,
-        past: isoDate(d.date) < today,
-        ...sizingOfDay(settings, plan),
-        rows: cappedBy(
-          d.meals.filter((meal) => !changed?.gone.has(meal.id)).map(toRebalanceRow),
-          pots,
-        ).map((row) => {
-          const scale = changed?.scales.get(row.id);
-          return scale === undefined ? row : { ...row, quantityScale: scale };
-        }),
-        // Each day's own row of what its diary holds: the ids of the meals are the plan's.
-        diary: [
-          ...restRebalanceRows(d.meals),
-          ...diaryRows(diary.get(isoDate(d.date)), `diary:${isoDate(d.date)}`),
-        ],
-      };
-    });
+    const dayRows = days.map((d) => ({
+      id: d.id,
+      target: d.calorieTarget,
+      past: isoDate(d.date) < today,
+      ...sizingOfDay(d, plan),
+      rows: cappedBy(d.meals.map(toRebalanceRow), pots),
+      // Each day's own row of what its diary holds: the ids of the meals are the plan's.
+      diary: [
+        ...restRebalanceRows(d.meals),
+        ...diaryRows(diary.get(isoDate(d.date)), `diary:${isoDate(d.date)}`),
+      ],
+    }));
     /** The sizing of the days, with `rowsOf` each day's rows of its meals. */
     const spread = (rowsOf: (day: (typeof dayRows)[number]) => RebalanceRow[]) =>
       rebalanceDays(
@@ -2595,26 +2573,12 @@ export class MealPlansService {
           })),
         })),
       );
-    const result = spread((d) => d.rows);
-    /** What a day holds, in kcal, at `scaleOf` of its rows. */
-    const kcalOf = (day: (typeof dayRows)[number], scaleOf: (r: RebalanceRow) => number) =>
-      rowsMacros([...day.rows, ...day.diary], scaleOf).calories;
     return {
       dayRows,
-      result,
+      result: spread((d) => d.rows),
       pots,
       /** The scales the sizing would give the meals with no pot to hold them (`heldAtPots`). */
       free: () => spread((d) => freeOfPots(d.rows)).scales,
-      /** What each day holds after the sizing, and before it, by its id. */
-      kcal: new Map(
-        dayRows.map((day) => [
-          day.id,
-          {
-            before: kcalOf(day, (r) => r.quantityScale),
-            after: kcalOf(day, (r) => result.scales.get(r.id) ?? r.quantityScale),
-          },
-        ]),
-      ),
     };
   }
 
@@ -2701,49 +2665,6 @@ export class MealPlansService {
   }
 
   /**
-   * What a day would come to, in kcal, with its meals sized for the target and
-   * kind `day` gives it, as a change of the day's settings sizes them: the
-   * meals, and what its diary holds as eaten; and the scale each meal takes.
-   * Nothing is written.
-   */
-  resizedDay(
-    meals: RebalanceMealRow[],
-    day: { calorieTarget: number; overrides: unknown; aim: unknown },
-    diary: Pick<DiaryOnDay, 'nutrition' | 'fiber'> | null,
-    plan: {
-      dietType: string;
-      macroSplit: unknown;
-      calorieTarget: number;
-      /** What the plan was made with: whether a day on its target stays (`keepsOnTarget`). */
-      options: unknown;
-      /** The plan's profile, whose kinds the day is sized by (`sizingOfDay`). */
-      profile?: { macroKinds: unknown } | null;
-    },
-    pots: ReadonlyMap<string, Pot>,
-    /** The least scale of a dish the change of its day may not shrink, by the id of its meal (a training day). */
-    least: ReadonlyMap<string, number> = new Map(),
-  ): { kcal: number; scales: Map<string, number> } {
-    const rows = [
-      ...flooredAt(cappedBy(meals.map(toRebalanceRow), pots), least),
-      ...restRebalanceRows(meals),
-      ...diaryRows(diary),
-    ];
-    const sizing = sizingOfDay(day, plan);
-    const { scales } = sizeDay(
-      rows.map(toEngineMeal),
-      day.calorieTarget,
-      sizing.aim,
-      sizing.dietType,
-      sizing.kinds,
-      keepsOnTarget(plan),
-    );
-    return {
-      kcal: Math.round(rowsMacros(rows, (r) => scales.get(r.id) ?? r.quantityScale).calories),
-      scales,
-    };
-  }
-
-  /**
    * Whether sizing a day again would give one of its meals another portion (`MealPlanDay.resizes`), worked out as
    * `rebalanceDayInternal` would size it and not written. A day of a joint plan chooses its plates and toppings again
    * as well: here it is so wherever it has a meal of a recipe not eaten yet, and `resizesJoint` works it out.
@@ -2771,7 +2692,19 @@ export class MealPlansService {
     );
     if (!movable) return false;
     if (plan.jointPlanId !== null) return true;
-    const { scales } = this.resizedDay(meals, day, diary, plan, pots);
+    const sizing = sizingOfDay(day, plan);
+    const { scales } = sizeDay(
+      [
+        ...cappedBy(meals.map(toRebalanceRow), pots),
+        ...restRebalanceRows(meals),
+        ...diaryRows(diary),
+      ].map(toEngineMeal),
+      day.calorieTarget,
+      sizing.aim,
+      sizing.dietType,
+      sizing.kinds,
+      keepsOnTarget(plan),
+    );
     return meals.some(
       (meal) => Math.abs((scales.get(meal.id) ?? meal.quantityScale) - meal.quantityScale) >= 1e-9,
     );
