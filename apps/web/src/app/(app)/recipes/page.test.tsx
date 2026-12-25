@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { aPublicConfig } from '@/testing/public-config';
 import { failReadsAgain } from '@/testing/read-again';
+import { plain } from '@/testing/spaces';
 import messages from '../../../../messages/en.json';
 import RecipesPage from './page';
 
@@ -93,6 +94,27 @@ async function renderPage(
   return client;
 }
 
+/** A recipe of the library. */
+const dinner = {
+  id: '3d8b2f1a-0c1d-4e2f-9a3b-4c5d6e7f8a01',
+  title: 'A curated dinner',
+  description: '',
+  servings: 1,
+  mealTypes: ['dinner'],
+  dietTags: [],
+  ingredients: [],
+  steps: ['Cook.'],
+  prepMinutes: 10,
+  cookMinutes: 10,
+  difficulty: 'easy',
+  cuisine: null,
+  allergens: [],
+  nutritionPerServing: { calories: 500, protein: 30, fat: 20, carbs: 50 },
+  origin: 'curated',
+  byModel: null,
+  source: null,
+};
+
 /** Wait until the library was asked with `part` set to `value`, and say everything it was asked. */
 async function askedWith(part: string, value: string): Promise<Record<string, string>> {
   await vi.waitFor(() => expect(asked.get(part)).toBe(value));
@@ -127,6 +149,61 @@ describe('the recipe library, narrowed', () => {
       page: '1',
     });
     expect(screen.getByText('More filters: 3 at work')).toBeInTheDocument();
+  });
+
+  it('asks once the typing rests, and at once when the fields are cleared', async () => {
+    await renderPage();
+    const asks = () =>
+      vi.mocked(api.get).mock.calls.filter(([path]) => path.startsWith('/recipes?')).length;
+    const before = asks();
+
+    await userEvent.type(screen.getByLabelText(texts.search), 'chicken');
+    await userEvent.type(screen.getByLabelText(texts.maxCalories), '600');
+    expect(await askedWith('maxCalories', '600')).toMatchObject({ search: 'chicken' });
+    // Ten letters and figures: one request, or two where a slow machine takes a pause between the fields for a rest.
+    expect(asks() - before).toBeLessThanOrEqual(2);
+
+    await userEvent.clear(screen.getByLabelText(texts.search));
+    await userEvent.click(screen.getByRole('button', { name: texts.clearFilters }));
+    await vi.waitFor(() =>
+      expect(Object.fromEntries(asked)).toEqual({ page: '1', pageSize: '36' }),
+    );
+  });
+
+  it('says what a figure may be where the API would refuse it, and narrows nothing by it', async () => {
+    await renderPage();
+    const calories = screen.getByLabelText(new RegExp(`^${texts.maxCalories}`));
+
+    for (const wrong of ['0', '20000', '2.5']) {
+      await userEvent.clear(calories);
+      await userEvent.type(calories, wrong);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Type a whole number from 1 to 10000.',
+      );
+      expect(calories).toBeInvalid();
+    }
+    await userEvent.clear(calories);
+    await userEvent.type(calories, '450');
+    expect(await askedWith('maxCalories', '450')).toMatchObject({ page: '1' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    const sent = vi
+      .mocked(api.get)
+      .mock.calls.map(([path]) => new URLSearchParams(path.split('?')[1]).get('maxCalories'));
+    expect(sent).not.toContain('20000');
+    expect(sent).not.toContain('2.5');
+  });
+
+  it('reads out how many recipes narrowing the library came to, and says nothing of it before', async () => {
+    await renderPage(1, [TOFU], [], { items: [dinner], total: 1, totalPages: 1 });
+    const said = () => screen.queryByText((text) => plain(text) === 'Showing 1–1 of 1');
+    // Nor of a figure the library cannot be narrowed by.
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.maxCalories}`)), '0');
+    await screen.findByRole('alert');
+    expect(said()).toBeNull();
+
+    await userEvent.type(screen.getByPlaceholderText(texts.searchPlaceholder), 'dinner');
+
+    await vi.waitFor(() => expect(said()).toHaveAttribute('aria-live', 'polite'));
   });
 
   it('asks for recipes with the ingredients picked and without the allergens ticked', async () => {
@@ -227,31 +304,7 @@ describe('the recipe library, a page at a time', () => {
   });
 
   it('says which page of how many is shown, and asks for the next', async () => {
-    await renderPage(1, [TOFU], [], {
-      items: [
-        {
-          id: '3d8b2f1a-0c1d-4e2f-9a3b-4c5d6e7f8a01',
-          title: 'A curated dinner',
-          description: '',
-          servings: 1,
-          mealTypes: ['dinner'],
-          dietTags: [],
-          ingredients: [],
-          steps: ['Cook.'],
-          prepMinutes: 10,
-          cookMinutes: 10,
-          difficulty: 'easy',
-          cuisine: null,
-          allergens: [],
-          nutritionPerServing: { calories: 500, protein: 30, fat: 20, carbs: 50 },
-          origin: 'curated',
-          byModel: null,
-          source: null,
-        },
-      ],
-      total: 183,
-      totalPages: 6,
-    });
+    await renderPage(1, [TOFU], [], { items: [dinner], total: 183, totalPages: 6 });
 
     const pages = within(screen.getByRole('navigation', { name: texts.pagination.label }));
     expect(pages.getByText('Page 1 of 6')).toBeInTheDocument();

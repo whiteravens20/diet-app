@@ -18,7 +18,13 @@ import type {
   RecipeSearchPage,
   SessionUser,
 } from '@diet-app/shared';
-import { CUISINES, MAX_SEARCHED_INGREDIENTS, RECIPE_DIET_TAGS } from '@diet-app/shared/constants';
+import {
+  CUISINES,
+  MAX_SEARCH_LENGTH,
+  MAX_SEARCHED_INGREDIENTS,
+  RECIPE_DIET_TAGS,
+  RECIPE_FILTER_BOUNDS,
+} from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
 import { AiRecipeDraftModal } from '@/components/ai-recipe-draft-modal';
 import { AllergenPicker } from '@/components/allergen-picker';
@@ -31,6 +37,8 @@ import { PageBanner } from '@/components/page-banner';
 import { IMAGERY } from '@/lib/imagery';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
+import { useSettled } from '@/lib/use-settled';
+import { SEARCH_PAUSE_MS } from '@/lib/use-sought';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DraftButton } from './draft-button';
@@ -44,6 +52,64 @@ const selectClass = 'h-10 w-full rounded-md border border-input bg-background px
 const DIET_TYPES = RECIPE_DIET_TAGS;
 const MEAL_TYPES = ['breakfast', 'second_breakfast', 'lunch', 'snack', 'dinner'] as const;
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+/** How many recipes a page of the library has. */
+const PAGE_SIZE = 36;
+
+/** Which of the recipes found stand on a page: the first and the last of them, and how many there are. */
+const shownOf = (page: number, total: number) => ({
+  start: (page - 1) * PAGE_SIZE + 1,
+  end: Math.min(page * PAGE_SIZE, total),
+  total,
+});
+
+type Figure = keyof typeof RECIPE_FILTER_BOUNDS;
+
+/** The figures of the filters that are whole numbers. */
+const WHOLE: ReadonlySet<Figure> = new Set(['maxCalories', 'maxPrepMinutes']);
+
+/** What a figure's field narrows the library by: what is typed where the API takes it, nothing otherwise. */
+function narrowsBy(of: Figure, typed: string): string {
+  const { min, max } = RECIPE_FILTER_BOUNDS[of];
+  const number = Number(typed);
+  const taken = number >= min && number <= max && (!WHOLE.has(of) || Number.isInteger(number));
+  return typed !== '' && taken ? typed : '';
+}
+
+/** A figure the library is narrowed by. One the API would refuse narrows nothing, and the field says what it takes. */
+function FigureField({
+  of,
+  value,
+  onChange,
+}: {
+  of: Figure;
+  value: string;
+  onChange: (typed: string) => void;
+}) {
+  const t = useTranslations('recipes');
+  const tBounds = useTranslations('profile.autosave');
+  const { min, max } = RECIPE_FILTER_BOUNDS[of];
+  const whole = WHOLE.has(of);
+  const refused = value !== '' && narrowsBy(of, value) === '';
+  const example = `${of}Placeholder` as const;
+  return (
+    <Field
+      label={t(of)}
+      error={refused ? tBounds(whole ? 'whole' : 'between', { min, max }) : undefined}
+    >
+      <Input
+        type="number"
+        inputMode={whole ? 'numeric' : 'decimal'}
+        min={min}
+        max={max}
+        step={whole ? 1 : 'any'}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={refused || undefined}
+        placeholder={t.has(example) ? t(example) : undefined}
+      />
+    </Field>
+  );
+}
 
 /** A recipe of one's own the curators have already, which is not offered to them again. */
 const sentToCurators = (recipe: Recipe | MyRecipe): boolean =>
@@ -83,7 +149,6 @@ function RecipesContent() {
   const [tab, setTab] = useState<'library' | 'mine'>(() =>
     params.get('tab') === 'mine' ? 'mine' : 'library',
   );
-  const PAGE_SIZE = 36;
   const queryClient = useQueryClient();
 
   const session = useQuery({
@@ -103,19 +168,27 @@ function RecipesContent() {
   const activeProfile = profileList.find((p) => p.id === activeProfileId) ?? null;
   const favoriteCount = activeProfile?.preferences.favoriteIngredientIds.length ?? 0;
 
+  const typed = {
+    search: search.trim(),
+    maxCalories: narrowsBy('maxCalories', maxCalories),
+    maxPrepMinutes: narrowsBy('maxPrepMinutes', maxPrepMinutes),
+    minProtein: narrowsBy('minProtein', minProtein),
+    maxFat: narrowsBy('maxFat', maxFat),
+    maxCarbs: narrowsBy('maxCarbs', maxCarbs),
+  };
+  // What is typed is asked about once the typing rests; fields that are all empty, as they are once cleared, at once.
+  const rested = useSettled(JSON.stringify(typed), SEARCH_PAUSE_MS);
+  const words = Object.values(typed).some(Boolean) ? rested : JSON.stringify(typed);
+
   // Every way of narrowing is the API's: the page shows one page of what matches, and counts the rest.
   const filters = useMemo(() => {
-    const p = new URLSearchParams();
-    if (search) p.set('search', search);
+    const p = new URLSearchParams(
+      Object.entries(JSON.parse(words) as typeof typed).filter(([, value]) => value !== ''),
+    );
     if (dietType) p.set('dietType', dietType);
     if (mealType) p.set('mealType', mealType);
     if (difficulty) p.set('difficulty', difficulty);
-    if (maxCalories) p.set('maxCalories', maxCalories);
-    if (maxPrepMinutes) p.set('maxPrepMinutes', maxPrepMinutes);
     if (cuisine) p.set('cuisine', cuisine);
-    if (minProtein) p.set('minProtein', minProtein);
-    if (maxFat) p.set('maxFat', maxFat);
-    if (maxCarbs) p.set('maxCarbs', maxCarbs);
     if (ingredientIds.length > 0) p.set('ingredientIds', ingredientIds.join(','));
     if (withoutAllergens.length > 0) p.set('withoutAllergens', withoutAllergens.join(','));
     // What a profile marked and favours is asked about with the profile.
@@ -126,16 +199,11 @@ function RecipesContent() {
     }
     return p.toString();
   }, [
-    search,
+    words,
     dietType,
     mealType,
     difficulty,
-    maxCalories,
-    maxPrepMinutes,
     cuisine,
-    minProtein,
-    maxFat,
-    maxCarbs,
     ingredientIds,
     withoutAllergens,
     marked,
@@ -153,13 +221,15 @@ function RecipesContent() {
   }
   const queryString = `?${filters}${filters ? '&' : ''}page=${page}&pageSize=${PAGE_SIZE}`;
   const more =
-    [cuisine, minProtein, maxFat, maxCarbs].filter(Boolean).length +
+    [cuisine, typed.minProtein, typed.maxFat, typed.maxCarbs].filter(Boolean).length +
     (ingredientIds.length > 0 ? 1 : 0) +
     (withoutAllergens.length > 0 ? 1 : 0);
   // On a phone the ways of narrowing beside the search stand behind one button, which counts those at work.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const atWork =
-    [dietType, mealType, difficulty, maxCalories, maxPrepMinutes, marked].filter(Boolean).length +
+    [dietType, mealType, difficulty, typed.maxCalories, typed.maxPrepMinutes, marked].filter(
+      Boolean,
+    ).length +
     more +
     (usesFavorites ? 1 : 0);
   const filterIds = useId();
@@ -214,6 +284,21 @@ function RecipesContent() {
     marked ||
     usesFavorites,
   );
+
+  // What the library came to: that nothing fits, in the place of the list, and once something narrows it how many do, for
+  // a screen reader alone, which is at the field that was changed and not at the list under it.
+  const narrowed = filters !== '';
+  const none = recipes.isSuccess && filtered.length === 0;
+  const cameTo =
+    tab === 'mine' || !recipes.isSuccess
+      ? ''
+      : none
+        ? usesFavorites && favoriteCount > 0
+          ? t('noneFavorites')
+          : t(narrowed ? 'noneFiltered' : 'noneAtAll')
+        : narrowed && !recipes.isPlaceholderData
+          ? t('pagination.summary', shownOf(page, totalItems))
+          : '';
 
   function resetFilters() {
     setDietType('');
@@ -272,6 +357,7 @@ function RecipesContent() {
         <Field label={t('search')}>
           <Input
             value={search}
+            maxLength={MAX_SEARCH_LENGTH}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('searchPlaceholder')}
           />
@@ -330,24 +416,8 @@ function RecipesContent() {
               ))}
             </select>
           </Field>
-          <Field label={t('maxCalories')}>
-            <Input
-              type="number"
-              min={0}
-              value={maxCalories}
-              onChange={(e) => setMaxCalories(e.target.value)}
-              placeholder={t('maxCaloriesPlaceholder')}
-            />
-          </Field>
-          <Field label={t('maxPrepMinutes')}>
-            <Input
-              type="number"
-              min={0}
-              value={maxPrepMinutes}
-              onChange={(e) => setMaxPrepMinutes(e.target.value)}
-              placeholder={t('maxPrepMinutesPlaceholder')}
-            />
-          </Field>
+          <FigureField of="maxCalories" value={maxCalories} onChange={setMaxCalories} />
+          <FigureField of="maxPrepMinutes" value={maxPrepMinutes} onChange={setMaxPrepMinutes} />
         </div>
       </div>
 
@@ -378,33 +448,9 @@ function RecipesContent() {
               ))}
             </select>
           </Field>
-          <Field label={t('minProtein')}>
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              value={minProtein}
-              onChange={(e) => setMinProtein(e.target.value)}
-            />
-          </Field>
-          <Field label={t('maxFat')}>
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              value={maxFat}
-              onChange={(e) => setMaxFat(e.target.value)}
-            />
-          </Field>
-          <Field label={t('maxCarbs')}>
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              value={maxCarbs}
-              onChange={(e) => setMaxCarbs(e.target.value)}
-            />
-          </Field>
+          <FigureField of="minProtein" value={minProtein} onChange={setMinProtein} />
+          <FigureField of="maxFat" value={maxFat} onChange={setMaxFat} />
+          <FigureField of="maxCarbs" value={maxCarbs} onChange={setMaxCarbs} />
         </div>
         <p className="mt-1 text-xs text-muted-foreground">{t('perServing')}</p>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -497,6 +543,10 @@ function RecipesContent() {
         </p>
       )}
 
+      <p aria-live="polite" className={none ? 'text-sm text-muted-foreground' : 'sr-only'}>
+        {cameTo}
+      </p>
+
       {recipes.isLoading ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -506,7 +556,7 @@ function RecipesContent() {
       ) : unread(recipes) ? (
         <LoadFailed error={recipes.error} onRetry={() => void recipes.refetch()} />
       ) : filtered.length === 0 ? (
-        tab === 'mine' ? (
+        tab === 'mine' && (
           // Nothing of one's own yet, whatever narrows the library: what lands here, and the one way to it that starts on this page.
           <EmptyState
             icon={Soup}
@@ -524,14 +574,6 @@ function RecipesContent() {
               </div>
             }
           />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {usesFavorites && favoriteCount > 0
-              ? t('noneFavorites')
-              : anyServerFilter || search
-                ? t('noneFiltered')
-                : t('noneAtAll')}
-          </p>
         )
       ) : (
         <>
@@ -620,7 +662,6 @@ function RecipesContent() {
               page={page}
               totalPages={totalPages}
               totalItems={totalItems}
-              pageSize={PAGE_SIZE}
               onChange={setPage}
             />
           )}
@@ -653,13 +694,11 @@ function Pagination({
   page,
   totalPages,
   totalItems,
-  pageSize,
   onChange,
 }: {
   page: number;
   totalPages: number;
   totalItems: number;
-  pageSize: number;
   onChange: (p: number) => void;
 }) {
   const t = useTranslations('recipes');
@@ -676,16 +715,13 @@ function Pagination({
   if (hi < totalPages - 1) pages.push('gap');
   if (totalPages > 1) pages.push(totalPages);
 
-  const start = (page - 1) * pageSize + 1;
-  const end = Math.min(page * pageSize, totalItems);
-
   return (
     <nav
       aria-label={t('pagination.label')}
       className="mt-4 flex flex-wrap items-center justify-between gap-3"
     >
       <p className="text-xs text-muted-foreground">
-        {t('pagination.summary', { start, end, total: totalItems })}
+        {t('pagination.summary', shownOf(page, totalItems))}
       </p>
       <div className="flex flex-wrap items-center gap-1">
         <Button
