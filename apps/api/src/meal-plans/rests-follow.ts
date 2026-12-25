@@ -267,7 +267,8 @@ function mealToSize(meal: KitchenMeal): RebalanceMeal {
  * is brought back to its target by its portions (`sizeInProportion`), one the write put back excepted (`putBack`): a
  * rest that is new to its meal, or another amount, is one only where the portions that gives leave it one too. One that
  * fitted the portions as they are and no more would be taken back at the next look, its day sized again without it, and
- * given again after it.
+ * given again after it. A day the write put back takes no rest of a food it had none of: what
+ * fitted it then as well was not given to it.
  */
 function restsOfKitchen(
   plans: readonly KitchenPlan[],
@@ -496,6 +497,17 @@ function restsOfKitchen(
       ),
     );
   const holds = holding(given);
+  for (const meal of plans.flatMap((plan) =>
+    plan.days.filter((day) => putBack.has(day.id)).flatMap((day) => day.meals),
+  )) {
+    const had = new Set(restsOf(meal.rests).map((rest) => rest.ingredientId));
+    const rests = holds.get(meal.id);
+    if (rests)
+      holds.set(
+        meal.id,
+        rests.filter((rest) => had.has(rest.ingredientId)),
+      );
+  }
   // The days whose rests move, sized for them.
   const scales = new Map<string, number>();
   plans.forEach((plan, p) => {

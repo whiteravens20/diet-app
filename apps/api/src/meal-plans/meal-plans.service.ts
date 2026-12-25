@@ -3068,7 +3068,7 @@ export class MealPlansService {
     // A day of the plans the swap sizes because its rests moved is held too, as the swap finds it, so that taking the
     // swap back puts its portions back as well.
     const noted = new Set([...dayIds, ...theirs.map((meal) => meal.dayId)]);
-    keepBeforeSizing(tx, async (dayId) => {
+    keepBeforeSizing(tx, async (dayId, rests) => {
       if (noted.has(dayId)) return;
       const day = await tx.mealPlanDay.findUnique({
         where: { id: dayId },
@@ -3082,7 +3082,12 @@ export class MealPlansService {
             : null;
       if (!into) return;
       noted.add(dayId);
-      into.push(...(await tx.plannedMeal.findMany({ where: { dayId }, select: NOTED_MEAL })));
+      const found = await tx.plannedMeal.findMany({ where: { dayId }, select: NOTED_MEAL });
+      into.push(
+        ...found.map((meal) =>
+          rests.has(meal.id) ? { ...meal, rests: rests.get(meal.id) } : meal,
+        ),
+      );
       await keep();
     });
     // Their plan is noted at the revision the swap leaves it at, once all the swap does is done: where the swap

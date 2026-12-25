@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { PlanOptions, type DayEventCause } from '@diet-app/shared';
 import { keepEvents, markBefore, ownDays } from './day-events.js';
 import { packagesSaid, repickFreezer, settleProfileFreezer } from './freezer-repick.js';
+import type { StoredRest } from './plan-days.js';
 import { settlePots } from './pots.js';
 import { energyOfRests, followRests, wasteLevelOf, type FollowedRest } from './rests-follow.js';
 
@@ -92,8 +93,14 @@ export function whenWritten(tx: Prisma.TransactionClient, end: () => Promise<voi
   endsOf.set(tx, [...(endsOf.get(tx) ?? []), end]);
 }
 
-/** What a write is asked to keep of a day it is about to size because its rests moved, before it sizes it. */
-type KeepBefore = (dayId: string) => Promise<void>;
+/**
+ * What a write is asked to keep of a day it is about to size because its rests moved, before it sizes it: the rests
+ * that moved are written by then, and `rests` holds them as they were, by meal.
+ */
+type KeepBefore = (
+  dayId: string,
+  rests: ReadonlyMap<string, readonly StoredRest[]>,
+) => Promise<void>;
 
 /** The keepers of each write (`keepBeforeSizing`), by the transaction it writes in. */
 const keepersOf = new WeakMap<Prisma.TransactionClient, KeepBefore[]>();
@@ -379,8 +386,16 @@ async function settleKitchen(
 ): Promise<void> {
   const sizings = sizingsOf.get(tx) ?? [];
   const putBack = heldOf.get(tx);
-  let followed = await followRests(tx, planId, today, putBack);
-  await moveOn(followed);
+  /** The rests of each meal whose rests moved, as they were before they first did. */
+  const restsBefore = new Map<string, readonly StoredRest[]>();
+  const follow = async (): Promise<FollowedRest[]> => {
+    const moved = await followRests(tx, planId, today, putBack);
+    for (const { mealId, before } of moved)
+      if (!restsBefore.has(mealId)) restsBefore.set(mealId, before);
+    await moveOn(moved);
+    return moved;
+  };
+  let followed = await follow();
   // A rest that moved changes what its day holds: the day's other portions bring it back to its target, on a day this
   // write sized and on one it did not, and the rests follow the portions that gives, until they stand. A change leaves
   // each day as the next change of the plan finds it, except one whose portions are the user's own choice
@@ -410,7 +425,7 @@ async function settleKitchen(
       if (putBack?.has(dayId)) continue;
       if (!kept.has(dayId)) {
         kept.add(dayId);
-        for (const keep of keepersOf.get(tx) ?? []) await keep(dayId);
+        for (const keep of keepersOf.get(tx) ?? []) await keep(dayId, restsBefore);
       }
       const other = await sizeOtherDay?.(tx, dayId, today, energy);
       if (!other || other.summary.changes.length === 0) continue;
@@ -422,8 +437,7 @@ async function settleKitchen(
         absorbChanges(summary, other.summary.changes);
     }
     if (!sized) break;
-    followed = await followRests(tx, planId, today, putBack);
-    await moveOn(followed);
+    followed = await follow();
   }
 }
 

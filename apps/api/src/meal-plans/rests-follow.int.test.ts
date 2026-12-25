@@ -539,6 +539,40 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
         .reduce((sum, rest) => sum + rest.amount, 0);
     const scale = (quantityScale: number) =>
       t.prisma.plannedMeal.update({ where: { id: yogurtMeal }, data: { quantityScale } });
+    /** What the meals of the day are: their dishes, portions and rests. */
+    const meals = async () =>
+      (
+        await t.prisma.plannedMeal.findMany({
+          where: { day: { planId: plan.id } },
+          select: {
+            id: true,
+            recipeId: true,
+            servings: true,
+            quantityScale: true,
+            portionHeld: true,
+            rests: true,
+          },
+          orderBy: { id: 'asc' },
+        })
+      ).map(({ rests, ...meal }) => ({ ...meal, rests: restsOf(rests) }));
+    /** Another dish for the meal at `index` of the day, and that swap taken back. */
+    const swapAndTakeBack = async (
+      index: number,
+      between: () => Promise<void> = async () => {},
+    ) => {
+      const swapped = await aSwap(t, user, {
+        planId: plan.id,
+        plannedMealId: plan.days[0]!.meals[index]!.id,
+        strategy: 'random',
+      });
+      await between();
+      await t
+        .http()
+        .post('/api/meal-plans/swap-meal/undo')
+        .set(as(user))
+        .send({ planId: plan.id, revision: swapped.plan.revision })
+        .expect(200);
+    };
     /** Whether the day holds what it aims at, as every write leaves it. */
     const expectOnTarget = async (): Promise<void> => {
       const [day] = (
@@ -692,36 +726,37 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
     });
 
     it('comes back as it was with a swap of the day taken back, and so do the portions', async () => {
-      const meals = async () =>
-        (
-          await t.prisma.plannedMeal.findMany({
-            where: { day: { planId: plan.id } },
-            select: { id: true, recipeId: true, servings: true, quantityScale: true, rests: true },
-            orderBy: { id: 'asc' },
-          })
-        ).map(({ rests, ...meal }) => ({ ...meal, rests: restsOf(rests) }));
       await follow(plan.id);
       // A target changed since: the swap sizes the day for it, whatever dish it takes.
       await aimAtMeals(t, user, plan.id, 1.1);
       const before = await meals();
       const restBefore = await yogurtRest();
 
-      const swapped = await aSwap(t, user, {
-        planId: plan.id,
-        plannedMealId: plan.days[0]!.meals[0]!.id,
-        strategy: 'random',
+      await swapAndTakeBack(0, async () => {
+        // The swap moved the rest, and the day was sized again with it.
+        expect(await yogurtRest()).not.toBeCloseTo(restBefore);
       });
-      // The swap moved the rest, and the day was sized again with it.
-      expect(await yogurtRest()).not.toBeCloseTo(restBefore);
-      await t
-        .http()
-        .post('/api/meal-plans/swap-meal/undo')
-        .set(as(user))
-        .send({ planId: plan.id, revision: swapped.plan.revision })
-        .expect(200);
 
       expect(await meals()).toEqual(before);
       expect(await yogurtRest()).toBeCloseTo(restBefore);
+    });
+
+    it('is none after a swap of the day taken back where the day had none, though its pack leaves one', async () => {
+      // The day as in the test of a rest that does not stay: the 50 g fit the meal as it is, and the day brought back to
+      // its target with them leaves the meal more than it may take.
+      await t.prisma.plannedMeal.updateMany({
+        where: { day: { planId: plan.id }, id: { not: yogurtMeal } },
+        data: { portionHeld: true },
+      });
+      await aimAtMeals(t, user, plan.id, 1);
+      await follow(plan.id);
+      const before = await meals();
+      expect(await yogurtRest()).toBe(0);
+
+      await swapAndTakeBack(2);
+
+      expect(await meals()).toEqual(before);
+      expect(await yogurtRest()).toBe(0);
     });
 
     it('is counted where its day is sized: one recalculation leaves the day on its target, as the next would', async () => {
