@@ -18,5 +18,6 @@ export function useConfig() {
     queryKey: ['config'],
     queryFn: () => api.get<PublicConfig>('/config'),
     staleTime: 5 * 60_000,
+    meta: { ownTime: true },
   });
 }

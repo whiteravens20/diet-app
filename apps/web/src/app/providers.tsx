@@ -2,7 +2,7 @@
 
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Palette } from '@diet-app/shared';
@@ -10,6 +10,7 @@ import { foldsGoAlong } from '../lib/folds-go-along';
 import { DEFAULT_PALETTE, PALETTE_COOKIE } from '../lib/palette';
 import { LOCALE_COOKIE, pickFromBrowserLanguage } from '../lib/locale';
 import { removeOfflineLeftovers } from '../lib/offline-leftovers';
+import { makeQueryClient } from '../lib/query-client';
 
 interface PaletteContextValue {
   palette: Palette;
@@ -40,19 +41,7 @@ export function Providers({
   initialPalette: Palette;
   nonce?: string;
 }) {
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        // A request is sent whatever the browser says of its network: it is the request that finds
-        // out, and one that gets no answer says that the server cannot be reached. Held back until
-        // the network returns, a read would show a page that waits for ever, and a change would be
-        // sent later without anybody having asked for it then.
-        defaultOptions: {
-          queries: { staleTime: 30_000, retry: 1, networkMode: 'always' },
-          mutations: { networkMode: 'always' },
-        },
-      }),
-  );
+  const [client] = useState(makeQueryClient);
 
   const [palette, setPaletteState] = useState<Palette>(initialPalette);
 

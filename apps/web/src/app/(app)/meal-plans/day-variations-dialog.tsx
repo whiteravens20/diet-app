@@ -62,6 +62,7 @@ export function DayVariationsDialog({
     gcTime: 0,
     staleTime: Infinity,
     retry: false,
+    meta: { ownTime: true },
   });
   const weigh = useMutation({
     mutationFn: () => api.post<DayVariations>(path, { weigh: true }),
