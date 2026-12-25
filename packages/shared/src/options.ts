@@ -1,12 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 /**
- * The values some settings choose from, as plain lists. The schemas that
- * check them are built on these lists (`settings.ts`), so one place says
- * which languages and palettes there are.
+ * The values some settings choose from, as plain lists, and the bound of what
+ * is typed before anybody has signed in. The schemas that check them are built
+ * on these values (`settings.ts`, `auth.ts`), so one place says which languages
+ * and palettes there are.
  *
  * This file needs nothing else of the contract. Code that only has to know
- * the lists (what every page of the web application runs before anybody has
+ * the values (what every page of the web application runs before anybody has
  * signed in) takes them from `@diet-app/shared/options`, and loads no schema
  * and no validation library with them.
  */
@@ -24,3 +25,6 @@ export const PALETTES = [
   'rose',
   'lavender',
 ] as const;
+
+/** The longest name an account may be shown by. */
+export const MAX_DISPLAY_NAME_LENGTH = 80;

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import * as z from './zod.js';
+import { MAX_SEARCH_LENGTH } from './constants.js';
 import { Allergen, DietType, NaturalUnit, ProductCategory, Unit } from './enums.js';
 
 /**
@@ -82,7 +83,7 @@ export const MAX_INGREDIENT_IDS = 200;
  * ids (`ids`, separated by commas), or the ones whose name holds `search`.
  */
 export const IngredientListQuery = z.object({
-  search: z.string().trim().max(200).optional(),
+  search: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
   ids: z
     .string()
     .max(MAX_INGREDIENT_IDS * 37)

@@ -2,7 +2,13 @@
 
 import * as z from './zod.js';
 import { AiGenerationMeta } from './ai.js';
-import { FAVORITE_SENTIMENTS, MAX_SEARCHED_INGREDIENTS, RECIPE_LIMITS } from './constants.js';
+import {
+  FAVORITE_SENTIMENTS,
+  MAX_SEARCH_LENGTH,
+  MAX_SEARCHED_INGREDIENTS,
+  RECIPE_FILTER_BOUNDS,
+  RECIPE_LIMITS,
+} from './constants.js';
 import {
   Allergen,
   CookingMethod,
@@ -255,17 +261,21 @@ export type MarkedFilter = z.infer<typeof MarkedFilter>;
 /** A switch in a query string: `true` is on, `false` and nothing at all are off. */
 const querySwitch = z.enum(['true', 'false']).transform((value) => value === 'true');
 
+/** A figure the library is narrowed by, within its bounds. */
+const figure = (of: keyof typeof RECIPE_FILTER_BOUNDS) =>
+  z.coerce.number().min(RECIPE_FILTER_BOUNDS[of].min).max(RECIPE_FILTER_BOUNDS[of].max);
+
 /**
  * What the recipe library is searched by. Each part that is given narrows the
  * result; a list is written with commas between its values.
  */
 export const RecipeSearchQuery = PageQuery.extend({
   /** Words of the title or the description, in English or in the language of the request. */
-  search: z.string().trim().max(200).optional(),
+  search: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
   dietType: DietType.optional(),
   mealType: MealType.optional(),
-  maxCalories: z.coerce.number().int().min(1).max(10_000).optional(),
-  maxPrepMinutes: z.coerce.number().int().min(1).max(1_440).optional(),
+  maxCalories: figure('maxCalories').int().optional(),
+  maxPrepMinutes: figure('maxPrepMinutes').int().optional(),
   difficulty: Difficulty.optional(),
   cuisine: Cuisine.optional(),
   /** Ingredients every recipe of the result holds. */
@@ -283,9 +293,9 @@ export const RecipeSearchQuery = PageQuery.extend({
     .pipe(z.array(Allergen).max(Allergen.options.length))
     .optional(),
   /** What a serving holds, in grams: at least this much protein, at most this much fat and carbohydrate. */
-  minProtein: z.coerce.number().min(0).max(500).optional(),
-  maxFat: z.coerce.number().min(0).max(500).optional(),
-  maxCarbs: z.coerce.number().min(0).max(1000).optional(),
+  minProtein: figure('minProtein').optional(),
+  maxFat: figure('maxFat').optional(),
+  maxCarbs: figure('maxCarbs').optional(),
   /**
    * The profile the two parts below are about. `marked` narrows to the
    * recipes the profile marked (`marked`: as a favourite or as eaten often;
@@ -343,7 +353,7 @@ export type FavoriteSort = z.infer<typeof FavoriteSort>;
  */
 export const FavoriteListQuery = z.object({
   profileId: z.string().uuid(),
-  search: z.string().trim().max(200).optional(),
+  search: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
   mealType: MealType.optional(),
   sentiment: FavoriteSentiment.optional(),
   tag: z.string().trim().min(1).max(40).optional(),

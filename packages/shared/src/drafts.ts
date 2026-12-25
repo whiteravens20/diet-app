@@ -13,7 +13,7 @@
  * the recipe pipeline) and recipe drafts (spec / preview / patch shapes).
  */
 import * as z from './zod.js';
-import { MOST_TRANSLATIONS_PER_RUN } from './constants.js';
+import { MAX_SEARCH_LENGTH, MOST_TRANSLATIONS_PER_RUN } from './constants.js';
 import { Locale } from './settings.js';
 import {
   Complexity,
@@ -868,7 +868,7 @@ export type RestoredFromInstanceData = z.infer<typeof RestoredFromInstanceData>;
  * recipes, or restored from the instance's files. `q` is found in a title of any language and in the slug.
  */
 export const LibraryRecipeListQuery = z.object({
-  q: z.string().trim().max(200).optional(),
+  q: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
   page,
   pageSize,
 });

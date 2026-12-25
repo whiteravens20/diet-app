@@ -225,6 +225,21 @@ export const PRODUCT_SEARCH = {
   found: 20,
 } as const;
 
+/** The longest words a search of the library, of a profile's marks, of the ingredients or of the drafts takes. */
+export const MAX_SEARCH_LENGTH = 200;
+
+/**
+ * What the figures the library may be narrowed by can be, the least and the most of each. Calories and minutes are
+ * whole; the rest are the grams a serving holds.
+ */
+export const RECIPE_FILTER_BOUNDS = {
+  maxCalories: { min: 1, max: 10_000 },
+  maxPrepMinutes: { min: 1, max: 1_440 },
+  minProtein: { min: 0, max: 500 },
+  maxFat: { min: 0, max: 500 },
+  maxCarbs: { min: 0, max: 1_000 },
+} as const;
+
 /** The most recipes one import looks at: the first of its document. */
 export const MOST_RECIPES_PER_IMPORT = 100;
 

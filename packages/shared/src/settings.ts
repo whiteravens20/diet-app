@@ -2,7 +2,7 @@
 
 import * as z from './zod.js';
 import { AuthUser, emailAddress, newPassword, secondFactorCode } from './auth.js';
-import { LOCALES, PALETTES } from './options.js';
+import { LOCALES, MAX_DISPLAY_NAME_LENGTH, PALETTES } from './options.js';
 import { TimeZone } from './weight.js';
 
 /**
@@ -77,7 +77,7 @@ export const SessionUser = AuthUser.extend({
 export type SessionUser = z.infer<typeof SessionUser>;
 
 export const UpdateUserSettings = z.object({
-  displayName: z.string().min(1).max(80).optional(),
+  displayName: z.string().min(1).max(MAX_DISPLAY_NAME_LENGTH).optional(),
   locale: Locale.optional(),
   theme: Theme.optional(),
   palette: Palette.optional(),

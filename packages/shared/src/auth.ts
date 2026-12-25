@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import * as z from './zod.js';
+import { MAX_DISPLAY_NAME_LENGTH } from './options.js';
 
 /** Optional Cloudflare Turnstile token — required only when Turnstile is enabled. */
 const turnstileToken = z.string().max(2048).optional();
@@ -34,7 +35,7 @@ export const PASSWORD_RULES = [
 export const RegisterRequest = z.object({
   email: emailAddress,
   password: newPassword,
-  displayName: z.string().min(1).max(80),
+  displayName: z.string().min(1).max(MAX_DISPLAY_NAME_LENGTH),
   turnstileToken,
 });
 export type RegisterRequest = z.infer<typeof RegisterRequest>;

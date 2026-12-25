@@ -7,6 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import { type SessionUser } from '@diet-app/shared';
+import { MAX_DISPLAY_NAME_LENGTH } from '@diet-app/shared/options';
 import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
 import { Button } from '@/components/ui/button';
@@ -49,7 +50,7 @@ export function ProfileCard({ me, onSaved }: { me: SessionUser; onSaved: () => v
               name="displayName"
               required
               minLength={1}
-              maxLength={80}
+              maxLength={MAX_DISPLAY_NAME_LENGTH}
               defaultValue={me.displayName}
             />
           </Field>

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import type { AuthResponse, LoginResponse } from '@diet-app/shared';
+import { MAX_DISPLAY_NAME_LENGTH } from '@diet-app/shared/options';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
@@ -161,7 +162,13 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         <form onSubmit={onSubmit} className="space-y-4">
           {mode === 'register' && (
             <Field label={t('name')}>
-              <Input name="displayName" required placeholder="Alex" autoComplete="name" />
+              <Input
+                name="displayName"
+                required
+                maxLength={MAX_DISPLAY_NAME_LENGTH}
+                placeholder="Alex"
+                autoComplete="name"
+              />
             </Field>
           )}
           <Field label={t('email')}>

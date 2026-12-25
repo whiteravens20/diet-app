@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
+import { MAX_DISPLAY_NAME_LENGTH } from '@diet-app/shared/options';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, COOKIE_SESSION } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
@@ -67,6 +68,14 @@ describe('making an account', () => {
     await userEvent.type(screen.getByLabelText(messages.auth.repeatPassword), repeated);
     await userEvent.click(screen.getByRole('button', { name: messages.auth.createAccountButton }));
   }
+
+  it('takes a name no longer than an account can have', () => {
+    renderRegister();
+    expect(screen.getByLabelText(messages.auth.name)).toHaveAttribute(
+      'maxlength',
+      String(MAX_DISPLAY_NAME_LENGTH),
+    );
+  });
 
   it('asks for the password twice, and makes no account where the two differ, saying so at the second', async () => {
     const post = vi.spyOn(api, 'post');
