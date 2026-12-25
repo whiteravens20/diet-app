@@ -1,10 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { existsSync } from 'node:fs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DISH_KINDS } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../messages/en.json';
@@ -32,6 +34,7 @@ const oats = {
   nutritionPerServing: { calories: 420, protein: 14, fat: 9, carbs: 68 },
   byModel: null,
   source: null as { url: string | null; license: string } | null,
+  dish: 'porridge',
 };
 
 /**
@@ -71,42 +74,23 @@ describe('the window of a recipe', () => {
       ...document.querySelectorAll<HTMLElement>('[data-recipe-photo] [aria-hidden="true"] > div'),
     ].map((layer) => layer.style.maskImage);
 
-  it.each([
-    ['porridge_dessert', 'dish-porridge'],
-    ['soup', 'dish-soup'],
-    ['salad', 'dish-salad'],
-    ['sandwich', 'dish-sandwich'],
-    ['plate', 'dish-plate'],
-  ] as const)(
+  it.each(DISH_KINDS)(
     'has over its text a drawing of its kind of dish (%s), which says nothing to a reader',
-    async (form, drawing) => {
-      const dialog = renderWindow(() =>
-        Promise.resolve({
-          ...oats,
-          traits: { taste: 'sweet', form, starchBase: 'groats' },
-        }),
-      );
+    async (dish) => {
+      const dialog = renderWindow(() => Promise.resolve({ ...oats, dish }));
 
       expect(
         await dialog.findByRole('heading', { name: 'Oat bowl', hidden: true }),
       ).toBeInTheDocument();
-      expect(drawn()).toEqual([
-        `url("/drawings/${drawing}-fill.webp")`,
-        `url("/drawings/${drawing}-line.webp")`,
-      ]);
+      // A dish of no kind of its own has the bowl of vegetables.
+      const masks = ['fill', 'line'].map(
+        (part) => `/drawings/dish-${dish === 'plate' ? 'salad' : dish}-${part}.webp`,
+      );
+      expect(drawn()).toEqual(masks.map((mask) => `url("${mask}")`));
+      expect(masks.filter((mask) => !existsSync(`public${mask}`))).toEqual([]);
       expect(document.querySelector('[data-recipe-photo] img')).toBeNull();
     },
   );
-
-  it('draws a plate over a recipe whose kind of dish is not given', async () => {
-    const dialog = renderWindow(() => Promise.resolve(oats));
-
-    await dialog.findByRole('heading', { name: 'Oat bowl', hidden: true });
-    expect(drawn()).toEqual([
-      'url("/drawings/dish-plate-fill.webp")',
-      'url("/drawings/dish-plate-line.webp")',
-    ]);
-  });
 
   it('says on the two marks of each ingredient which one they are of', async () => {
     const line = (ingredientId: string, name: string) => ({

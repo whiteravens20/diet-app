@@ -8,13 +8,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { DOT } from '@/lib/figure-line';
 import { useId } from 'react';
-import type {
-  DisplayAmount,
-  LabelTotals,
-  PlannedIngredient,
-  Recipe,
-  RecipeForm,
-} from '@diet-app/shared';
+import type { DisplayAmount, LabelTotals, PlannedIngredient, Recipe } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { useShownAmount } from '@/lib/ingredient-format';
 import { useFormat } from '@/lib/use-format';
@@ -25,17 +19,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RecipeView } from '@/components/recipe-view';
 import { AiMark } from '@/components/ai-mark';
 import { Dialog } from '@/components/ui/dialog';
-import { LineDrawing, type DrawingName } from '@/components/line-drawing';
+import { dishDrawing, LineDrawing } from '@/components/line-drawing';
 import { heldRuns } from '@/lib/held-runs';
-
-/** The drawing of each kind of dish, in the place of a recipe's photo. */
-const DISH_DRAWING: Record<RecipeForm, DrawingName> = {
-  plate: 'dish-plate',
-  soup: 'dish-soup',
-  salad: 'dish-salad',
-  sandwich: 'dish-sandwich',
-  porridge_dessert: 'dish-porridge',
-};
 
 /** A plate of a shared dish: what each person's holds of a line whose amount differs from the recipe's. */
 interface PlateRow {
@@ -149,10 +134,7 @@ export function RecipeModal({
       */}
       {recipe.data && (
         <div className="relative h-28 bg-muted/40 sm:h-36" data-recipe-photo>
-          <LineDrawing
-            name={DISH_DRAWING[recipe.data.traits?.form ?? 'plate']}
-            className="absolute inset-3"
-          />
+          <LineDrawing name={dishDrawing(recipe.data.dish)} className="absolute inset-3" />
         </div>
       )}
       <div className="p-6">

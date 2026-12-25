@@ -1,16 +1,17 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import type { DishKind } from '@diet-app/shared';
 import { cn } from '@/lib/utils';
 
 /** The drawings in `public/drawings`, each kept as two masks: `<name>-line.webp` and `<name>-fill.webp`. */
-export type DrawingName =
-  | 'shoot-a'
-  | 'vegetables-a'
-  | 'dish-plate'
-  | 'dish-soup'
-  | 'dish-salad'
-  | 'dish-sandwich'
-  | 'dish-porridge';
+export type DrawingName = 'shoot-a' | 'vegetables-a' | `dish-${Exclude<DishKind, 'plate'>}`;
+
+/**
+ * The drawing of a kind of dish, in the place of a recipe's photo. A dish of no kind of its own (`plate`: vegetables,
+ * cheese) has the bowl of vegetables, which passes for no food the dish may not hold.
+ */
+export const dishDrawing = (kind: DishKind): DrawingName =>
+  `dish-${kind === 'plate' ? 'salad' : kind}`;
 
 /**
  * A line drawing made by an image model in one style, kept as two masks, its line and the tint of what it holds,
