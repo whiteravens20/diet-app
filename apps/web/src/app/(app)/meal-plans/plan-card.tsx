@@ -26,7 +26,8 @@ import {
   type RebalanceResult,
   type SwapIngredientResponse,
 } from '@diet-app/shared';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button, PlainButton } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ReadsFailed, type Read } from '@/components/load-failed';
@@ -75,6 +76,7 @@ import { WeekLine } from './week-line';
 import { DOT, held } from '@/lib/figure-line';
 import { bandValues, carbsBandOf, carbsStandingOf } from '@/lib/carbs-band';
 import { kindValues } from '@/lib/macro-kinds';
+import { Tick } from '@/components/ui/tick';
 
 /**
  * A conflict of a meal that is the user's own choice, not something ruled out since: a breakfast set by hand that is not
@@ -1094,7 +1096,7 @@ export function PlanCard({
                         <span className="flex min-w-0 flex-1 basis-64 items-start gap-2 break-words">
                           {/* The box takes a finger beyond its edge, without moving what stands beside it. */}
                           <label className="-m-2.5 flex shrink-0 p-2.5">
-                            <input
+                            <Tick
                               type="checkbox"
                               className="mt-0.5 h-4 w-4 shrink-0"
 
@@ -1267,7 +1269,7 @@ export function PlanCard({
                           {/* Cooked apart, each portion is its own; in one pot the pot is split by weight, as near as a split comes. A leftover is cooked already. */}
                           {cooksApart && (
                             <label className="inline-flex min-h-8 items-center gap-1.5 px-3 text-sm">
-                              <input
+                              <Tick
                                 type="checkbox"
                                 className="h-4 w-4"
                                 checked={m.shared!.apart}
@@ -1514,7 +1516,7 @@ export function PlanCard({
                                   key={String(forAll)}
                                   className="inline-flex items-center gap-1.5"
                                 >
-                                  <input
+                                  <Tick
                                     type="radio"
                                     name={`${m.id}-for`}
                                     className="h-4 w-4"
@@ -1844,7 +1846,7 @@ export function PlanCard({
                                 const crossSlot = !f.recipe.mealTypes.includes(m.mealType);
                                 return (
                                   <li key={f.recipe.id}>
-                                    <button
+                                    <PlainButton
                                       type="button"
                                       className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted disabled:opacity-50"
                                       disabled={busy}
@@ -1870,7 +1872,7 @@ export function PlanCard({
                                           </span>
                                         )}
                                       </span>
-                                    </button>
+                                    </PlainButton>
                                   </li>
                                 );
                               })}
@@ -2043,7 +2045,7 @@ export function PlanCard({
           {plan.joint && (
             <div className="text-sm">
               <label className="inline-flex min-h-8 items-center gap-1.5">
-                <input
+                <Tick
                   type="checkbox"
                   className="h-4 w-4"
                   checked={plan.joint.cookApart}

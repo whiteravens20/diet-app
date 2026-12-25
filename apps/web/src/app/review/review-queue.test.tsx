@@ -143,7 +143,8 @@ describe("the reviewer's queue", () => {
     );
     expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Posyp cynamonem.');
     expect(screen.getByRole('textbox', { name: 'Step 2' })).toHaveValue('Podaj.');
-    expect(button(text.save)).toBeDisabled();
+    // Nothing left to save: the button pressed is off, and keeps the keyboard's place.
+    expect(button(text.save)).toHaveAttribute('aria-disabled', 'true');
   });
 
   describe('with the keys off, as they are until the reviewer turns them on', () => {
@@ -346,7 +347,8 @@ describe("the reviewer's queue", () => {
     await userEvent.click(button(text.save));
 
     await vi.waitFor(() => expect(patch).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(button(text.save)).toBeDisabled());
+    await vi.waitFor(() => expect(button(text.save)).toHaveAttribute('aria-disabled', 'true'));
+    expect(button(text.save)).toHaveFocus();
   });
 
   it('reads the next page when the last draft of one is decided, and says nothing is left only when nothing is', async () => {

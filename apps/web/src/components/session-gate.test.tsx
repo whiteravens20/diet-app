@@ -142,7 +142,9 @@ describe('the pages of a signed-in account', () => {
     await userEvent.click(screen.getByRole('button', { name: messages.common.retry }));
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: messages.common.retry })).toBeDisabled();
+    const retry = screen.getByRole('button', { name: messages.common.retry });
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveFocus();
 
     await act(async () => answer(answered(503)));
 

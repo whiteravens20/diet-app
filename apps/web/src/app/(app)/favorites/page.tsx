@@ -16,7 +16,8 @@ import { useFormat } from '@/lib/use-format';
 import { useSettled } from '@/lib/use-settled';
 import { SEARCH_PAUSE_MS } from '@/lib/use-sought';
 import { IMAGERY } from '@/lib/imagery';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button, PlainButton } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -387,7 +388,7 @@ function Tags({
               className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs"
             >
               {name}
-              <button
+              <PlainButton
                 type="button"
                 aria-label={t('removeTag', { tag: name })}
                 className="text-muted-foreground hover:text-destructive disabled:opacity-50"
@@ -395,7 +396,7 @@ function Tags({
                 onClick={() => onChange(marked.tags.filter((other) => other !== name))}
               >
                 ×
-              </button>
+              </PlainButton>
             </li>
           ))}
         </ul>

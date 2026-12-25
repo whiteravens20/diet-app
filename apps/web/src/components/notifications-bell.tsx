@@ -29,7 +29,7 @@ import { useFormat } from '@/lib/use-format';
 import { useIsAuthenticated } from '@/lib/use-is-authenticated';
 import { useThawWords } from '@/lib/thaw-words';
 import { waterCardAnchor } from '@/lib/water-card-anchor';
-import { Button } from '@/components/ui/button';
+import { Button, PlainButton } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 /** Fetched when a reminder of what to take out of the freezer is in the bell: no other page waits for its answers. */
@@ -396,14 +396,14 @@ export function NotificationsBell({ align = 'start' }: { align?: 'start' | 'end'
                       </Link>
                     )}
                   </span>
-                  <button
+                  <PlainButton
                     type="button"
                     onClick={() => markRead.mutate(n.id)}
                     disabled={markRead.isPending}
                     className="shrink-0 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
                   >
                     {t('dismiss')}
-                  </button>
+                  </PlainButton>
                 </li>
               ))
             )}

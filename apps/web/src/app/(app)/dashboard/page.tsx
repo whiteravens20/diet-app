@@ -10,7 +10,7 @@ import { Suspense } from 'react';
 import { UserRound } from 'lucide-react';
 import type { Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/empty-state';
 import { ProfileChips } from '@/components/profile-chips';

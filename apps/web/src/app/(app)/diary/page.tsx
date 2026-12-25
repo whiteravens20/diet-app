@@ -38,7 +38,8 @@ import { IMAGERY } from '@/lib/imagery';
 import { dayAfter } from '@/lib/plan-dates';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -65,6 +66,7 @@ import { heldRuns } from '@/lib/held-runs';
 import { dayScale, macroScale } from '@/lib/day-scale';
 import { ScaleBar } from '@/components/day-scale';
 import { Reading, largeFigure } from '@/components/reading';
+import { Tick } from '@/components/ui/tick';
 
 // What the diary's files take is loaded apart: few open it, and the day is shown without it.
 const DiaryFiles = dynamic(() => import('./diary-files'), { ssr: false, loading: () => null });
@@ -1030,7 +1032,7 @@ function MealSection({
                   )}
                 </div>
                 <label className="flex min-h-6 items-center gap-2 text-sm">
-                  <input
+                  <Tick
                     type="checkbox"
                     className="h-4 w-4 accent-eaten"
                     checked={meal.eaten}
@@ -1071,7 +1073,7 @@ function MealSection({
                   )}
                 </div>
                 <label className="flex min-h-6 items-center gap-2 text-sm">
-                  <input
+                  <Tick
                     type="checkbox"
                     className="h-4 w-4 accent-eaten"
                     checked={meal.eaten}

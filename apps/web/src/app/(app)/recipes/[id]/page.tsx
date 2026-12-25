@@ -15,7 +15,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { RecipeView } from '@/components/recipe-view';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { useErrorText } from '@/lib/use-error-text';
 import { sameServings } from '@/lib/servings';
 

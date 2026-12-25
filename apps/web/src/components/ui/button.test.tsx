@@ -1,10 +1,11 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Button, buttonVariants } from './button';
+import { Button } from './button';
+import { buttonVariants } from './button-variants';
 
 describe('Button', () => {
   it('renders its children', () => {
@@ -70,6 +71,74 @@ describe('Button', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
 
     expect(sent).not.toHaveBeenCalled();
+  });
+
+  describe('waiting for what its own click asked for', () => {
+    function Asking({ onAsk }: { onAsk: () => void }) {
+      const [busy, setBusy] = useState(false);
+      return (
+        <>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              onAsk();
+              setBusy(true);
+            }}
+          >
+            Save
+          </Button>
+          <button type="button" onClick={() => setBusy(false)}>
+            Answered
+          </button>
+        </>
+      );
+    }
+
+    it('keeps the focus, says it is unavailable and asks nothing twice, and is itself again after', async () => {
+      const onAsk = vi.fn();
+      render(<Asking onAsk={onAsk} />);
+      const save = screen.getByRole('button', { name: 'Save' });
+
+      await userEvent.click(save);
+
+      expect(save).toHaveFocus();
+      expect(save).toHaveAttribute('aria-disabled', 'true');
+      expect(save).not.toBeDisabled();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.click(save);
+      expect(onAsk).toHaveBeenCalledOnce();
+
+      // The answer comes on its own, wherever the focus is: the button is asked again from where it stands.
+      fireEvent.click(screen.getByRole('button', { name: 'Answered' }));
+      expect(save).toHaveFocus();
+      expect(save).not.toHaveAttribute('aria-disabled');
+      await userEvent.keyboard('{Enter}');
+      expect(onAsk).toHaveBeenCalledTimes(2);
+    });
+
+    it('is disabled as any other once the focus has gone on', async () => {
+      render(<Asking onAsk={() => {}} />);
+      const save = screen.getByRole('button', { name: 'Save' });
+      await userEvent.click(save);
+
+      await userEvent.tab();
+
+      expect(save).toBeDisabled();
+      expect(save).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('keeps the focus for the way back from another window', async () => {
+      render(<Asking onAsk={() => {}} />);
+      const save = screen.getByRole('button', { name: 'Save' });
+      await userEvent.click(save);
+
+      // Another window in front: the page's element in focus stays the same, and is told of the blur all the same.
+      fireEvent.blur(save);
+
+      expect(document.activeElement).toBe(save);
+      expect(save).not.toBeDisabled();
+      expect(save).toHaveAttribute('aria-disabled', 'true');
+    });
   });
 
   it('applies the tonal variant classes', () => {

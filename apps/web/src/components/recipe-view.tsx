@@ -16,7 +16,7 @@ import type {
   Recipe,
 } from '@diet-app/shared';
 import { api } from '@/lib/api';
-import { Button } from '@/components/ui/button';
+import { Button, PlainButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LabelGrid, LabelLegend, LabelLine } from '@/components/label-figures';
 import { heldRuns } from '@/lib/held-runs';
@@ -377,7 +377,7 @@ export function RecipeView({
                   </span>
                   {activePrefsProfile && (
                     <span className="flex items-center gap-1">
-                      <button
+                      <PlainButton
                         type="button"
                         title={isFav ? t('clearMark') : t('markFavorite')}
                         aria-pressed={isFav}
@@ -394,8 +394,8 @@ export function RecipeView({
                           fill={isFav ? 'currentColor' : 'none'}
                           strokeWidth={1.75}
                         />
-                      </button>
-                      <button
+                      </PlainButton>
+                      <PlainButton
                         type="button"
                         title={isExcl ? t('clearMark') : t('markAvoid')}
                         aria-pressed={isExcl}
@@ -408,7 +408,7 @@ export function RecipeView({
                         }
                       >
                         <Ban className="h-4 w-4" strokeWidth={1.75} />
-                      </button>
+                      </PlainButton>
                     </span>
                   )}
                 </li>

@@ -32,7 +32,8 @@ import { useProfileForm } from '@/lib/use-profile-form';
 import { useConfig } from '@/lib/use-config';
 import { useErrorText } from '@/lib/use-error-text';
 import { useLanding } from '@/lib/use-landing';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AllergenPicker } from '@/components/allergen-picker';
 import { BreakfastChoices } from '@/components/breakfast-choices';
@@ -71,6 +72,7 @@ import { PageBanner } from '@/components/page-banner';
 import { KeptCorrection } from '@/components/expenditure-card';
 import { IMAGERY } from '@/lib/imagery';
 import { heldRuns } from '@/lib/held-runs';
+import { Tick } from '@/components/ui/tick';
 
 /** Fetched for an account that has no profile yet: nobody else is shown the steps. */
 const FirstProfile = dynamic(() => import('./first-profile').then((steps) => steps.FirstProfile), {
@@ -919,7 +921,7 @@ export default function ProfilePage() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
                     {CUISINES.map((cuisine) => (
                       <label key={cuisine} className="flex items-center gap-2 text-sm">
-                        <input
+                        <Tick
                           type="checkbox"
                           className="h-4 w-4"
                           checked={preferencesOf(p).preferredCuisines.includes(cuisine)}

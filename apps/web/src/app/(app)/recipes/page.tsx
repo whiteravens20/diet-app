@@ -29,7 +29,8 @@ import { api } from '@/lib/api';
 import { AiRecipeDraftModal } from '@/components/ai-recipe-draft-modal';
 import { AllergenPicker } from '@/components/allergen-picker';
 import { IngredientPicker } from '@/components/ingredient-picker';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button, PlainButton } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card } from '@/components/ui/card';
 import { AiMark, partInRecipe } from '@/components/ai-mark';
 import { EmptyState } from '@/components/empty-state';
@@ -619,7 +620,7 @@ function RecipesContent() {
                   </Link>
                 )}
                 {tab === 'mine' && r.origin !== 'swap' && !sentToCurators(r) && (
-                  <button
+                  <PlainButton
                     type="button"
                     title={t('submit')}
                     aria-label={t('submitOf', { title: r.title })}
@@ -635,10 +636,10 @@ function RecipesContent() {
                     className="absolute right-9 top-2 rounded p-1.5 text-muted-foreground transition [@media(hover:hover)]:opacity-0 hover:bg-primary/10 hover:text-primary group-hover:opacity-100 focus:opacity-100"
                   >
                     <Send size={14} aria-hidden />
-                  </button>
+                  </PlainButton>
                 )}
                 {tab === 'mine' && (
-                  <button
+                  <PlainButton
                     type="button"
                     title={t('delete')}
                     aria-label={t('deleteOf', { title: r.title })}
@@ -654,7 +655,7 @@ function RecipesContent() {
                     className="absolute right-2 top-2 rounded p-1.5 text-muted-foreground transition [@media(hover:hover)]:opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus:opacity-100"
                   >
                     <Trash size={14} aria-hidden />
-                  </button>
+                  </PlainButton>
                 )}
               </div>
             ))}

@@ -44,6 +44,9 @@ describe('the button that takes back the last entry of a card', () => {
         disabled
       />,
     );
-    expect(screen.getByRole('button')).toBeDisabled();
+    // Off, and still where the keyboard is.
+    expect(screen.getByRole('button')).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('button'));
+    expect(onClick).toHaveBeenCalledOnce();
   });
 });

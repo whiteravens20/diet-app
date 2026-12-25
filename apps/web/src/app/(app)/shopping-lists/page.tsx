@@ -17,7 +17,8 @@ import type {
 } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { useAmount } from '@/lib/ingredient-format';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/empty-state';
 import { PageBanner } from '@/components/page-banner';

@@ -2,7 +2,7 @@
 
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 
 export default async function NotFound() {
   const t = await getTranslations('notFound');

@@ -22,7 +22,8 @@ import { DOT, held } from '@/lib/figure-line';
 import { heldRuns } from '@/lib/held-runs';
 import { useUnitName } from '@/lib/ingredient-format';
 import { saveText } from '@/lib/save-file';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button, PlainButton } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { CopyByHand } from '@/components/copy-by-hand';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
@@ -818,7 +819,7 @@ function ItemRow({
           <span className="flex items-center gap-x-3">
             {/* The packs are counted by the server from what it knows is at home: while that is being typed anew, they are not said. */}
             {packsStand(item) && homeNow === item.alreadyHaveQuantity && boughtNow === 0 && (
-              <button
+              <PlainButton
                 type="button"
                 className="inline-flex h-7 items-center gap-1 rounded border border-input px-2 text-xs tabular-nums text-muted-foreground hover:bg-muted disabled:opacity-50"
                 disabled={busy}
@@ -837,7 +838,7 @@ function ItemRow({
               >
                 <Package size={12} aria-hidden />
                 {packsText(item.packs, formatQty)}
-              </button>
+              </PlainButton>
             )}
             <button
               type="button"
@@ -863,7 +864,7 @@ function ItemRow({
               className="inline-flex h-7 items-center gap-0.5 rounded-md border border-input p-0.5 text-xs"
             >
               {[false, true].map((inG) => (
-                <button
+                <PlainButton
                   key={String(inG)}
                   type="button"
                   aria-pressed={grams === inG}
@@ -879,7 +880,7 @@ function ItemRow({
                   )}
                 >
                   {unitName(inG ? 'g' : item.displayUnit)}
-                </button>
+                </PlainButton>
               ))}
             </div>
           )}

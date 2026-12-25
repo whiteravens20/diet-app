@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { TriangleExclamationPoint } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { AndroidAppCard } from '@/components/android-app-card';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Brand } from '@/components/brand';
 import { CatalogueSentence } from '@/components/landing/catalogue-sentence';
 import { SampleDay } from '@/components/landing/sample-day';

@@ -30,6 +30,7 @@ import { OperatorContact } from '@/components/operator-contact';
 import { cn } from '@/lib/utils';
 import { useFormat } from '@/lib/use-format';
 import { heldRuns } from '@/lib/held-runs';
+import { Tick } from '@/components/ui/tick';
 
 const PROVIDERS: AiProvider[] = ['openai', 'anthropic', 'openrouter', 'ollama'];
 
@@ -124,7 +125,7 @@ export function AiAssistantCard({ me }: { me: SessionUser }) {
                   me.aiMode === mode && 'border-primary bg-primary/5',
                 )}
               >
-                <input
+                <Tick
                   type="radio"
                   name="aiMode"
                   value={mode}

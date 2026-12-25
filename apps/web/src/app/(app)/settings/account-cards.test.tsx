@@ -232,7 +232,8 @@ describe('what changes or ends an account that signs in in two steps', () => {
 
     const confirm = screen.getByRole('button', { name: messages.settings.deleteAccountConfirm });
     const code = await screen.findByLabelText(messages.secondFactor.code);
-    expect(confirm).toBeDisabled();
+    // Pressed a moment ago and off until there is a code: it keeps the keyboard's place meanwhile.
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
     await userEvent.type(code, '654321');
     await userEvent.click(confirm);
 

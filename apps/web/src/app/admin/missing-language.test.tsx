@@ -76,7 +76,10 @@ describe('the run that fills a language recipes lack, in the panel', () => {
     await userEvent.click(screen.getByRole('button', { name: text.start }));
 
     expect(start).toHaveBeenCalledExactlyOnceWith({ locale: 'pl', limit: 3 });
-    expect(await screen.findByRole('button', { name: 'Writing 0 of 3…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Writing 0 of 3…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByRole('button', { name: messages.admin.curation.stop })).toBeEnabled();
   });
 

@@ -466,6 +466,42 @@ test.describe('a meal of a plan', () => {
     await expect(ways.getByRole('button', { name: ofAMeal(plans.swap!) })).toBeEnabled();
   });
 
+  test('marked eaten from the keyboard keeps the keyboard on its box, while the answer is on its way and after it', async ({
+    session,
+    messages,
+    account,
+    request,
+  }) => {
+    const page = session.page;
+    const plans = plansOf(messages);
+    const plan = await aPlanBeginningToday(page, request, account);
+    try {
+      await anOpenPlan(page, messages);
+      const box = page.getByRole('checkbox', { name: ofAMeal(plans.markEaten!) }).first();
+      // The answer waits until the box has been looked at.
+      let answer = (): void => {};
+      const looked = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      await page.route(`**/api/meal-plans/${plan.id}/meals/*/eaten`, async (route) => {
+        await looked;
+        await route.continue();
+      });
+
+      await box.focus();
+      await page.keyboard.press('Space');
+      await expect(box).toHaveAttribute('aria-disabled', 'true');
+      await expect(box).toBeFocused();
+
+      answer();
+      await expect(box).toBeChecked();
+      await expect(box).toBeEnabled();
+      await expect(box).toBeFocused();
+    } finally {
+      await request.delete(`/api/meal-plans/${plan.id}`, { headers: plan.headers });
+    }
+  });
+
   test('folds the ways to change it behind one button', async ({ session, messages }) => {
     const page = session.page;
     const plans = plansOf(messages);
