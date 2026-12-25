@@ -101,10 +101,6 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
     create.mutate({ profileId, label, slots });
   }
 
-  function recipeTitle(recipeId: string): string {
-    return favorites.find((f) => f.recipe.id === recipeId)?.recipe.title ?? recipeId;
-  }
-
   return (
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
@@ -151,11 +147,8 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
                   <p className="font-medium">{fmt.text(s.label)}</p>
                   <p className="text-xs text-muted-foreground">
                     {fmt.text(
-                      Object.entries(s.slots)
-                        .map(
-                          ([slot, recipeId]) =>
-                            `${tMeal.has(slot) ? tMeal(slot as MealType) : slot}: ${recipeTitle(recipeId)}`,
-                        )
+                      Object.entries(s.titles)
+                        .map(([slot, title]) => `${tMeal(slot as MealType)}: ${title ?? t('gone')}`)
                         .join(DOT),
                     )}
                   </p>
@@ -165,7 +158,10 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
                   size="sm"
                   variant="ghost"
                   className="shrink-0 text-destructive"
-                  onClick={() => remove.mutate(s.id)}
+                  onClick={() => {
+                    setError(null);
+                    remove.mutate(s.id);
+                  }}
                   disabled={remove.isPending}
                 >
                   {t('delete')}
@@ -173,6 +169,12 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
               </li>
             ))}
           </ul>
+        )}
+        {/* What went wrong with the sets listed; with the one being made, its form says it. */}
+        {error && !composing && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
         )}
         {composing && hasFavorites && (
           <form onSubmit={onCreate} className="space-y-3 border-t border-border pt-4">
@@ -186,9 +188,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
                 const slotFavorites = favorites.filter((f) => f.recipe.mealTypes.includes(slot));
                 return (
                   <label key={slot} className="flex items-center gap-2 text-sm">
-                    <span className="w-32 shrink-0 text-muted-foreground">
-                      {tMeal.has(slot) ? tMeal(slot) : slot}
-                    </span>
+                    <span className="w-32 shrink-0 text-muted-foreground">{tMeal(slot)}</span>
                     <select
                       name={`slot_${slot}`}
                       className="flex-1 rounded-md border border-input bg-background px-2 py-1 text-sm"

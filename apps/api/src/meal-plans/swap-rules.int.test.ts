@@ -133,7 +133,7 @@ describe('a meal that was eaten', () => {
   it('is not written over by a favourite set', async () => {
     const meal = plan.days[0]!.meals.find((m) => m.mealType === 'breakfast')!;
     await plans.setEaten(user.id, 'en', plan.id, meal.id, true);
-    const set = await sets.create(user.id, {
+    const set = await sets.create(user.id, 'en', {
       profileId: profile.id,
       label: 'Morning',
       slots: { breakfast: await recipeId('tofu-scramble') },
@@ -182,7 +182,7 @@ describe('a custom meal', () => {
   it('is replaced completely when a favourite set fills its slot, and the day is rebalanced', async () => {
     const custom = await addCustom();
     const shake = await recipeId('banana-oat-shake');
-    const set = await sets.create(user.id, {
+    const set = await sets.create(user.id, 'en', {
       profileId: profile.id,
       label: 'Snack',
       slots: { snack: shake },
@@ -215,7 +215,7 @@ describe('a favourite set applied over a rebalanced meal', () => {
     const meal = plan.days[0]!.meals.find((m) => m.mealType === 'dinner')!;
     await t.prisma.plannedMeal.update({ where: { id: meal.id }, data: { quantityScale: 1.6 } });
     const stew = await recipeId('chickpea-tomato-stew');
-    const set = await sets.create(user.id, {
+    const set = await sets.create(user.id, 'en', {
       profileId: profile.id,
       label: 'Dinner',
       slots: { dinner: stew },

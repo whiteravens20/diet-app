@@ -4629,6 +4629,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language names and texts are answered in. English without it.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4660,6 +4669,17 @@
         "security": [
           {
             "account": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language names and texts are answered in. English without it.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4742,6 +4762,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language names and texts are answered in. English without it.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -19350,6 +19379,18 @@
           "slots": {
             "$ref": "#/components/schemas/FavoriteSetSlots"
           },
+          "titles": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/components/schemas/MealType"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -19364,6 +19405,7 @@
           "profileId",
           "label",
           "slots",
+          "titles",
           "createdAt",
           "updatedAt"
         ],

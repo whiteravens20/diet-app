@@ -90,6 +90,7 @@ describe('what the plan form says of single days', () => {
         profileId: 'p',
         label: 'Workday',
         slots: { breakfast: 'r-breakfast', lunch: 'r-lunch', second_breakfast: 'r-second' },
+        titles: { breakfast: 'Oats', lunch: 'Soup', second_breakfast: 'Fruit' },
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       },

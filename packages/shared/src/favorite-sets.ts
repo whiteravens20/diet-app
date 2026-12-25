@@ -19,6 +19,8 @@ export const FavoriteSet = z.object({
   profileId: z.string().uuid(),
   label: z.string().min(1).max(80),
   slots: FavoriteSetSlots,
+  /** The title of each slot's recipe in the reader's language, whatever its marks are now; null for one deleted since. */
+  titles: z.partialRecord(MealType, z.string().nullable()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

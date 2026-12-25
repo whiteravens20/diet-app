@@ -36,8 +36,12 @@ export class FavoriteSetsController {
   /** The favourite sets of a profile. */
   @Get()
   @AnswersListOf(FavoriteSet)
-  list(@CurrentUser() user: RequestUser, @Query('profileId', requiredUuid) profileId: string) {
-    return this.sets.list(user.id, profileId);
+  list(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @Query('profileId', requiredUuid) profileId: string,
+  ) {
+    return this.sets.list(user.id, locale, profileId);
   }
 
   /** Make a set: a recipe for each meal it names. */
@@ -45,9 +49,10 @@ export class FavoriteSetsController {
   @Answers(FavoriteSet)
   create(
     @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
     @Body(new ZodValidationPipe(CreateFavoriteSetRequest)) dto: CreateFavoriteSetRequest,
   ) {
-    return this.sets.create(user.id, dto);
+    return this.sets.create(user.id, locale, dto);
   }
 
   /** Change a set's name or its recipes. */
@@ -55,10 +60,11 @@ export class FavoriteSetsController {
   @Answers(FavoriteSet)
   update(
     @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
     @Param('id', requiredUuid) id: string,
     @Body(new ZodValidationPipe(UpdateFavoriteSetRequest)) dto: UpdateFavoriteSetRequest,
   ) {
-    return this.sets.update(user.id, id, dto);
+    return this.sets.update(user.id, locale, id, dto);
   }
 
   /** Delete a set. */

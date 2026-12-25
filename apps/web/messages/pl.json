@@ -830,6 +830,7 @@
     "errCreate": "Nie udało się zapisać zestawu.",
     "errDelete": "Nie udało się usunąć zestawu.",
     "errApply": "Nie udało się zastosować zestawu.",
+    "gone": "przepis usunięty",
     "apply": "Zastosuj zestaw",
     "applyPickSet": "Wybierz zestaw",
     "applyPickDays": "Wybierz dni",

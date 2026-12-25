@@ -71,6 +71,37 @@ describe('favourite sets', () => {
       ]);
     });
 
+    it("names its recipes in the reader's language, marked still or not, and says which was deleted since", async () => {
+      const own = await aPrivateRecipe(t, user);
+      const set = await aSet({ slots: { ...slots(), lunch: own.id } });
+      const titles = await t.prisma.recipe.findMany({
+        where: { id: { in: Object.values(set.slots) } },
+        select: { id: true, title: true },
+      });
+      const title = (id: string) => titles.find((recipe) => recipe.id === id)!.title;
+      // None of them is among the profile's favourites: a set keeps its recipes by itself.
+      expect(set.titles).toEqual({
+        breakfast: title(set.slots.breakfast!),
+        lunch: title(own.id),
+        dinner: title(set.slots.dinner!),
+      });
+
+      const translated = await t.prisma.recipeTranslation.findUniqueOrThrow({
+        where: { recipeId_locale: { recipeId: set.slots.dinner!, locale: 'pl' } },
+      });
+      await t.prisma.recipe.update({ where: { id: own.id }, data: { deletedAt: new Date() } });
+      const inPolish = (
+        await t
+          .http()
+          .get('/api/favorite-sets')
+          .query({ profileId: profile.id })
+          .set(as(user))
+          .set('Accept-Language', 'pl')
+          .expect(200)
+      ).body as FavoriteSet[];
+      expect(inPolish[0]!.titles).toMatchObject({ lunch: null, dinner: translated.title });
+    });
+
     it("accepts the user's own private recipe", async () => {
       const own = await aPrivateRecipe(t, user);
       await create(user, { profileId: profile.id, label: 'Mine', slots: { lunch: own.id } }).expect(

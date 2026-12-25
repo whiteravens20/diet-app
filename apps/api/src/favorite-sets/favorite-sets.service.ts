@@ -22,6 +22,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { holdProfile } from '../common/hold.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { pickTitle } from '../recipes/recipes.service.js';
 import { MealPlansService, type CookedMeal } from '../meal-plans/meal-plans.service.js';
 import {
   CANDIDATE,
@@ -47,16 +48,20 @@ export class FavoriteSetsService {
     private readonly mealPlans: MealPlansService,
   ) {}
 
-  async list(userId: string, profileId: string): Promise<FavoriteSet[]> {
+  async list(userId: string, locale: Locale, profileId: string): Promise<FavoriteSet[]> {
     await this.assertProfile(userId, profileId);
     const rows = await this.prisma.favoriteSet.findMany({
       where: { profileId },
       orderBy: { createdAt: 'desc' },
     });
-    return rows.map(toDto);
+    return this.toDtos(rows, locale);
   }
 
-  async create(userId: string, dto: CreateFavoriteSetRequest): Promise<FavoriteSet> {
+  async create(
+    userId: string,
+    locale: Locale,
+    dto: CreateFavoriteSetRequest,
+  ): Promise<FavoriteSet> {
     await this.assertProfile(userId, dto.profileId);
     await this.assertRecipes(userId, dto.slots);
     const row = await this.prisma.$transaction(async (tx) => {
@@ -74,10 +79,15 @@ export class FavoriteSetsService {
         data: { profileId: dto.profileId, label: dto.label, slots: dto.slots },
       });
     });
-    return toDto(row);
+    return (await this.toDtos([row], locale))[0]!;
   }
 
-  async update(userId: string, id: string, dto: UpdateFavoriteSetRequest): Promise<FavoriteSet> {
+  async update(
+    userId: string,
+    locale: Locale,
+    id: string,
+    dto: UpdateFavoriteSetRequest,
+  ): Promise<FavoriteSet> {
     const set = await this.load(userId, id);
     if (dto.slots) await this.assertRecipes(userId, dto.slots);
     const row = await this.prisma.favoriteSet.update({
@@ -87,7 +97,7 @@ export class FavoriteSetsService {
         ...(dto.slots !== undefined ? { slots: dto.slots } : {}),
       },
     });
-    return toDto(row);
+    return (await this.toDtos([row], locale))[0]!;
   }
 
   async remove(userId: string, id: string): Promise<void> {
@@ -319,6 +329,45 @@ export class FavoriteSetsService {
     }
   }
 
+  /** Sets as they are answered, the recipes of all of them named in one read. */
+  private async toDtos(
+    rows: readonly {
+      id: string;
+      profileId: string;
+      label: string;
+      slots: unknown;
+      createdAt: Date;
+      updatedAt: Date;
+    }[],
+    locale: Locale,
+  ): Promise<FavoriteSet[]> {
+    const slotsOf = new Map(rows.map((row) => [row.id, parseSlots(row.slots)]));
+    const recipes = await this.prisma.recipe.findMany({
+      where: {
+        id: { in: [...new Set([...slotsOf.values()].flatMap((slots) => Object.values(slots)))] },
+        deletedAt: null,
+      },
+      select: { id: true, title: true, translations: { select: { locale: true, title: true } } },
+    });
+    const titleOf = new Map(
+      recipes.map((recipe) => [recipe.id, pickTitle(locale, recipe.translations, recipe.title)]),
+    );
+    return rows.map((row) => {
+      const slots = slotsOf.get(row.id)!;
+      return {
+        id: row.id,
+        profileId: row.profileId,
+        label: row.label,
+        slots,
+        titles: Object.fromEntries(
+          Object.entries(slots).map(([slot, recipeId]) => [slot, titleOf.get(recipeId) ?? null]),
+        ),
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    });
+  }
+
   /**
    * A set may hold only recipes its owner can see (a shared one, or their own
    * that is not deleted), each under a meal it is a recipe for. Without the
@@ -357,24 +406,6 @@ export class FavoriteSetsService {
       }
     }
   }
-}
-
-function toDto(row: {
-  id: string;
-  profileId: string;
-  label: string;
-  slots: unknown;
-  createdAt: Date;
-  updatedAt: Date;
-}): FavoriteSet {
-  return {
-    id: row.id,
-    profileId: row.profileId,
-    label: row.label,
-    slots: parseSlots(row.slots),
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  };
 }
 
 function parseSlots(raw: unknown): FavoriteSetSlots {
