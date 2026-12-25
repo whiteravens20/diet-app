@@ -67,7 +67,7 @@ services:
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     security_opt: ['no-new-privileges:true']
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-diet}']
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-diet} -d ${POSTGRES_DB:-diet_app}']
       interval: 10s
       timeout: 5s
       retries: 5
