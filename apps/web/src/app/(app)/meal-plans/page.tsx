@@ -1089,6 +1089,7 @@ function MealPlansContent() {
               defaultMealCount={planMeals}
               favorites={liked.map((f) => f.recipe)}
               sets={favoriteSets.data ?? []}
+              reads={[favorites, favoriteSets]}
               defaultMaxRepeats={config?.plans.maxRepeatsPerRecipe ?? null}
               value={advanced}
               onChange={setAdvanced}
@@ -1350,6 +1351,7 @@ function MealPlansContent() {
                 }
               }}
               favorites={liked}
+              favoritesUnanswered={unread(favorites) ? favorites : undefined}
               tMeal={tMeal}
             />
           ))

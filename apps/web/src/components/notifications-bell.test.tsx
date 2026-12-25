@@ -12,7 +12,7 @@ import type { Notification } from '@diet-app/shared';
 import messages from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import { api } from '@/lib/api';
-import { localDate } from '@/lib/http';
+import { ApiClientError, localDate } from '@/lib/http';
 import { plain, spaced } from '@/testing/spaces';
 import { NotificationsBell, useNotificationText } from './notifications-bell';
 
@@ -78,6 +78,30 @@ describe('NotificationsBell', () => {
 
     expect(screen.queryByRole('button', { name: 'Notifications' })).not.toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('says why where the notifications could not be read, and that there are none only where there are none', async () => {
+    document.cookie = 'diet_session=1; Path=/';
+    const get = vi
+      .spyOn(api, 'get')
+      .mockRejectedValue(new ApiClientError(0, 'NETWORK', 'Failed to fetch'));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider client={client}>
+          <NotificationsBell />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+
+    expect(await screen.findByText(messages.errors.NETWORK)).toBeInTheDocument();
+    expect(screen.queryByText(messages.notifications.empty)).toBeNull();
+
+    get.mockResolvedValue([]);
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText(messages.notifications.empty)).toBeInTheDocument();
+    expect(screen.queryByText(messages.errors.NETWORK)).toBeNull();
   });
 
   describe('what it says of the reminders that keep the hours of the account', () => {

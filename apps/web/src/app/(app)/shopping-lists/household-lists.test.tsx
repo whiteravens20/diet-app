@@ -270,4 +270,19 @@ describe('the household lists, when they cannot be read', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
   });
+
+  it('say of a profile whose plans could not be read why, not that it has none', async () => {
+    show([]);
+    const answer = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      path.startsWith(`/meal-plans?profileId=${EWA}`)
+        ? Promise.reject(new ApiClientError(0, 'NETWORK', 'Failed to fetch'))
+        : answer(path),
+    );
+    await userEvent.click(screen.getByRole('button', { name: texts.open }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+    // Adam's plans are of January 2026, none of which has a day of the days the form begins with.
+    expect(screen.getAllByText(texts.noPlan)).toHaveLength(1);
+  });
 });

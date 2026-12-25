@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CalorieCalculation, Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
+import { ApiClientError } from '@/lib/http';
 import { aPreview } from '@/testing/calories';
 import messages from '../../messages/en.json';
 import pl from '../../messages/pl.json';
@@ -147,8 +148,11 @@ describe("a profile's dashboard", () => {
     vi.restoreAllMocks();
   });
 
-  function summaryOf(over: Partial<Profile> = {}) {
-    vi.spyOn(api, 'get').mockResolvedValue(aPreview().calculation as never);
+  function summaryOf(
+    over: Partial<Profile> = {},
+    target: () => Promise<unknown> = () => Promise.resolve(aPreview().calculation),
+  ) {
+    vi.spyOn(api, 'get').mockImplementation(target as typeof api.get);
     const profile = {
       id: '6f1c2b1e-7a52-4a3a-9d0e-000000000001',
       name: 'Anna',
@@ -159,7 +163,9 @@ describe("a profile's dashboard", () => {
     } as Profile;
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
           <ProfileSummary profile={profile} />
         </QueryClientProvider>
       </NextIntlClientProvider>,
@@ -189,6 +195,15 @@ describe("a profile's dashboard", () => {
 
     expect(await screen.findByText(wholeText(/·\sdeficit/))).toBeInTheDocument();
     expect(screen.queryByText(/average/)).toBeNull();
+  });
+
+  it('says why the target could not be read, under the day and by its split, instead of waiting for ever', async () => {
+    summaryOf({}, () => Promise.reject(new ApiClientError(0, 'NETWORK', 'Failed to fetch')));
+    await more(messages.profileSummary.more);
+
+    const said = await screen.findAllByRole('alert');
+    expect(said).toHaveLength(2);
+    for (const one of said) expect(one).toHaveTextContent(messages.errors.NETWORK);
   });
 
   it("holds none of the planner's cards for a profile that keeps the diary alone, and the rest as for any", async () => {

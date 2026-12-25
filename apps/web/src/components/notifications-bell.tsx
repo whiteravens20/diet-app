@@ -62,7 +62,7 @@ export function useUnreadNotifications() {
     refetchInterval: hasToken ? POLL_INTERVAL_MS : false,
     refetchOnWindowFocus: true,
   });
-  return { hasToken, list: unread.data ?? [] };
+  return { hasToken, list: unread.data ?? [], failure: unread.data ? null : unread.error };
 }
 
 /** What a notification says, in the reader's language. */
@@ -272,10 +272,11 @@ export function WaterAmounts({
 export function NotificationsBell({ align = 'start' }: { align?: 'start' | 'end' }) {
   const t = useTranslations('notifications');
   const renderBody = useNotificationText();
+  const errorText = useErrorText();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
-  const { hasToken, list } = useUnreadNotifications();
+  const { hasToken, list, failure } = useUnreadNotifications();
 
   const markRead = useMutation({
     mutationFn: (id: string) => api.post(`/notifications/${id}/read`),
@@ -357,7 +358,9 @@ export function NotificationsBell({ align = 'start' }: { align?: 'start' | 'end'
           </div>
           <ul className="max-h-72 overflow-y-auto">
             {count === 0 ? (
-              <li className="px-3 py-6 text-center text-xs text-muted-foreground">{t('empty')}</li>
+              <li className="px-3 py-6 text-center text-xs text-muted-foreground">
+                {failure ? errorText(failure) : t('empty')}
+              </li>
             ) : (
               list.map((n) => (
                 <li

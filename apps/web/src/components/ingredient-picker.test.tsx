@@ -164,3 +164,66 @@ describe('a search for ingredients that cannot be read', () => {
     expect(screen.queryByText(pl.pickers.noMatches)).toBeNull();
   });
 });
+
+describe('the foods a list holds', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** The list of `held`, kept as the page keeps it, its names answered by `names` for the ids asked about. */
+  function holding(held: string[], names: (ids: string[]) => Promise<unknown>) {
+    vi.spyOn(api, 'get').mockImplementation((path: string) => {
+      const asked = new URLSearchParams(path.split('?')[1]).get('ids');
+      return (asked === null ? Promise.resolve(MUSHROOMS) : names(asked.split(','))) as never;
+    });
+    const Holding = () => {
+      const [ids, setIds] = useState(held);
+      return <IngredientPicker label="Unikane składniki" ids={ids} onChange={setIds} />;
+    };
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <NextIntlClientProvider locale="pl" messages={pl}>
+          <Holding />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+  }
+  const named = (ids: string[]) => MUSHROOMS.filter((food) => ids.includes(food.id));
+
+  it('are not said to be none where their names could not be read: why is said', async () => {
+    holding([MUSHROOMS[0]!.id], () =>
+      Promise.reject(new ApiClientError(0, 'NETWORK', 'Failed to fetch')),
+    );
+
+    expect(screen.queryByText(pl.pickers.noneYet)).toBeNull();
+    expect(await screen.findByRole('alert')).toHaveTextContent(plain(pl.errors.NETWORK));
+    expect(screen.queryByText(pl.pickers.noneYet)).toBeNull();
+  });
+
+  it('stay shown while the names come again after one is added or taken off', async () => {
+    // The names of a changed list never come: what the list says meanwhile stays on the screen.
+    holding([MUSHROOMS[0]!.id, MUSHROOMS[1]!.id], (ids) =>
+      ids.length === 2 && !ids.includes(MUSHROOMS[2]!.id)
+        ? Promise.resolve(named(ids))
+        : new Promise(() => {}),
+    );
+    await screen.findByText('Grzyby enoki', { selector: 'li' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Usuń Grzyby shiitake' }));
+
+    expect(screen.getByText('Grzyby enoki', { selector: 'li' })).toBeInTheDocument();
+    expect(screen.queryByText('Grzyby shiitake', { selector: 'li' })).toBeNull();
+    expect(screen.queryByText(pl.pickers.noneYet)).toBeNull();
+  });
+
+  it('are said to be none only where there are none, not before the name of the first one comes', async () => {
+    holding([], () => new Promise(() => {}));
+    expect(await screen.findByText(pl.pickers.noneYet)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByPlaceholderText(pl.pickers.ingredientSearch), 'grzyby');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Grzyby enoki' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Dodaj zaznaczone (1)' }));
+
+    expect(screen.queryByText(pl.pickers.noneYet)).toBeNull();
+  });
+});

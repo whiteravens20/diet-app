@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import type { Ingredient } from '@diet-app/shared';
@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { useSought } from '@/lib/use-sought';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ReadsFailed, unread } from '@/components/load-failed';
 
 /**
@@ -42,12 +43,15 @@ export function IngredientPicker({
   const id = useId();
   const [search, setSearch] = useState('');
 
-  // Names of saved ids — one query that updates whenever ids change.
+  const idSet = new Set(ids);
+  // Names of saved ids — one query that updates whenever ids change. Those shown stay while the names come again.
   const saved = useQuery({
     queryKey: ['ingredients-by-ids', ids.join(',')],
     queryFn: () =>
       ids.length === 0 ? [] : api.get<Ingredient[]>(`/ingredients?ids=${ids.join(',')}`),
+    placeholderData: keepPreviousData,
   });
+  const named = (saved.data ?? []).filter((i) => idSet.has(i.id));
 
   const { sought, searching } = useSought(search);
   const results = useQuery({
@@ -94,9 +98,9 @@ export function IngredientPicker({
         )}
       </div>
 
-      {(saved.data ?? []).length > 0 ? (
+      {named.length > 0 ? (
         <ul className="flex flex-wrap gap-1.5">
-          {(saved.data ?? []).map((i) => (
+          {named.map((i) => (
             <li
               key={i.id}
               className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs"
@@ -114,6 +118,11 @@ export function IngredientPicker({
             </li>
           ))}
         </ul>
+      ) : // A list whose names did not come is not an empty one: of foods to avoid that would be the wrong thing to say.
+      ids.length > 0 && unread(saved) ? (
+        <ReadsFailed reads={[saved]} unanswered />
+      ) : ids.length > 0 && (saved.isPending || saved.isPlaceholderData) ? (
+        <Skeleton className="h-6 w-40" />
       ) : (
         <p className="text-xs text-muted-foreground italic">{t('noneYet')}</p>
       )}

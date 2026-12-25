@@ -268,6 +268,31 @@ describe('the weight log, when its days cannot be read', () => {
     vi.restoreAllMocks();
   });
 
+  it('says that a weight has to be written first only once it knows of none', async () => {
+    let answer: (days: WeightDay[]) => void = () => {};
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      path.startsWith('/weights/days?')
+        ? new Promise((resolve) => (answer = resolve as typeof answer))
+        : Promise.resolve((path === '/users/me' ? { weightUnit: 'kg' } : []) as never),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <WeightCard profile={aProfile()} />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(expect.stringMatching(/^\/weights\/days\?/)),
+    );
+    expect(screen.queryByText(messages.weightCard.emptyState)).toBeNull();
+    answer([]);
+    expect(await screen.findByText(messages.weightCard.emptyState)).toBeInTheDocument();
+  });
+
   it('says why, and not that a weight has to be written first', async () => {
     vi.spyOn(api, 'get').mockImplementation((path: string) =>
       path.startsWith('/weights/days?')

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1600,6 +1600,25 @@ describe('the plan page, when another recipe is asked for in the place of a meal
     await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
   };
   const theOffer = () => screen.findByRole('group', { name: messages.mealPlans.offerTitle });
+
+  it('says why the favourites could not be read where one is chosen, and not that there are none', async () => {
+    await open();
+    const answer = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      path.startsWith('/favorites?')
+        ? Promise.reject(new ApiClientError(0, 'NETWORK', 'Failed to fetch'))
+        : answer(path),
+    );
+    await act(() => shownWith.resetQueries({ queryKey: ['favorites'] }));
+
+    await unfoldMeal();
+    await userEvent.click(
+      screen.getByRole('button', { name: ofAMeal(messages.mealPlans.swapToFav) }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+    expect(screen.queryByText(/^No favorited recipes/)).toBeNull();
+  });
 
   it('shows the recipe that is offered with what the swap would do, and makes the swap when the user takes it', async () => {
     await open();

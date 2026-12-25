@@ -313,7 +313,7 @@ export function HouseholdLists({
                 <legend className="text-sm font-medium">{t('plans')}</legend>
                 {covering.map(({ profile, plans: offered }) => {
                   const id = choiceOf(profile.id, offered);
-                  const loading = plans[profiles.indexOf(profile)]?.isLoading ?? false;
+                  const read = plans[profiles.indexOf(profile)];
                   return (
                     <div
                       key={profile.id}
@@ -334,9 +334,11 @@ export function HouseholdLists({
                         />
                         {profile.name}
                       </label>
-                      {offered.length === 0 ? (
+                      {read && unread(read) ? (
+                        <ReadsFailed reads={[read]} unanswered />
+                      ) : offered.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
-                          {loading ? tCommon('loading') : t('noPlan')}
+                          {read?.isLoading ? tCommon('loading') : t('noPlan')}
                         </p>
                       ) : (
                         <select

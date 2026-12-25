@@ -10,6 +10,7 @@ import type { CalorieCalculation, Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ReadsFailed, unread } from '@/components/load-failed';
 import { TargetNotices } from '@/components/target-notices';
 import { FavoriteSetsCard } from '@/components/favorite-sets-card';
 import { PlanOverviewCard } from '@/components/plan-overview-card';
@@ -56,6 +57,8 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
       <TodayCard profile={profile}>
         {c ? (
           <TargetLine calories={c} meals={profile.mealCount} average={profile.weekKinds !== null} />
+        ) : unread(calories) ? (
+          <ReadsFailed reads={[calories]} unanswered />
         ) : (
           <Skeleton className="h-5" />
         )}
@@ -92,6 +95,8 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
                   <p className="mt-3 text-sm text-warning">{t('customSplitHeld')}</p>
                 )}
               </>
+            ) : unread(calories) ? (
+              <ReadsFailed reads={[calories]} unanswered />
             ) : (
               <Skeleton className="h-80" />
             )}

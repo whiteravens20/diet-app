@@ -19,6 +19,7 @@ import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { useFormat } from '@/lib/use-format';
 import { OptionalFrame } from '@/components/ui/input';
 import { BreakfastChoices } from '@/components/breakfast-choices';
+import { ReadsFailed, unread, type Read } from '@/components/load-failed';
 import type { BreakfastChoice } from '@/lib/breakfasts';
 
 /** A favourite recipe usable as a lock target. */
@@ -116,6 +117,7 @@ export function AdvancedOptions({
   defaultMealCount,
   favorites,
   sets,
+  reads = [],
   defaultMaxRepeats,
   value,
   onChange,
@@ -129,6 +131,8 @@ export function AdvancedOptions({
   favorites: LockableRecipe[];
   /** The profile's favourite sets: a day can be filled from one. */
   sets: readonly FavoriteSet[];
+  /** The reads the favourites and their sets come from: one that failed with nothing to show is said over the days. */
+  reads?: Read[];
   /** The most a recipe repeats in a plan that names no number, where the operator set one. */
   defaultMaxRepeats: number | null;
   value: AdvancedValue;
@@ -276,6 +280,7 @@ export function AdvancedOptions({
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t('perDay')}</legend>
             <div className="space-y-2">
+              <ReadsFailed reads={reads.filter(unread)} unanswered />
               {dates.map((date) => {
                 const d = value.days[date] ?? {};
                 const mealCount = d.mealCount ?? defaultMealCount;
@@ -429,9 +434,12 @@ export function AdvancedOptions({
                               ))}
                             </select>
                           ) : (
-                            <span className="text-xs text-muted-foreground">
-                              {t('noFavoritesForLock')}
-                            </span>
+                            // Favourites that could not be read are not none: why is said over the days.
+                            !reads.some(unread) && (
+                              <span className="text-xs text-muted-foreground">
+                                {t('noFavoritesForLock')}
+                              </span>
+                            )
                           ))}
                       </>
                     )}

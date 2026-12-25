@@ -207,7 +207,7 @@ export function WeightCard({ profile }: { profile: Profile }) {
           ) : unread(days) ? (
             <ReadsFailed reads={[days]} unanswered />
           ) : (
-            <p className="text-sm text-muted-foreground">{t('emptyState')}</p>
+            days.data && <p className="text-sm text-muted-foreground">{t('emptyState')}</p>
           )}
         </div>
       </CardContent>

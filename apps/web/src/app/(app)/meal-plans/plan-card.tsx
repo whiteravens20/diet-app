@@ -234,6 +234,7 @@ export function PlanCard({
   profileDiet,
   profileRepeats,
   favorites,
+  favoritesUnanswered,
   tMeal,
   onToggle,
   onReroll,
@@ -286,6 +287,8 @@ export function PlanCard({
   /** The profile's own limits on repeats, for the whole plan made again to waste nothing. */
   profileRepeats: { daysInARow: number; timesAWeek: number };
   favorites: FavoriteOption[];
+  /** The read of the favourites, when it failed with nothing to show: their list says why instead of that there are none. */
+  favoritesUnanswered?: Read;
   tMeal: ReturnType<typeof useTranslations<'enums.mealType'>>;
   onToggle: () => void;
   /** Make the plan again, or the part of it that was chosen in the window for it. */
@@ -1833,7 +1836,9 @@ export function PlanCard({
                             />
                             {t('showAllFavorites')}
                           </label>
-                          {slotFavorites.length === 0 ? (
+                          {favoritesUnanswered ? (
+                            <ReadsFailed reads={[favoritesUnanswered]} unanswered />
+                          ) : slotFavorites.length === 0 ? (
                             <p className="text-xs text-muted-foreground">
                               {showAllFav
                                 ? t('noFavorites')
