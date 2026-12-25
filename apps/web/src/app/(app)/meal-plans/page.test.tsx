@@ -1601,6 +1601,28 @@ describe('the plan page, when another recipe is asked for in the place of a meal
   };
   const theOffer = () => screen.findByRole('group', { name: messages.mealPlans.offerTitle });
 
+  it.each([
+    [1, 'The portion of another meal of the day changes as well.'],
+    [2, 'The portions of 2 other meals of the day change as well.'],
+  ])(
+    'says the portion as the card will, and how many other meals of the day take another one with it (%s)',
+    async (otherMeals, sentence) => {
+      await open();
+      vi.spyOn(api, 'post').mockResolvedValueOnce({
+        ...scramble,
+        servings: 1.96,
+        otherMeals,
+      } as never);
+
+      await unfoldMeal();
+      await userEvent.click(screen.getByRole('button', { name: ofAMeal(messages.mealPlans.swap) }));
+
+      const said = plain((await theOffer()).textContent);
+      expect(said).toContain('Instead: Tofu scramble, 2 servings: 240 kcal in place of 230.');
+      expect(said).toContain(sentence);
+    },
+  );
+
   it('says why the favourites could not be read where one is chosen, and not that there are none', async () => {
     await open();
     const answer = vi.mocked(api.get).getMockImplementation()!;
@@ -1635,9 +1657,8 @@ describe('the plan page, when another recipe is asked for in the place of a meal
       'Instead: Tofu scramble, 1.5 servings: 240 kcal in place of 230.',
     );
     expect(plain(offered.textContent)).toContain('Protein 14 g · fat 9 g · carbohydrate 26 g');
-    expect(plain(offered.textContent)).toContain(
-      'The day would hold 240 of 2000 kcal before its other meals are balanced around this one.',
-    );
+    expect(plain(offered.textContent)).toContain('The day after the swap: 240 of 2000 kcal.');
+    expect(plain(offered.textContent)).not.toMatch(/other meals? of the day/);
     expect(post.mock.calls[0]).toEqual([
       '/meal-plans/swap-meal/preview',
       {
@@ -4934,16 +4955,23 @@ describe('the plan page, on a dish cooked for two days and on what a change come
     expect(taken(spy)).not.toHaveProperty('together');
   });
 
-  it('says what the swap does to the packs as it is counted, with the other meal of its cooking, and nothing of this day alone', async () => {
+  it('says what the swap comes to as it would be taken: with the other meal of its cooking, or on this day alone while that is ticked', async () => {
+    const food = (name: string) => [{ ingredientId: '00000000-0000-4000-8000-000000000001', name }];
     vi.spyOn(api, 'post').mockImplementation((path: string) =>
       Promise.resolve(
         (path.endsWith('/preview')
           ? {
               ...scramble,
-              packs: {
-                standing: 'closes',
-                closed: [{ ingredientId: '00000000-0000-4000-8000-000000000001', name: 'Tofu' }],
-                opened: [],
+              otherMeals: 0,
+              packs: { standing: 'closes', closed: food('Tofu'), opened: [] },
+              alone: {
+                servings: 1.2,
+                after: { calories: 192, protein: 11, fat: 7, carbs: 21 },
+                otherMeals: 1,
+                dayAfter: { calories: 2004, protein: 91, fat: 58, carbs: 245 },
+                dayCountedCarbs: null,
+                targetMacros: scramble.targetMacros,
+                packs: { standing: 'worsens', closed: [], opened: food('Spinach') },
               },
             }
           : { plan: aPairOfDays(), rebalance: null }) as never,
@@ -4952,12 +4980,34 @@ describe('the plan page, on a dish cooked for two days and on what a change come
     await opened(aPairOfDays());
 
     const offered = await askForASwap();
-    expect(plain(offered.textContent)).toContain('Uses up what is left of a pack: Tofu.');
+    const only = within(offered).getByRole('checkbox', {
+      name: messages.mealPlans.cooking.only,
+    });
+    const withTheOther = [
+      'Tofu scramble, 1.5 servings: 240 kcal',
+      'The day after the swap: 1990 of 2000 kcal.',
+      'Protein 94 of 130 g',
+      'Uses up what is left of a pack: Tofu.',
+    ];
+    const alone = [
+      'Tofu scramble, 1.2 servings: 192 kcal',
+      'The day after the swap: 2004 of 2000 kcal.',
+      'Protein 91 of 130 g',
+      'The portion of another meal of the day changes as well.',
+      'Leaves more than a fifth of a pack: Spinach.',
+    ];
+    const says = (these: string[], notThose: string[]): void => {
+      const said = plain(offered.textContent);
+      for (const one of these) expect(said).toContain(one);
+      for (const one of notThose) expect(said).not.toContain(one);
+    };
+    says(withTheOther, alone);
 
-    await userEvent.click(
-      within(offered).getByRole('checkbox', { name: messages.mealPlans.cooking.only }),
-    );
-    expect(plain(offered.textContent)).not.toContain('Uses up');
+    await userEvent.click(only);
+    says(alone, withTheOther);
+
+    await userEvent.click(only);
+    says(withTheOther, alone);
   });
 
   it('says of an offer outside a limit which limit that is', async () => {

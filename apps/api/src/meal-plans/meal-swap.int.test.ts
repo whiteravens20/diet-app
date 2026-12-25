@@ -5,7 +5,8 @@ import type { MealPlan, MealSwapPreview, PlannedMeal } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
-import { aPlan, aProfile, aUser, as, type TestUser } from '../testing/factories.js';
+import { fitServings } from '../engine/index.js';
+import { aimAtMeals, aPlan, aProfile, aUser, as, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { MealPlansService } from './meal-plans.service.js';
 
@@ -73,24 +74,84 @@ describe('putting another recipe in the place of a planned meal', () => {
   };
 
   describe('the offer', () => {
-    it('names a recipe and says what the swap would do to the meal and to the day', async () => {
-      const preview: MealSwapPreview = (await offer().expect(201)).body;
-      const day = plan.days[0]!;
+    /** The day as taking the offer leaves it, its lunch and how many of its other meals came to another portion. */
+    const taking = async (preview: MealSwapPreview, over: Record<string, unknown> = {}) => {
+      const portionOf = (meal: PlannedMeal): string =>
+        (meal.servings * meal.quantityScale).toFixed(2);
+      const before = (await now()).days[0]!;
+      const day = ((await take(preview, over).expect(201)).body.plan as MealPlan).days[0]!;
+      const others = day.meals.filter(
+        (meal) =>
+          meal.id !== lunch.id &&
+          portionOf(meal) !== portionOf(before.meals.find((one) => one.id === meal.id)!),
+      ).length;
+      return { day, others, meal: day.meals.find((one) => one.id === lunch.id)! };
+    };
 
-      expect(preview.recipe.id).not.toBe(lunch.recipe!.id);
-      expect(preview.recipe.mealTypes).toContain('lunch');
-      expect(preview.before).toEqual(lunch.nutrition);
-      expect(preview.after.calories).toBe(
-        Math.round(preview.recipe.nutritionPerServing.calories * preview.servings),
-      );
-      expect(preview.dayBefore).toEqual(day.dayNutrition);
-      expect(preview.dayAfter.calories).toBe(
-        day.dayNutrition.calories - lunch.nutrition.calories + preview.after.calories,
-      );
-      expect(preview.dayAfter.protein).toBe(
-        day.dayNutrition.protein - lunch.nutrition.protein + preview.after.protein,
-      );
-      expect(preview).toMatchObject({ calorieTarget: day.calorieTarget, revision: plan.revision });
+    it.each([
+      ['stands at its target', 1],
+      ['is a fifth short of its target', 1.2],
+    ])(
+      'names a recipe and says the meal and the day as the plan shows them once it is taken, where the day %s',
+      async (_, part) => {
+        await aimAtMeals(t, user, plan.id, part);
+        const before = (await now()).days[0]!;
+
+        const preview: MealSwapPreview = (await offer().expect(201)).body;
+
+        expect(preview.recipe.id).not.toBe(lunch.recipe!.id);
+        expect(preview.recipe.mealTypes).toContain('lunch');
+        expect(preview.before).toEqual(lunch.nutrition);
+        expect(preview.dayBefore).toEqual(before.dayNutrition);
+        expect(preview).toMatchObject({
+          calorieTarget: before.calorieTarget,
+          revision: plan.revision,
+        });
+
+        const { day, meal, others } = await taking(preview);
+        expect(meal.recipe!.id).toBe(preview.recipe.id);
+        expect(preview.servings).toBeCloseTo(meal.servings * meal.quantityScale, 2);
+        expect(preview.after).toEqual(meal.nutrition);
+        expect(preview.dayAfter).toEqual(day.dayNutrition);
+        expect(preview.otherMeals).toBe(others);
+        // A day short of its target gives its other meals more as well.
+        if (part > 1) expect(others).toBeGreaterThan(0);
+      },
+    );
+
+    it('says so of a favourite picked by hand as well', async () => {
+      const favorite = { strategy: 'favorite', favoriteRecipeId: await recipeId('egg-fried-rice') };
+      await aimAtMeals(t, user, plan.id, 1.2);
+
+      const preview: MealSwapPreview = (await offer(favorite).expect(201)).body;
+
+      const { day, meal, others } = await taking(preview, { strategy: 'favorite' });
+      expect(preview.after).toEqual(meal.nutrition);
+      expect(preview.dayAfter).toEqual(day.dayNutrition);
+      expect(preview.otherMeals).toBe(others);
+    });
+
+    it('counts what the diary holds for the day beside its meals', async () => {
+      await t
+        .http()
+        .post('/api/diary/entries')
+        .set(as(user))
+        .send({
+          profileId: plan.profileId,
+          date: plan.days[0]!.date,
+          mealType: 'snack',
+          kind: 'meal',
+          name: 'Cake',
+          nutrition: { calories: 300, protein: 5, fat: 12, carbs: 40 },
+        })
+        .expect(201);
+      const before = (await now()).days[0]!;
+
+      const preview: MealSwapPreview = (await offer().expect(201)).body;
+
+      expect(preview.dayBefore).toEqual(before.dayNutrition);
+      const { day } = await taking(preview);
+      expect(preview.dayAfter).toEqual(day.dayNutrition);
     });
 
     it('says the carbohydrate a diet whose carbohydrate is a ceiling counts, before and after, and none on any other', async () => {
@@ -99,22 +160,12 @@ describe('putting another recipe in the place of a planned meal', () => {
 
       await t.prisma.mealPlan.update({ where: { id: plan.id }, data: { dietType: 'low_carb' } });
       const day = (await now()).days[0]!;
-      const meal = day.meals.find((one) => one.id === lunch.id)!;
       const preview: MealSwapPreview = (await offer({ allowOffDiet: true }).expect(201)).body;
 
-      // Before is the day's own; after, the meal's carbohydrate and fibre taken out and the new dish's put in.
-      const fibre = (label: { fiber: { grams: number } | null }) => label.fiber?.grams ?? 0;
       expect(preview.dayCountedCarbs!.before).toBe(day.countedCarbs);
-      expect(preview.dayCountedCarbs!.after).toBe(
-        Math.max(
-          0,
-          Math.round(
-            day.countedCarbs! +
-              (preview.after.carbs - preview.before.carbs) -
-              (fibre(preview.recipe.labelPerServing) * preview.servings - fibre(meal.label)),
-          ),
-        ),
-      );
+      const after = await taking(preview, { allowOffDiet: true });
+      expect(after.day.countedCarbs).not.toBe(after.day.dayNutrition.carbs);
+      expect(preview.dayCountedCarbs!.after).toBe(after.day.countedCarbs);
     });
 
     it('writes nothing', async () => {
@@ -130,14 +181,16 @@ describe('putting another recipe in the place of a planned meal', () => {
     it('is a recipe of which a serving holds about as much as the meal does', async () => {
       // Every other lunch of the catalogue is offered in turn.
       const others = await otherLunches();
+      const holds = lunch.nutrition.calories;
       const seen: string[] = [];
       for (let round = 0; round < others.length; round += 1) {
-        const preview: MealSwapPreview = (await offer({ skip: seen }).expect(201)).body;
+        const { recipe }: MealSwapPreview = (await offer({ skip: seen }).expect(201)).body;
+        const { calories } = recipe.nutritionPerServing;
         expect(
-          Math.abs(preview.after.calories - preview.before.calories),
-          preview.recipe.title,
-        ).toBeLessThanOrEqual(preview.before.calories * 0.15 + 1);
-        seen.push(preview.recipe.id);
+          Math.abs(calories * fitServings(calories, holds) - holds),
+          recipe.title,
+        ).toBeLessThanOrEqual(holds * 0.15 + 1);
+        seen.push(recipe.id);
       }
       expect(others.length).toBeGreaterThanOrEqual(5);
       expect([...seen].sort()).toEqual(others);
@@ -194,7 +247,7 @@ describe('putting another recipe in the place of a planned meal', () => {
           favoriteRecipeId: await recipeId('egg-fried-rice'),
         }).expect(201)
       ).body;
-      expect(byHand.servings).toBe(0.5);
+      expect(byHand.recipe.id).toBe(await recipeId('egg-fried-rice'));
       expect(byHand.after.calories).toBeGreaterThan(byHand.before.calories * 1.15);
     });
 
@@ -233,7 +286,7 @@ describe('putting another recipe in the place of a planned meal', () => {
   });
 
   describe('taking the offer', () => {
-    it('puts the offered recipe in the place of the meal, in the servings that were offered', async () => {
+    it('puts the offered recipe in the place of the meal, in as many servings as hold what the meal did before the day is fitted around it', async () => {
       const preview: MealSwapPreview = (await offer().expect(201)).body;
 
       const taken = await take(preview).expect(201);
@@ -242,13 +295,10 @@ describe('putting another recipe in the place of a planned meal', () => {
         (candidate) => candidate.id === lunch.id,
       )!;
       expect(meal.recipe!.id).toBe(preview.recipe.id);
-      expect(meal.servings).toBe(preview.servings);
-      expect((taken.body.plan as MealPlan).revision).toBe(plan.revision + 1);
-      // Before the day is balanced around it, the meal holds what the offer said.
-      expect(Math.round(meal.nutrition.calories / meal.quantityScale)).toBeCloseTo(
-        preview.after.calories,
-        -1,
+      expect(meal.servings).toBe(
+        fitServings(preview.recipe.nutritionPerServing.calories, lunch.nutrition.calories),
       );
+      expect((taken.body.plan as MealPlan).revision).toBe(plan.revision + 1);
     });
 
     it('is refused on a plan that changed since the offer, and nothing is written', async () => {

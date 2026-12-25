@@ -34,6 +34,7 @@ import { calorieInputOf } from '../profiles/calorie-input.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StoredReport, withDaysAgain } from './generation-report.js';
 import { cookingChange, MealPlansService, type CookedMeal } from './meal-plans.service.js';
+import { daysOf, holdsOf } from './day-holds.js';
 import { OffersInTurn } from './offers-in-turn.js';
 import {
   aimOfDay,
@@ -63,27 +64,8 @@ import {
 } from './plan-weeks.js';
 import { tryPlans, writePlan } from './plan-write.js';
 import { heldTimes } from './reroll-reading.js';
-import {
-  toppingFiguresOf,
-  toppingFoodsOf,
-  toppingKcal,
-  type ToppingFoods,
-} from './toppings-store.js';
-import { pieceUsesOf, piecedDays } from './whole-pieces-store.js';
+import { toppingKcal } from './toppings-store.js';
 import { knownFiber } from '../engine/label-totals.js';
-
-/** What a meal's recipe is read for here: what a serving holds, with the fibre a diet may take off, and how long it takes. */
-const RECIPE = {
-  select: {
-    caloriesPerServing: true,
-    proteinPerServing: true,
-    fatPerServing: true,
-    carbsPerServing: true,
-    labelPerServing: true,
-    prepMinutes: true,
-    cookMinutes: true,
-  },
-} as const;
 
 /** The plan, the day and the profile a change of the day's settings is about. */
 type Context = Awaited<ReturnType<DaySettingsService['read']>>;
@@ -828,43 +810,13 @@ export class DaySettingsService {
   }
 }
 
-/** The days of `ids` with their meals, what each holds and its pot's eggs and tortillas, taken whole, beside it. */
-async function daysOf(
-  db: Pick<Prisma.TransactionClient, 'mealPlanDay' | '$queryRaw'>,
-  ids: readonly string[],
-) {
-  const days = await db.mealPlanDay.findMany({
-    where: { id: { in: [...ids] } },
-    include: { meals: { include: { recipe: RECIPE } } },
-  });
-  return piecedDays(
-    days,
-    await pieceUsesOf(
-      db,
-      days.flatMap((day) => day.meals.map((meal) => meal.id)),
-    ),
-  );
-}
-
-/** What the meals of each of `days` hold, in kcal, their toppings among it, as the day's view counts them: by the day. */
+/** What the meals of each of `days` hold, in kcal, their toppings among it (`holdsOf`): by the day. */
 async function caloriesOf(
   db: Pick<Prisma.TransactionClient, 'ingredient'>,
-  days: readonly { id: string; meals: readonly DayMeal[] }[],
+  days: readonly { id: string; meals: DayMeal[] }[],
 ): Promise<Map<string, number>> {
-  const topped = days.some((day) => day.meals.some((meal) => meal.toppingKey !== null));
-  const foods: ToppingFoods = topped ? await toppingFoodsOf(db) : new Map();
-  return new Map(
-    days.map((day) => [
-      day.id,
-      day.meals.reduce(
-        (sum, meal) =>
-          sum +
-          mealNutrition(meal).calories +
-          (toppingFiguresOf(meal, foods)?.nutrition.calories ?? 0),
-        0,
-      ),
-    ]),
-  );
+  const holds = await holdsOf(db, days);
+  return new Map([...holds].map(([day, { nutrition }]) => [day, nutrition.calories]));
 }
 
 /** The meals a change takes off the day: those that go, and those whose place another recipe takes. */

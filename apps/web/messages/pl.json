@@ -1786,7 +1786,6 @@
     "offerTitle": "Przepis w miejsce tego posiłku",
     "offerLine": "Zamiast tego: <strong>{title}</strong>, {servings, plural, one {{servings, number, ::group-off}\u00a0porcja} few {{servings, number, ::group-off}\u00a0porcje} many {{servings, number, ::group-off}\u00a0porcji} other {{servings, number, ::group-off}\u00a0porcji}}: {after, number, ::group-off}\u00a0kcal zamiast {before, number, ::group-off}.",
     "offerMacros": "Białko {protein, number, ::group-off} g · tłuszcz {fat, number, ::group-off} g · węglowodany {carbs, number, ::group-off} g",
-    "offerDay": "Dzień miałby {kcal, number, ::group-off}\u00a0z {target, number, ::group-off}\u00a0kcal, zanim pozostałe posiłki zostaną do niego dopasowane.",
     "offerTake": "Zamień na ten przepis",
     "offerAnother": "Inna propozycja",
     "swapFavIngr": "Zamień ★ skł.",
@@ -2346,6 +2345,7 @@
       }
     },
     "offerDayAfter": "Dzień po zamianie: {kcal, number, ::group-off}\u00a0z {target, number, ::group-off}\u00a0kcal.",
+    "offerOtherMeals": "{count, plural, one {Zmieni się też porcja innego posiłku tego dnia.} few {Zmienią się też porcje {count, number, ::group-off}\u00a0innych posiłków tego dnia.} many {Zmienią się też porcje {count, number, ::group-off}\u00a0innych posiłków tego dnia.} other {Zmienią się też porcje {count, number, ::group-off}\u00a0innych posiłków tego dnia.}}",
     "offerOutside": "Ten przepis jest poza limitem: {limits}. Posiłek będzie to oznaczał.",
     "offerPacksCloses": "Zużyje resztę {count, plural, one {opakowania} few {opakowań} many {opakowań} other {opakowania}}: {foods}.",
     "offerPacksOpens": "Zostawi ponad jedną piątą {count, plural, one {opakowania} few {opakowań} many {opakowań} other {opakowania}}: {foods}.",

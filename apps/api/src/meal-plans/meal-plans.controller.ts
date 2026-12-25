@@ -492,9 +492,9 @@ export class MealPlansController {
   }
 
   /**
-   * A recipe to put in the place of a planned meal, with what the swap would do. Nothing is kept: what the swap would
-   * do to the packs is the swap itself, made and taken back, which is why an account asks for at most 60 a minute, and
-   * its offers, a model's among them, are made one at a time.
+   * A recipe to put in the place of a planned meal, with what the swap would do. Nothing is kept: the figures are those
+   * of the swap itself, made and taken back, which is why an account asks for at most 60 a minute, and its offers, a
+   * model's among them, are made one at a time.
    */
   @Post('swap-meal/preview')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })

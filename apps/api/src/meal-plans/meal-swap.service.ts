@@ -18,8 +18,10 @@ import {
   type LabelNutrient,
   type Locale,
   type Macros,
+  type MealSwapFigures,
   type MealSwapPreview,
   type MealType,
+  type Nutrition,
   type PlanRelaxation,
   type RebalanceResult,
   type SwapMealRequest,
@@ -70,8 +72,10 @@ import {
   type CookedMeal,
   type RebalanceMealRow,
 } from './meal-plans.service.js';
+import { daysOf, holdsOf, type DayRead } from './day-holds.js';
 import {
   sizingOfDay,
+  hundredths,
   isoDate,
   mealLabel,
   mealNutrition,
@@ -79,7 +83,6 @@ import {
   settleNewRecipes,
   shownTargetOfDay,
   sumNutrition,
-  wholeAddition,
 } from './plan-days.js';
 import { lightKitchen } from './freezer-repick.js';
 import {
@@ -106,7 +109,7 @@ import { OffersInTurn } from './offers-in-turn.js';
 import { LINES_OF_KINDS, readPlanLimits, type LimitedRecipe } from './plan-limits.js';
 import { joinSizings, tryPlans, writePlans } from './plan-write.js';
 import { AI_SWAP_POOL, LANGUAGE, MAX_REASON_CHARS, swappableRecipeOf } from './swap-shared.js';
-import { exactly, piecesOfOffer } from './whole-pieces-store.js';
+import { exactly } from './whole-pieces-store.js';
 
 // What the prompt asks the model to answer with. A reason is welcome and
 // never required: a pick without one is still a pick. A topping is named only
@@ -197,8 +200,8 @@ export class MealSwapService {
   ): Promise<MealSwapPreview> {
     const slot = await this.slot(userId, req.planId, req.plannedMealId, clientToday);
     const theirs = await this.theirs(userId, slot, req.forAll, clientToday);
-    const { replacement, packs } = await this.pick(userId, locale, slot, req, theirs);
-    return this.previewOf(userId, locale, slot, replacement, waivedBy(req), packs);
+    const offer = await this.pick(userId, locale, slot, req, theirs);
+    return this.previewOf(userId, locale, slot, offer, waivedBy(req));
   }
 
   /**
@@ -358,7 +361,7 @@ export class MealSwapService {
     // first by the packs, among those that take the most of the pantry, where it counts (`offerByPacks`).
     const asked = { strategy: 'random' as const, allowOffDiet: false, forAll: req.forAll };
     const modelPicked = pool.find((candidate) => candidate.id === pick?.id);
-    const { replacement, packs } = await this.offerByPacks(
+    const offer = await this.offerByPacks(
       userId,
       slot,
       theirsToo,
@@ -391,8 +394,9 @@ export class MealSwapService {
         : withUnusableAnswer(meta);
 
     // The gate: the model's pick and the engine's are judged alike.
+    const { replacement } = offer;
     assertMayEnter(replacement, restrictions, meal.mealType, 'RECIPE_NOT_ELIGIBLE');
-    const preview = await this.previewOf(userId, locale, slot, replacement, {}, packs);
+    const preview = await this.previewOf(userId, locale, slot, offer);
     // A topping the model named counts only where it named one of those that pass beside the dish it picked.
     const topping =
       pick && pick.topping && toppings.get(replacement.id)?.includes(pick.topping)
@@ -790,8 +794,8 @@ export class MealSwapService {
   }
 
   /**
-   * The recipe to offer for a meal, by the strategy that was asked for, and what the swap would do to the packs of the
-   * plan's kitchen, as the swap itself would do it (`offerByPacks`).
+   * The recipe to offer for a meal, by the strategy that was asked for, and what the swap would do to its day and to
+   * the packs of the plan's kitchen, as the swap itself would do it (`offerByPacks`).
    */
   private async pick(
     userId: string,
@@ -799,7 +803,7 @@ export class MealSwapService {
     slot: Slot,
     req: SwapMealRequest,
     theirs: Slot | null,
-  ): Promise<{ replacement: Offered; packs: PackEffect | undefined }> {
+  ): Promise<Offer> {
     const { meal, restrictions } = slot;
     const waived = waivedBy(req);
     const count = await this.countOf(slot, theirs, locale);
@@ -808,7 +812,7 @@ export class MealSwapService {
       allowOffDiet: req.allowOffDiet,
       forAll: req.forAll,
     };
-    let chosen: { replacement: Offered; packs: PackEffect | undefined };
+    let chosen: Offer;
 
     if (req.strategy === 'favorite') {
       // The contract refuses a favourite without its recipe before it gets here.
@@ -922,20 +926,22 @@ export class MealSwapService {
     return chosen;
   }
 
-  /** What putting `replacement` in the place of the meal would do to the meal and to its day. */
+  /**
+   * What putting the dish offered in the place of the meal would do to the meal and to its day: what the plan then
+   * shows of them, the day fitted to its target around the dish (`Offer.day`).
+   */
   private async previewOf(
     userId: string,
     locale: Locale,
     slot: Slot,
-    replacement: Offered,
+    { replacement, alone, ...together }: Offer,
     waived: Waived = {},
-    /** What the swap would do to the packs of the plan's kitchen (`offerByPacks`); none for a plan that is gone. */
-    packs?: PackEffect,
   ): Promise<MealSwapPreview> {
-    const { meal, held } = slot;
+    const { meal } = slot;
     const locales = locale === 'en' ? ['en'] : [locale, 'en'];
-    const [plan, row] = await Promise.all([
+    const [plan, [now], row] = await Promise.all([
       this.plans.get(userId, locale, meal.day.planId),
+      daysOf(this.prisma, [meal.dayId]),
       this.prisma.recipe.findUniqueOrThrow({
         where: { id: replacement.id },
         include: {
@@ -955,63 +961,59 @@ export class MealSwapService {
     // with its days already gone: that is a changed plan too.
     const day = plan.days.find((candidate) => candidate.id === meal.dayId);
     const planned = day?.meals.find((candidate) => candidate.id === meal.id);
-    if (plan.revision !== meal.day.plan.revision || !day || !planned) {
+    if (plan.revision !== meal.day.plan.revision || !day || !planned || !now) {
       throw new ConflictException({
         error: 'PLAN_CHANGED',
         message: 'The plan changed while this request was running. Reload it and try again.',
       });
     }
-    const before = planned.nutrition;
-    const recipe = toRecipeDto(row, locale);
-    const servings = fitServings(replacement.caloriesPerServing, held);
-    const perServing = recipe.nutritionPerServing;
-    // Its eggs and tortillas whole, as the meal will hold them.
-    const pieces = piecesOfOffer(row, servings);
-    const after = {
-      calories: Math.round(perServing.calories * servings + wholeAddition(pieces, 'calories')),
-      protein: Math.round(perServing.protein * servings + wholeAddition(pieces, 'protein')),
-      fat: Math.round(perServing.fat * servings + wholeAddition(pieces, 'fat')),
-      carbs: Math.round(perServing.carbs * servings + wholeAddition(pieces, 'carbs')),
+    const holds = (await holdsOf(this.prisma, [now])).get(now.id)!;
+    const portionNow = new Map(now.meals.map((one) => [one.id, portionOf(one)]));
+    const figuresOf = async ({ packs, day: then }: Outcome): Promise<MealSwapFigures> => {
+      const swapped = then.meals.find((one) => one.id === meal.id)!;
+      // What the swap changes of the day: its meals and their toppings. What its diary holds stays.
+      const held = (await holdsOf(this.prisma, [then])).get(then.id)!;
+      const moved = (of: keyof Nutrition): number => held.nutrition[of] - holds.nutrition[of];
+      const dayAfter = {
+        calories: day.dayNutrition.calories + moved('calories'),
+        protein: day.dayNutrition.protein + moved('protein'),
+        fat: day.dayNutrition.fat + moved('fat'),
+        carbs: day.dayNutrition.carbs + moved('carbs'),
+      };
+      // The day's carbohydrate as the plan's diet counts it: less its fibre.
+      const countedBefore = day.countedCarbs;
+      const countedAfter =
+        countedBefore === null
+          ? null
+          : Math.max(0, Math.round(countedBefore + moved('carbs') - (held.fiber - holds.fiber)));
+      return {
+        servings: portionOf(swapped),
+        after: mealNutrition(swapped),
+        otherMeals: then.meals.filter(
+          (one) => one.id !== meal.id && portionOf(one) !== portionNow.get(one.id),
+        ).length,
+        dayAfter,
+        dayCountedCarbs:
+          countedBefore === null ? null : { before: countedBefore, after: countedAfter! },
+        targetMacros: shownTargetOfDay(
+          slot.aim,
+          day.calorieTarget,
+          meal.day.plan,
+          countedMacros(plan.dietType, dayAfter, dayAfter.carbs - (countedAfter ?? dayAfter.carbs)),
+        ),
+        ...(packs ? { packs: saidOfPacks(packs) } : {}),
+      };
     };
     const takers = takingIt(slot, replacement, waived);
-    const dayAfter = {
-      calories: day.dayNutrition.calories - before.calories + after.calories,
-      protein: day.dayNutrition.protein - before.protein + after.protein,
-      fat: day.dayNutrition.fat - before.fat + after.fat,
-      carbs: day.dayNutrition.carbs - before.carbs + after.carbs,
-    };
-    // The day's carbohydrate as the plan's diet counts it, the meal's fibre taken out and the new dish's put in.
-    const countedBefore = day.countedCarbs;
-    const countedAfter =
-      countedBefore === null
-        ? null
-        : Math.max(
-            0,
-            Math.round(
-              countedBefore +
-                (after.carbs - before.carbs) -
-                (labelFiber(recipe.labelPerServing) * servings - labelFiber(planned.label)),
-            ),
-          );
     return {
-      recipe,
-      servings,
-      before,
-      after,
+      recipe: toRecipeDto(row, locale),
+      ...(await figuresOf(together)),
+      before: planned.nutrition,
       dayBefore: day.dayNutrition,
-      dayAfter,
-      dayCountedCarbs:
-        countedBefore === null ? null : { before: countedBefore, after: countedAfter! },
       calorieTarget: day.calorieTarget,
-      targetMacros: shownTargetOfDay(
-        slot.aim,
-        day.calorieTarget,
-        meal.day.plan,
-        countedMacros(plan.dietType, dayAfter, dayAfter.carbs - (countedAfter ?? dayAfter.carbs)),
-      ),
       cooking: cookingChange(slot.cooking, slot.today, takers),
+      alone: alone && (await figuresOf(alone)),
       outsideLimits: outsideLimitsOf(slot, replacement, takers),
-      ...(packs ? { packs: saidOfPacks(packs) } : {}),
       revision: plan.revision,
     };
   }
@@ -1077,12 +1079,12 @@ export class MealSwapService {
 
   /**
    * The dish to offer, `choose`n of `weighed` by what each does to the packs (`firstByPacks`), and what the swap would
-   * do to them, said as the swap itself does it. Every dish weighed is counted quickly (`quickCounts`, its days sized
-   * again); the one chosen is then counted fully, by the swap itself, made and taken back (`tryOffer`), where the quick
-   * count is not all a swap does (`OfferCount.exact`). A dish the full count finds worse than the quick one said is
-   * weighed by what the full count found, and chosen again: until a dish chosen is what its count said, or a few were
-   * counted and the best of them is offered (`chooseByPacks`; a model's pick is chosen whatever it does). `quick` holds
-   * counts made already.
+   * do to them and to the meal's day, said as the swap itself does it. Every dish weighed is counted quickly
+   * (`quickCounts`, its days sized again); the one chosen is then counted fully, by the swap itself, made and taken
+   * back (`tryOffer`), where the quick count is not all a swap does (`OfferCount.exact`). A dish the full count finds
+   * worse than the quick one said is weighed by what the full count found, and chosen again: until a dish chosen is
+   * what its count said, or a few were counted and the best of them is offered (`chooseByPacks`; a model's pick is
+   * chosen whatever it does). `quick` holds counts made already.
    */
   private async offerByPacks(
     userId: string,
@@ -1094,43 +1096,79 @@ export class MealSwapService {
     choose: (rankOf: (recipe: Offered) => number) => Offered,
     quick?: Map<string, PackEffect>,
     picked: ModelPick | null = null,
-  ): Promise<{ replacement: Offered; packs: PackEffect | undefined }> {
-    if (!count) return { replacement: choose(() => 0), packs: undefined };
+  ): Promise<Offer> {
+    const { planId } = slot.meal.day;
     const waived = waivedBy(asked);
+    /** The meals of the same cooking that take a dish with the meal. */
+    const takers = (dish: Offered): number =>
+      cookingChange(slot.cooking, slot.today, takingIt(slot, dish, waived))?.changes.length ?? 0;
+    const attempt = <R>(
+      dish: Offered,
+      read: (tx: Prisma.TransactionClient) => Promise<R>,
+      together = takers(dish) > 0,
+    ) => this.tryOffer(userId, slot, theirs, dish, { ...asked, together }, picked, read);
+    const dayThen = async (tx: Prisma.TransactionClient): Promise<DayRead> =>
+      (await daysOf(tx, [slot.meal.dayId]))[0]!;
+    if (!count) {
+      const replacement = choose(() => 0);
+      const day = await attempt(replacement, dayThen);
+      return { replacement, packs: undefined, day, alone: null };
+    }
+    /** What a dish does to the packs and to the meal's day, by the swap itself. */
+    const fully = async (dish: Offered, together?: boolean) => {
+      const [left, day] = await attempt(
+        dish,
+        async (tx) => [
+          await packsOfPlan(tx, userId, planId, count.kitchen.locale),
+          await dayThen(tx),
+        ],
+        together,
+      );
+      if (!left)
+        throw new ConflictException({
+          error: 'PLAN_CHANGED',
+          message: 'The plan changed while this request was running. Reload it and try again.',
+        });
+      return { packs: packEffect(count.count.before, left), day };
+    };
     const counted = quick ?? (await this.quickCounts(count, slot, weighed, waived));
+    /** The meal's day as each dish counted fully would leave it. */
+    const days = new Map<string, DayRead>();
     const { dish, packs } = await chooseByPacks(
       choose,
       (recipe) => counted.get(recipe.id),
       count.exact
         ? null
-        : (recipe) => this.tryOffer(userId, slot, theirs, recipe, asked, count, picked),
+        : async (recipe) => {
+            const outcome = await fully(recipe);
+            days.set(recipe.id, outcome.day);
+            return outcome.packs;
+          },
     );
     return {
       replacement: dish,
       packs: packs ?? (await this.quickCounts(count, slot, [dish], waived)).get(dish.id),
+      day: days.get(dish.id) ?? (await attempt(dish, dayThen)),
+      alone: takers(dish) > 0 ? await fully(dish, false) : null,
     };
   }
 
   /**
-   * What the swap of the meal for `replacement` does to the packs of the plan's kitchen (`packEffect`), the swap made
-   * as taking the offer makes it (`swapOf`), with all a write of the plan does after it, and taken back (`tryPlans`):
-   * the same cooking taking the dish where the offer names other meals of it, as taking the offer does. A plan another
-   * change moved on meanwhile answers `PLAN_CHANGED`, as the offer would.
+   * What `read` finds in the plans once the meal is swapped for `replacement`, the swap made as taking the offer makes
+   * it (`swapOf`), with all a write of the plan does after it, and taken back (`tryPlans`): with `together` on the other
+   * meals of the same cooking as well. A plan another change moved on meanwhile answers `PLAN_CHANGED`, as the offer
+   * would.
    */
-  private async tryOffer(
+  private async tryOffer<R>(
     userId: string,
     slot: Slot,
     theirs: Slot | null,
     replacement: Offered,
-    asked: Pick<SwapAsked, 'strategy' | 'allowOffDiet' | 'forAll'>,
-    count: OfferCount,
+    asked: Pick<SwapAsked, 'strategy' | 'allowOffDiet' | 'forAll' | 'together'>,
     picked: ModelPick | null,
-  ): Promise<PackEffect> {
+    read: (tx: Prisma.TransactionClient) => Promise<R>,
+  ): Promise<R> {
     const { meal } = slot;
-    const waived = waivedBy(asked);
-    const together =
-      (cookingChange(slot.cooking, slot.today, takingIt(slot, replacement, waived))?.changes
-        .length ?? 0) > 0;
     const swap = await this.swapOf(
       userId,
       slot,
@@ -1140,21 +1178,12 @@ export class MealSwapService {
         plannedMealId: meal.id,
         recipeId: replacement.id,
         revision: meal.day.plan.revision,
-        together,
       },
       picked,
       slot.today,
       theirs,
     );
-    const after = await tryPlans(this.prisma, swap.plans, slot.today, swap.write, (tx) =>
-      packsOfPlan(tx, userId, meal.day.planId, count.kitchen.locale),
-    );
-    if (!after)
-      throw new ConflictException({
-        error: 'PLAN_CHANGED',
-        message: 'The plan changed while this request was running. Reload it and try again.',
-      });
-    return packEffect(count.count.before, after);
+    return tryPlans(this.prisma, swap.plans, slot.today, swap.write, read);
   }
 
   /**
@@ -1234,6 +1263,25 @@ export class MealSwapService {
 }
 
 type Slot = Awaited<ReturnType<MealSwapService['slot']>>;
+
+/** What taking a dish offered for a meal would do. */
+interface Outcome {
+  /** To the packs of the plan's kitchen; none for a plan that is gone. */
+  packs: PackEffect | undefined;
+  /** The meal's day as it would leave it. */
+  day: DayRead;
+}
+
+/** A dish offered for a meal, with what taking it would do, on the other meals of the same cooking that take it too. */
+interface Offer extends Outcome {
+  replacement: Offered;
+  /** What it would do on this meal alone; null where no other meal of the cooking takes it. */
+  alone: Outcome | null;
+}
+
+/** The servings of a dish on the plate, as a portion is said. */
+const portionOf = (meal: { servings: number; quantityScale: number }): number =>
+  hundredths(meal.servings * meal.quantityScale);
 
 /** How a day would be sized with some of its meals holding another dish (`MealPlansService.sizingWith`). */
 type Sizing = NonNullable<Awaited<ReturnType<MealPlansService['sizingWith']>>>;

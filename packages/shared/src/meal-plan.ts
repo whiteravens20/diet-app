@@ -1626,6 +1626,30 @@ export const MealSwapPacks = z.object({
 });
 export type MealSwapPacks = z.infer<typeof MealSwapPacks>;
 
+/** What a swap of a meal would come to: what the plan would show once it is made, the day fitted to its target around the new dish. */
+const SWAP_FIGURES = {
+  /** How many servings of the dish the meal would be, to hundredths. */
+  servings: z.number(),
+  /** What the meal would hold. */
+  after: Nutrition,
+  /** How many other meals of the day would take another portion. Absent from an older instance, whose figures are those before the day is fitted. */
+  otherMeals: z.number().int().min(0).optional(),
+  /** What the day would hold. */
+  dayAfter: Nutrition,
+  /** The day's carbohydrate before and after as the plan's diet counts it (`CountedCarbs`): null on a diet that counts all of it. */
+  dayCountedCarbs: z
+    .object({ before: z.number().int().min(0), after: z.number().int().min(0) })
+    .nullable(),
+  /** What the day aims at of its macronutrients. */
+  targetMacros: TargetMacros,
+  /** What the swap would do to the packs of the plan's kitchen (`MealSwapPacks`). Absent from an older instance. */
+  packs: MealSwapPacks.optional(),
+};
+
+/** What a swap of a meal would come to where it is kept to this meal (`MealSwapPreview.alone`). */
+export const MealSwapFigures = z.object(SWAP_FIGURES);
+export type MealSwapFigures = z.infer<typeof MealSwapFigures>;
+
 /**
  * A recipe offered in the place of a planned meal, and what the swap would do,
  * before anything is written: its figures are those of the swap made on the
@@ -1633,19 +1657,22 @@ export type MealSwapPacks = z.infer<typeof MealSwapPacks>;
  */
 export const MealSwapPreview = z.object({
   recipe: Recipe,
-  /** How many servings of it the meal would be: as many as come nearest to what the meal holds now. */
-  servings: z.number(),
-  /** What the meal holds now, and what it would hold. */
+  ...SWAP_FIGURES,
+  /** What the meal and the day hold now. */
   before: Nutrition,
   dayBefore: Nutrition,
   /** What the day aims at. */
   calorieTarget: z.number(),
   /** What it would do to the other meals of the same cooking. */
   cooking: CookingChange,
+  /**
+   * The same figures where the swap is kept to this meal and the others of its
+   * cooking stay as they are (`together` left out as it is taken): null where
+   * `cooking` names none it would change. Absent from an older instance.
+   */
+  alone: MealSwapFigures.nullable().optional(),
   /** The limits of the plan the recipe is outside of on this meal: only where no other is left, or it was picked by hand. */
   outsideLimits: z.array(PlanRelaxation),
-  /** What the swap would do to the packs of the plan's kitchen (`MealSwapPacks`). Absent from an older instance. */
-  packs: MealSwapPacks.optional(),
   /** The revision of the plan the offer was made from: sent back to make the swap. */
   revision: z.number().int().min(0),
 });
@@ -1973,8 +2000,10 @@ export type MovedNutrient = z.infer<typeof MovedNutrient>;
 
 /**
  * What a substitution would do to the meal it is made in, before anything is
- * written. Every figure is for the meal as it is planned, the portion on the
- * plate, not for the recipe as it is written.
+ * written. Every figure is for the portion on the plate, not for the recipe as
+ * it is written: `after` for the meal as its plan would show it once the
+ * substitution is made and its day fitted to its target around it. One that may
+ * not be made is worked out from the recipe alone.
  */
 export const SwapPreview = z.object({
   before: Nutrition,

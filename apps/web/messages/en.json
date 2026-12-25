@@ -1786,7 +1786,6 @@
     "offerTitle": "A recipe in the place of this meal",
     "offerLine": "Instead: <strong>{title}</strong>, {servings, plural, one {{servings, number, ::group-off}\u00a0serving} other {{servings, number, ::group-off}\u00a0servings}}: {after, number, ::group-off}\u00a0kcal in place of {before, number, ::group-off}.",
     "offerMacros": "Protein {protein, number, ::group-off} g · fat {fat, number, ::group-off} g · carbohydrate {carbs, number, ::group-off} g",
-    "offerDay": "The day would hold {kcal, number, ::group-off}\u00a0of {target, number, ::group-off}\u00a0kcal before its other meals are balanced around this one.",
     "offerTake": "Swap it in",
     "offerAnother": "Another",
     "swapFavIngr": "Swap ★ ingr.",
@@ -2346,6 +2345,7 @@
       }
     },
     "offerDayAfter": "The day after the swap: {kcal, number, ::group-off}\u00a0of {target, number, ::group-off}\u00a0kcal.",
+    "offerOtherMeals": "{count, plural, one {The portion of another meal of the day changes as well.} other {The portions of {count, number, ::group-off}\u00a0other meals of the day change as well.}}",
     "offerOutside": "This recipe is outside a limit: {limits}. The meal will say so.",
     "offerPacksCloses": "Uses up what is left of {count, plural, one {a pack} other {packs}}: {foods}.",
     "offerPacksOpens": "Leaves more than a fifth of {count, plural, one {a pack} other {packs}}: {foods}.",

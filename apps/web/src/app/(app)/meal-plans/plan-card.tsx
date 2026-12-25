@@ -209,9 +209,6 @@ const mealAnchor = (mealId: string): string => `meal-${mealId}`;
 /** From how far off its plan's portion a meal's portion is worth a mark of its own on the card: a tenth. */
 const PORTION_CHIP_FROM = 0.1;
 
-/** How near its target a day stays as it is, as a share of the target: the API does not fit it then. */
-const DAY_ON_TARGET = 0.02;
-
 /** A plan longer than this is shown a week at a time. */
 const DAYS_A_WEEK = 7;
 /**
@@ -386,6 +383,11 @@ export function PlanCard({
   } | null>(null);
   // Whether the recipe on offer is to go on the meal it was asked for alone, by the meal it was ticked for.
   const [onlyFor, setOnlyFor] = useState<string | null>(null);
+  // What the offer comes to as it would be taken: on the other meals of its cooking too, or kept to its day.
+  const comesTo = offer && {
+    ...offer.preview,
+    ...(onlyFor === offer.asked.plannedMealId ? offer.preview.alone : null),
+  };
   // The control that last asked a meal for an offer: where the wait is said, once it lasts long enough to notice.
   const [pressed, setPressed] = useState<{ mealId: string; by: OfferAskedBy } | null>(null);
   const waitShown = useShownAfter(pending !== null, WAIT_SAID_AFTER_MS);
@@ -1497,7 +1499,7 @@ export function PlanCard({
                           </div>
                         </div>
                       )}
-                      {offer?.asked.plannedMealId === m.id && (
+                      {offer && comesTo && offer.asked.plannedMealId === m.id && (
                         <div
                           className="ml-[min(1.5rem,6.7vw)] space-y-1 rounded-md border border-primary/30 bg-primary/5 p-2 text-xs"
                           role="group"
@@ -1551,8 +1553,12 @@ export function PlanCard({
                           <p>
                             {t.rich('offerLine', {
                               title: fmt.text(offer.preview.recipe.title),
-                              servings: offer.preview.servings,
-                              after: offer.preview.after.calories,
+                              // As the card will say the portion.
+                              servings: portionOf({
+                                servings: comesTo.servings,
+                                quantityScale: 1,
+                              }),
+                              after: comesTo.after.calories,
                               before: offer.preview.before.calories,
                               strong: (chunks) => <span className="font-medium">{chunks}</span>,
                             })}
@@ -1560,55 +1566,47 @@ export function PlanCard({
                           <p className="text-muted-foreground">
                             {heldRuns(
                               t('offerMacros', {
-                                protein: offer.preview.after.protein,
-                                fat: offer.preview.after.fat,
-                                carbs: offer.preview.after.carbs,
+                                protein: comesTo.after.protein,
+                                fat: comesTo.after.fat,
+                                carbs: comesTo.after.carbs,
                               }),
                             )}
                           </p>
                           <p className="text-muted-foreground">
-                            {/* The other meals are fitted to the day only where it comes out away from its target. */}
-                            {t(
-                              Math.abs(
-                                offer.preview.dayAfter.calories - offer.preview.calorieTarget,
-                              ) >
-                                offer.preview.calorieTarget * DAY_ON_TARGET
-                                ? 'offerDay'
-                                : 'offerDayAfter',
-                              {
-                                kcal: offer.preview.dayAfter.calories,
-                                target: offer.preview.calorieTarget,
-                              },
-                            )}{' '}
+                            {t('offerDayAfter', {
+                              kcal: comesTo.dayAfter.calories,
+                              target: offer.preview.calorieTarget,
+                            })}{' '}
                             {heldRuns(
                               t('dayMacros', {
-                                protein: offer.preview.dayAfter.protein,
-                                proteinTarget: offer.preview.targetMacros.protein,
-                                fat: offer.preview.dayAfter.fat,
-                                fatTarget: offer.preview.targetMacros.fat,
-                                carbs:
-                                  offer.preview.dayCountedCarbs?.after ??
-                                  offer.preview.dayAfter.carbs,
-                                carbsTarget: offer.preview.targetMacros.carbs,
-                                ...bandValues(offer.preview.targetMacros),
+                                protein: comesTo.dayAfter.protein,
+                                proteinTarget: comesTo.targetMacros.protein,
+                                fat: comesTo.dayAfter.fat,
+                                fatTarget: comesTo.targetMacros.fat,
+                                carbs: comesTo.dayCountedCarbs?.after ?? comesTo.dayAfter.carbs,
+                                carbsTarget: comesTo.targetMacros.carbs,
+                                ...bandValues(comesTo.targetMacros),
                                 standing: carbsStandingOf(
-                                  offer.preview.dayCountedCarbs?.after ??
-                                    offer.preview.dayAfter.carbs,
-                                  offer.preview.targetMacros,
+                                  comesTo.dayCountedCarbs?.after ?? comesTo.dayAfter.carbs,
+                                  comesTo.targetMacros,
                                 ),
                                 ...kindValues(
                                   {
-                                    ...offer.preview.dayAfter,
-                                    carbs:
-                                      offer.preview.dayCountedCarbs?.after ??
-                                      offer.preview.dayAfter.carbs,
+                                    ...comesTo.dayAfter,
+                                    carbs: comesTo.dayCountedCarbs?.after ?? comesTo.dayAfter.carbs,
                                   },
-                                  offer.preview.targetMacros,
+                                  comesTo.targetMacros,
                                   day.macroKinds,
                                 ),
                               }),
                             )}
                           </p>
+                          {/* The day is fitted to its target around the dish: its other meals may take part in that. */}
+                          {(comesTo.otherMeals ?? 0) > 0 && (
+                            <p className="text-muted-foreground">
+                              {t('offerOtherMeals', { count: comesTo.otherMeals! })}
+                            </p>
+                          )}
                           <CookingNote
                             change={offer.preview.cooking}
                             only={onlyFor === m.id}
@@ -1616,12 +1614,7 @@ export function PlanCard({
                             label="only"
                             mealName={mealName}
                           />
-                          {/* What taking it does to the plan's packs, as "Swap" takes it: with the other meals of its
-                              cooking where it names some. Of this meal alone it says nothing it has not counted. */}
-                          {offer.preview.packs &&
-                            !(
-                              onlyFor === m.id && (offer.preview.cooking?.changes.length ?? 0) > 0
-                            ) && <OfferPacks packs={offer.preview.packs} />}
+                          {comesTo.packs && <OfferPacks packs={comesTo.packs} />}
                           {offer.preview.outsideLimits.length > 0 && (
                             <p className="text-warning">
                               {t('offerOutside', {

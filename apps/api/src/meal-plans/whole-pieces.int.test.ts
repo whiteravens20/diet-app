@@ -7,6 +7,7 @@ import {
   type MealSwapPreview,
   type PlannedMeal,
   type Profile,
+  type RebalanceResult,
   type ShoppingList,
   type SwapPreview,
 } from '@diet-app/shared';
@@ -499,12 +500,79 @@ describe('eggs in planned meals', () => {
           })
           .expect(201)
       ).body as MealSwapPreview;
+      const { plan } = (
+        await t
+          .http()
+          .post('/api/meal-plans/swap-meal')
+          .set(as(user))
+          .send({
+            planId: made.id,
+            plannedMealId: meal(made, 0, 'breakfast').id,
+            strategy: 'favorite',
+            recipeId: eggs.id,
+            revision: preview.revision,
+          })
+          .expect(201)
+      ).body as RebalanceResult;
 
-      expect(preview.servings).toBe(1.75);
-      // Five eggs, a quarter of one (13.75 g, 19.7 kcal) less than the servings take exactly.
-      expect(preview.after.calories).toBe(
-        Math.round(preview.recipe.nutritionPerServing.calories * 1.75 - (13.75 / 100) * 143),
+      // The meal then holds whole eggs, a part of one more or less than its servings take exactly, and what was offered.
+      const applied = meal(plan, 0, 'breakfast');
+      const whole = eggsOf(applied.ingredients);
+      const exact = 3 * preview.servings;
+      expect(whole).toBeCloseTo(Math.round(whole));
+      expect(Math.abs(whole - exact)).toBeGreaterThan(0.05);
+      expect(preview.after).toEqual(applied.nutrition);
+      expect(preview.after.calories).toBeCloseTo(
+        preview.recipe.nutritionPerServing.calories * preview.servings +
+          ((whole - exact) * EGG_GRAMS * 143) / 100,
+        -0.5,
       );
+    });
+
+    it.each([
+      ['of the pot it is cooked in, where the other day of its cooking takes it too', true],
+      ['of its own, where the meal takes it alone', false],
+    ])('take eggs whole in a dish offered as the eggs %s', async (_of, together) => {
+      const made = await aPlan(t, user, profile, { durationDays: 2, mealPrepFriendly: true });
+      await noEggs(made);
+      const eggs = await t.prisma.recipe.findUniqueOrThrow({ where: { slug: EGGS } });
+      const porridge = await t.prisma.recipe.findUniqueOrThrow({ where: { slug: PORRIDGE } });
+      // Breakfasts holding what a serving and a quarter, and a serving and a half, of the eggs hold.
+      for (const [day, servings] of [1.25, 1.5].entries())
+        await serve(
+          meal(made, day, 'breakfast'),
+          PORRIDGE,
+          (eggs.caloriesPerServing * servings) / porridge.caloriesPerServing,
+        );
+      const ask = {
+        planId: made.id,
+        plannedMealId: meal(made, 0, 'breakfast').id,
+        strategy: 'favorite',
+      };
+
+      const preview = (
+        await t
+          .http()
+          .post('/api/meal-plans/swap-meal/preview')
+          .set(as(user))
+          .send({ ...ask, favoriteRecipeId: eggs.id })
+          .expect(201)
+      ).body as MealSwapPreview;
+      const { plan } = (
+        await t
+          .http()
+          .post('/api/meal-plans/swap-meal')
+          .set(as(user))
+          .send({ ...ask, recipeId: eggs.id, revision: preview.revision, together })
+          .expect(201)
+      ).body as RebalanceResult;
+
+      // Of a pot for two days the eggs are whole in all, and each day takes its share of them.
+      const applied = meal(plan, 0, 'breakfast');
+      const taken = eggsOf(applied.ingredients);
+      expect(Math.abs(taken - Math.round(taken)) > 0.02).toBe(together);
+      expect((together ? preview : preview.alone!).after).toEqual(applied.nutrition);
+      expect(preview.after).not.toEqual(preview.alone!.after);
     });
 
     it('take eggs whole in a substitution for them, as the meal holds them before it', async () => {

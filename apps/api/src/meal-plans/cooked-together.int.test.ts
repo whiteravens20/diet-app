@@ -114,6 +114,35 @@ describe('a dish cooked for two meals', () => {
       });
     });
 
+    it.each([
+      ['on both days', true],
+      ['on this day alone', false],
+    ])('says what it comes to as it is taken %s', async (_days, together) => {
+      const offered = await offer(first());
+      const figures = together ? offered : offered.alone!;
+
+      const after = (await take(first(), offered, together)).body.plan as MealPlan;
+
+      const meal = first(after);
+      expect(second(after).recipe!.id === meal.recipe!.id).toBe(together);
+      expect(figures.servings).toBeCloseTo(meal.servings * meal.quantityScale, 2);
+      expect(figures.after).toEqual(meal.nutrition);
+      expect(figures.dayAfter).toEqual(after.days[0]!.dayNutrition);
+    });
+
+    it('has nothing of its own to say of this day alone where no other meal takes the dish', async () => {
+      const plain = await aPlan(t, user, profile, { durationDays: 2 });
+      const { body } = await t
+        .http()
+        .post('/api/meal-plans/swap-meal/preview')
+        .set(as(user))
+        .send({ planId: plain.id, plannedMealId: first(plain).id, strategy: 'random' })
+        .expect(201);
+
+      expect((body as MealSwapPreview).cooking).toBeNull();
+      expect((body as MealSwapPreview).alone).toBeNull();
+    });
+
     it('changes on both days with the same recipe, each sized to what it held, and they stay cooked once', async () => {
       const offered = await offer(first());
 

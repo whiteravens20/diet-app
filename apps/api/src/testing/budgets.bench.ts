@@ -441,12 +441,13 @@ describe('the budgets of the server, at the reference catalogue', () => {
     expect(overBudget()).toEqual([]);
   });
 
-  it('offers another recipe for a meal within 250 ms, or 800 ms where the plan wastes nothing, and fills a day again or eight ways within 800 ms', async () => {
+  it('offers another recipe for a meal within 400 ms, or 800 ms where the plan wastes nothing, and fills a day again or eight ways within 800 ms', async () => {
     // An offer keeps nothing, so it is asked for before the days get other meals. It weighs each dish it may offer by
-    // what it does to the packs of the plan's kitchen, its days sized again around it.
+    // what it does to the packs of the plan's kitchen, its days sized again around it; the one it offers is swapped in,
+    // read and taken back, so that it says what the plan would show: half of its statements, about 117 in all.
     await measure(
       'POST /meal-plans/swap-meal/preview',
-      { ms: 250, statements: 65 },
+      { ms: 400, statements: 130 },
       async (index) => {
         const { user } = accounts[0]!;
         const meal = fourWeeks.days[index % 28]!.meals[index % 5]!;
