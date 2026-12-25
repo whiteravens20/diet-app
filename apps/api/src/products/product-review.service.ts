@@ -75,7 +75,7 @@ export class ProductReviewService {
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.ownProduct.findUnique({ where: { id } });
       if (!row || row.state !== 'sent' || row.code === null) throw notWaiting();
-      if (row.updatedAt.toISOString() !== seen) {
+      if (row.updatedAt.getTime() !== Date.parse(seen)) {
         throw new ConflictException({
           error: 'PRODUCT_CHANGED',
           message: 'This product changed after it was read. Read it again.',
@@ -141,7 +141,7 @@ export class ProductReviewService {
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.ownProduct.findUnique({ where: { id } });
       if (!row || row.state !== 'sent') throw notWaiting();
-      if (row.updatedAt.toISOString() !== seen) {
+      if (row.updatedAt.getTime() !== Date.parse(seen)) {
         throw new ConflictException({
           error: 'PRODUCT_CHANGED',
           message: 'This product changed after it was read. Read it again.',

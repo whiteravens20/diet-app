@@ -2,6 +2,7 @@
 
 import * as z from './zod.js';
 import { FIRST_DAY } from './constants.js';
+import { Moment } from './enums.js';
 
 /**
  * Per-profile weight log + reminder cadence.
@@ -33,12 +34,10 @@ export const WeightEntryInput = z.object({
    * one dated ahead would keep them quiet until then. A day's grace is given
    * for a clock that runs ahead.
    */
-  recordedAt: z
-    .string()
-    .datetime()
-    .refine((moment) => Date.parse(moment) >= Date.parse(`${FIRST_DAY}T00:00:00Z`), {
-      message: `Must not be before ${FIRST_DAY}.`,
-    })
+  recordedAt: Moment.refine(
+    (moment) => Date.parse(moment) >= Date.parse(`${FIRST_DAY}T00:00:00Z`),
+    { message: `Must not be before ${FIRST_DAY}.` },
+  )
     .refine((moment) => Date.parse(moment) <= Date.now() + 86_400_000, {
       message: 'Must not be a moment still to come.',
     })
@@ -67,7 +66,7 @@ export const WEIGHT_DAYS_BACK = 366;
 /** The weights of a profile, the newest first: the newest of all, or of the ones recorded since a moment. */
 export const WeightListQuery = z.object({
   profileId: z.string().uuid(),
-  since: z.string().datetime().optional(),
+  since: Moment.optional(),
 });
 export type WeightListQuery = z.infer<typeof WeightListQuery>;
 
@@ -97,7 +96,7 @@ function isTimeZone(zone: string): boolean {
  */
 export const WeightDaysQuery = z.object({
   profileId: z.string().uuid(),
-  since: z.string().datetime().optional(),
+  since: Moment.optional(),
   timeZone: TimeZone,
 });
 export type WeightDaysQuery = z.infer<typeof WeightDaysQuery>;

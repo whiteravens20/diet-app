@@ -86,6 +86,57 @@ describe("the profile's weight and the weight log", () => {
     expect(await weight()).toBe(88);
   });
 
+  it('takes a moment written at any offset from UTC as the moment it is, in what is logged and in what is asked for', async () => {
+    const taken = new Date(Date.now() - 3 * 86_400_000);
+    taken.setUTCMilliseconds(0);
+    /** A moment as a clock two hours ahead of UTC writes it. */
+    const ahead = (moment: Date): string =>
+      new Date(moment.getTime() + 2 * 3_600_000).toISOString().replace('.000Z', '+02:00');
+    const { body } = await t
+      .http()
+      .post('/api/weights')
+      .set(as(user))
+      .send({ profileId: profile.id, kg: 88, recordedAt: ahead(taken) })
+      .expect(201);
+    expect((body as WeightEntry).recordedAt).toBe(taken.toISOString());
+
+    const second = new Date(taken.getTime() + 1000);
+    for (const [path, more] of [
+      ['/api/weights', {}],
+      ['/api/weights/days', { timeZone: 'UTC' }],
+    ] as const)
+      for (const since of [ahead(taken), taken.toISOString()])
+        expect(
+          (
+            await t
+              .http()
+              .get(path)
+              .query({ profileId: profile.id, since, ...more })
+              .set(as(user))
+              .expect(200)
+          ).body,
+          `${path} since ${since}`,
+        ).toHaveLength(1);
+    // An hour is counted from the same place: a second after the entry, at that offset, it is not among them.
+    expect(
+      (
+        await t
+          .http()
+          .get('/api/weights')
+          .query({ profileId: profile.id, since: ahead(second) })
+          .set(as(user))
+          .expect(200)
+      ).body,
+    ).toEqual([]);
+    // A time that says no offset is no moment.
+    await t
+      .http()
+      .get('/api/weights')
+      .query({ profileId: profile.id, since: '2026-03-01T08:00:00' })
+      .set(as(user))
+      .expect(400);
+  });
+
   it('changes nothing of the profile when an entry that is not the newest is removed', async () => {
     const older = await log(88, 3);
     await log(85);

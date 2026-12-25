@@ -702,6 +702,15 @@ describe('the products an account writes for itself', () => {
       expect(stale.body.error).toBe('PRODUCT_CHANGED');
     });
 
+    it('is taken where the moment it was read at is written at another offset from UTC', async () => {
+      const product = await sent();
+      const ahead = new Date(Date.parse(product.updatedAt) + 2 * 3_600_000)
+        .toISOString()
+        .replace('Z', '+02:00');
+
+      expect((await accept({ id: product.id, updatedAt: ahead })).status).toBe(204);
+    });
+
     it('is refused where it is no longer waiting', async () => {
       const product = await written();
 

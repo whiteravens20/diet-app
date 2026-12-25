@@ -2,6 +2,7 @@
 
 import * as z from './zod.js';
 import { PRODUCT_REASON_LONGEST, PRODUCT_SEARCH, PRODUCT_TEXT } from './constants.js';
+import { Moment } from './enums.js';
 import { foldedProductText, productCodeOf } from './product-code.js';
 
 /**
@@ -171,7 +172,7 @@ export const ProductQueue = z.object({
 export type ProductQueue = z.infer<typeof ProductQueue>;
 
 /** A product taken as a reviewer saw it: one changed since is refused. */
-export const AcceptProductRequest = z.object({ updatedAt: z.string().datetime() });
+export const AcceptProductRequest = z.object({ updatedAt: Moment });
 export type AcceptProductRequest = z.infer<typeof AcceptProductRequest>;
 
 const ReasonToTheAuthor = z.string().trim().min(1).max(PRODUCT_REASON_LONGEST);

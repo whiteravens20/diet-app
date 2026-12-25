@@ -13021,8 +13021,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "$ref": "#/components/schemas/Moment"
             }
           }
         ],
@@ -13179,8 +13178,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "$ref": "#/components/schemas/Moment"
             }
           },
           {
@@ -13251,8 +13249,7 @@
         "type": "object",
         "properties": {
           "updatedAt": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Moment"
           }
         },
         "required": [
@@ -16633,7 +16630,8 @@
           },
           "recordedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "$ref": "#/components/schemas/Moment"
           },
           "profileId": {
             "type": "string",
@@ -23692,6 +23690,10 @@
         "minLength": 1,
         "maxLength": 2048
       },
+      "Moment": {
+        "type": "string",
+        "format": "date-time"
+      },
       "MovedNutrient": {
         "type": "string",
         "enum": [
@@ -30395,8 +30397,7 @@
         "type": "object",
         "properties": {
           "updatedAt": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Moment"
           },
           "reason": {
             "type": "string",

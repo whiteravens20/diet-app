@@ -123,6 +123,13 @@ export const CalendarDay = z
   });
 export type CalendarDay = z.infer<typeof CalendarDay>;
 
+/**
+ * A moment a client names, at any offset from UTC, as a `date-time` of the
+ * contract may be written: `2026-03-01T08:00:00Z`, `2026-03-01T10:00:00+02:00`.
+ * The answers write theirs in UTC.
+ */
+export const Moment = z.string().datetime({ offset: true });
+
 /** The day `days` days after `day`, in the same form. */
 export function dayAfter(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
