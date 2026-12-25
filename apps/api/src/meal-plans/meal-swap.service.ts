@@ -681,6 +681,8 @@ export class MealSwapService {
           customMacros: true,
           rests: true,
           plate: true,
+          toppingKey: true,
+          toppingAmount: true,
           servings: true,
           quantityScale: true,
           recipe: {
@@ -727,21 +729,32 @@ export class MealSwapService {
     const entered = diary.get(isoDate(meal.day.date))?.nutrition;
     // The choice of a dish fits the day on what its servings hold, before the pots round their eggs and tortillas.
     const others = daySlots.filter((other) => other.id !== meal.id).map((other) => exactly(other));
+    // The other meals' toppings are eaten with them.
+    const toppingFoods = others.some((other) => other.toppingKey !== null)
+      ? await toppingFoodsOf(this.prisma)
+      : new Map();
+    const toppings = others.flatMap((other) => toppingFiguresOf(other, toppingFoods) ?? []);
     const rest = {
       ...sumNutrition([
         ...others.map((other) => mealNutrition(other)),
+        ...toppings.map((topping) => topping.nutrition),
         ...(entered ? [entered] : []),
       ]),
-      // The fibre its diet takes off its carbohydrate (`countedMacros`): of its dishes and what its diary counts so.
+      // The fibre its diet takes off its carbohydrate (`countedMacros`): of its dishes and their toppings, and what its
+      // diary counts so.
       fiber:
         others.reduce((sum, other) => sum + labelFiber(mealLabel(other)), 0) +
+        toppings.reduce((sum, topping) => sum + labelFiber(topping.label), 0) +
         (diary.get(isoDate(meal.day.date))?.fiber ?? 0),
     };
     // Of fibre, sugars, salt and saturated fat, what the rest of the day holds as the planner counts a day: each other
-    // meal by its label, and each entry of the diary and meal eaten from another plan by itself (`DiaryOnDay.apart`).
+    // meal and each topping by its label, and each entry of the diary and meal eaten from another plan by itself
+    // (`DiaryOnDay.apart`).
     const nutrients = noDayNutrients();
     for (const other of others)
       holdNutrients(nutrients, keptNutrients(mealLabel(other)), mealNutrition(other).calories, 1);
+    for (const topping of toppings)
+      holdNutrients(nutrients, keptNutrients(topping.label), topping.nutrition.calories, 1);
     const apart = diary.get(isoDate(meal.day.date))?.apart;
     if (apart)
       for (const nutrient of Object.keys(apart.grams) as LabelNutrient[]) {

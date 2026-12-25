@@ -785,6 +785,33 @@ describe('a topping on one plate of a joint plan', () => {
       expect(swapped.topping === null || swapped.topping.key === named).toBe(true);
     });
 
+    it("is weighed with the other meals' toppings in what the rest of the day holds", async () => {
+      const ewas = await together(ewa, adam);
+      const adams = await read(ewas.joint!.planId);
+      const { day, meal: topped } = toppingsOf(adams)[0]!;
+      const other = day.meals.find((one) => one.id !== topped.id && one.recipe !== null)!;
+      // On a high-protein day a plate is topped up with protein: enough to tell it apart from rounding.
+      expect(topped.topping!.nutrition.protein).toBeGreaterThan(2);
+      t.model.reply({ text: 'none of them' });
+
+      await t.app
+        .get(MealSwapService)
+        .previewWithAi(
+          user.id,
+          'en',
+          AiSwapMealRequest.parse({ planId: adams.id, plannedMealId: other.id }),
+        );
+
+      const said = /The rest of the day holds (\d+)P/.exec(t.model.requests.at(-1)!.prompt)!;
+      const held = day.meals
+        .filter((one) => one.id !== other.id)
+        .reduce(
+          (sum, one) => sum + one.nutrition.protein + (one.topping?.nutrition.protein ?? 0),
+          0,
+        );
+      expect(Math.abs(Number(said[1]) - held)).toBeLessThanOrEqual(1);
+    });
+
     it('naming a topping not listed beside the dish, is offered none', async () => {
       const ewas = await together(ewa, adam);
       const adams = await read(ewas.joint!.planId);
