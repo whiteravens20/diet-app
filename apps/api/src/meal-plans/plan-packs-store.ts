@@ -14,6 +14,7 @@ import {
 import { freezerOf, oneFreezer, type Freezer } from './generation-report.js';
 import { isoDate } from './plan-days.js';
 import {
+  menuNeeds,
   onDaysOf,
   packedMealsOf,
   packedLinesIn,
@@ -399,6 +400,19 @@ function packedOfKitchen(
       )
     : [];
   return [...own, ...theirs];
+}
+
+/**
+ * What the menu of a plan's kitchen takes each day of the foods whose opened packs do not keep, and the pack of each
+ * (`menuNeeds`), the other plan of a joint plan counted with it. Null for a plan the user does not have.
+ */
+export async function needsOfPlan(
+  db: Db,
+  userId: string,
+  planId: string,
+): Promise<ReturnType<typeof menuNeeds> | null> {
+  const kitchen = await kitchenOfPlan(db, userId, planId, 'en');
+  return kitchen && menuNeeds(packedOfKitchen(kitchen, new Map()), kitchen.dates.length);
 }
 
 /** What packed meals come to in packs, in the kitchen's plan (`planPacks`). */

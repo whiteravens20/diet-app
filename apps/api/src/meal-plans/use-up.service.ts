@@ -2,6 +2,7 @@
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '@prisma/client';
 import {
   fitsBreakfast,
   PlanOptions,
@@ -20,25 +21,44 @@ import { WeighService } from '../ai/weigh.service.js';
 import type { Env } from '../config/env.js';
 import {
   amountsPerServing,
+  countMenu,
   keepDaysOf,
+  leastLeftFirst,
+  packsSpared,
   requirementsPerServing,
   useUpSwaps,
+  type CountedMenu,
   type Pack,
+  type PacksSpared,
+  type UseUpCompanion,
   type UseUpMeal,
 } from '../engine/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { pickIngredient } from '../recipes/recipes.service.js';
 import { CANDIDATE, poolWhere, restrictionsFor, welcome } from './eligibility.js';
-import { holdsAbout } from './meal-swap.service.js';
-import { isoDate, restsOf, plateOfMeal, plateShare, wholeAddition } from './plan-days.js';
+import {
+  cookingChange,
+  MealPlansService,
+  mayCarry,
+  type CookedMeal,
+} from './meal-plans.service.js';
+import { holdsAbout, MealSwapService } from './meal-swap.service.js';
+import { OffersInTurn } from './offers-in-turn.js';
+import {
+  isoDate,
+  mealLabel,
+  mealNutrition,
+  plateOfMeal,
+  plateShare,
+  restsOf,
+} from './plan-days.js';
 import { cookingsOf, menuNeeds } from './plan-menu.js';
-import { partnerPacked } from './plan-packs-store.js';
+import { needsOfPlan, partnerPacked } from './plan-packs-store.js';
 import { readPlanLimits } from './plan-limits.js';
 import { LANGUAGE } from './swap-shared.js';
-import { scaleLabel, storedTotals, UNKNOWN_LABEL } from '../engine/label-totals.js';
 import { labelLimitsOf } from '../common/label-limits.js';
 import { toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
-import { piecesOfOffer, pieceUsesOf, WHOLE_LINES } from './whole-pieces-store.js';
+import { pieced, pieceUsesOf } from './whole-pieces-store.js';
 
 /** A recipe as this service reads it: what the gate reads, what it is called, what a serving holds and takes. */
 const RECIPE = {
@@ -78,6 +98,26 @@ const RECIPE = {
   translations: { select: { locale: true, title: true } },
 } as const;
 
+/** A meal as its figures are worked out from it. */
+const SHOWN_MEAL = {
+  id: true,
+  servings: true,
+  quantityScale: true,
+  rests: true,
+  plate: true,
+  source: true,
+  customMacros: true,
+  recipe: {
+    select: {
+      caloriesPerServing: true,
+      proteinPerServing: true,
+      fatPerServing: true,
+      carbsPerServing: true,
+      labelPerServing: true,
+    },
+  },
+} as const;
+
 /** The name of a recipe in the language asked for, in English where it has none, as it was written otherwise. */
 function titleOf(
   recipe: { title: string; translations: { locale: string; title: string }[] },
@@ -96,25 +136,42 @@ function titleOf(
  * engine finds them among the recipes a swap would offer for each meal:
  * what the profile may be given for the meal, that the day does not hold
  * already, and of which a serving holds about what the meal holds now. A
- * model, when asked, puts them in order and says a sentence of each; it
- * adds none and takes none away.
+ * dish cooked for several meals changes on all of them, as the swap that
+ * takes the offer changes it. A model, when asked, puts them in order and
+ * says a sentence of each; it adds none and takes none away.
  */
 @Injectable()
 export class UseUpService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly plans: MealPlansService,
+    private readonly mealSwaps: MealSwapService,
     private readonly weigher: WeighService,
     private readonly picks: ModelPickService,
     private readonly config: ConfigService<Env, true>,
+    private readonly offers: OffersInTurn,
   ) {}
 
-  /** `clientToday` is the day it is for whoever asks: the meals of days before it are what they were. */
-  async suggest(
+  /** `clientToday` is the day it is for whoever asks: the meals of days before it are what they were. One at a time an account. */
+  suggest(
     userId: string,
     locale: Locale,
     planId: string,
     req: WeighRequest,
     clientToday: string | null = null,
+  ): Promise<UseUpSuggestions> {
+    return this.offers.run(userId, () =>
+      this.suggestionsOf(userId, locale, planId, req, clientToday),
+    );
+  }
+
+  /** The suggestions of `suggest`. */
+  private async suggestionsOf(
+    userId: string,
+    locale: Locale,
+    planId: string,
+    req: WeighRequest,
+    clientToday: string | null,
   ): Promise<UseUpSuggestions> {
     const plan = await this.prisma.mealPlan.findFirst({
       where: { id: planId, profile: { userId } },
@@ -167,6 +224,10 @@ export class UseUpService {
         })),
       ).cookings)
         for (const place of places) cookedOnDay.set(place.meal.id, places[0]!.day);
+    // The other meals of each meal's cooking, and of them those still to be eaten: a swap gives them its dish as well.
+    const cookedWith = await this.plans.cookedWith(this.prisma, planId, options);
+    const openWith = (mealId: string): CookedMeal[] =>
+      (cookedWith.get(mealId) ?? []).filter((other) => mayCarry(other, today));
 
     // The recipes the profile may be given at some meal, read once: which of them is for a meal, and what the plan
     // holds a breakfast to, is asked of each as the meals come.
@@ -186,6 +247,16 @@ export class UseUpService {
           fitsBreakfast(recipe, mealType, restrictions.breakfasts),
       );
     };
+    const standsOn = new Map<string, ReadonlySet<string>>();
+    /** The recipes that may stand on a meal of this time of day, by their ids. */
+    const mayStandOn = async (mealType: string): Promise<ReadonlySet<string>> => {
+      let ids = standsOn.get(mealType);
+      if (!ids) {
+        ids = new Set((await poolFor(mealType)).map((recipe) => recipe.id));
+        standsOn.set(mealType, ids);
+      }
+      return ids;
+    };
 
     const fixed = new Map<string, number[]>();
     const fix = (ingredientId: string, day: number, amount: number): void => {
@@ -204,7 +275,13 @@ export class UseUpService {
     const open: UseUpMeal[] = [];
     const about = new Map<
       string,
-      { date: string; mealType: MealType; recipe: Row; before: Nutrition; factor: number }
+      {
+        date: string;
+        mealType: MealType;
+        recipe: Row;
+        before: Nutrition;
+        label: LabelTotals;
+      }
     >();
     const limits = await readPlanLimits(
       this.prisma,
@@ -245,14 +322,16 @@ export class UseUpService {
         }
         const held = meal.recipe.caloriesPerServing * factor;
         const others = twiceADay ? [] : onTheDay.filter((recipeId) => recipeId !== meal.recipe!.id);
-        const leaving = new Set([meal.id]);
+        const together = openWith(meal.id);
+        const leaving = new Set([meal.id, ...together.map((other) => other.id)]);
+        const alsoOn = together.map((other) => other.dayIndex);
         const candidates = welcome(
           (await poolFor(meal.mealType)).filter(
             (candidate) =>
               candidate.id !== meal.recipe!.id &&
               !others.includes(candidate.id) &&
               holdsAbout(candidate.caloriesPerServing, held) &&
-              limits.breaks(candidate, dayIndex, leaving).length === 0,
+              limits.breaks(candidate, dayIndex, leaving, alsoOn).length === 0,
           ),
           restrictions,
         );
@@ -260,6 +339,7 @@ export class UseUpService {
           id: meal.id,
           recipeId: meal.recipe.id,
           day: takenOn,
+          on: dayIndex,
           held,
           amounts,
           candidates: candidates.map((candidate) => ({
@@ -268,19 +348,13 @@ export class UseUpService {
             amounts: perServing(candidate),
           })),
         });
-        const whole = (of: 'calories' | 'protein' | 'fat' | 'carbs'): number =>
-          wholeAddition(piecesNow.get(meal.id) ?? [], of);
+        const shown = pieced(meal, piecesNow);
         about.set(meal.id, {
           date,
           mealType: meal.mealType as MealType,
           recipe: meal.recipe,
-          factor,
-          before: {
-            calories: Math.round(meal.recipe.caloriesPerServing * factor + whole('calories')),
-            protein: Math.round(meal.recipe.proteinPerServing * factor + whole('protein')),
-            fat: Math.round(meal.recipe.fatPerServing * factor + whole('fat')),
-            carbs: Math.round(meal.recipe.carbsPerServing * factor + whole('carbs')),
-          },
+          before: mealNutrition(shown),
+          label: mealLabel(shown),
         });
       }
     }
@@ -299,67 +373,100 @@ export class UseUpService {
         packs.set(food.id, { size: food.packSize, keepDays: keepDaysOf(food) });
         fix(food.id, dayIndex, meal.toppingAmount);
       }
-    const swaps = useUpSwaps(open, fixed, packs, plan.days.length);
-    // What a meal would hold takes the eggs and tortillas of its new dish whole.
-    const wholeOf = new Map(
-      (
-        await this.prisma.recipe.findMany({
-          where: { id: { in: [...new Set(swaps.map((swap) => swap.recipeId))] } },
-          select: { id: true, servings: true, ingredients: WHOLE_LINES },
-        })
-      ).map((recipe) => [recipe.id, recipe]),
-    );
+    const amountsOf = new Map(open.map((meal) => [meal.id, meal.amounts]));
+    const cooked: UseUpMeal[] = [];
+    for (const meal of open) {
+      const together: UseUpCompanion[] = [];
+      for (const other of openWith(meal.id)) {
+        const amounts = amountsOf.get(other.id);
+        if (amounts)
+          together.push({
+            id: other.id,
+            on: other.dayIndex,
+            held: other.held,
+            amounts,
+            takes: await mayStandOn(other.mealType),
+          });
+      }
+      cooked.push(together.length === 0 ? meal : { ...meal, cookedWith: together });
+    }
+    const swaps = useUpSwaps(cooked, fixed, packs, plan.days.length);
+    // What each comes to is worked out by the very writing that takes it, and taken back: the day is sized around the new
+    // dish, and the dishes cooked ahead and the rests of packs follow it. One that then spares nothing is no offer.
+    const now = await this.counted(this.prisma, userId, planId);
     /** What a swap's meal holds of the four figures of a label before it and after: what the weighing is told. */
     const labelsOf = new WeakMap<object, { before: LabelTotals; after: LabelTotals }>();
-    let suggestions: UseUpSuggestion[] = swaps.map((swap) => {
+    const found: { spared: PacksSpared; suggestion: UseUpSuggestion }[] = [];
+    for (const swap of swaps) {
+      const then = await this.mealSwaps.tryOut(
+        userId,
+        {
+          planId,
+          plannedMealId: swap.mealId,
+          recipeId: swap.recipeId,
+          revision: plan.revision,
+          strategy: 'random',
+          allowOffDiet: false,
+          together: true,
+        },
+        clientToday,
+        async (tx) => ({
+          menu: await this.counted(tx, userId, planId),
+          meal: pieced(
+            await tx.plannedMeal.findUniqueOrThrow({
+              where: { id: swap.mealId },
+              select: SHOWN_MEAL,
+            }),
+            await pieceUsesOf(tx, [swap.mealId]),
+          ),
+        }),
+      );
+      const spared = packsSpared(now, then.menu);
       const meal = about.get(swap.mealId)!;
       const to = recipeOf.get(swap.recipeId)!;
-      const pieces = piecesOfOffer(
-        wholeOf.get(swap.recipeId) ?? { servings: 1, ingredients: [] },
-        swap.servings,
-      );
+      const takes = [...(spared?.takes ?? [])]
+        .filter(([ingredientId]) =>
+          to.ingredients.some((line) => line.ingredientId === ingredientId),
+        )
+        .map(([ingredientId, taken]) => {
+          const ingredient = known.get(ingredientId)!;
+          const left = Math.round(taken.left);
+          return {
+            ingredientId,
+            name: pickIngredient(locale, ingredient.translations, ingredient.name),
+            unit: ingredient.canonicalUnit,
+            amount: Math.max(1, Math.round(taken.amount)),
+            left,
+            packs: left === 0 ? 0 : taken.packs,
+          };
+        })
+        .sort((one, other) => other.amount - one.amount);
+      if (!spared || takes.length === 0) continue;
       const suggestion: UseUpSuggestion = {
         plannedMealId: swap.mealId,
         date: meal.date,
         mealType: meal.mealType,
         from: { id: meal.recipe.id, title: titleOf(meal.recipe, locale) },
         to: { id: to.id, title: titleOf(to, locale) },
-        servings: swap.servings,
+        servings: then.meal.servings * then.meal.quantityScale,
         before: meal.before,
-        after: {
-          calories: Math.round(
-            to.caloriesPerServing * swap.servings + wholeAddition(pieces, 'calories'),
-          ),
-          protein: Math.round(
-            to.proteinPerServing * swap.servings + wholeAddition(pieces, 'protein'),
-          ),
-          fat: Math.round(to.fatPerServing * swap.servings + wholeAddition(pieces, 'fat')),
-          carbs: Math.round(to.carbsPerServing * swap.servings + wholeAddition(pieces, 'carbs')),
-        },
-        takes: [...swap.takes]
-          .map(([ingredientId, taken]) => {
-            const ingredient = known.get(ingredientId)!;
-            const left = Math.round(taken.left);
-            return {
-              ingredientId,
-              name: pickIngredient(locale, ingredient.translations, ingredient.name),
-              unit: ingredient.canonicalUnit,
-              amount: Math.max(1, Math.round(taken.amount)),
-              left,
-              packs: left === 0 ? 0 : taken.packs,
-            };
-          })
-          .sort((a, b) => b.amount - a.amount),
-        packs: { before: swap.before, after: swap.after },
+        after: mealNutrition(then.meal),
+        takes,
+        packs: { before: spared.before, after: spared.after },
+        cooking: cookingChange(
+          cookedWith.get(swap.mealId) ?? [],
+          today,
+          openWith(swap.mealId).filter((other) => swap.with.includes(other.id)),
+        ),
         reason: null,
         pick: null,
       };
-      labelsOf.set(suggestion, {
-        before: scaleLabel(storedTotals(meal.recipe.labelPerServing) ?? UNKNOWN_LABEL, meal.factor),
-        after: scaleLabel(storedTotals(to.labelPerServing) ?? UNKNOWN_LABEL, swap.servings),
-      });
-      return suggestion;
-    });
+      labelsOf.set(suggestion, { before: meal.label, after: mealLabel(then.meal) });
+      found.push({ spared, suggestion });
+    }
+    let suggestions = found
+      .sort((one, other) => leastLeftFirst(one.spared, other.spared))
+      .map(({ suggestion }) => suggestion);
     if (!req.weigh || suggestions.length === 0)
       return { revision: plan.revision, suggestions, aiMeta: null };
 
@@ -408,7 +515,7 @@ export class UseUpService {
     // The model sees each swap under a letter, with what the engine counted: it writes no figure of its own.
     const letter = (index: number): string => String.fromCharCode(97 + index);
     const weighed = await this.weigher.weigh(userId, USE_UP_SWAPS, {
-      choice: `A ${plan.dietType.replace('_', ' ')} meal plan opens packs of food that do not keep once they are opened, and leaves more than a fifth of some of them. Each option swaps one meal for a recipe that takes from such a pack.`,
+      choice: `A ${plan.dietType.replace('_', ' ')} meal plan opens packs of food that do not keep once they are opened, and leaves more than a fifth of some of them. Each option gives one meal, and every meal its dish is cooked for, a recipe that takes from such a pack.`,
       matters: [
         'How much less of the opened packs is left to go to waste.',
         'How little the meal changes in energy and in protein.',
@@ -424,7 +531,8 @@ export class UseUpService {
       options: suggestions.map((suggestion, index) => ({
         id: letter(index),
         facts:
-          `${suggestion.date} ${suggestion.mealType.replace('_', ' ')}: "${suggestion.to.title}" in place of "${suggestion.from.title}" | ` +
+          `${suggestion.date} ${suggestion.mealType.replace('_', ' ')}: "${suggestion.to.title}" in place of "${suggestion.from.title}"` +
+          `${(suggestion.cooking?.changes ?? []).map(({ date, mealType }) => `, and on ${date} ${mealType.replace('_', ' ')}`).join('')} | ` +
           `meal ${suggestion.before.calories} -> ${suggestion.after.calories} kcal, protein ${suggestion.before.protein} -> ${suggestion.after.protein} g | ` +
           `takes ${suggestion.takes.map((taken) => `${taken.amount} ${taken.unit} more of ${taken.name}, leaving ${taken.left} ${taken.unit} of its pack${taken.packs > 1 ? 's' : ''}`).join(', ')} | ` +
           `packs left more than a fifth full: ${suggestion.packs.before.wasted} -> ${suggestion.packs.after.wasted}` +
@@ -449,5 +557,15 @@ export class UseUpService {
       });
     }
     return { revision: plan.revision, suggestions, aiMeta: weighed.meta };
+  }
+
+  /** The menu of a plan's kitchen counted in packs, as `db` has it. */
+  private async counted(
+    db: Prisma.TransactionClient,
+    userId: string,
+    planId: string,
+  ): Promise<CountedMenu> {
+    const menu = await needsOfPlan(db, userId, planId);
+    return countMenu(menu?.needs ?? new Map(), menu?.packs ?? new Map());
   }
 }

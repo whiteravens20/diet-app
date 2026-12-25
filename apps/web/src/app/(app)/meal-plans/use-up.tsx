@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { useAmount } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
+import { CookingNote } from './cooking';
 import { ListNote } from './list-note';
 import { DOT } from '@/lib/figure-line';
 import { heldRuns } from '@/lib/held-runs';
@@ -148,7 +149,13 @@ export function UseUp({
                 </Button>
               </div>
               <ModelSays reason={suggestion.reason} />
-              <ListNote listed={listedDates.includes(suggestion.date)} />
+              <ListNote
+                listed={[suggestion, ...(suggestion.cooking?.changes ?? [])].some(({ date }) =>
+                  listedDates.includes(date),
+                )}
+              />
+              {/* A dish cooked for several meals changes on all of them: the figures below count them. */}
+              <CookingNote change={suggestion.cooking} mealName={mealName} />
               <p>
                 {suggestion.takes
                   .map((taken) =>

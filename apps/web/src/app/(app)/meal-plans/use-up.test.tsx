@@ -41,6 +41,7 @@ const aSuggestion = (
     before: { bought: 1500, used: 650, wasted: 2 },
     after: { bought: 1500, used: 800, wasted: 2 },
   },
+  cooking: null,
   reason: null,
   pick: null,
   ...over,
@@ -126,6 +127,26 @@ describe('what would use up the packs a plan opens', () => {
     expect(
       swap.getByText(wholeText('The meal: 671 → 600 kcal · protein 26 → 45 g')),
     ).toBeInTheDocument();
+  });
+
+  it('says which other meals change with a dish cooked for them, and which keep it', async () => {
+    shown(
+      found([
+        aSuggestion('dinner', {
+          cooking: {
+            changes: [{ date: '2026-01-07', mealType: 'lunch' }],
+            stays: [{ date: '2026-01-05', mealType: 'lunch' }],
+          },
+        }),
+      ]),
+    );
+    await ask();
+
+    const swap = within(await screen.findByRole('listitem'));
+    expect(swap.getByText(wholeText('This also changes: Wed lunch.'))).toBeInTheDocument();
+    expect(swap.getByText(wholeText(/^Stays as it is: Mon lunch\./))).toBeInTheDocument();
+    // The swap takes them all: there is nothing to tick.
+    expect(swap.queryByRole('checkbox')).toBeNull();
   });
 
   it.each([

@@ -242,20 +242,21 @@ export function useCookingWords() {
 
 /**
  * What a change of a dish does to the other meals of its cooking, said before
- * the choice, with the tick that keeps it to what was asked for.
+ * the choice, with the tick that keeps it to what was asked for where the
+ * change can be kept to it (`onOnly`).
  */
 export function CookingNote({
   change,
-  only,
+  only = false,
   onOnly,
-  label,
+  label = 'only',
   mealName,
 }: {
   change: CookingChange;
-  only: boolean;
-  onOnly: (only: boolean) => void;
+  only?: boolean;
+  onOnly?: (only: boolean) => void;
   /** What the tick is called: this day only, or the days chosen. */
-  label: 'only' | 'onlyChosen';
+  label?: 'only' | 'onlyChosen';
   mealName: (mealType: string) => string;
 }) {
   const t = useTranslations('mealPlans.cooking');
@@ -276,15 +277,17 @@ export function CookingNote({
       {change.changes.length > 0 && (
         <>
           {!only && <p>{t('alsoChanges', { places: places(change.changes) })}</p>}
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="h-3.5 w-3.5"
-              checked={only}
-              onChange={(e) => onOnly(e.target.checked)}
-            />
-            {t(label)}
-          </label>
+          {onOnly && (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-3.5 w-3.5"
+                checked={only}
+                onChange={(e) => onOnly(e.target.checked)}
+              />
+              {t(label)}
+            </label>
+          )}
         </>
       )}
       {change.stays.length > 0 && (

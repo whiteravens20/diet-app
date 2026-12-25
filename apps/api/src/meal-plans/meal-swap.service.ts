@@ -456,6 +456,21 @@ export class MealSwapService {
   }
 
   /**
+   * The plans as making a swap would leave them, with all a write of a plan does after it, read by `read` and taken back
+   * (`tryPlans`): for an offer that says what taking it comes to.
+   */
+  async tryOut<R>(
+    userId: string,
+    req: SwapAsked,
+    clientToday: string | null,
+    read: (tx: Prisma.TransactionClient) => Promise<R>,
+  ): Promise<R> {
+    const slot = await this.slot(userId, req.planId, req.plannedMealId, clientToday);
+    const swap = await this.swapOf(userId, slot, req, null, clientToday);
+    return tryPlans(this.prisma, swap.plans, slot.today, swap.write, read);
+  }
+
+  /**
    * A swap as it is made (`apply`): the recipe judged again, as any recipe that enters a plan is, and the write that
    * makes it, of the plans it claims at the revisions they were offered at. An offer tries the same write and takes it
    * back (`tryOffer`). `theirs` is the other person's meal of a shared meal where the caller read it already.

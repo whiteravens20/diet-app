@@ -53,7 +53,7 @@ describe('the swaps that use up what a plan opens', () => {
     );
 
     expect(others).toEqual([]);
-    expect(swap).toMatchObject({ mealId: 'lunch-2', recipeId: 'beef-bowl', servings: 1 });
+    expect(swap).toMatchObject({ mealId: 'lunch-2', recipeId: 'beef-bowl', with: [] });
     // 180 g of 500 were used: with the bowl 420 g are, and the pack counts as used.
     expect(swap!.before).toEqual({ bought: 500, used: 180, wasted: 1 });
     expect(swap!.after).toEqual({ bought: 500, used: 420, wasted: 0 });
@@ -93,7 +93,7 @@ describe('the swaps that use up what a plan opens', () => {
       DAYS,
     );
 
-    expect(swap).toMatchObject({ servings: 1.25, after: { bought: 500, used: 480, wasted: 0 } });
+    expect(swap!.after).toEqual({ bought: 500, used: 480, wasted: 0 });
     expect(swap!.takes.get('beef')).toEqual({ amount: 300, left: 20, packs: 1 });
   });
 
@@ -167,6 +167,55 @@ describe('the swaps that use up what a plan opens', () => {
 
     expect(useUpSwaps([beefDinner, ...lunches], NOTHING, PACKS, DAYS)).toHaveLength(5);
     expect(useUpSwaps([beefDinner, ...lunches], NOTHING, PACKS, DAYS, 2)).toHaveLength(2);
+  });
+
+  describe('of a dish cooked for several meals', () => {
+    /** A pot of lentils for a lunch of the second day and a dinner of the third, each with what may take its place. */
+    const pot = (takes: readonly string[], ...candidates: UseUpCandidate[]): UseUpMeal[] => {
+      const lunch = { id: 'lunch-2', on: 1, held: 700, amounts: amounts({ lentils: 90 }) };
+      const dinner = { ...lunch, id: 'dinner-3', on: 2 };
+      return [
+        { ...lunch, recipeId: 'lentil-soup', day: 1, candidates, cookedWith: [dinner] },
+        { ...dinner, recipeId: 'lentil-soup', day: 1, candidates, cookedWith: [lunch] },
+      ].map((one) => ({
+        ...one,
+        cookedWith: one.cookedWith.map((other) => ({ ...other, takes: new Set(takes) })),
+      }));
+    };
+    const wrap = recipe('beef-wrap', 700, { beef: 120 });
+
+    it('count it on every meal that takes it, and are one swap', () => {
+      const swaps = useUpSwaps([beefDinner, ...pot(['beef-wrap'], wrap)], NOTHING, PACKS, DAYS);
+
+      expect(swaps).toHaveLength(1);
+      expect(swaps[0]).toMatchObject({ mealId: 'lunch-2', with: ['dinner-3'] });
+      // Two wraps take 240 g of the 320 left.
+      expect([...swaps[0]!.takes]).toEqual([['beef', { amount: 240, left: 80, packs: 1 }]]);
+    });
+
+    it('are none where the meals together open another pack and leave as much of that', () => {
+      // One bowl would bring the pack to four fifths; two take 480 g, and 340 g of a second pack would be left.
+      expect(
+        useUpSwaps([beefDinner, ...pot(['beef-bowl'], beefBowl)], NOTHING, PACKS, DAYS),
+      ).toEqual([]);
+    });
+
+    it('leave the dish to a meal the recipe may not stand on, which is then cooked for itself', () => {
+      const [swap] = useUpSwaps([beefDinner, ...pot([], beefBowl)], NOTHING, PACKS, DAYS);
+      expect(swap).toMatchObject({ mealId: 'lunch-2', with: [] });
+      expect([...swap!.takes]).toEqual([['beef', { amount: 240, left: 80, packs: 1 }]]);
+
+      // The pot opened the feta at the lunch, where a snack of the first day had it open: the dinner that keeps the dish
+      // opens it again a day later, within the four days it keeps.
+      const withFeta = pot([], beefBowl).map((one) => ({
+        ...one,
+        amounts: amounts({ feta: 40 }),
+        cookedWith: one.cookedWith!.map((other) => ({ ...other, amounts: amounts({ feta: 40 }) })),
+      }));
+      const [kept] = useUpSwaps([beefDinner, ...withFeta], daily({ feta: [[0, 60]] }), PACKS, DAYS);
+      expect(kept).toMatchObject({ mealId: 'lunch-2', with: [] });
+      expect(kept!.after).toEqual({ bought: 700, used: 520, wasted: 1 });
+    });
   });
 
   it('never offer a meal the recipe it holds', () => {

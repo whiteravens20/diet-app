@@ -13,7 +13,9 @@ import { aPlan, aProfile, aSwap, as, aUser, type TestUser } from '../testing/fac
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { IngredientSwapService } from './ingredient-swap.service.js';
 import { MealPlansService } from './meal-plans.service.js';
+import { MealSwapService } from './meal-swap.service.js';
 import { settleNewRecipes, restsOf, type StoredRest } from './plan-days.js';
+import { UseUpService } from './use-up.service.js';
 
 /** The fixture recipes the menus below are made of. */
 const CHICKEN_RICE = 'chicken-rice-broccoli'; // 150 g of chicken a serving, from a pack of 500 g
@@ -115,6 +117,71 @@ describe('the rest of a pack a meal finishes', () => {
     const chicken = (of: MealPlan) => of.packs.open.find((pack) => pack.ingredientId === chickenId);
     expect(after.packs.used - before.packs.used).toBe(30);
     expect(chicken(before)!.left - (chicken(after)?.left ?? 0)).toBe(30);
+  });
+
+  describe('in the offers for its meal', () => {
+    it("is in what another ingredient would change, before it as the plan shows the meal, and after it while the dish holds the rest's food", async () => {
+      const meal = lunchOf(await read()).id;
+      const id = async (slug: string): Promise<string> =>
+        (await t.prisma.ingredient.findUniqueOrThrow({ where: { slug } })).id;
+      const preview = async (from: string, to: string) =>
+        t.app.get(IngredientSwapService).previewIngredientSwap(
+          user.id,
+          'en',
+          SwapIngredientRequest.parse({
+            planId: plan.id,
+            plannedMealId: meal,
+            fromIngredientId: await id(from),
+            toIngredientId: await id(to),
+          }),
+        );
+      const without = {
+        tomato: await preview('broccoli', 'tomato'),
+        tofu: await preview('chicken-breast', 'firm-tofu'),
+      };
+      await withRests(meal, [rest()]);
+
+      const tomato = await preview('broccoli', 'tomato');
+      expect(tomato.before).toEqual(lunchOf(await read()).nutrition);
+      expect(tomato.after.calories - without.tomato.after.calories).toBeGreaterThanOrEqual(49);
+      expect(tomato.after.calories - without.tomato.after.calories).toBeLessThanOrEqual(50);
+      // The chicken gone from the dish, its rest goes with it.
+      const tofu = await preview('chicken-breast', 'firm-tofu');
+      expect(tofu.before).toEqual(tomato.before);
+      expect(tofu.after).toEqual(without.tofu.after);
+    });
+
+    it('is in what a swap that uses up a pack would change, before it and after it as the plan shows the meal', async () => {
+      // A rest of the chicken beside the tofu, as a dish it left would leave it: the chicken dish takes it over.
+      await withRests(lunchOf(plan, 1).id, [rest()]);
+      const { suggestions, revision } = await t.app
+        .get(UseUpService)
+        .suggest(user.id, 'en', plan.id, { weigh: false }, plan.startDate);
+      const offered = suggestions.find((one) => one.plannedMealId === lunchOf(plan, 1).id)!;
+      expect(offered.before).toEqual(lunchOf(await read(), 1).nutrition);
+
+      await t.app.get(MealSwapService).apply(
+        user.id,
+        'en',
+        {
+          planId: plan.id,
+          plannedMealId: offered.plannedMealId,
+          recipeId: offered.to.id,
+          revision,
+          strategy: 'random',
+          allowOffDiet: false,
+        },
+        plan.startDate,
+      );
+
+      const lunch = lunchOf(await read(), 1);
+      expect(lunch.ingredients.find((line) => line.ingredientId === chickenId)!.rest).toMatchObject(
+        {
+          quantity: 30,
+        },
+      );
+      expect(offered.after).toEqual(lunch.nutrition);
+    });
   });
 
   it('is on the shopping list with its meal', async () => {

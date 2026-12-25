@@ -1830,9 +1830,9 @@ export const UseUpSuggestion = z.object({
   /** The recipe the meal holds, and the one that would take its place. */
   from: z.object({ id: z.string().uuid(), title: z.string() }),
   to: z.object({ id: z.string().uuid(), title: z.string() }),
-  /** How many servings of it the meal would be: as many as come nearest to what the meal holds now. */
+  /** How many servings of it the meal would be, once its day is sized with it. */
   servings: z.number(),
-  /** What the meal holds now, and what it would hold. */
+  /** What the meal holds now, and what it would hold then. */
   before: Nutrition,
   after: Nutrition,
   /**
@@ -1855,6 +1855,8 @@ export const UseUpSuggestion = z.object({
     .min(1),
   /** What the menu comes to in packs now, and what it would come to. */
   packs: z.object({ before: PackTally, after: PackTally }),
+  /** The other meals its dish is cooked for: those that would get the recipe too, which `takes` and `packs` count, and those that keep what they hold. */
+  cooking: CookingChange,
   /** A model's sentence on the swap. Null when no model was asked, or it said none. */
   reason: z.string().max(200).nullable(),
   /**

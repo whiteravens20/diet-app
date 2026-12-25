@@ -60,6 +60,33 @@ describe('the swaps that would use up what a plan opens', () => {
   const suggestions = (weigh = false, locale: 'en' | 'pl' = 'en'): Promise<UseUpSuggestions> =>
     useUp.suggest(user.id, locale, plan.id, { weigh }, plan.startDate);
 
+  /** Takes a suggestion as the applications take it: the meal as the plan then has it, and what is left of a food in its packs. */
+  async function take({ suggestions: found, revision }: UseUpSuggestions, index = 0) {
+    const { plannedMealId, to } = found[index]!;
+    const { plan: after } = await t.app.get(MealSwapService).apply(
+      user.id,
+      'en',
+      {
+        planId: plan.id,
+        plannedMealId,
+        recipeId: to.id,
+        revision,
+        strategy: 'random',
+        allowOffDiet: false,
+        together: true,
+      },
+      plan.startDate,
+    );
+    return {
+      after,
+      meal: after.days.flatMap((day) => day.meals).find((meal) => meal.id === plannedMealId)!,
+      leftOf: (ingredientId: string): number =>
+        after.packs.open
+          .filter((pack) => pack.ingredientId === ingredientId)
+          .reduce((sum, pack) => sum + pack.left, 0),
+    };
+  }
+
   beforeEach(async () => {
     await resetUserData(t.prisma);
     t.model.reset();
@@ -95,53 +122,88 @@ describe('the swaps that would use up what a plan opens', () => {
           suggestion.mealType,
           suggestion.from.title,
           suggestion.to.title,
-          suggestion.servings,
         ]),
       ).toEqual([
-        [plan.days[1]!.date, 'lunch', 'Chickpea tomato stew', 'Chicken rice broccoli', 1],
-        // A dinner of 483 kcal takes three quarters of a serving of it.
-        [plan.days[1]!.date, 'dinner', 'Baked tofu with broccoli', 'Chicken rice broccoli', 0.75],
+        [plan.days[1]!.date, 'lunch', 'Chickpea tomato stew', 'Chicken rice broccoli'],
+        [plan.days[1]!.date, 'dinner', 'Baked tofu with broccoli', 'Chicken rice broccoli'],
       ]);
       const [lunch, dinner] = found;
       expect(lunch).toMatchObject({
         plannedMealId: mealOf(1, 'lunch').id,
+        cooking: null,
         reason: null,
         pick: null,
       });
-      expect(lunch!.takes).toEqual([
-        {
-          ingredientId: expect.any(String),
-          name: 'Chicken breast',
-          unit: 'g',
-          amount: 150,
-          left: 200,
-          packs: 1,
-        },
-      ]);
-      expect(dinner!.takes).toEqual([
-        {
-          ingredientId: expect.any(String),
-          name: 'Chicken breast',
-          unit: 'g',
-          amount: 113,
-          left: 238,
-          packs: 1,
-        },
-      ]);
-      // A litre of milk and a pack of chicken are bought either way; more of the chicken is used.
-      expect(lunch!.packs).toEqual({
-        before: { bought: 1500, used: 650, wasted: 2 },
-        after: { bought: 1500, used: 800, wasted: 2 },
-      });
+      for (const { takes, packs } of found) {
+        expect(takes).toEqual([
+          expect.objectContaining({ name: 'Chicken breast', unit: 'g', packs: 1 }),
+        ]);
+        // A litre of milk and a pack of chicken are bought either way; more of the chicken is used.
+        expect(packs.before).toMatchObject({ bought: 1500, wasted: 2 });
+        expect(packs.after).toMatchObject({ bought: 1500, wasted: 2 });
+        expect(packs.after.used).toBeGreaterThan(packs.before.used);
+      }
+      expect(lunch!.takes[0]!.left).toBeLessThan(dinner!.takes[0]!.left);
     });
 
-    it('say what the meal holds now and what it would hold', async () => {
+    it.each([0, 1])(
+      'say what taking one comes to, its day sized with it (the suggestion at %i)',
+      async (index) => {
+        const asked = await suggestions();
+        const said = asked.suggestions[index]!;
+
+        const { meal, leftOf } = await take(asked, index);
+
+        expect(said.after).toEqual(meal.nutrition);
+        expect(said.servings).toBeCloseTo(meal.servings * meal.quantityScale, 6);
+        expect(said.takes.map(({ ingredientId, left }) => [ingredientId, left])).toEqual(
+          said.takes.map(({ ingredientId }) => [ingredientId, Math.round(leftOf(ingredientId))]),
+        );
+      },
+    );
+
+    it('of a dish cooked for two meals change both, count both, and say which', async () => {
+      // The stew is cooked at the first day's dinner for the second day's lunch.
+      await menu(0, [PORRIDGE, CHICKEN_RICE, STEW]);
+      await menu(1, [PORRIDGE, STEW, TOFU_BOWL]);
+      await t.prisma.mealPlan.update({
+        where: { id: plan.id },
+        data: { options: { ...plan.options, mealPrepFriendly: true } },
+      });
+
+      const asked = await suggestions();
+      const index = asked.suggestions.findIndex((one) => one.from.title === 'Chickpea tomato stew');
+      const stew = asked.suggestions[index]!;
+
+      // One suggestion of it, whichever of its two meals it is found for.
+      expect(
+        asked.suggestions.filter((one) => one.from.title === 'Chickpea tomato stew'),
+      ).toHaveLength(1);
+      expect(stew).toMatchObject({
+        plannedMealId: mealOf(0, 'dinner').id,
+        to: { title: 'Chicken rice broccoli' },
+        cooking: { changes: [{ date: plan.days[1]!.date, mealType: 'lunch' }], stays: [] },
+        takes: [{ name: 'Chicken breast' }],
+      });
+
+      const { after, meal, leftOf } = await take(asked, index);
+
+      const other = after.days[1]!.meals.find((one) => one.mealType === 'lunch')!;
+      expect([meal.recipe!.id, other.recipe!.id]).toEqual([stew.to.id, stew.to.id]);
+      const [chicken] = stew.takes;
+      expect(chicken!.left).toBe(Math.round(leftOf(chicken!.ingredientId)));
+      // The two servings together, not one of them.
+      expect(chicken!.amount).toBeGreaterThan(
+        1.5 *
+          meal.ingredients.find((line) => line.ingredientId === chicken!.ingredientId)!.quantity,
+      );
+    });
+
+    it('say what the meal holds now', async () => {
       const [lunch] = (await suggestions()).suggestions;
 
-      // A serving of the stew, and a serving of the chicken dish.
+      // A serving of the stew.
       expect(lunch!.before.calories).toBe(671);
-      expect(lunch!.after.calories).toBeGreaterThan(590);
-      expect(lunch!.after.calories).toBeLessThan(610);
       expect(lunch!.after.protein).toBeGreaterThan(lunch!.before.protein);
     });
 
@@ -303,16 +365,21 @@ describe('the swaps that would use up what a plan opens', () => {
     });
 
     it('are put before the model under letters, with what the engine counted and nothing else', async () => {
+      const { suggestions: counted } = await suggestions();
       t.model.reply({ text: JSON.stringify({ order: ['a', 'b'] }) });
 
       await suggestions(true);
 
       expect(t.model.requests).toHaveLength(1);
       const { prompt, maxTokens } = t.model.requests[0]!;
-      expect(prompt).toContain('- id=a | ');
       expect(prompt).toContain('"Chicken rice broccoli" in place of "Chickpea tomato stew"');
-      expect(prompt).toContain('takes 150 g more of Chicken breast, leaving 200 g of its pack');
-      expect(prompt).toContain('- id=b | ');
+      for (const [index, { takes, before, after }] of counted.entries()) {
+        const line = prompt.split('\n').find((one) => one.startsWith(`- id=${'ab'[index]} | `))!;
+        expect(line).toContain(
+          `takes ${takes[0]!.amount} g more of Chicken breast, leaving ${takes[0]!.left} g of its pack`,
+        );
+        expect(line).toContain(`meal ${before.calories} -> ${after.calories} kcal`);
+      }
       expect(prompt).not.toContain(plan.id);
       expect(maxTokens).toBe(700);
     });
@@ -326,9 +393,9 @@ describe('the swaps that would use up what a plan opens', () => {
         .expect(200);
       // The dishes' saturated fat a serving: the chicken takes the stew's place with more, the tofu's with less.
       for (const [slug, grams] of [
-        [CHICKEN_RICE, 2],
-        [STEW, 1],
-        [BAKED_TOFU, 4],
+        [CHICKEN_RICE, 10],
+        [STEW, 4],
+        [BAKED_TOFU, 25],
       ] as const)
         await t.prisma.recipe.update({
           where: { slug },
@@ -367,10 +434,10 @@ describe('the swaps that would use up what a plan opens', () => {
           );
       }
       expect(prompt).toMatch(
-        /"Chickpea tomato stew" \|.* \| saturated fat 1 -> 2 g, worse for the limit$/m,
+        /"Chickpea tomato stew" \|.* \| saturated fat 4 -> \d+ g, worse for the limit$/m,
       );
       expect(prompt).toMatch(
-        /"Baked tofu with broccoli" \|.* \| saturated fat 4 -> 2 g, better for the limit$/m,
+        /"Baked tofu with broccoli" \|.* \| saturated fat 25 -> \d+ g, better for the limit$/m,
       );
       expect(prompt).not.toMatch(/ \| salt /);
     });
