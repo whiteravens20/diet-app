@@ -8,11 +8,13 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import type { FavoriteSort, MarkedRecipe, Profile } from '@diet-app/shared';
-import { FAVORITE_SENTIMENTS, MEAL_TYPES } from '@diet-app/shared/constants';
+import { FAVORITE_SENTIMENTS, MAX_SEARCH_LENGTH, MEAL_TYPES } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
 import { heldRuns } from '@/lib/held-runs';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
+import { useSettled } from '@/lib/use-settled';
+import { SEARCH_PAUSE_MS } from '@/lib/use-sought';
 import { IMAGERY } from '@/lib/imagery';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -70,16 +72,18 @@ export default function FavoritesPage() {
   const [error, setError] = useState<string | null>(null);
   const [openRecipe, setOpenRecipe] = useState<string | null>(null);
 
+  // The words are asked about once the typing rests.
+  const sought = useSettled(search.trim(), SEARCH_PAUSE_MS);
   const query = useMemo(() => {
     const p = new URLSearchParams({ profileId: profileId ?? '' });
-    if (search) p.set('search', search);
+    if (sought) p.set('search', sought);
     if (mealType) p.set('mealType', mealType);
     if (sentiment) p.set('sentiment', sentiment);
     if (tag) p.set('tag', tag);
     if (sort !== 'newest') p.set('sort', sort);
     return p.toString();
-  }, [profileId, search, mealType, sentiment, tag, sort]);
-  const narrowed = Boolean(search || mealType || sentiment || tag);
+  }, [profileId, sought, mealType, sentiment, tag, sort]);
+  const narrowed = Boolean(sought || mealType || sentiment || tag);
 
   // Every mark of the profile: the tags to choose from come from all of them, not from what a filter leaves.
   const all = useQuery({
@@ -186,6 +190,7 @@ export default function FavoritesPage() {
             <Field label={t('search')}>
               <Input
                 value={search}
+                maxLength={MAX_SEARCH_LENGTH}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('searchPlaceholder')}
               />

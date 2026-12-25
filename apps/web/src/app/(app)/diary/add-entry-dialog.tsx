@@ -26,7 +26,7 @@ import { useCountedWeight } from '@/lib/counted-amount';
 import { useConfig } from '@/lib/use-config';
 import { useUnitName } from '@/lib/ingredient-format';
 import { useFormat } from '@/lib/use-format';
-import { useSettled } from '@/lib/use-settled';
+import { useSought } from '@/lib/use-sought';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -103,7 +103,7 @@ export function AddEntryDialog({
   const [kind, setKind] = useState<Kind>('recipe');
   const [mealType, setMealType] = useState<MealType>(meal);
   const [search, setSearch] = useState('');
-  const asked = useSettled(search.trim(), 300);
+  const { sought, searching } = useSought(search);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [ingredient, setIngredient] = useState<Ingredient | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
@@ -121,17 +121,17 @@ export function AddEntryDialog({
   const [fat, setFat] = useState('');
   const [carbs, setCarbs] = useState('');
 
-  // Only the search in the field is said anything of: what an earlier one found is not an answer to this one.
-  const searching = asked.length >= 2 && asked === search.trim();
   const recipes = useQuery({
-    queryKey: ['diary-recipes', asked],
+    queryKey: ['diary-recipes', sought],
     queryFn: () =>
-      api.get<RecipeSearchPage>(`/recipes?search=${encodeURIComponent(asked)}&pageSize=${OFFERED}`),
+      api.get<RecipeSearchPage>(
+        `/recipes?search=${encodeURIComponent(sought)}&pageSize=${OFFERED}`,
+      ),
     enabled: kind === 'recipe' && recipe === null && searching,
   });
   const ingredients = useQuery({
-    queryKey: ['ingredients-search', asked],
-    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(asked)}`),
+    queryKey: ['ingredients-search', sought],
+    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(sought)}`),
     enabled: kind === 'ingredient' && ingredient === null && searching,
   });
 

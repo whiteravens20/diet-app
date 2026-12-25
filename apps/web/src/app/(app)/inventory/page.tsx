@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Ingredient, InventoryItem, Profile, Unit } from '@diet-app/shared';
-import { FROZEN_KEEPS_DAYS } from '@diet-app/shared/constants';
+import { FROZEN_KEEPS_DAYS, MAX_SEARCH_LENGTH } from '@diet-app/shared/constants';
 import { UNITS } from '@diet-app/shared/units';
 import { api } from '@/lib/api';
 import { localDate } from '@/lib/http';
@@ -28,6 +28,7 @@ import { countedGrams, packFar, useCountedWeight, type FarPart } from '@/lib/cou
 import { useAmount, useUnitName } from '@/lib/ingredient-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
+import { useSought } from '@/lib/use-sought';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { FreezeDialog, portionCount, portionsFit, PortionsLine } from './portions';
 import { StillGoodDialog } from './still-good-dialog';
@@ -555,6 +556,7 @@ function AddInventoryDialog({
 }) {
   const t = useTranslations('inventory');
   const tCommon = useTranslations('common');
+  const tPickers = useTranslations('pickers');
   const unitName = useUnitName();
   const amount = useAmount();
   const fmt = useFormat();
@@ -594,12 +596,13 @@ function AddInventoryDialog({
   // The window opens on the search: what is added begins with what it is. Taken once the window has the focus.
   useEffect(() => searchField.current?.focus(), []);
 
+  const { sought, searching } = useSought(search);
   const results = useQuery({
-    queryKey: ['ingredients-search', search],
-    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(search)}`),
-    enabled: search.trim().length >= 2,
+    queryKey: ['ingredients-search', sought],
+    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(sought)}`),
+    enabled: searching,
   });
-  const available = (results.data ?? []).slice(0, 8);
+  const available = (searching ? (results.data ?? []) : []).slice(0, 8);
 
   /** Into the freezer or not: what goes in is dated as the freezer keeps it, unless a date is typed already. */
   function freezeIt(on: boolean) {
@@ -716,13 +719,15 @@ function AddInventoryDialog({
                 ref={searchField}
                 id={ids.ingredient}
                 value={search}
+                maxLength={MAX_SEARCH_LENGTH}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('searchPlaceholder')}
               />
-              {search.trim().length >= 2 && unread(results) && (
-                <ReadsFailed reads={[results]} unanswered />
+              {searching && unread(results) && <ReadsFailed reads={[results]} unanswered />}
+              {searching && results.isSuccess && available.length === 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">{tPickers('noMatches')}</p>
               )}
-              {search.trim().length >= 2 && available.length > 0 && (
+              {available.length > 0 && (
                 <ul className="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-border bg-background shadow-md">
                   {available.map((i) => {
                     // Held fresh already: one fresh row a food, whose amount is changed where it stands.

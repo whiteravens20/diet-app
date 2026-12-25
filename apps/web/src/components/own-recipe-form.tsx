@@ -21,6 +21,7 @@ import type {
 } from '@diet-app/shared';
 import {
   CUISINES,
+  MAX_SEARCH_LENGTH,
   RECIPE_FORMS,
   RECIPE_LIMITS,
   RECIPE_TASTES,
@@ -31,6 +32,7 @@ import { useCountedWeight } from '@/lib/counted-amount';
 import { useUnitName } from '@/lib/ingredient-format';
 import { ApiClientError } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
+import { useSought } from '@/lib/use-sought';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { ReadsFailed, unread } from '@/components/load-failed';
@@ -154,10 +156,11 @@ export function OwnRecipeForm({
   const [error, setError] = useState<string | null>(null);
   const [yours, setYours] = useState<string | null>(null);
 
+  const { sought, searching } = useSought(search);
   const found = useQuery({
-    queryKey: ['ingredients-search', search],
-    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(search)}`),
-    enabled: search.trim().length >= 2,
+    queryKey: ['ingredients-search', sought],
+    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(sought)}`),
+    enabled: searching,
   });
 
   // What a serving holds is asked for once the amounts are numbers, a moment after the last change.
@@ -529,11 +532,12 @@ export function OwnRecipeForm({
               <Input
                 type="search"
                 value={search}
+                maxLength={MAX_SEARCH_LENGTH}
                 onChange={(e) => setSearch(e.target.value)}
-                aria-controls={search.trim().length >= 2 ? `${ids}-found` : undefined}
+                aria-controls={searching ? `${ids}-found` : undefined}
               />
             </Field>
-            {search.trim().length >= 2 && (
+            {searching && (
               <ul id={`${ids}-found`} className="flex flex-wrap gap-2">
                 {results.map((ingredient) => (
                   <li key={ingredient.id}>

@@ -6,7 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import type { Ingredient } from '@diet-app/shared';
+import { MAX_SEARCH_LENGTH } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
+import { useSought } from '@/lib/use-sought';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ReadsFailed, unread } from '@/components/load-failed';
@@ -47,14 +49,16 @@ export function IngredientPicker({
       ids.length === 0 ? [] : api.get<Ingredient[]>(`/ingredients?ids=${ids.join(',')}`),
   });
 
+  const { sought, searching } = useSought(search);
   const results = useQuery({
-    queryKey: ['ingredients-search', search],
-    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(search)}`),
-    enabled: search.trim().length >= 2,
+    queryKey: ['ingredients-search', sought],
+    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(sought)}`),
+    enabled: searching,
   });
 
-  const idSet = new Set(ids);
-  const available = (results.data ?? []).filter((i) => !idSet.has(i.id)).slice(0, 20);
+  const available = (searching ? (results.data ?? []) : [])
+    .filter((i) => !idSet.has(i.id))
+    .slice(0, 20);
   // Several are ticked and added at once; what a new search no longer offers is not added.
   const [ticked, setTicked] = useState<string[]>([]);
   const chosen = ticked.filter((id) => available.some((i) => i.id === id));
@@ -148,13 +152,14 @@ export function IngredientPicker({
       <div className="relative">
         <Input
           value={search}
+          maxLength={MAX_SEARCH_LENGTH}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('ingredientSearch')}
           aria-labelledby={`${id}-label`}
           aria-describedby={hint ? `${id}-hint` : undefined}
           disabled={disabled}
         />
-        {search.trim().length >= 2 && available.length > 0 && (
+        {available.length > 0 && (
           // In the page's flow, not over it: ticking several takes a while, and nothing may cover the button.
           <div className="mt-1 w-full rounded-md border border-border bg-background shadow-sm">
             <ul className="max-h-60 overflow-y-auto py-1">
@@ -193,14 +198,9 @@ export function IngredientPicker({
             </div>
           </div>
         )}
-        {search.trim().length >= 2 && unread(results) ? (
-          <ReadsFailed reads={[results]} unanswered />
-        ) : (
-          search.trim().length >= 2 &&
-          available.length === 0 &&
-          !results.isLoading && (
-            <p className="mt-1 text-xs text-muted-foreground">{t('noMatches')}</p>
-          )
+        {searching && unread(results) && <ReadsFailed reads={[results]} unanswered />}
+        {searching && results.isSuccess && available.length === 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">{t('noMatches')}</p>
         )}
       </div>
     </div>

@@ -951,12 +951,25 @@ describe('the pantry read again', () => {
   });
 });
 
-describe('the search of the pantry form, when it cannot be read', () => {
+describe('the search of the pantry form', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('says why under the search', async () => {
+  it('is asked once for a word typed, and says when nothing has it in its name', async () => {
+    await open([]);
+
+    await userEvent.type((await addWindow()).getByLabelText(texts.ingredientLabel), 'Froz');
+
+    expect(await screen.findByText(messages.pickers.noMatches)).toBeInTheDocument();
+    const asked = vi
+      .mocked(api.get)
+      .mock.calls.map(([path]) => path)
+      .filter((path) => path.startsWith('/ingredients?'));
+    expect(asked).toEqual(['/ingredients?search=Froz']);
+  });
+
+  it('says why under the search when it cannot be read', async () => {
     await open([dumplings]);
     const answers = vi.mocked(api.get).getMockImplementation()!;
     vi.mocked(api.get).mockImplementation((path: string) =>

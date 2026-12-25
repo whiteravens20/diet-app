@@ -16,6 +16,7 @@ import type {
   SwapIngredientResponse,
   SwapPreview,
 } from '@diet-app/shared';
+import { MAX_SEARCH_LENGTH } from '@diet-app/shared/constants';
 import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
 import { AiOffNote } from '@/components/ai-off-note';
@@ -24,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { useShownAmount } from '@/lib/ingredient-format';
 import { useFormat } from '@/lib/use-format';
+import { useSought } from '@/lib/use-sought';
 import { Dialog } from '@/components/ui/dialog';
 import { CookingNote } from '@/app/(app)/meal-plans/cooking';
 import { ListNote } from '@/app/(app)/meal-plans/list-note';
@@ -112,12 +114,15 @@ export function IngredientSubstituteModal({
   const suggestion = (suggestions.data ?? []).find((s) => s.fromIngredientId === fromId) ?? null;
 
   // Replacement candidates — only fire once the user has typed something.
+  const { sought, searching } = useSought(search);
   const results = useQuery({
-    queryKey: ['ingredients-search', search],
-    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(search)}`),
-    enabled: search.trim().length >= 2,
+    queryKey: ['ingredients-search', sought],
+    queryFn: () => api.get<Ingredient[]>(`/ingredients?search=${encodeURIComponent(sought)}`),
+    enabled: searching,
   });
-  const searchCandidates = (results.data ?? []).filter((i) => i.id !== fromId).slice(0, 20);
+  const searchCandidates = (searching ? (results.data ?? []) : [])
+    .filter((i) => i.id !== fromId)
+    .slice(0, 20);
   // What was suggested, by the catalogue or by a model, stands above what the
   // search found, so the user sees it and can still look for something else.
   const picks = [suggestion?.to, aiPick].filter(
@@ -251,6 +256,7 @@ export function IngredientSubstituteModal({
             <div className="flex gap-2">
               <Input
                 value={search}
+                maxLength={MAX_SEARCH_LENGTH}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setToId(null);
@@ -310,19 +316,17 @@ export function IngredientSubstituteModal({
                 </button>
               </p>
             )}
-            {(search.trim().length >= 2 || picks.length > 0) && (
+            {(searching || picks.length > 0) && (
               <ul className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border">
-                {unread(results) ? (
+                {searching && unread(results) && (
                   <li>
                     <ReadsFailed reads={[results]} unanswered />
                   </li>
-                ) : (
-                  candidates.length === 0 &&
-                  !results.isLoading && (
-                    <li className="px-3 py-2 text-xs text-muted-foreground">
-                      {tPickers('noMatches')}
-                    </li>
-                  )
+                )}
+                {searching && results.isSuccess && candidates.length === 0 && (
+                  <li className="px-3 py-2 text-xs text-muted-foreground">
+                    {tPickers('noMatches')}
+                  </li>
                 )}
                 {candidates.map((c) => (
                   <li key={c.id}>

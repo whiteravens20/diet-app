@@ -22,7 +22,7 @@ import { useCountedWeight } from '@/lib/counted-amount';
 import { heldRuns } from '@/lib/held-runs';
 import { useConfig } from '@/lib/use-config';
 import { useUnitName } from '@/lib/ingredient-format';
-import { useSettled } from '@/lib/use-settled';
+import { useSought } from '@/lib/use-sought';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -101,7 +101,7 @@ export function CustomMealModal({
 
   const [kind, setKind] = useState<Kind>(kinds[0]!);
   const [search, setSearch] = useState('');
-  const sought = useSettled(search.trim(), 300);
+  const { sought, searching } = useSought(search);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [ingredient, setIngredient] = useState<Ingredient | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
@@ -122,8 +122,6 @@ export function CustomMealModal({
   // The meal of the day this one is eaten in the place of; none for one beside them.
   const [replaces, setReplaces] = useState('');
 
-  // Only the search in the field is said anything of: what an earlier one found is not an answer to this one.
-  const searching = sought.length >= 2 && sought === search.trim();
   const recipes = useQuery({
     queryKey: ['diary-recipes', sought],
     queryFn: () =>
