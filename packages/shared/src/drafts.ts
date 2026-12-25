@@ -427,9 +427,6 @@ export const ComplexityMix = z.object({
 });
 export type ComplexityMix = z.infer<typeof ComplexityMix>;
 
-/** Spec passed to `POST /api/admin/drafts/recipes/generate`. Every knob is
- *  optional except `count`; the runner derives sensible defaults (every
- *  non-canonical locale + EN, balanced complexity mix). */
 /**
  * Which slice of the ingredient catalogue the prompt sees. `curated` (default)
  * shows only the hand-authored rows in `data/ingredients.json` — they have
@@ -444,6 +441,9 @@ export type ComplexityMix = z.infer<typeof ComplexityMix>;
 export const CatalogueScope = z.enum(['curated', 'all']);
 export type CatalogueScope = z.infer<typeof CatalogueScope>;
 
+/** Spec passed to `POST /api/admin/drafts/recipes/generate`. Every knob is
+ *  optional except `count`; the runner derives sensible defaults (every
+ *  non-canonical locale + EN, balanced complexity mix). */
 export const RecipeGenerateSpec = z
   .object({
     /** How many recipes to write; with `fillCoverage`, how many at most. */

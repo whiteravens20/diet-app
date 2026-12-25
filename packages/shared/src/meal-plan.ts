@@ -29,6 +29,9 @@ import {
 import { Recipe } from './recipe.js';
 import { PlanThawDay } from './thaw.js';
 
+/** The most minutes a limit on cooking time takes, a plan's or a day's. */
+export const MAX_COOK_TIME_BUDGET = 600;
+
 /**
  * Advanced per-day override. Sparse on purpose: every field is optional and
  * an untouched day sends nothing — the generator falls back to the plan-level
@@ -37,9 +40,6 @@ import { PlanThawDay } from './thaw.js';
  * expiring inventory; `lockedSlots` pins a recipe to a slot before
  * generating so the rest of the day optimises around it.
  */
-/** The most minutes a limit on cooking time takes, a plan's or a day's. */
-export const MAX_COOK_TIME_BUDGET = 600;
-
 export const DayOverride = z.object({
   date: CalendarDay,
   /** Override the meal count for this day only (else the plan-level count). */
@@ -735,7 +735,6 @@ export type RerollPreview = z.infer<typeof RerollPreview>;
 export const MealPlanDayOverrides = DayOverride.omit({ date: true });
 export type MealPlanDayOverrides = z.infer<typeof MealPlanDayOverrides>;
 
-/** One day of a plan. */
 /** What a day lacks of the protein it aims at before it says so (`MealPlanDay.proteinShort`): a fifth. */
 export const PROTEIN_SHORT = 0.2;
 
@@ -783,6 +782,7 @@ export const MacrosOffWhy = z.object({
 });
 export type MacrosOffWhy = z.infer<typeof MacrosOffWhy>;
 
+/** One day of a plan. */
 export const MealPlanDay = z.object({
   id: z.string().uuid(),
   date: z.string().date(),
@@ -2286,18 +2286,18 @@ export const PlanChangeEffects = z.object({
 export type PlanChangeEffects = z.infer<typeof PlanChangeEffects>;
 
 /**
- * A plan as a change of it left it, with what the change did to the lists and the freezer (`PlanChangeEffects`), as
- * the answer to a swap says it: null where it did nothing to them. The answer of a change of a day's settings, of a
- * week evened, of the profile's target taken, of days made again or taken from a model's variation, and of a set
- * put on days.
- */
-/**
  * "Cofnij" of a change's card: the change taken back whole (`UndoChangeRequest`), named by the day of its own whose
  * history offers it and that day's event of it. Null where the change is not one taken back whole, or its days moved.
  */
 export const ChangeUndo = z.object({ dayId: z.string().uuid(), eventId: z.string().uuid() });
 export type ChangeUndo = z.infer<typeof ChangeUndo>;
 
+/**
+ * A plan as a change of it left it, with what the change did to the lists and the freezer (`PlanChangeEffects`), as
+ * the answer to a swap says it: null where it did nothing to them. The answer of a change of a day's settings, of a
+ * week evened, of the profile's target taken, of days made again or taken from a model's variation, and of a set
+ * put on days.
+ */
 export const ChangedPlan = MealPlan.extend({
   effects: PlanChangeEffects.nullable(),
   undo: ChangeUndo.nullable(),

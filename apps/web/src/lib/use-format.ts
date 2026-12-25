@@ -60,6 +60,13 @@ const utcDay = (day: string): Date => new Date(`${day.slice(0, 10)}T00:00:00Z`);
 /** The time zone the reader lives in: the browser's. The application knows no other. */
 export const readersZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+/** A negative number with the minus sign, as print sets it, where Intl writes a hyphen: "−2", not "-2". */
+const minus = (text: string): string => text.replace('-', '\u2212');
+
+/** A date with the number of its day held to its month, "5 sty", "Jan 5", so that no line breaks between the two. */
+const heldDay = (date: string): string =>
+  date.replace(/([\d\p{L}]\.?) (?=\p{L}|\d{1,2}(?!\d))/gu, '$1\u00a0');
+
 /**
  * Dates, numbers and units as the language of the application writes them.
  * Everything a screen shows of these goes through here: not through the
@@ -71,13 +78,6 @@ export const readersZone = (): string => Intl.DateTimeFormat().resolvedOptions()
  * That clock is the browser's: `moment` and `dayOf` are for what is rendered
  * there. A page the server renders can use everything else.
  */
-/** A negative number with the minus sign, as print sets it, where Intl writes a hyphen: "−2", not "-2". */
-const minus = (text: string): string => text.replace('-', '\u2212');
-
-/** A date with the number of its day held to its month, "5 sty", "Jan 5", so that no line breaks between the two. */
-const heldDay = (date: string): string =>
-  date.replace(/([\d\p{L}]\.?) (?=\p{L}|\d{1,2}(?!\d))/gu, '$1\u00a0');
-
 export function useFormat(): Format {
   const format = useFormatter();
   const locale = useLocale();

@@ -1865,7 +1865,6 @@ export class MealPlansService {
     return meal;
   }
 
-  /** Load + authorise a plan day by ISO date. */
   /** The revision of a plan that is `userId`'s: enough to authorise an edit and to start it. */
   private async planOf(userId: string, planId: string): Promise<{ revision: number }> {
     const plan = await this.prisma.mealPlan.findUnique({
@@ -1877,6 +1876,7 @@ export class MealPlansService {
     return { revision: plan.revision };
   }
 
+  /** Load + authorise a plan day by ISO date. */
   private async loadDay(userId: string, planId: string, date: string) {
     const day = await this.prisma.mealPlanDay.findFirst({
       where: { planId, date: new Date(date) },

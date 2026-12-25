@@ -89,7 +89,6 @@ async function titlesOf(
   return titles;
 }
 
-/** Whether a change of a meal moved its portion alone: the same dish, eaten or not as it was. */
 /** A meal the change marked eaten or not and left at its portion. */
 function markOnly(meal: StoredEventMeal): boolean {
   const { before, after } = meal;

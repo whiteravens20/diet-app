@@ -91,13 +91,13 @@ const OwnTargetsFields = dynamic(() => loadOwnTargets().then((fields) => fields.
   loading: () => <Skeleton className="h-40" />,
 });
 
-/** Fetched when somebody corrects the words of a recipe a swap made, with the form that writes them. */
 /** Fetched when the history of a day is opened: no first visit of the page waits for the window. */
 const DayHistoryDialog = dynamic(
   () => import('./day-history-dialog').then((dialog) => dialog.DayHistoryDialog),
   { ssr: false },
 );
 
+/** Fetched when somebody corrects the words of a recipe a swap made, with the form that writes them. */
 const RecipeTextDialog = dynamic(
   () => import('./recipe-text-dialog').then((dialog) => dialog.RecipeTextDialog),
   { ssr: false },

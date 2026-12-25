@@ -57,12 +57,6 @@ const lastDay = (plan: MealPlanPage['items'][number]): string =>
   dayAfter(plan.startDate, plan.durationDays - 1);
 
 /**
- * The household lists of the account: one list from the plans of several
- * profiles for the same days, each plan's own list a part of it. Made here
- * with the days and a plan of each profile; shown as one list whose rows say
- * what each profile needs of them.
- */
-/**
  * What a household list is first made of, where the page asks for one: the days, and the plan chosen of each profile
  * (null for none). The page mounts the section anew for each (`key`).
  */
@@ -73,6 +67,12 @@ export interface HouseholdPreset {
   chosen: Record<string, string | null>;
 }
 
+/**
+ * The household lists of the account: one list from the plans of several
+ * profiles for the same days, each plan's own list a part of it. Made here
+ * with the days and a plan of each profile; shown as one list whose rows say
+ * what each profile needs of them.
+ */
 export function HouseholdLists({
   profiles,
   open,

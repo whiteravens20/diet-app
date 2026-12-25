@@ -147,14 +147,6 @@ export function BodyFields({
   );
 }
 
-/**
- * The pace of loss, chosen among all of them, each saying what it comes to
- * in a day for the body the form describes (`paces`, in the order of the
- * choices, once they are known). A pace that a limit slowed, or that is held
- * for a body planned no loss, says so on its row. From 65 the two faster paces
- * are not offered, unless one of them is the profile's already: it says that
- * it counts as the slower one.
- */
 /** What sets the calorie target in the pace's place: grams that stand, a target typed by hand, or nothing. */
 export type PaceDecidedBy = 'grams' | 'typed' | null;
 
@@ -171,6 +163,14 @@ export function paceDecidedBy(
   return calculation.grams && !typed ? 'grams' : 'typed';
 }
 
+/**
+ * The pace of loss, chosen among all of them, each saying what it comes to
+ * in a day for the body the form describes (`paces`, in the order of the
+ * choices, once they are known). A pace that a limit slowed, or that is held
+ * for a body planned no loss, says so on its row. From 65 the two faster paces
+ * are not offered, unless one of them is the profile's already: it says that
+ * it counts as the slower one.
+ */
 export function PaceChoice({
   initial,
   paces,
@@ -367,13 +367,6 @@ export function RiskNote({ reasons, className }: { reasons: Risk[]; className?: 
   );
 }
 
-/**
- * The diet, and with `meals` the number of meals a day. With the meals, each
- * diet is marked when the catalogue has no recipe, or few, for one of that
- * many meals, and the chosen pair gets a line saying what that means for a
- * plan. The custom diet asks for its split: how much of a day's energy comes
- * from protein, fat and carbohydrate.
- */
 /** The diets whose choice comes with a caution, by the caution's key. */
 const DIET_CAUTIONS: Partial<Record<DietType, 'lowCarb' | 'vegan' | 'highProtein'>> = {
   low_carb: 'lowCarb',
@@ -498,6 +491,13 @@ function StandingGramsFields({
   );
 }
 
+/**
+ * The diet, and with `meals` the number of meals a day. With the meals, each
+ * diet is marked when the catalogue has no recipe, or few, for one of that
+ * many meals, and the chosen pair gets a line saying what that means for a
+ * plan. The custom diet asks for its split: how much of a day's energy comes
+ * from protein, fat and carbohydrate.
+ */
 export function DietFields({
   diet: firstDiet,
   limitsOn = false,

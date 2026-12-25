@@ -106,7 +106,6 @@ function FormSection({
   );
 }
 
-/** Profile manager — create, edit and delete the account's profiles. */
 /** The hours of the evening the diary's reminder may come at, the first first. */
 const DIARY_REMINDER_HOURS = Array.from(
   { length: DIARY_REMINDER_TO_HOUR - DIARY_REMINDER_FROM_HOUR + 1 },

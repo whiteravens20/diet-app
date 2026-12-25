@@ -254,7 +254,6 @@ export const recoveryCodeUsedEmail: Builder<{ left: number }> = {
     ),
 };
 
-/** To an account whose password was right and whose code was then wrong so often that codes have to wait. */
 /** To the owner: fifty wrong passwords in a quarter of an hour hold the account's sign-ins, from everywhere. */
 export const signInsHeldEmail: Builder<Record<string, never>> = {
   en: () =>
@@ -286,6 +285,7 @@ export const passwordChecksHeldEmail: Builder<Record<string, never>> = {
     ),
 };
 
+/** To an account whose password was right and whose code was then wrong so often that codes have to wait. */
 export const secondFactorFailedEmail: Builder<Record<string, never>> = {
   en: () =>
     notice(

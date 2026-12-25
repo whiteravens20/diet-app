@@ -37,10 +37,6 @@ const DISH_DRAWING: Record<RecipeForm, DrawingName> = {
   porridge_dessert: 'dish-porridge',
 };
 
-/**
- * Recipe detail in a window over the page. Lazy-loads the recipe by id when
- * opened. A click beside it, the close button and Esc dismiss it.
- */
 /** A plate of a shared dish: what each person's holds of a line whose amount differs from the recipe's. */
 interface PlateRow {
   ingredientId: string;
@@ -60,6 +56,10 @@ export interface SharedPortion {
   plates: PlateRow[];
 }
 
+/**
+ * Recipe detail in a window over the page. Lazy-loads the recipe by id when
+ * opened. A click beside it, the close button and Esc dismiss it.
+ */
 export function RecipeModal({
   recipeId,
   amounts,

@@ -38,15 +38,6 @@ export interface DataState {
 }
 
 /**
- * Resolve the curated `data/` directory. Layouts we support:
- *
- *   - dev (cwd = repo root or `apps/api`): `data/` sits at the repo root.
- *   - container (cwd = `/app`): the Dockerfile copies `data` to `/app/data`.
- *   - CLI run from `apps/api`: cwd two levels up.
- *
- * Override via `SEED_DATA_DIR` for tests / non-standard layouts.
- */
-/**
  * The one place `SEED_DATA_DIR` is read. This helper runs outside the Nest DI
  * container (the seed / validate-data CLI scripts call it before an app exists),
  * so `ConfigService` is unavailable; the single annotated read is the typed
@@ -58,6 +49,15 @@ function seedDataDirOverride(): string | undefined {
   return typeof raw === 'string' && raw.trim().length > 0 ? raw : undefined;
 }
 
+/**
+ * Resolve the curated `data/` directory. Layouts we support:
+ *
+ *   - dev (cwd = repo root or `apps/api`): `data/` sits at the repo root.
+ *   - container (cwd = `/app`): the Dockerfile copies `data` to `/app/data`.
+ *   - CLI run from `apps/api`: cwd two levels up.
+ *
+ * Override via `SEED_DATA_DIR` for tests / non-standard layouts.
+ */
 export function resolveDataDir(): string {
   const override = seedDataDirOverride();
   if (override) return resolve(override);

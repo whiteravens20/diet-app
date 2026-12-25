@@ -173,10 +173,10 @@ export const PublicConfig = z.object({
   }),
   /**
    * What the instance offers of products with a barcode: `offered` whether it
-   * has any way to know one, and `lookups` whether a code it does not hold is
-   * asked of Open Food Facts.
+   * has any way to know one, `lookups` whether a code it does not hold is
+   * asked of Open Food Facts, and `alcohol` whether a product of one's own may
+   * say its alcohol (`OwnProductBody.alcoholByVolume`).
    */
-  /** `alcohol`: a product of one's own may say its alcohol (`OwnProductBody.alcoholByVolume`). */
   products: z.object({ offered: z.boolean(), lookups: z.boolean(), alcohol: z.boolean() }),
   plans: z.object({
     /**

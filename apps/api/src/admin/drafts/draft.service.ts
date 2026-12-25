@@ -136,11 +136,11 @@ async function assertNotReplaced(
   }
 }
 
-/** Refuse what `by` may not touch in a draft of this status. */
 /** A draft of a name, not shipped, whose ingredient's slug the catalogue does not have: one no ship can take. */
 const WITHOUT_INGREDIENT = Prisma.sql`d."status" <> 'SHIPPED'
   AND NOT EXISTS (SELECT 1 FROM "Ingredient" i WHERE i."slug" = d."ingredientSlug")`;
 
+/** Refuse what `by` may not touch in a draft of this status. */
 function assertOpen(
   status: DraftStatus,
   by: Actor,

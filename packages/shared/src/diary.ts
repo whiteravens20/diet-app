@@ -330,7 +330,6 @@ export type DiaryPlanMeal = z.infer<typeof DiaryPlanMeal>;
 export const EatenInOtherPlan = DiaryPlanMeal.extend({ planId: z.string().uuid() });
 export type EatenInOtherPlan = z.infer<typeof EatenInOtherPlan>;
 
-/** A day of a profile's diary. */
 /**
  * A day's own setting where no plan holds it ("Ustawienia dnia"): a kind for that day alone (`dayType`), or a target of
  * its own (`calorieTarget`), one of the two. It moves that day alone: the other days of its week keep theirs.
@@ -358,6 +357,7 @@ export const DiaryDaySettingRequest = z
   });
 export type DiaryDaySettingRequest = z.infer<typeof DiaryDaySettingRequest>;
 
+/** A day of a profile's diary. */
 export const DiaryDay = z.object({
   profileId: z.string().uuid(),
   date: z.string().date(),
