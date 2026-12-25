@@ -4,7 +4,7 @@ import type { MealPlan, PlannedMeal, SubstituteSuggestion, SwapPreview } from '@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
-import { aPlan, aProfile, aUser, as, type TestUser } from '../testing/factories.js';
+import { aimAtMeals, aPlan, aProfile, aUser, as, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { MealPlansService } from './meal-plans.service.js';
 
@@ -37,14 +37,22 @@ describe('putting one ingredient of a planned meal in the place of another', () 
         { date: '2026-01-05', lockedSlots: [{ mealType: 'dinner', recipeId: recipe.id }] },
       ],
     });
-    // The figures below are those of the dinner at its own servings, as a plan with no factor on it has them.
+    // The figures below are those of the dinner at its own servings, as a plan with no factor on it has them, on a day
+    // that stands at its target.
     await t.prisma.plannedMeal.updateMany({
       where: { day: { planId: plan.id } },
       data: { quantityScale: 1 },
     });
-    plan = await t.app.get(MealPlansService).get(user.id, 'en', plan.id);
-    dinner = plan.days[0]!.meals.find((meal) => meal.mealType === 'dinner')!;
+    await aimAtMeals(t, user, plan.id, 1);
+    plan = await read();
+    dinner = dinnerOf(plan);
   });
+
+  const read = (): Promise<MealPlan> => t.app.get(MealPlansService).get(user.id, 'en', plan.id);
+  const dinnerOf = (of: MealPlan): PlannedMeal =>
+    of.days[0]!.meals.find((meal) => meal.mealType === 'dinner')!;
+  /** The servings of a meal that are on the plate. */
+  const portionOf = (meal: PlannedMeal): number => meal.servings * meal.quantityScale;
 
   const id = async (slug: string): Promise<string> =>
     (await t.prisma.ingredient.findUniqueOrThrow({ where: { slug } })).id;
@@ -141,6 +149,60 @@ describe('putting one ingredient of a planned meal in the place of another', () 
 
       expect(shown.violations).toEqual(['allergen', 'excluded_ingredient']);
       expect(shown.valid).toBe(false);
+      // It cannot be made, so no plan holds what comes of it: it is worked out from the recipe, as much of it as now.
+      expect(Math.abs(shown.calorieDelta)).toBeLessThanOrEqual(3);
+      expect(shown).toMatchObject({ servings: null, rest: null });
+    });
+
+    it('is the meal as its plan shows it once the substitution is made and the day fitted to its target around it', async () => {
+      // The day aims at a fifth more than its meals hold: whatever changes it brings their portions up to that.
+      await aimAtMeals(t, user, plan.id, 1.2);
+
+      const shown = await preview('white-rice', 'chickpeas');
+      const made = dinnerOf(
+        (await apply('white-rice', 'chickpeas', { acceptChange: true })).body.plan as MealPlan,
+      );
+
+      expect(portionOf(made)).toBeGreaterThan(portionOf(dinner) * 1.1);
+      expect(shown.servings!.now).toBeCloseTo(portionOf(dinner), 2);
+      expect(shown.servings!.then).toBeCloseTo(portionOf(made), 2);
+      expect(shown.before).toEqual(dinner.nutrition);
+      expect(shown.after).toEqual(made.nutrition);
+      // How much of the one stands for the other is said for the portion the meal has.
+      expect(shown.to.quantity / portionOf(dinner)).toBeCloseTo((80 * 360) / 164, 1);
+    });
+
+    it('says how much of the substitute comes with it so that nothing is left in the pack, in a plan that wastes less', async () => {
+      const { id: recipeId } = await t.prisma.recipe.findUniqueOrThrow({
+        where: { slug: 'chicken-rice-broccoli' },
+      });
+      plan = await aPlan(t, user, await aProfile(t, user), { durationDays: 1, lessWaste: true });
+      dinner = dinnerOf(plan);
+      // 150 g of chicken are 185.6 g of yogurt: as many servings as take 370 g of its pack of 400 g.
+      await t.prisma.plannedMeal.update({
+        where: { id: dinner.id },
+        data: { recipeId, servings: 370 / 185.6, quantityScale: 1, rests: [] },
+      });
+      await aimAtMeals(t, user, plan.id);
+      dinner = dinnerOf(await read());
+
+      const shown = await preview('chicken-breast', 'greek-yogurt');
+      const made = dinnerOf(
+        (await apply('chicken-breast', 'greek-yogurt', { acceptChange: true })).body
+          .plan as MealPlan,
+      );
+
+      const line = made.ingredients.find((one) => one.name === 'Greek yogurt')!;
+      expect(line.quantity).toBeCloseTo(400, 0);
+      expect(line.rest!.quantity).toBeCloseTo(30, 0);
+      expect(shown.to.quantity).toBeCloseTo(370, 0);
+      expect(shown.rest).toMatchObject({
+        ingredientId: await id('greek-yogurt'),
+        name: 'Greek yogurt',
+        display: { quantity: 30, unit: 'g' },
+      });
+      expect(shown.servings).toBeNull();
+      expect(shown.after).toEqual(made.nutrition);
     });
 
     it('takes an ingredient that lists no diet for one that suits none of the diets decided by ingredients', async () => {
@@ -204,12 +266,13 @@ describe('putting one ingredient of a planned meal in the place of another', () 
       }
     });
 
-    it('writes nothing', async () => {
+    it('keeps nothing of the substitution it tries', async () => {
+      const recipes = await t.prisma.recipe.count();
+
       await preview('white-rice', 'chickpeas');
 
-      expect((await t.app.get(MealPlansService).get(user.id, 'en', plan.id)).revision).toBe(
-        plan.revision,
-      );
+      expect(await read()).toEqual(plan);
+      expect(await t.prisma.recipe.count()).toBe(recipes);
       expect(await linesNow()).toEqual({
         'chicken-breast': [150],
         'white-rice': [80],

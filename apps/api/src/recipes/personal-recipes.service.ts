@@ -150,6 +150,22 @@ export class PersonalRecipesService {
   }
 
   /**
+   * The recipe `save` would hand back, for a change of a plan that is tried and taken back (`tryPlans`): the one that
+   * stands for it already, or one written with the change and gone with it. Nothing of it stays, so no room is asked for
+   * it and nobody waits for it.
+   */
+  async saveToTry(
+    tx: Prisma.TransactionClient,
+    recipe: PersonalRecipe,
+    avoid: readonly string[] = [],
+  ): Promise<string> {
+    const fingerprint = await this.fingerprintOf(recipe);
+    const found =
+      fingerprint === null ? null : await this.existing(tx, recipe.userId, fingerprint, avoid);
+    return found?.id ?? this.write(tx, recipe, null);
+  }
+
+  /**
    * Whether `save` would write `recipe` as a new one, with the text it is
    * given: false where the shared library or the user has it already, whose
    * text then stays as it is. Refuses as `save` would where the account has no

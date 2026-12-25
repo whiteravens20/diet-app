@@ -446,12 +446,14 @@ describe('eggs in planned meals', () => {
       of: PlannedMeal,
       from: string,
       to: string,
+      together = false,
     ): Promise<{ preview: SwapPreview; applied: PlannedMeal }> => {
       const ask = {
         planId: plan.id,
         plannedMealId: of.id,
         fromIngredientId: await ingredientId(from),
         toIngredientId: await ingredientId(to),
+        together,
       };
       const preview = (
         await t
@@ -537,10 +539,34 @@ describe('eggs in planned meals', () => {
       const whole = Math.max(1, Math.round(exact));
       expect(preview.to.quantity / EGG_GRAMS).toBeCloseTo(whole);
       expect(preview.to.display).toMatchObject({ quantity: whole, unit: 'piece' });
-      expect(preview.after.calories).toBeCloseTo(
-        variant.nutritionPerServing.calories + ((whole - exact) * EGG_GRAMS * 143) / 100,
-        -0.5,
+      // The meal then holds whole eggs, and what the preview said.
+      const eggs = eggsOf(applied.ingredients);
+      expect(eggs).toBeCloseTo(Math.round(eggs));
+      expect(preview.after).toEqual(applied.nutrition);
+    });
+
+    it.each([
+      ['of the pot it is cooked in, where the other day of its cooking changes with it', true],
+      ['of its own, where it changes alone', false],
+    ])('take eggs whole in a substitution as the eggs %s', async (_of, together) => {
+      const made = await aPlan(t, user, profile, { durationDays: 2, mealPrepFriendly: true });
+      await noEggs(made);
+      await serve(meal(made, 0, 'breakfast'), TOFU_SCRAMBLE, 1.25);
+      await serve(meal(made, 1, 'breakfast'), TOFU_SCRAMBLE, 1.5);
+      const before = meal(await read(made), 0, 'breakfast');
+
+      const { preview, applied } = await swapIngredient(
+        made,
+        before,
+        'firm-tofu',
+        'large-egg',
+        together,
       );
+
+      // Of a pot for two days the eggs are whole in all, and each day takes its share of them.
+      const eggs = eggsOf(applied.ingredients);
+      expect(Math.abs(eggs - Math.round(eggs)) > 0.02).toBe(together);
+      expect(preview.after).toEqual(applied.nutrition);
     });
   });
 });

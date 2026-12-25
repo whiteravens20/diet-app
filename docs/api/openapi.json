@@ -9103,7 +9103,7 @@
           "meal-plans"
         ],
         "summary": "What swapping an ingredient of a meal for another would do to the meal.",
-        "description": "What swapping an ingredient of a meal for another would do to the meal. Nothing is written.\n\nAsked by an account.",
+        "description": "What swapping an ingredient of a meal for another would do to the meal. Nothing is kept: the figures are those of the substitution itself, made and taken back, which is why an account asks for at most 60 a minute, and they are made one at a time with the account's other offers.\n\nAsked by an account.\n\nLimited to 60 in a minute, for each sender.",
         "security": [
           {
             "account": []
@@ -9154,6 +9154,10 @@
           "default": {
             "$ref": "#/components/responses/Refused"
           }
+        },
+        "x-rate-limit": {
+          "times": 60,
+          "seconds": 60
         }
       }
     },
@@ -32095,6 +32099,39 @@
           },
           "merged": {
             "type": "boolean"
+          },
+          "servings": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "now": {
+                    "type": "number"
+                  },
+                  "then": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "now",
+                  "then"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedIngredient"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "violations": {
             "type": "array",

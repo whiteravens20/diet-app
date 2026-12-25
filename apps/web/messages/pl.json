@@ -3390,6 +3390,8 @@
       "mass": "{fromName} ({fromAmount}) → {toName} ({toAmount}): ta sama ilość, bo jeden z nich nie ma energii, według której można by przeliczyć."
     },
     "merged": "Przepis ma już składnik {name}: jego ilość rośnie i nie powstaje druga pozycja.",
+    "servingsMove": "Zamiana dopasuje porcje tego dnia do celu: ten posiłek będzie miał {then, plural, one {{then, number, ::group-off}\u00a0porcję} few {{then, number, ::group-off}\u00a0porcje} many {{then, number, ::group-off}\u00a0porcji} other {{then, number, ::group-off}\u00a0porcji}} zamiast {now, number, ::group-off}.",
+    "restComes": "Do tego dojdzie reszta opakowania, żeby nic w\u00a0nim nie zostało: {name}, {amount}.",
     "violation": {
       "meat_at_breakfast": "Śniadania tego planu są bez mięsa i\u00a0ryb.",
       "off_diet": "Z nim przepis przestaje pasować do diety planu.",

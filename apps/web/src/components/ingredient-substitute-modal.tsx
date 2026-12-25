@@ -152,9 +152,12 @@ export function IngredientSubstituteModal({
     onError: (e) => setError(worded(e, t('aiSuggestFailed'))),
   });
 
-  // Delta preview — run when the user has both ends picked.
+  // Delta preview — run when the user has both ends picked, and again as the other meals of its cooking are left out or
+  // taken in: the figures are those of the substitution as it would be made. What was said stays meanwhile.
   const preview = useQuery({
-    queryKey: ['swap-ingredient-preview', meal.id, fromId, toId],
+    queryKey: ['swap-ingredient-preview', meal.id, fromId, toId, only],
+    placeholderData: (said: SwapPreview | undefined, asked) =>
+      asked?.queryKey[2] === fromId && asked?.queryKey[3] === toId ? said : undefined,
     queryFn: () =>
       api.post<SwapPreview>('/meal-plans/swap-ingredient/preview', {
         planId,
@@ -163,7 +166,7 @@ export function IngredientSubstituteModal({
         toIngredientId: toId!,
         rewriteWithAi: false,
         acceptChange: false,
-        together: false,
+        together: !only,
       } satisfies SwapIngredientRequest),
     enabled: Boolean(fromId && toId),
   });
@@ -375,6 +378,19 @@ export function IngredientSubstituteModal({
                 {preview.data.merged && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {t('merged', { name: fmt.text(preview.data.to.name) })}
+                  </p>
+                )}
+                {preview.data.servings && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('servingsMove', preview.data.servings)}
+                  </p>
+                )}
+                {preview.data.rest && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('restComes', {
+                      name: fmt.text(preview.data.rest.name),
+                      amount: shownAmount(preview.data.rest.display),
+                    })}
                   </p>
                 )}
                 <dl className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">

@@ -353,6 +353,9 @@ interface Amounts {
   carbs: number;
 }
 
+/** A number to the hundredth, as a portion is said. */
+export const hundredths = (value: number): number => Math.round(value * 100) / 100;
+
 /**
  * What a planned meal amounts to: one serving of its recipe, or the macros
  * somebody typed for a meal of their own, times its servings and the factor

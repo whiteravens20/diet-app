@@ -120,36 +120,42 @@ describe('the rest of a pack a meal finishes', () => {
   });
 
   describe('in the offers for its meal', () => {
-    it("is in what another ingredient would change, before it as the plan shows the meal, and after it while the dish holds the rest's food", async () => {
-      const meal = lunchOf(await read()).id;
-      const id = async (slug: string): Promise<string> =>
-        (await t.prisma.ingredient.findUniqueOrThrow({ where: { slug } })).id;
-      const preview = async (from: string, to: string) =>
-        t.app.get(IngredientSwapService).previewIngredientSwap(
-          user.id,
-          'en',
-          SwapIngredientRequest.parse({
-            planId: plan.id,
-            plannedMealId: meal,
-            fromIngredientId: await id(from),
-            toIngredientId: await id(to),
-          }),
-        );
-      const without = {
-        tomato: await preview('broccoli', 'tomato'),
-        tofu: await preview('chicken-breast', 'firm-tofu'),
-      };
-      await withRests(meal, [rest()]);
-
-      const tomato = await preview('broccoli', 'tomato');
-      expect(tomato.before).toEqual(lunchOf(await read()).nutrition);
-      expect(tomato.after.calories - without.tomato.after.calories).toBeGreaterThanOrEqual(49);
-      expect(tomato.after.calories - without.tomato.after.calories).toBeLessThanOrEqual(50);
+    it.each([
+      // The dish still holds chicken, and its rest with it.
+      ['broccoli', 'tomato', 30],
+      // More chicken takes the place of the broccoli: the rest the meal had is no more than it was.
+      ['broccoli', 'chicken-breast', 30],
       // The chicken gone from the dish, its rest goes with it.
-      const tofu = await preview('chicken-breast', 'firm-tofu');
-      expect(tofu.before).toEqual(tomato.before);
-      expect(tofu.after).toEqual(without.tofu.after);
-    });
+      ['chicken-breast', 'firm-tofu', 0],
+    ])(
+      'is in what a change of %s for %s comes to, before it and after it as the plan shows the meal',
+      async (from, to, stays) => {
+        const meal = lunchOf(plan).id;
+        const id = async (slug: string): Promise<string> =>
+          (await t.prisma.ingredient.findUniqueOrThrow({ where: { slug } })).id;
+        await withRests(meal, [rest()]);
+        const swaps = t.app.get(IngredientSwapService);
+        const ask = SwapIngredientRequest.parse({
+          planId: plan.id,
+          plannedMealId: meal,
+          fromIngredientId: await id(from),
+          toIngredientId: await id(to),
+          acceptChange: true,
+        });
+
+        const said = await swaps.previewIngredientSwap(user.id, 'en', ask);
+        expect(said.before).toEqual(lunchOf(await read()).nutrition);
+        await swaps.applyIngredientSwap(user.id, 'en', ask);
+
+        const made = lunchOf(await read());
+        expect(said.after).toEqual(made.nutrition);
+        expect(made.ingredients.reduce((sum, line) => sum + (line.rest?.quantity ?? 0), 0)).toBe(
+          stays,
+        );
+        // What it held of a pack before is not said to come with the substitute.
+        expect(said.rest).toBeNull();
+      },
+    );
 
     it('is in what a swap that uses up a pack would change, before it and after it as the plan shows the meal', async () => {
       // A rest of the chicken beside the tofu, as a dish it left would leave it: the chicken dish takes it over.

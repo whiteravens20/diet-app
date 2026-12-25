@@ -7,6 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import {
   fitsBreakfast,
@@ -50,7 +51,10 @@ import { toIngredientDto } from '../ingredients/ingredients.service.js';
 import { countsAtHome, stockByIngredient } from '../inventory/pantry-store.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ingredientsForDiet } from '../recipes/diet-where.js';
-import { PersonalRecipesService } from '../recipes/personal-recipes.service.js';
+import {
+  PersonalRecipesService,
+  type PersonalRecipe,
+} from '../recipes/personal-recipes.service.js';
 import { toPlannedIngredients } from '../recipes/recipes.service.js';
 import type { Env } from '../config/env.js';
 import { assertMayEnter, pickIndex, restrictionsFor, violations } from './eligibility.js';
@@ -60,9 +64,10 @@ import {
   mayCarry,
   type CookedMeal,
 } from './meal-plans.service.js';
-import { mealNutrition, planOfDay, restsOf, settleNewRecipes } from './plan-days.js';
+import { OffersInTurn } from './offers-in-turn.js';
+import { hundredths, mealNutrition, planOfDay, restsOf, settleNewRecipes } from './plan-days.js';
 import { readPlanLimits, type LimitedRecipe } from './plan-limits.js';
-import { joinSizings, writePlan } from './plan-write.js';
+import { joinSizings, tryPlans, writePlan } from './plan-write.js';
 import {
   rewriteSwapModeA,
   rewriteSwapModeB,
@@ -97,9 +102,13 @@ export class IngredientSwapService {
     private readonly plans: MealPlansService,
     private readonly picks: ModelPickService,
     private readonly config: ConfigService<Env, true>,
+    private readonly inTurn: OffersInTurn,
   ) {}
 
-  /** What a substitution would do to the meal, for the user to decide on. Nothing is written. */
+  /**
+   * What a substitution would do to the meal, for the user to decide on. Nothing is kept: the meal is said as the plan
+   * shows it once the substitution is made (`tried`). One the plan's gate refuses is worked out from the recipe alone.
+   */
   async previewIngredientSwap(
     userId: string,
     locale: Locale,
@@ -107,6 +116,7 @@ export class IngredientSwapService {
     clientToday: string | null = null,
   ): Promise<SwapPreview> {
     const s = await this.substitution(userId, req, clientToday);
+    const made = s.violations.length === 0 ? await this.tried(userId, s, req.together) : null;
     // The servings of the recipe that are on the plate.
     const portion = s.meal.servings * s.meal.quantityScale;
     // Eggs and tortillas as the plan shows them: whole in the meal's pot now, and whole once it changes.
@@ -143,12 +153,26 @@ export class IngredientSwapService {
       });
     const rests = restsOf(s.meal.rests);
     const before = shown(s.before, now, rests);
-    const after = shown(
-      s.facts.perServing,
-      then,
-      rests.filter((rest) => s.lines.some((line) => line.ingredientId === rest.ingredientId)),
-    );
-    const taken = (ingredient: typeof s.from, amount: number): PlannedIngredient =>
+    const after = made
+      ? mealNutrition(made)
+      : shown(
+          s.facts.perServing,
+          then,
+          rests.filter((rest) => s.lines.some((line) => line.ingredientId === rest.ingredientId)),
+        );
+    const servings = {
+      now: hundredths(portion),
+      then: hundredths(made ? made.servings * made.quantityScale : portion),
+    };
+    // What the meal finishes of a pack of the substitute once it is made, beside what it finished before.
+    const restOf = (of: typeof rests): number =>
+      of.find((rest) => rest.ingredientId === s.to.id)?.amount ?? 0;
+    const more = made ? restOf(restsOf(made.rests)) - restOf(rests) : 0;
+    const taken = (
+      ingredient: typeof s.from,
+      amount: number,
+      of = portion / s.recipe.servings,
+    ): PlannedIngredient =>
       toPlannedIngredients(
         [
           {
@@ -159,7 +183,7 @@ export class IngredientSwapService {
             ingredient,
           },
         ],
-        portion / s.recipe.servings,
+        of,
         locale,
       )[0]!;
     return {
@@ -180,12 +204,87 @@ export class IngredientSwapService {
       ),
       sizing: s.sizing,
       merged: s.merged,
+      servings: servings.now === servings.then ? null : servings,
+      rest: more > 0 ? taken(s.to, more, 1) : null,
       violations: s.violations,
       moved: s.moved,
       outsideLimits: await this.outsideLimits(s),
       cooking: cookingChange(s.cooking, s.today),
       valid: s.violations.length === 0,
     };
+  }
+
+  /**
+   * The meal as its plan shows it once a substitution is made: written as `applyIngredientSwap` writes it (`write`),
+   * with all a write of the plan does after it, read, and taken back (`tryPlans`). One at a time with the account's
+   * other offers.
+   */
+  private async tried(userId: string, s: Substitution, together: boolean) {
+    const { meal, recipe, today } = s;
+    // Its text is nobody's to read: it goes with the rest.
+    const { title, description, steps } = recipe;
+    const left = {
+      ...recipeLeft(userId, s),
+      text: new Map([['en', { title, description, steps }]]),
+    };
+    return this.inTurn.run(userId, () =>
+      tryPlans(
+        this.prisma,
+        [{ planId: meal.day.planId, revision: meal.day.plan.revision }],
+        today,
+        async (tx) =>
+          this.write(
+            tx,
+            s,
+            await this.personalRecipes.saveToTry(tx, left, s.restrictions.avoidedRecipeIds),
+            together,
+          ),
+        async (tx) => {
+          const row = await tx.plannedMeal.findUniqueOrThrow({
+            where: { id: meal.id },
+            include: { recipe: true },
+          });
+          return { ...row, pieces: (await pieceUsesOf(tx, [meal.id])).get(meal.id) ?? [] };
+        },
+      ),
+    );
+  }
+
+  /**
+   * Write a substitution: the meal gets the recipe it leaves (`recipeId`), and so do, with `together`, the open meals
+   * of the same cooking. Each day it changes is sized again.
+   */
+  private async write(
+    tx: Prisma.TransactionClient,
+    s: Substitution,
+    recipeId: string,
+    together: boolean,
+  ) {
+    const { meal, today } = s;
+    const { planId } = meal.day;
+    const others = together ? s.cooking.filter((other) => mayCarry(other, today)) : [];
+    const meals = [meal.id, ...others.map((other) => other.id)];
+    const days = [...new Set([meal.dayId, ...others.map((other) => other.dayId)])];
+    await this.plans.rememberSwap(tx, planId, meal.day.plan.revision, days);
+    // The recipe is the user's own change now: what a model had to do with it, the recipe says itself.
+    await tx.plannedMeal.updateMany({
+      where: { id: { in: meals } },
+      // A hold on the portion of the dish the variant replaces goes with that dish.
+      data: { recipeId, modelPicked: false, modelReason: null, portionHeld: false },
+    });
+    // A rest of a pack of the ingredient that gave place goes with it.
+    await settleNewRecipes(tx, meals);
+    // What the recipe is outside of the meals say for as long as they hold it.
+    await this.plans.noteOutsideLimits(tx, planId, meals);
+    // The substitution changed the meal's macros, so the day total moved: run the same rebalance pipeline as every
+    // other edit, on each day it changed.
+    const summary = await this.plans.rebalanceDayInternal(meal.dayId, tx, today);
+    const sized = await Promise.all(
+      days
+        .filter((dayId) => dayId !== meal.dayId)
+        .map((dayId) => this.plans.rebalanceDayInternal(dayId, tx, today)),
+    );
+    return summary && joinSizings(tx, summary, sized);
   }
 
   /**
@@ -200,7 +299,7 @@ export class IngredientSwapService {
     clientToday: string | null = null,
   ): Promise<SwapIngredientResponse> {
     const s = await this.substitution(userId, req, clientToday);
-    const { meal, recipe, facts, lines, restrictions } = s;
+    const { meal, recipe, restrictions } = s;
     // A substitute a model suggested is taken with the note that came with it, and with no other.
     const picked = this.picks.taken(userId, req.pick, {
       kind: 'ingredient',
@@ -228,16 +327,10 @@ export class IngredientSwapService {
     // by plain replacement, or reworded by a model when the user asked for it.
     // A model is asked only for text that is stored: a recipe the shared
     // library or the user has already keeps the text it has.
-    const recognised = {
-      userId,
-      origin: 'swap' as const,
-      servings: recipe.servings,
-      mealTypes: recipe.mealTypes,
-      ingredients: lines,
-    };
+    const left = recipeLeft(userId, s);
     const reword =
       req.rewriteWithAi &&
-      (await this.personalRecipes.wouldWrite(recognised, restrictions.avoidedRecipeIds));
+      (await this.personalRecipes.wouldWrite(left, restrictions.avoidedRecipeIds));
     const variant = await this.buildVariantTranslations(
       userId,
       locale,
@@ -251,55 +344,21 @@ export class IngredientSwapService {
     // already. A shared recipe the profile avoids is not handed back for it.
     const variantId = await this.personalRecipes.save(
       {
-        ...recognised,
+        ...left,
         text: variant.text,
         modelWrote: variant.modelWrote,
         modelAssisted: picked !== null || variant.modelWrote.size > 0,
-        prepMinutes: recipe.prepMinutes,
-        cookMinutes: recipe.cookMinutes,
-        difficulty: recipe.difficulty,
-        cuisine: recipe.cuisine,
-        traits: s.traits,
-        facts,
       },
       restrictions.avoidedRecipeIds,
     );
 
-    const together = req.together ? s.cooking.filter((other) => mayCarry(other, s.today)) : [];
     const summary = await writePlan(
       this.prisma,
       req.planId,
       meal.day.plan.revision,
-      clientToday ?? this.plans.today(),
+      s.today,
       'ingredient-swap',
-      async (tx) => {
-        await this.plans.rememberSwap(tx, req.planId, meal.day.plan.revision, [
-          meal.dayId,
-          ...together.map((other) => other.dayId),
-        ]);
-        // The recipe is the user's own change now: what a model had to do with it, the recipe says itself.
-        await tx.plannedMeal.updateMany({
-          where: { id: { in: [req.plannedMealId, ...together.map((other) => other.id)] } },
-          // A hold on the portion of the dish the variant replaces goes with that dish.
-          data: { recipeId: variantId, modelPicked: false, modelReason: null, portionHeld: false },
-        });
-        // A rest of a pack of the ingredient that gave place goes with it.
-        await settleNewRecipes(tx, [req.plannedMealId, ...together.map((other) => other.id)]);
-        // What the recipe is outside of the meals say for as long as they hold it.
-        await this.plans.noteOutsideLimits(tx, req.planId, [
-          req.plannedMealId,
-          ...together.map((other) => other.id),
-        ]);
-        // The substitution changed the meal's macros, so the day total moved —
-        // run the same rebalance pipeline as every other edit, on each day it changed.
-        const summary = await this.plans.rebalanceDayInternal(meal.dayId, tx, s.today);
-        const others = await Promise.all(
-          [...new Set(together.map((other) => other.dayId))]
-            .filter((dayId) => dayId !== meal.dayId)
-            .map((dayId) => this.plans.rebalanceDayInternal(dayId, tx, s.today)),
-        );
-        return summary && joinSizings(tx, summary, others);
-      },
+      (tx) => this.write(tx, s, variantId, req.together),
     );
     return {
       ...(await this.plans.buildRebalanceResult(
@@ -455,7 +514,7 @@ export class IngredientSwapService {
 
   /**
    * What a substitution would make of a meal's recipe: its lines, what a
-   * serving of it holds, and what stands in its way. The preview shows this
+   * serving of it holds, and what stands in its way. The preview tries this
    * and the apply writes it, so the two cannot say different things.
    */
   private async substitution(
@@ -964,6 +1023,26 @@ export class IngredientSwapService {
     });
     return stock.size === 0 ? null : new Set(stock.keys());
   }
+}
+
+/** A substitution worked out (`substitution`), whether or not it may be made. */
+type Substitution = Awaited<ReturnType<IngredientSwapService['substitution']>>;
+
+/** The recipe of the user's own a substitution leaves, as it is stored, without its text. */
+function recipeLeft(userId: string, { recipe, lines, traits, facts }: Substitution) {
+  return {
+    userId,
+    origin: 'swap',
+    servings: recipe.servings,
+    mealTypes: recipe.mealTypes,
+    ingredients: lines,
+    prepMinutes: recipe.prepMinutes,
+    cookMinutes: recipe.cookMinutes,
+    difficulty: recipe.difficulty,
+    cuisine: recipe.cuisine,
+    traits,
+    facts,
+  } satisfies Omit<PersonalRecipe, 'text'>;
 }
 
 /**

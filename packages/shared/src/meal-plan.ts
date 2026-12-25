@@ -1628,7 +1628,8 @@ export type MealSwapPacks = z.infer<typeof MealSwapPacks>;
 
 /**
  * A recipe offered in the place of a planned meal, and what the swap would do,
- * before anything is written.
+ * before anything is written: its figures are those of the swap made on the
+ * other meals of the same cooking too, where `cooking` names some.
  */
 export const MealSwapPreview = z.object({
   recipe: Recipe,
@@ -1636,17 +1637,9 @@ export const MealSwapPreview = z.object({
   servings: z.number(),
   /** What the meal holds now, and what it would hold. */
   before: Nutrition,
-  after: Nutrition,
-  /** What the day holds now and what it would hold, before its other meals are balanced around the new one. */
   dayBefore: Nutrition,
-  dayAfter: Nutrition,
-  /** The carbohydrate of the two as the plan's diet counts it (`CountedCarbs`): null on a diet that counts all of it. */
-  dayCountedCarbs: z
-    .object({ before: z.number().int().min(0), after: z.number().int().min(0) })
-    .nullable(),
   /** What the day aims at. */
   calorieTarget: z.number(),
-  targetMacros: TargetMacros,
   /** What it would do to the other meals of the same cooking. */
   cooking: CookingChange,
   /** The limits of the plan the recipe is outside of on this meal: only where no other is left, or it was picked by hand. */
@@ -2000,6 +1993,19 @@ export const SwapPreview = z.object({
   sizing: z.enum(['energy', 'capped', 'mass']),
   /** The recipe has the substitute already: its amount grows, and no second line is written. */
   merged: z.boolean(),
+  /**
+   * The servings of the dish the meal has now and would have, to hundredths,
+   * where the substitution changes them by the fit of its day. `after` is of
+   * those it would have, `from` and `to` of those it has. Null where they stay.
+   * Absent from an older instance.
+   */
+  servings: z.object({ now: z.number(), then: z.number() }).nullable().optional(),
+  /**
+   * What the meal would take of the substitute on top of `to`, in a plan that
+   * wastes less: the rest of a pack that does not keep, counted in `after`. Null
+   * where there is none. Absent from an older instance.
+   */
+  rest: PlannedIngredient.nullable().optional(),
   /** Why the substitution may not be made; empty when it may. */
   violations: z.array(SubstitutionViolation),
   /** What of a serving moves by more than a tenth: applying then needs `acceptChange`. */

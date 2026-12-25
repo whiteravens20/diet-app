@@ -39,6 +39,7 @@ import {
   aimOfDay,
   dayMealCount,
   type DayOverridesJson,
+  hundredths,
   isoDate,
   isSkipped,
   mealLabel,
@@ -916,6 +917,3 @@ function canonical(overrides: DayOverridesJson | null): string {
 
 const asJson = (overrides: DayOverridesJson | null) =>
   overrides ? (overrides as Prisma.InputJsonValue) : Prisma.JsonNull;
-
-/** A number to the hundredth, as a portion is said. */
-const hundredths = (value: number): number => Math.round(value * 100) / 100;

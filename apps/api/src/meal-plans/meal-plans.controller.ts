@@ -842,8 +842,13 @@ export class MealPlansController {
     return this.ingredients.suggestions(user.id, locale, id, mealId, today);
   }
 
-  /** What swapping an ingredient of a meal for another would do to the meal. Nothing is written. */
+  /**
+   * What swapping an ingredient of a meal for another would do to the meal. Nothing is kept: the figures are those of
+   * the substitution itself, made and taken back, which is why an account asks for at most 60 a minute, and they are
+   * made one at a time with the account's other offers.
+   */
   @Post('swap-ingredient/preview')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Answers(SwapPreview)
   previewIngredientSwap(
     @CurrentUser() user: RequestUser,

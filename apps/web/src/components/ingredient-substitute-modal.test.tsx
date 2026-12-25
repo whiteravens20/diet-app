@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -162,6 +162,95 @@ describe('the substitution of an ingredient, before it is made', () => {
         'The recipe has Chickpeas already: its amount grows, and no second line is written.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('says the portion the meal comes to with its day, and the rest of a pack that comes with the substitute', async () => {
+    await substituting(
+      aPreview({
+        servings: { now: 2, then: 1.47 },
+        rest: taken(chickpeas.ingredientId, 'Chickpeas', 37),
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        'The substitution fits the portions of this day to its target: this meal would be 1.47 servings in place of 2.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The rest of a pack comes with it, so that nothing is left in it: Chickpeas, 37 g.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, '1 porcję'],
+    [2, '2 porcje'],
+    [1.47, '1,47 porcji'],
+  ])('says the portion in Polish as it is counted (%s)', async (then, said) => {
+    const { delta } = await substituting(aPreview({ servings: { now: 1.5, then } }), 'pl');
+
+    expect(plain(delta.textContent)).toContain(`ten posiłek będzie miał ${said} zamiast 1,5.`);
+  });
+
+  it('says neither where the portion stays and no rest comes, nor for an instance that does not say', async () => {
+    const { delta } = await substituting(aPreview({ servings: null, rest: null }));
+    expect(delta.textContent).not.toMatch(/this meal would be|The rest of a pack/);
+
+    cleanup();
+    const older = await substituting(aPreview());
+    expect(older.delta.textContent).not.toMatch(/this meal would be|The rest of a pack/);
+  });
+
+  describe('of a dish cooked for more meals', () => {
+    const SENTENCE =
+      '265 g Chickpeas in place of 120 g White rice: as much as holds the same energy.';
+    const cooked = aPreview({
+      cooking: { changes: [{ date: '2026-12-28', mealType: 'lunch' }], stays: [] },
+    });
+    /** Whether each preview asked for was of the substitution on every meal of the cooking. */
+    const asked = (post: Awaited<ReturnType<typeof substituting>>['post']): unknown[] =>
+      post.mock.calls
+        .filter(([path]) => String(path).endsWith('/preview'))
+        .map(([, body]) => (body as { together: boolean }).together);
+
+    it('is worked out as it would be made: on all of them, or on this day alone once that is ticked', async () => {
+      const { post, applyButton } = await substituting(cooked);
+      await screen.findByText(SENTENCE);
+      expect(asked(post)).toEqual([true]);
+      // The figures of the other choice are still on their way.
+      post.mockReturnValueOnce(new Promise(() => undefined) as never);
+
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: messages.mealPlans.cooking.only }),
+      );
+
+      expect(asked(post)).toEqual([true, false]);
+      // What was said stays meanwhile, and the box that was ticked with it.
+      expect(screen.getByText(SENTENCE)).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: messages.mealPlans.cooking.only })).toHaveFocus();
+
+      await userEvent.click(applyButton());
+      expect(post.mock.calls.find(([path]) => String(path).endsWith('/apply'))![1]).toMatchObject({
+        together: false,
+      });
+    });
+
+    it("says nothing of the substitute chosen before while another one's figures are on their way", async () => {
+      const { post } = await substituting(cooked);
+      await screen.findByText(SENTENCE);
+      vi.mocked(api.get).mockResolvedValue([{ id: 'lentils-id', name: 'Lentils' }] as never);
+      post.mockReturnValueOnce(new Promise(() => undefined) as never);
+
+      const search = screen.getByPlaceholderText(messages.pickers.ingredientSearch);
+      await userEvent.clear(search);
+      await userEvent.type(search, 'lent');
+      await userEvent.click(await screen.findByRole('button', { name: 'Lentils' }));
+
+      expect(await screen.findByText(messages.swap.computing)).toBeInTheDocument();
+      expect(screen.queryByText(SENTENCE)).toBeNull();
+    });
   });
 
   it('warns when a serving moves by more than a tenth, and makes the substitution once the user accepts that', async () => {
