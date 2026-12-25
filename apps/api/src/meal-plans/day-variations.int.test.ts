@@ -466,6 +466,38 @@ describe('other ways to fill a day of a plan', () => {
       }).toEqual(way!.packs);
     });
 
+    it.each([
+      ['cooks ahead', { mealPrepFriendly: true }],
+      ['wastes nothing', { noWaste: true }],
+      ['wastes less and cooks ahead', { lessWaste: true, mealPrepFriendly: true }],
+    ])(
+      'the day comes to what the offer said, meal by meal, in a plan that %s',
+      async (_what, made) => {
+        plan = await aPlan(t, user, profile, { durationDays: 5, ...made });
+        // Every day in turn, each on the plan as the way before left it: dishes cooked with another day's, whose eggs the
+        // pot takes whole, and rests of packs that move after every change.
+        for (const index of plan.days.keys()) {
+          const { variations: ways } = await offered(false, 'en', index);
+          const way = ways.at(-1)!;
+
+          const after = await variations.take(
+            user.id,
+            'en',
+            plan.id,
+            day(index).id,
+            { offer: way.offer, together: true },
+            plan.startDate,
+          );
+
+          const filled = after.days[index]!;
+          expect(filled.dayNutrition, filled.date).toEqual(way.dayNutrition);
+          expect(filled.meals.map((meal) => [meal.recipe?.id, meal.nutrition])).toEqual(
+            way.meals.map((meal) => [meal.recipeId, meal.nutrition]),
+          );
+        }
+      },
+    );
+
     it("keeps what was eaten and what is the user's own on the day", async () => {
       const lunch = day().meals.find((meal) => meal.mealType === 'lunch')!;
       plansTodayIs(day().date);

@@ -2,6 +2,7 @@
 
 import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { DayOfferNote } from '@diet-app/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNT_AUDIENCE, MODEL_PICK_AUDIENCE, TOKEN_ALGORITHM } from '../auth/token-kinds.js';
 import type { Env } from '../config/env.js';
@@ -163,7 +164,7 @@ describe('the note of a pick a model made', () => {
 describe('the note of a way to fill a day that was offered', () => {
   const THE_DAY = { plan: 'plan-1', day: 'day-2' } as const;
   const way: DayOffer = {
-    kind: 'day',
+    kind: 'way',
     ...THE_DAY,
     revision: 4,
     meals: [
@@ -254,7 +255,7 @@ describe('the note of a way to fill a day that was offered', () => {
     expect(refusal(() => service.dayOffered(HOLDER, note, THE_DAY))).toBe('OFFER_INVALID');
   });
 
-  it('is short enough for a day of five meals to go where a note goes', () => {
+  it('is short enough for a day of five meals, each finishing six packs, to go where a note goes', () => {
     const five: DayOffer = {
       ...way,
       plan: '11111111-1111-4111-8111-111111111111',
@@ -262,13 +263,18 @@ describe('the note of a way to fill a day that was offered', () => {
       meals: ['breakfast', 'second_breakfast', 'lunch', 'snack', 'dinner'].map((slot, index) => [
         slot,
         `3333333${index}-3333-4333-8333-333333333333`,
-        1.25,
-        1.1,
+        1.2375000000000003,
+        1.1000000000000003,
+        // As many as the dish with the most foods in packs that do not keep has.
+        Array.from({ length: 6 }, (_, food) => [
+          `4444444${food}-4444-4444-8444-444444444444`,
+          123.4,
+        ]),
       ]),
+      reuse: 0.41999999999999998,
       reason: 'x'.repeat(200),
     };
 
-    // The contract takes a note of up to 2048 characters.
-    expect(picks().signDay(HOLDER, five).length).toBeLessThan(2048);
+    expect(DayOfferNote.safeParse(picks().signDay(HOLDER, five)).success).toBe(true);
   });
 });

@@ -1741,7 +1741,7 @@ export type PackTally = z.infer<typeof PackTally>;
  * the offer hands it back. It is good for the day of the plan as the plan
  * stood. Opaque: a client passes it on unread.
  */
-export const DayOfferNote = z.string().min(1).max(2048);
+export const DayOfferNote = z.string().min(1).max(4096);
 export type DayOfferNote = z.infer<typeof DayOfferNote>;
 
 /** A meal of a day as another way to fill the day has it. */

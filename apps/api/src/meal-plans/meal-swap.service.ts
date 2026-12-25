@@ -48,7 +48,6 @@ import { knownFiber, labelFiber, storedTotals } from '../engine/label-totals.js'
 import { holdNutrients, keptNutrients, noDayNutrients } from '../engine/nutrient-rows.js';
 import { rankForDay, type SwapCandidate, type SwapDay } from '../engine/swap-rank.js';
 import { labelLimitsOf } from '../common/label-limits.js';
-import { OneAtATime } from '../common/one-at-a-time.js';
 import { countsAtHome, stockByIngredient } from '../inventory/pantry-store.js';
 import { othersTake } from '../shopping-lists/shopping-lists.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -102,7 +101,8 @@ import {
   saidOfPacks,
   type PackEffect,
 } from './swap-packs.js';
-import { toppingAskOfDay, toppingFoodsOf } from './toppings-store.js';
+import { toppingAskOfDay, toppingFiguresOf, toppingFoodsOf } from './toppings-store.js';
+import { OffersInTurn } from './offers-in-turn.js';
 import { LINES_OF_KINDS, readPlanLimits, type LimitedRecipe } from './plan-limits.js';
 import { joinSizings, tryPlans, writePlans } from './plan-write.js';
 import { AI_SWAP_POOL, LANGUAGE, MAX_REASON_CHARS, swappableRecipeOf } from './swap-shared.js';
@@ -175,14 +175,8 @@ export class MealSwapService {
     private readonly plans: MealPlansService,
     private readonly picks: ModelPickService,
     private readonly config: ConfigService<Env, true>,
+    private readonly offers: OffersInTurn,
   ) {}
-
-  /**
-   * The offers asked of this process, one at a time for each account, with a model's or without: a burst of offers from
-   * one account takes the process and the database as one offer at a time does, and other accounts are answered
-   * between them.
-   */
-  private readonly offers = new OneAtATime();
 
   /** A recipe to put in the place of a planned meal, and what that would do. Nothing is kept. One at a time an account. */
   preview(

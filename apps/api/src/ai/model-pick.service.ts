@@ -32,12 +32,18 @@ export type PickTaken = ModelPick extends infer Pick
  * and whether a model that was asked put this way first, with its sentence.
  */
 export interface DayOffer {
-  kind: 'day';
+  kind: 'way';
   plan: string;
   day: string;
   revision: number;
-  /** Each meal of the way, with the rests of packs it finishes where it finishes any. */
-  meals: [meal: string, recipe: string, servings: number, quantityScale: number, rests?: unknown][];
+  /** Each meal of the way, with the rests of packs it finishes where it finishes any: each its ingredient and amount. */
+  meals: [
+    meal: string,
+    recipe: string,
+    servings: number,
+    quantityScale: number,
+    rests?: [ingredient: string, amount: number][],
+  ][];
   reuse: number;
   picked: boolean;
   reason: string | null;
@@ -103,7 +109,7 @@ export class ModelPickService {
     const offer = this.read(userId, note) as (ModelPick | DayOffer) | null;
     if (
       offer === null ||
-      offer.kind !== 'day' ||
+      offer.kind !== 'way' ||
       offer.plan !== of.plan ||
       offer.day !== of.day ||
       !Array.isArray(offer.meals)

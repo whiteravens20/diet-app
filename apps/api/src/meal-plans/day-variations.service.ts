@@ -6,11 +6,11 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import {
   PlanOptions,
   RegenerateDayRequest,
   type ChangedPlan,
-  type DayVariation,
   type DayVariationMeal,
   type DayVariations,
   type LabelTotals,
@@ -38,18 +38,26 @@ import {
   mealRank,
   planOfDay,
   restsAsJson,
-  restsOf,
   shownTargetOfDay,
-  type StoredRest,
+  storedRestOf,
   sumNutrition,
+  type StoredRest,
 } from './plan-days.js';
+import { OffersInTurn } from './offers-in-turn.js';
 import { toppingFiguresOf, toppingFoodsOf, type ToppingFoods } from './toppings-store.js';
 import { PlanGenerationService, SharedReads } from './plan-generation.service.js';
 import { menuNeeds, packedMealsOf, PACKED_LINES, type PackedMeal } from './plan-menu.js';
 import { partnerPacked } from './plan-packs-store.js';
-import { writePlan } from './plan-write.js';
+import { tryPlans, writePlan } from './plan-write.js';
+import { wasteLevelOf } from './rests-follow.js';
 import { LANGUAGE } from './swap-shared.js';
-import { pieced, piecesOfOffer, pieceUsesOf, WHOLE_LINES } from './whole-pieces-store.js';
+import {
+  pieced,
+  piecesOfOffer,
+  pieceUsesOf,
+  WHOLE_LINES,
+  type PieceUses,
+} from './whole-pieces-store.js';
 
 /** How many ways to fill a day are offered at most. */
 const MOST_WAYS = 3;
@@ -81,7 +89,66 @@ export function nearestTheBand<T extends { countedCarbs: number | null }>(
   return [...ways].sort((a, b) => off(a.countedCarbs) - off(b.countedCarbs));
 }
 
-/** The lines of a recipe as the count of packs reads them. */
+/** A recipe as the ways of a day read it: what it is called, what a serving holds and what it takes of the packs. */
+const RECIPE = {
+  id: true,
+  title: true,
+  servings: true,
+  caloriesPerServing: true,
+  proteinPerServing: true,
+  fatPerServing: true,
+  carbsPerServing: true,
+  // Its fibre, which a diet whose carbohydrate is a ceiling takes off it (`countedMacros`).
+  labelPerServing: true,
+  ingredients: PACKED_LINES,
+  translations: { select: { locale: true, title: true } },
+} as const;
+
+/** A meal of the plan as the ways of a day read it. */
+const MENU_MEAL = {
+  id: true,
+  dayId: true,
+  mealType: true,
+  recipeId: true,
+  source: true,
+  servings: true,
+  quantityScale: true,
+  leftoverFromDate: true,
+  leftoverFromMealType: true,
+  customName: true,
+  customMacros: true,
+  toppingKey: true,
+  toppingAmount: true,
+  rests: true,
+  plate: true,
+  recipe: { select: RECIPE },
+} satisfies Prisma.PlannedMealSelect;
+type MenuMeal = Prisma.PlannedMealGetPayload<{ select: typeof MENU_MEAL }>;
+
+/** A meal of a way to fill the day, with the rests of packs it finishes in a plan that wastes less. */
+interface PlacedMeal {
+  slot: string;
+  recipeId: string;
+  servings: number;
+  quantityScale: number;
+  rests: StoredRest[];
+}
+
+/** A way to fill the day, as the engine drew it: its meals, and the score of reuse they leave the plan with. */
+interface Way {
+  placed: PlacedMeal[];
+  reuse: number;
+}
+
+/** The plan's meals with what a way of the day leaves of them, and what those of the day take whole. */
+interface Menu {
+  meals: readonly MenuMeal[];
+  pieces: PieceUses;
+  /** What the other plan of a joint plan takes of the packs: the two are cooked in one kitchen. */
+  theirs: readonly PackedMeal[];
+}
+
+/** The title of a recipe in the language asked for, in English where it has none. */
 const titleOf = (
   recipe: { title: string; translations: { locale: string; title: string }[] },
   locale: Locale,
@@ -107,16 +174,31 @@ export class DayVariationsService {
     private readonly plans: MealPlansService,
     private readonly weigher: WeighService,
     private readonly notes: ModelPickService,
+    private readonly offers: OffersInTurn,
   ) {}
 
-  /** `clientToday` is the day it is for whoever asks: a day that has passed is not filled again. */
-  async offer(
+  /** `clientToday` is the day it is for whoever asks: a day that has passed is not filled again. One at a time an account. */
+  offer(
     userId: string,
     locale: Locale,
     planId: string,
     dayId: string,
     req: WeighRequest,
     clientToday: string | null = null,
+  ): Promise<DayVariations> {
+    return this.offers.run(userId, () =>
+      this.waysOf(userId, locale, planId, dayId, req, clientToday),
+    );
+  }
+
+  /** The ways of `offer`. */
+  private async waysOf(
+    userId: string,
+    locale: Locale,
+    planId: string,
+    dayId: string,
+    req: WeighRequest,
+    clientToday: string | null,
   ): Promise<DayVariations> {
     const date = await this.dateOf(userId, planId, dayId);
     const prepared = await this.generation.prepare(
@@ -158,17 +240,7 @@ export class DayVariationsService {
       .filter((meal) => !stays.has(meal.id) && meal.recipeId !== null)
       .map((meal) => ({ slot: meal.mealType, recipeId: meal.recipeId! }));
     const seen = new Set([signature(replaced)]);
-    const ways: {
-      placed: {
-        slot: MealType;
-        recipeId: string;
-        servings: number;
-        quantityScale: number;
-        /** The rests of packs it finishes, in a plan that wastes less. */
-        rests: StoredRest[];
-      }[];
-      reuse: number;
-    }[] = [];
+    const ways: Way[] = [];
     // Each way is filled around what the day holds and what the ways before it hold, so that it is another day and
     // not the same one with a meal changed, as far as the catalogue has the recipes for it.
     const avoid = new Set(replaced.map((meal) => meal.recipeId));
@@ -214,217 +286,127 @@ export class DayVariationsService {
       for (const meal of placed) avoid.add(meal.recipeId);
     }
 
-    // What every meal of the plan takes now, and the recipes of the ways and of the meals that stay.
+    // The plan's menu as it is, with what its meals take whole in their pots, and the recipes of the ways, each cooked on
+    // its own as far as eggs and tortillas go.
     const offered = [...new Set(ways.flatMap((way) => way.placed.map((meal) => meal.recipeId)))];
-    const [menu, recipes, wholeLines, pieces] = await Promise.all([
-      this.prisma.plannedMeal.findMany({
-        where: { day: { planId } },
-        select: {
-          id: true,
-          dayId: true,
-          mealType: true,
-          recipeId: true,
-          source: true,
-          servings: true,
-          quantityScale: true,
-          leftoverFromDate: true,
-          leftoverFromMealType: true,
-          toppingKey: true,
-          toppingAmount: true,
-          rests: true,
-          plate: true,
-          recipe: { select: { servings: true, ingredients: PACKED_LINES } },
-        },
-      }),
-      this.prisma.recipe.findMany({
-        where: {
-          id: {
-            in: [
-              ...new Set([
-                ...ways.flatMap((way) => way.placed.map((meal) => meal.recipeId)),
-                ...day.meals.flatMap((meal) => (meal.recipeId ? [meal.recipeId] : [])),
-              ]),
-            ],
-          },
-        },
-        select: {
-          id: true,
-          title: true,
-          servings: true,
-          caloriesPerServing: true,
-          proteinPerServing: true,
-          fatPerServing: true,
-          carbsPerServing: true,
-          // Its fibre, which a diet whose carbohydrate is a ceiling takes off it (`countedMacros`).
-          labelPerServing: true,
-          ingredients: PACKED_LINES,
-          translations: { select: { locale: true, title: true } },
-        },
-      }),
-      // What the dishes of the ways would take whole, each cooked on its own as it would be once planned.
+    const [now, recipes, wholeLines] = await Promise.all([
+      this.menuOf(this.prisma, userId, plan, dayId),
+      this.prisma.recipe.findMany({ where: { id: { in: offered } }, select: RECIPE }),
       this.prisma.recipe.findMany({
         where: { id: { in: offered } },
         select: { id: true, servings: true, ingredients: WHOLE_LINES },
       }),
-      // And what the meals that stay take whole now, in their pots.
-      pieceUsesOf(
-        this.prisma,
-        day.meals.map((meal) => meal.id),
-      ),
     ]);
     const wholeOf = new Map(wholeLines.map((recipe) => [recipe.id, recipe]));
     const recipeOf = new Map(recipes.map((recipe) => [recipe.id, recipe]));
-    // The packs are counted day by day, as the plan counts them (`packedMealsOf`), with the other plan of a joint
-    // plan: the two are cooked in one kitchen.
-    const mealPrepFriendly = PlanOptions.parse(plan.options).mealPrepFriendly;
-    const toppingFoods = menu.some((meal) => meal.toppingKey !== null)
+    const { mealPrepFriendly } = PlanOptions.parse(plan.options);
+    const toppingFoods = now.meals.some((meal) => meal.toppingKey !== null)
       ? await toppingFoodsOf(this.prisma)
       : (new Map() as ToppingFoods);
-    const theirs = await partnerPacked(this.prisma, userId, plan);
-    const packedOf = (keep: (meal: (typeof menu)[number]) => boolean): PackedMeal[] => [
-      ...packedMealsOf(
-        plan.days.map((other) => ({
-          date: other.date,
-          meals: menu.filter((meal) => meal.dayId === other.id && keep(meal)),
-        })),
-        mealPrepFriendly,
-        toppingFoods,
-      ),
-      ...theirs,
-    ];
-    const tally = (meals: readonly PackedMeal[]): PackTally => {
-      const { needs, packs } = menuNeeds(meals, plan.days.length);
-      // Ways of a day are told apart by what their packs leave, a rest a freezer would take among it.
-      return tallyOf(packUse(needs, packs, false));
-    };
-    // The meals of the other days, and those of this day that stay: what every way has in common.
-    const rest = packedOf((meal) => meal.dayId !== dayId || stays.has(meal.id));
-
-    // A meal's topping counts with it, in what stays and in the day as it is.
-    const withTopping = (row: (typeof day.meals)[number]) => {
-      const meal = pieced(row, pieces);
-      const topping = toppingFiguresOf(meal, toppingFoods);
-      return topping ? sumNutrition([mealNutrition(meal), topping.nutrition]) : mealNutrition(meal);
-    };
-    // And the fibre its diet may take off the carbohydrate of a meal that stays: of a dish and its topping, none of a
-    // meal of one's own.
-    const stayingFiber = day.meals
-      .filter((meal) => stays.has(meal.id) && meal.source === 'CATALOGUE')
-      .map((row) => {
-        const meal = pieced(row, pieces);
-        return (
-          labelFiber(mealLabel(meal)) +
-          (toppingFiguresOf(meal, toppingFoods)?.label.fiber?.grams ?? 0)
-        );
-      });
-    // What the meals that stay hold of the four figures of a label, and the diary: each way's label adds its own dishes.
-    const stayingLabels = day.meals
-      .filter((meal) => stays.has(meal.id))
-      .map((row) => {
-        const meal = pieced(row, pieces);
-        const topping = toppingFiguresOf(meal, toppingFoods)?.label;
-        return topping ? sumLabels([mealLabel(meal), topping]) : mealLabel(meal);
-      });
     const enteredLabel = prepared.diary.get(date)?.label;
-    /** Each way's label, as its day would hold it: what the weighing tells a model beside the profile's limits. */
-    const labelOfWay = new WeakMap<object, LabelTotals>();
-    const stayingMeals: DayVariationMeal[] = day.meals
-      .filter((meal) => stays.has(meal.id))
-      .map((meal) => ({
-        mealType: meal.mealType as MealType,
-        title: meal.recipeId
-          ? titleOf(recipeOf.get(meal.recipeId)!, locale)
-          : (meal.customName ?? ''),
-        recipeId: meal.recipeId,
-        servings: meal.servings * meal.quantityScale,
-        nutrition: withTopping(meal),
-        stays: true,
-      }));
-    const inOrder = (meals: DayVariationMeal[]): DayVariationMeal[] =>
-      [...meals].sort((a, b) => mealRank(a.mealType) - mealRank(b.mealType));
-
-    let variations: (Omit<DayVariation, 'offer'> & { way: (typeof ways)[number] })[] = ways.map(
-      (way) => {
-        const offered = way.placed.map((meal) => {
-          const recipe = recipeOf.get(meal.recipeId)!;
-          const amount = meal.servings * meal.quantityScale;
-          const served = {
-            servings: meal.servings,
-            quantityScale: meal.quantityScale,
-            rests: meal.rests,
-            // An offer is made in the recipe's own proportions; a shared meal gets its plates where it is taken.
-            plate: null,
-            pieces: piecesOfOffer(wholeOf.get(recipe.id)!, amount),
-            source: 'CATALOGUE',
-            customMacros: null,
-            recipe,
+    /** What the day holds and what the plan's packs come to, with the menu as it is given: every sum of the day counts its diary. */
+    const dayWith = (menu: Menu) => {
+      const meals = menu.meals
+        .filter((meal) => meal.dayId === dayId)
+        .sort((a, b) => mealRank(a.mealType) - mealRank(b.mealType))
+        .map((row) => {
+          const meal = pieced(row, menu.pieces);
+          const topping = toppingFiguresOf(meal, toppingFoods);
+          const label = mealLabel(meal);
+          return {
+            row,
+            // A meal's topping counts with it.
+            nutrition: topping
+              ? sumNutrition([mealNutrition(meal), topping.nutrition])
+              : mealNutrition(meal),
+            label: topping ? sumLabels([label, topping.label]) : label,
+            // What the day's diet may take off its carbohydrate: of a dish and its topping, none of a meal of one's own.
+            fiber:
+              row.source === 'CATALOGUE'
+                ? labelFiber(label) + (topping?.label.fiber?.grams ?? 0)
+                : 0,
           };
-          const placed: DayVariationMeal = {
-            mealType: meal.slot,
-            title: titleOf(recipe, locale),
-            recipeId: recipe.id,
-            servings: amount,
-            nutrition: mealNutrition(served),
-            stays: false,
-          };
-          return { placed, fiber: labelFiber(mealLabel(served)), label: mealLabel(served) };
         });
-        const meals = inOrder([...stayingMeals, ...offered.map(({ placed }) => placed)]);
-        const dayNutrition = withDiary(meals.map((meal) => meal.nutrition));
-        const label = sumLabels([
-          ...stayingLabels,
-          ...offered.map((one) => one.label),
-          ...(enteredLabel ? [enteredLabel] : []),
-        ]);
-        const variation = {
-          meals,
+      const dayNutrition = withDiary(meals.map((meal) => meal.nutrition));
+      // The packs are counted day by day, as the plan counts them (`packedMealsOf`).
+      const { needs, packs } = menuNeeds(
+        [
+          ...packedMealsOf(
+            plan.days.map((other) => ({
+              date: other.date,
+              meals: menu.meals.filter((meal) => meal.dayId === other.id),
+            })),
+            mealPrepFriendly,
+            toppingFoods,
+          ),
+          ...menu.theirs,
+        ],
+        plan.days.length,
+      );
+      return {
+        meals: meals.map(({ row, nutrition }): DayVariationMeal => ({
+          mealType: row.mealType as MealType,
+          title: row.recipe ? titleOf(row.recipe, locale) : (row.customName ?? ''),
+          recipeId: row.recipeId,
+          servings: row.servings * row.quantityScale,
+          nutrition,
+          stays: stays.has(row.id),
+        })),
+        dayNutrition,
+        countedCarbs: countedOf(
           dayNutrition,
-          countedCarbs: countedOf(dayNutrition, [
-            ...stayingFiber,
-            ...offered.map(({ fiber }) => fiber),
-          ]),
-          packs: tally([
-            ...rest,
-            ...way.placed.flatMap((meal) => {
-              const recipe = recipeOf.get(meal.recipeId)!;
-              return [
-                {
-                  day: dayIndex,
-                  factor: (meal.servings * meal.quantityScale) / Math.max(1, recipe.servings),
-                  lines: recipe.ingredients,
-                },
-                // The rests of packs it finishes, of ingredients of its recipe.
-                ...meal.rests.flatMap((rest) => {
-                  const line = recipe.ingredients.find(
-                    (one) => one.ingredientId === rest.ingredientId,
-                  );
-                  return line
-                    ? [
-                        {
-                          day: dayIndex,
-                          factor: 1,
-                          lines: [
-                            {
-                              ingredientId: rest.ingredientId,
-                              quantity: rest.amount,
-                              unit: rest.unit,
-                              ingredient: line.ingredient,
-                            },
-                          ],
-                        },
-                      ]
-                    : [];
-                }),
-              ];
-            }),
-          ]),
-          reason: null,
-          way,
+          meals.map((meal) => meal.fiber),
+        ),
+        // Ways of a day are told apart by what their packs leave, a rest a freezer would take among it.
+        packs: tallyOf(packUse(needs, packs, false)) as PackTally,
+        /** The day's label, which the weighing tells a model beside the profile's limits. */
+        label: sumLabels([
+          ...meals.map((meal) => meal.label),
+          ...(enteredLabel ? [enteredLabel] : []),
+        ]),
+      };
+    };
+    /** The menu with a way's dishes on the day, each a pot of its own. */
+    const menuWith = ({ placed }: Way): Menu => {
+      const pieces = new Map(now.pieces);
+      const dishes = placed.map((meal, index): MenuMeal => {
+        const id = `way-${index}`;
+        const amount = meal.servings * meal.quantityScale;
+        pieces.set(id, piecesOfOffer(wholeOf.get(meal.recipeId)!, amount));
+        return {
+          id,
+          dayId,
+          mealType: meal.slot,
+          recipeId: meal.recipeId,
+          source: 'CATALOGUE',
+          servings: meal.servings,
+          quantityScale: meal.quantityScale,
+          leftoverFromDate: null,
+          leftoverFromMealType: null,
+          customName: null,
+          customMacros: null,
+          toppingKey: null,
+          toppingAmount: null,
+          rests: restsAsJson(meal.rests) as Prisma.JsonValue,
+          // An offer is made in the recipe's own proportions; a shared meal gets its plates where it is taken.
+          plate: null,
+          recipe: recipeOf.get(meal.recipeId)!,
         };
-        labelOfWay.set(variation, label);
-        return variation;
-      },
-    );
+      });
+      return {
+        ...now,
+        pieces,
+        meals: [
+          ...now.meals.filter((meal) => meal.dayId !== dayId || stays.has(meal.id)),
+          ...dishes,
+        ],
+      };
+    };
+    let variations = ways.map((way) => ({
+      way,
+      reason: null as string | null,
+      ...dayWith(menuWith(way)),
+    }));
     // The ways offered: on keto and low-carb those nearest the day's band, among every way the draws found.
     const aims = aimOfDay(day, plan);
     const target = shownTargetOfDay(aims, day.calorieTarget, {
@@ -434,11 +416,42 @@ export class DayVariationsService {
     const band =
       target.carbsFloor === null ? null : { floor: target.carbsFloor, ceiling: target.carbs };
     variations = nearestTheBand(variations, band).slice(0, MOST_WAYS);
+    const today = clientToday ?? this.plans.today();
+    const cookedWith = await this.plans.cookedWith(
+      this.prisma,
+      planId,
+      PlanOptions.parse(plan.options),
+    );
+    // A dish of a plan that cooks ahead may be cooked with another day's, and a plan that wastes less moves the rests of
+    // its packs after every change: there each way is taken and taken back, and says what that came to.
+    if (mealPrepFriendly || wasteLevelOf(plan.options)) {
+      const tried: typeof variations = [];
+      for (const variation of variations)
+        tried.push({
+          ...variation,
+          ...dayWith(
+            await tryPlans(
+              this.prisma,
+              [{ planId, revision: plan.revision }],
+              today,
+              (tx) =>
+                this.fill(
+                  tx,
+                  planId,
+                  dayId,
+                  { ...variation.way, picked: false, reason: null },
+                  cookedWith,
+                  today,
+                ),
+              (tx) => this.menuOf(tx, userId, plan, dayId),
+            ),
+          ),
+        });
+      variations = nearestTheBand(tried, band);
+    }
 
-    const current = {
-      dayNutrition: withDiary(day.meals.map(withTopping)),
-      packs: tally(packedOf(() => true)),
-    };
+    const { dayNutrition: heldNow, packs: packsNow } = dayWith(now);
+    const current = { dayNutrition: heldNow, packs: packsNow };
     let aiMeta: DayVariations['aiMeta'] = null;
     let picked = false;
     if (req.weigh && variations.length > 0) {
@@ -447,13 +460,13 @@ export class DayVariationsService {
       const limits = labelLimitsOf(prepared.profile.preferences);
       const limited = LIMITED.filter(([, limit]) => limits[limit] !== null);
       // Each figure with where it stands against its limit, so that the model weighs the standing, not its own reading.
-      const labelFacts = (label: LabelTotals | undefined): string =>
+      const labelFacts = (label: LabelTotals): string =>
         limited.length === 0
           ? ''
           : ` | ${limited
               .map(([nutrient, limit, name, way]) => {
                 const bound = limits[limit]!;
-                const figure = label?.[nutrient] ?? null;
+                const figure = label[nutrient];
                 const ceiling = way === 'at most';
                 if (figure === null)
                   return `${name} not known, its ${ceiling ? 'limit' : 'least'} ${bound} g`;
@@ -517,7 +530,7 @@ export class DayVariationsService {
             `${variation.meals.map((meal) => `${meal.mealType.replace('_', ' ')}: ${meal.title}${meal.stays ? ' (stays)' : ''}`).join('; ')} | ` +
             `${variation.dayNutrition.calories} kcal, protein ${variation.dayNutrition.protein} g, fat ${variation.dayNutrition.fat} g, carbohydrate ${variation.countedCarbs ?? variation.dayNutrition.carbs} g | ` +
             `opened packs left more than a fifth full: ${variation.packs.wasted}` +
-            labelFacts(labelOfWay.get(variation)),
+            labelFacts(variation.label),
         })),
         language: LANGUAGE[locale],
       });
@@ -530,11 +543,6 @@ export class DayVariationsService {
       picked = !weighed.meta.usedDeterministicFallback;
     }
 
-    const cookedWith = await this.plans.cookedWith(
-      this.prisma,
-      planId,
-      PlanOptions.parse(plan.options),
-    );
     return {
       date,
       calorieTarget: day.calorieTarget,
@@ -545,20 +553,27 @@ export class DayVariationsService {
           .filter((meal) => !stays.has(meal.id))
           .flatMap((meal) => cookedWith.get(meal.id) ?? [])
           .filter((meal) => meal.dayId !== dayId),
-        clientToday ?? this.plans.today(),
+        today,
       ),
-      variations: variations.map(({ way, ...variation }, index) => ({
+      variations: variations.map(({ way, label: _label, ...variation }, index) => ({
         ...variation,
         // What a model put first is its pick, and is written as one when it is taken.
         offer: this.notes.signDay(userId, {
-          kind: 'day',
+          kind: 'way',
           plan: planId,
           day: dayId,
           revision: plan.revision,
-          meals: way.placed.map((meal): DayOffer['meals'][number] =>
-            meal.rests.length > 0
-              ? [meal.slot, meal.recipeId, meal.servings, meal.quantityScale, meal.rests]
-              : [meal.slot, meal.recipeId, meal.servings, meal.quantityScale],
+          meals: way.placed.map(
+            ({ slot, recipeId, servings, quantityScale, rests }): DayOffer['meals'][number] =>
+              rests.length > 0
+                ? [
+                    slot,
+                    recipeId,
+                    servings,
+                    quantityScale,
+                    rests.map((rest) => [rest.ingredientId, rest.amount]),
+                  ]
+                : [slot, recipeId, servings, quantityScale],
           ),
           reuse: way.reuse,
           picked: picked && index === 0,
@@ -609,65 +624,115 @@ export class DayVariationsService {
     const cookedWith = req.together
       ? await this.plans.cookedWith(this.prisma, planId, PlanOptions.parse(plan.options))
       : new Map<string, CookedMeal[]>();
-    await writePlan(
-      this.prisma,
-      planId,
-      offer.revision,
-      clientToday ?? this.plans.today(),
-      'day-variant',
-      async (tx) => {
-        // The plan is as it was when the offer was made, so the meals that stay are the ones the offer was made around.
-        const meals = await tx.plannedMeal.findMany({
-          where: { dayId },
-          select: { id: true, eatenAt: true, source: true, mealType: true, leftoverFromDate: true },
-        });
-        const staying = meals
-          .filter(
-            (meal) =>
-              meal.eatenAt !== null ||
-              meal.source === 'USER_CUSTOM' ||
-              meal.leftoverFromDate !== null,
-          )
-          .map((meal) => meal.id);
-        await tx.plannedMeal.deleteMany({ where: { dayId, id: { notIn: staying } } });
-        await tx.plannedMeal.createMany({
-          data: offer.meals.map(([mealType, recipeId, servings, quantityScale, rests]) => ({
-            dayId,
-            recipeId,
-            mealType,
-            servings,
-            quantityScale,
-            ...(rests ? { rests: restsAsJson(restsOf(rests)) } : {}),
-            modelPicked: offer.picked,
-            modelReason: offer.picked ? offer.reason : null,
-          })),
-        });
-        await tx.mealPlan.update({ where: { id: planId }, data: { reuseScore: offer.reuse } });
-        await this.plans.carryToOtherDays(
-          tx,
-          planId,
-          cookedWith,
-          meals
-            .filter((meal) => !staying.includes(meal.id))
-            .flatMap((meal) => {
-              const placed = offer.meals.find(([mealType]) => mealType === meal.mealType);
-              return placed ? [{ mealId: meal.id, recipeId: placed[1] }] : [];
-            }),
-          new Set([dayId]),
-          clientToday ?? this.plans.today(),
-        );
-        const written = await tx.plannedMeal.findMany({
-          where: { dayId, id: { notIn: staying } },
-          select: { id: true },
-        });
-        await this.plans.noteOutsideLimits(
-          tx,
-          planId,
-          written.map((meal) => meal.id),
-        );
-      },
+    const today = clientToday ?? this.plans.today();
+    const way = { ...offer, placed: await this.placedOf(offer.meals) };
+    // The plan is as it was when the offer was made, so the meals that stay are the ones the offer was made around.
+    await writePlan(this.prisma, planId, offer.revision, today, 'day-variant', (tx) =>
+      this.fill(tx, planId, dayId, way, cookedWith, today),
     );
     return this.plans.changedPlan(userId, locale, planId, offer.revision);
+  }
+
+  /** The meals a note names, each rest of a pack with what its amount of the food holds. */
+  private async placedOf(meals: DayOffer['meals']): Promise<PlacedMeal[]> {
+    const named = meals.flatMap(([, , , , rests = []]) => rests.map(([id]) => id));
+    const foods = new Map(
+      (await this.prisma.ingredient.findMany({ where: { id: { in: named } } })).map((food) => [
+        food.id,
+        food,
+      ]),
+    );
+    return meals.map(([slot, recipeId, servings, quantityScale, rests = []]) => ({
+      slot,
+      recipeId,
+      servings,
+      quantityScale,
+      rests: rests.flatMap(([ingredientId, amount]) => {
+        const food = foods.get(ingredientId);
+        return (food && storedRestOf(food, { ingredientId, amount })) ?? [];
+      }),
+    }));
+  }
+
+  /**
+   * Write the meals of a way on the day in the place of those that may go, and give its dishes to the other meals cooked
+   * with the ones they take the place of (`cookedWith`): what taking a way does, and what an offer of it is tried with.
+   */
+  private async fill(
+    tx: Prisma.TransactionClient,
+    planId: string,
+    dayId: string,
+    way: Way & Pick<DayOffer, 'picked' | 'reason'>,
+    cookedWith: ReadonlyMap<string, CookedMeal[]>,
+    today: string,
+  ): Promise<void> {
+    const meals = await tx.plannedMeal.findMany({
+      where: { dayId },
+      select: { id: true, eatenAt: true, source: true, mealType: true, leftoverFromDate: true },
+    });
+    const staying = meals
+      .filter(
+        (meal) =>
+          meal.eatenAt !== null || meal.source === 'USER_CUSTOM' || meal.leftoverFromDate !== null,
+      )
+      .map((meal) => meal.id);
+    await tx.plannedMeal.deleteMany({ where: { dayId, id: { notIn: staying } } });
+    await tx.plannedMeal.createMany({
+      data: way.placed.map(({ slot, recipeId, servings, quantityScale, rests }) => ({
+        dayId,
+        recipeId,
+        mealType: slot,
+        servings,
+        quantityScale,
+        rests: restsAsJson(rests),
+        modelPicked: way.picked,
+        modelReason: way.picked ? way.reason : null,
+      })),
+    });
+    await tx.mealPlan.update({ where: { id: planId }, data: { reuseScore: way.reuse } });
+    await this.plans.carryToOtherDays(
+      tx,
+      planId,
+      cookedWith,
+      meals
+        .filter((meal) => !staying.includes(meal.id))
+        .flatMap((meal) => {
+          const placed = way.placed.find(({ slot }) => slot === meal.mealType);
+          return placed ? [{ mealId: meal.id, recipeId: placed.recipeId }] : [];
+        }),
+      new Set([dayId]),
+      today,
+    );
+    const written = await tx.plannedMeal.findMany({
+      where: { dayId, id: { notIn: staying } },
+      select: { id: true },
+    });
+    await this.plans.noteOutsideLimits(
+      tx,
+      planId,
+      written.map((meal) => meal.id),
+    );
+  }
+
+  /** The menu of a plan as `db` has it, with what the meals of the day at `dayId` take whole of their pots. */
+  private async menuOf(
+    db: Prisma.TransactionClient,
+    userId: string,
+    plan: Parameters<typeof partnerPacked>[2],
+    dayId: string,
+  ): Promise<Menu> {
+    const meals = await db.plannedMeal.findMany({
+      where: { day: { planId: plan.id } },
+      select: MENU_MEAL,
+    });
+    return {
+      meals,
+      pieces: await pieceUsesOf(
+        db,
+        meals.filter((meal) => meal.dayId === dayId).map((meal) => meal.id),
+      ),
+      theirs: await partnerPacked(db, userId, plan),
+    };
   }
 
   /** The date of a day of a plan that is this account's. The plan first: whoever asks about a plan that is not theirs learns nothing about its days. */

@@ -12,6 +12,7 @@ import { MealPlansController } from './meal-plans.controller.js';
 import { MealPlansService } from './meal-plans.service.js';
 import { RestsFollowOnStart } from './rests-follow.js';
 import { MealSwapService } from './meal-swap.service.js';
+import { OffersInTurn } from './offers-in-turn.js';
 import { PlanCalendarService } from './plan-calendar.service.js';
 import { PlanGenerationService } from './plan-generation.service.js';
 import { PlanOverviewService } from './plan-overview.service.js';
@@ -24,6 +25,7 @@ import { UseUpService } from './use-up.service.js';
     MealPlansService,
     PlanGenerationService,
     IngredientSwapService,
+    OffersInTurn,
     MealSwapService,
     PlanOverviewService,
     PlanCalendarService,
