@@ -60,6 +60,8 @@ const StoredMeal = z.object({
   rests: z.unknown().optional(),
   /** A person's own plate of a shared dish; left out by a leftover kept before plates were. */
   plate: z.unknown().optional(),
+  /** The user's hold on its portion; left out by a leftover kept before a hold went with its dish. */
+  portionHeld: z.boolean().optional(),
   /** The shared meal it was part of: linked again where the other person's meal still holds the dish there. */
   shared: z
     .object({ jointPlanId: z.string(), apart: z.boolean(), otherMealId: z.string() })
@@ -131,6 +133,7 @@ const fieldsOf = (meal: StoredMeal) => ({
   toppingAmount: meal.toppingAmount ?? null,
   rests: restsAsJson(restsOf(meal.rests)),
   plate: plateAsJson(plateOfMeal(meal.plate)),
+  ...(meal.portionHeld === undefined ? {} : { portionHeld: meal.portionHeld }),
   sharedMealId: null,
 });
 
@@ -452,6 +455,7 @@ export class LeftoversService {
         toppingAmount: null,
         rests: Prisma.DbNull,
         plate: Prisma.DbNull,
+        portionHeld: false,
         sharedMealId: null,
         leftoverFromDate: source.day.date,
         leftoverFromMealType: source.mealType,
@@ -581,6 +585,7 @@ export class LeftoversService {
       toppingAmount: meal.toppingAmount,
       rests: meal.rests,
       plate: meal.plate,
+      portionHeld: meal.portionHeld,
       shared: await this.sharedOf(tx, meal),
     };
   }
@@ -635,6 +640,7 @@ export class LeftoversService {
         rests: restsAsJson(scaleRests(source.rests, left)),
         // What is left of a person's own plate holds the plate's parts.
         plate: plateAsJson(plateOfMeal(source.plate)),
+        portionHeld: false,
         ...(alone ? { sharedMealId: null } : {}),
         leftoverFromDate: source.day.date,
         leftoverFromMealType: source.mealType,

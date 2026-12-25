@@ -1,6 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { DayHistory, type MealPlan } from '@diet-app/shared';
+import {
+  DayHistory,
+  type DayVariations,
+  type FavoriteSet,
+  type LeftoverOffer,
+  type MealPlan,
+  type RebalanceResult,
+} from '@diet-app/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -245,5 +252,97 @@ describe('a hold on the portion of a meal', () => {
     expect(
       (await t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: lunch.id } })).portionHeld,
     ).toBe(true);
+  });
+
+  /** The meals of the first day whose portions are held, by the time of day. */
+  const heldMeals = async (plan: MealPlan): Promise<string[]> =>
+    dayOne(await plans.get(user.id, 'en', plan.id))
+      .meals.filter((one) => one.portionHeld)
+      .map((one) => one.mealType);
+  const undo = (plan: MealPlan, { undo: back }: Pick<RebalanceResult, 'undo'>) =>
+    t
+      .http()
+      .post(`/api/meal-plans/${plan.id}/days/${back!.dayId}/undo`)
+      .set(as(user))
+      .send({ eventId: back!.eventId })
+      .expect(200);
+
+  it('goes with the dishes another way to fill the day replaces, and comes back with them as it is taken back', async () => {
+    for (const type of ['lunch', 'dinner']) await hold(held, meal(held, type).id).expect(200);
+    const day = `/api/meal-plans/${held.id}/days/${dayOne(held).id}/variations`;
+    const ways = (await t.http().post(day).set(as(user)).send({}).expect(200))
+      .body as DayVariations;
+    const taken = await t
+      .http()
+      .post(`${day}/take`)
+      .set(as(user))
+      .send({ offer: ways.variations[0]!.offer })
+      .expect(200);
+    expect(await heldMeals(held)).toEqual([]);
+
+    await undo(held, taken.body as RebalanceResult);
+
+    expect(await heldMeals(held)).toEqual(['lunch', 'dinner']);
+  });
+
+  it('goes with the dish a favourite set replaces, and comes back with it as the set is taken back', async () => {
+    await hold(held, meal(held, 'lunch').id).expect(200);
+    const set = (
+      await t
+        .http()
+        .post('/api/favorite-sets')
+        .set(as(user))
+        .send({
+          profileId: held.profileId,
+          label: 'Mondays',
+          slots: { lunch: held.days[1]!.meals.find((one) => one.mealType === 'lunch')!.recipe!.id },
+        })
+        .expect(201)
+    ).body as FavoriteSet;
+    const applied = await t
+      .http()
+      .post(`/api/favorite-sets/${set.id}/apply`)
+      .set(as(user))
+      .send({ planId: held.id, dayDates: [dayOne(held).date] })
+      .expect(201);
+    expect(await heldMeals(held)).toEqual([]);
+
+    await undo(held, applied.body as RebalanceResult);
+
+    expect(await heldMeals(held)).toEqual(['lunch']);
+  });
+
+  it('stays as the user has it where the change taken back had left it alone', async () => {
+    const removed = await plans.removeMeal(user.id, 'en', held.id, meal(held, 'snack').id, TODAY);
+    // A hold moves no portion: the change before it can still be taken back.
+    await hold(held, meal(held, 'dinner').id).expect(200);
+
+    await undo(held, removed);
+
+    expect(await heldMeals(held)).toEqual(['dinner']);
+    expect(meal(await plans.get(user.id, 'en', held.id), 'snack')).toBeDefined();
+  });
+
+  it('goes with the dish a leftover takes the place of, and comes back with it and with the meal it was left of', async () => {
+    const dinner = meal(held, 'dinner');
+    const next = held.days[1]!.meals.find((one) => one.mealType === 'lunch')!;
+    for (const id of [dinner.id, next.id]) await hold(held, id).expect(200);
+    const path = `/api/meal-plans/${held.id}/meals/${dinner.id}/leftover`;
+    const offer = (await t.http().get(path).set(as(user)).expect(200)).body as LeftoverOffer;
+    expect(offer.places.map((place) => place.mealType)).toContain('lunch');
+    await t.http().post(path).set(as(user)).send({ mealType: 'lunch', left: 1 }).expect(200);
+    const holdsOf = async (): Promise<string[]> =>
+      (await plans.get(user.id, 'en', held.id)).days.flatMap((day) =>
+        day.meals.filter((one) => one.portionHeld).map((one) => `${day.date} ${one.mealType}`),
+      );
+    expect(await holdsOf()).toEqual([]);
+
+    await t
+      .http()
+      .delete(`/api/meal-plans/${held.id}/meals/${next.id}/leftover`)
+      .set(as(user))
+      .expect(200);
+
+    expect(await holdsOf()).toEqual([`${dayOne(held).date} dinner`, `${held.days[1]!.date} lunch`]);
   });
 });

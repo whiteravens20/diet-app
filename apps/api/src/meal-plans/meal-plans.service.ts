@@ -4436,8 +4436,9 @@ function undoneColumns(row: Record<string, unknown>): Prisma.PlannedMealUnchecke
 
 /**
  * Put a day back as a change found it (`StoredUndo`): the meals it put in go, those it took off are made again under
- * their own ids, with the hold they had, and the others get back the dish and the portion they had; the day its
- * target, overrides and aims, and the plan the columns the change moved of it (`PLAN_UNDONE_COLUMNS`).
+ * their own ids, with the hold they had, and the others get back the dish and the portion they had, with the hold the
+ * change took off them; the day its target, overrides and aims, and the plan the columns the change moved of it
+ * (`PLAN_UNDONE_COLUMNS`).
  */
 async function takeBack(
   tx: Prisma.TransactionClient,
@@ -4458,7 +4459,17 @@ async function takeBack(
         },
       });
     } else {
-      await tx.plannedMeal.update({ where: { id }, data: undoneColumns(before) });
+      await tx.plannedMeal.update({
+        where: { id },
+        data: {
+          ...undoneColumns(before),
+          // A hold the change took off with the dish it replaced comes back with that dish; one it left alone is as the
+          // user has it now.
+          ...(before.portionHeld === after.portionHeld
+            ? {}
+            : { portionHeld: before.portionHeld === true }),
+        },
+      });
     }
   }
   if (undo.day)
