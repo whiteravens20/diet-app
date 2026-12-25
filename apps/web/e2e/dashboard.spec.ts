@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { expect, settled, test } from './fixtures';
+import { expect, legendOf, narrowScreen, settled, test } from './fixtures';
 
 type Texts = Record<string, string>;
 
@@ -35,7 +35,10 @@ test.describe('the dashboard', () => {
     await page.waitForURL(`**/meal-plans?profile=${account.profileId}`);
   });
 
-  test('goes along with its fold as a press opens it', async ({ session, messages }) => {
+  test('goes along with its fold as a press opens it, and lines up the legend of the split in it', async ({
+    session,
+    messages,
+  }) => {
     const page = session.page;
     await page.goto('/dashboard');
     await settled(page);
@@ -61,5 +64,24 @@ test.describe('the dashboard', () => {
         }),
       )
       .toBe(true);
+
+    // On a phone the parts stand beside the ring, one under another; on a wide screen in one line under it.
+    const ring = (await page.locator('.recharts-wrapper').first().boundingBox())!;
+    const parts = await legendOf(page);
+    const said = JSON.stringify({ ring, parts });
+    expect(parts, said).toHaveLength(3);
+    if (narrowScreen(page)) {
+      expect(new Set(parts.map((part) => part.left)).size, said).toBe(1);
+      expect(parts[0]!.left, said).toBeGreaterThanOrEqual(Math.floor(ring.x + ring.width));
+      const card = (await page
+        .locator('.recharts-wrapper')
+        .first()
+        .locator('xpath=ancestor::*[contains(@class,"border")][1]')
+        .boundingBox())!;
+      for (const part of parts) expect(part.right, said).toBeLessThan(card.x + card.width);
+    } else {
+      expect(new Set(parts.map((part) => part.top)).size, said).toBe(1);
+      expect(parts[0]!.top, said).toBeGreaterThanOrEqual(Math.floor(ring.y + ring.height));
+    }
   });
 });

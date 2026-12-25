@@ -2,7 +2,7 @@
 
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../messages/en.json';
 import pl from '../../messages/pl.json';
 import { MacroChart } from './macro-chart';
@@ -19,14 +19,42 @@ const shown = (locale: 'en' | 'pl' = 'en') =>
     </NextIntlClientProvider>,
   );
 
+/** Each part of the legend, as it is written. */
+const items = () =>
+  within(screen.getByRole('list'))
+    .getAllByRole('listitem')
+    .map((item) => plain(item.textContent));
+
+afterEach(() => vi.restoreAllMocks());
+
 describe("the ring of a day's macronutrients", () => {
   it('lists each part with its grams and its share of the energy, not of the weight', () => {
     shown();
 
-    const items = within(screen.getByRole('list'))
-      .getAllByRole('listitem')
-      .map((item) => plain(item.textContent));
-    expect(items).toEqual(['150 gProtein · 30%', '70 gFat · 31%', '200 gCarbs · 39%']);
+    expect(items()).toEqual(['Protein150 g · 30%', 'Fat70 g · 31%', 'Carbs200 g · 39%']);
+  });
+
+  it('has its legend in one line under it where the card is wide enough for one, and beside it from a pixel less', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
+    width.mockReturnValue(42 * 16);
+    shown();
+    expect(items()).toEqual(['150 gProtein · 30%', '70 gFat · 31%', '200 gCarbs · 39%']);
+
+    cleanup();
+    width.mockReturnValue(42 * 16 - 1);
+    shown();
+    expect(items()[0]).toBe('Protein150 g · 30%');
+  });
+
+  it("asks for a wider card for the line where the page's text is larger", () => {
+    document.documentElement.style.fontSize = '32px';
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(42 * 16);
+    try {
+      shown();
+      expect(items()[0]).toBe('Protein150 g · 30%');
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
   });
 
   it("says the day's calories in its middle", () => {
@@ -42,14 +70,14 @@ describe("the ring of a day's macronutrients", () => {
           <MacroChart grams={{ protein: 125, fat: 160, carbs: 25 }} kcal={2000} carbsLessFibre />
         </NextIntlClientProvider>,
       );
-    const carbs = () =>
-      plain(within(screen.getByRole('list')).getAllByRole('listitem')[2]!.textContent);
 
     keto('en');
-    expect(carbs()).toBe('25 gCarbs less fibre · 5%');
+    expect(items()[2]).toBe('Carbs less fibre25 g · 5%');
     cleanup();
     keto('pl');
-    expect(carbs()).toBe('25 gWęglowodany bez błonnika · 5%');
+    expect(items()[2]).toBe('Węglowodany bez błonnika25 g · 5%');
+    // Where the name needs two lines, the second is "bez błonnika".
+    expect(screen.getByText(/^Węglowodany/).textContent).toBe('Węglowodany bez\u00a0błonnika');
   });
 
   it("says on low-carb carbohydrate as the diet's band and fat as the range the band leaves, the ring at the ceiling", () => {
@@ -63,23 +91,19 @@ describe("the ring of a day's macronutrients", () => {
           />
         </NextIntlClientProvider>,
       );
-    const items = () =>
-      within(screen.getByRole('list'))
-        .getAllByRole('listitem')
-        .map((item) => plain(item.textContent));
 
     lowCarb('en');
     expect(items()).toEqual([
-      '171 gProtein · 30%',
-      '126–152 gFat · 50%',
-      '57–114 gCarbs less fibre · 20%',
+      'Protein171 g · 30%',
+      'Fat126–152 g · 50%',
+      'Carbs less fibre57–114 g · 20%',
     ]);
     cleanup();
     lowCarb('pl');
     expect(items()).toEqual([
-      '171 gBiałko · 30%',
-      '126–152 gTłuszcz · 50%',
-      '57–114 gWęglowodany bez błonnika · 20%',
+      'Białko171 g · 30%',
+      'Tłuszcz126–152 g · 50%',
+      'Węglowodany bez błonnika57–114 g · 20%',
     ]);
   });
 
@@ -94,18 +118,13 @@ describe("the ring of a day's macronutrients", () => {
       </NextIntlClientProvider>,
     );
 
-    const items = within(screen.getByRole('list'))
-      .getAllByRole('listitem')
-      .map((item) => plain(item.textContent));
-    expect(items[1]).toBe('160–171 gTłuszcz · 71%');
-    expect(items[2]).toBe('do 25 gWęglowodany bez błonnika · 5%');
+    expect(items()[1]).toBe('Tłuszcz160–171 g · 71%');
+    expect(items()[2]).toBe('Węglowodany bez błonnikado 25 g · 5%');
   });
 
   it('is said in the language of the page', () => {
     shown('pl');
 
-    expect(within(screen.getByRole('list')).getAllByRole('listitem')[0]).toHaveTextContent(
-      /150\sg\s*Białko · 30%/,
-    );
+    expect(items()[0]).toBe('Białko150 g · 30%');
   });
 });

@@ -16,24 +16,25 @@ const MACRO_COLORS: Record<EnergyPart['key'], string> = {
   carbs: 'oklch(0.75 0.13 80)',
 };
 
-/** The narrowest ring that has room for a label beside it on either side; a narrower one leaves it to the legend. */
-const LABELS_FROM_WIDTH = 400;
+/** The narrowest card, in the page's own size of text, that has room for the legend in one line, in rem. */
+const LINE_FROM = 42;
 
 const RADIAN = Math.PI / 180;
 
-/** The ring's hole at the usual size of text, its band, and the room kept between the band and the words in the hole. */
-const HOLE = 58;
-const BAND = 26;
+/** The ring's hole at the usual size of text and its band, over a line of legend and with the legend beside it. */
+const OVER_A_LINE = { hole: 58, band: 26 };
+const BESIDE = { hole: 50, band: 22 };
+/** The room kept between the band and the words in the hole. */
 const CLEAR = 6;
-/** The room above and below a ring with no labels beside it, the same at any size of text. */
-const AROUND = 44;
 
 /**
  * The split of a day's energy between protein, fat and carbohydrate, as a
- * ring with the day's calories in its middle. Once the ring is drawn a label
- * floats out beside each part, where there is room for it, and a legend under
- * the ring gives each part's grams and share. A file of its own, so that the
- * charting library is fetched when a ring is shown and is no part of the
+ * ring with the day's calories in its middle and a legend of each part's grams
+ * and share. On a wide card the legend is one line under the ring, and once the
+ * ring is drawn a label floats out beside each part. On a narrower one, as on a
+ * phone, it stands beside the ring, its dots one under another, and under the
+ * ring where a large text leaves it no room there. A file of its own, so that
+ * the charting library is fetched when a ring is shown and is no part of the
  * pages that show none (see `profile-summary.tsx`).
  */
 export function MacroChart({
@@ -53,24 +54,33 @@ export function MacroChart({
   const t = useTranslations('profileSummary');
   const tLine = useTranslations('macrosLine');
   const fmt = useFormat();
-  const [wide, setWide] = useState(false);
+  const whole = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
-  const [hole, setHole] = useState(HOLE);
+  const [wide, setWide] = useState(false);
+  const [needed, setNeeded] = useState(0);
   // The words' corners on a circle inside the band: the hole as wide as the diagonal of their block, and a little
   // more, which a large text makes the ring grow by.
   useLayoutEffect(() => {
+    const card = whole.current;
     const block = words.current;
-    if (!block) return;
+    if (!card || !block) return;
     const fit = () => {
       const { width, height } = block.getBoundingClientRect();
-      setHole(Math.max(HOLE, Math.ceil(Math.hypot(width, height) / 2) + CLEAR));
+      setNeeded(Math.ceil(Math.hypot(width, height) / 2) + CLEAR);
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setWide(card.clientWidth >= LINE_FROM * rem);
     };
     fit();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(fit);
+    observer.observe(card);
     observer.observe(block);
     return () => observer.disconnect();
   }, []);
+  const ring = wide ? OVER_A_LINE : BESIDE;
+  const hole = Math.max(ring.hole, needed);
+  // As wide as the ring and the hair its edge is drawn with.
+  const across = 2 * (hole + ring.band) + 2;
   // What the legend says of a part: carbohydrate as its band (a ceiling alone on keto), fat as the range the band leaves.
   const amount = (key: string, of: number): string => {
     const floor = grams.carbsFloor ?? null;
@@ -91,65 +101,98 @@ export function MacroChart({
   }));
 
   return (
-    <div className="space-y-3">
-      {/* The ring says nothing the legend does not: the legend is what is read out, and the ring takes no focus either.
-          Labels beside it take a box that grows with the text; with none the box is the ring's, which a large text
-          does not leave standing in empty room. */}
+    <div ref={whole} className="@container">
       <div
-        className={wide ? 'relative h-64' : 'relative'}
-        style={wide ? undefined : { height: 2 * (hole + BAND + AROUND) }}
-        aria-hidden="true"
+        className={
+          wide
+            ? 'space-y-3'
+            : 'flex flex-col items-center gap-4 @[17.5rem]:flex-row @[17.5rem]:gap-5'
+        }
       >
-        <ResponsiveContainer
-          width="100%"
-          height="100%"
-          onResize={(width) => setWide(width >= LABELS_FROM_WIDTH)}
+        {/* The ring says nothing the legend does not: the legend is what is read out, and the ring takes no focus
+            either. Labels beside it take a box that grows with the text; with none the box is the ring's. */}
+        <div
+          className={wide ? 'relative h-64' : 'relative shrink-0'}
+          style={wide ? undefined : { width: across, height: across }}
+          aria-hidden="true"
         >
-          <PieChart accessibilityLayer={false}>
-            <Pie
-              data={parts}
-              dataKey="kcal"
-              nameKey="name"
-              innerRadius={hole}
-              outerRadius={hole + BAND}
-              paddingAngle={parts.length > 1 ? 2 : 0}
-              stroke="none"
-              rootTabIndex={-1}
-              animationDuration={700}
-              label={wide ? FloatingLabel : false}
-              labelLine={false}
-            >
-              {parts.map((part) => (
-                <Cell key={part.key} fill={part.color} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div ref={words} className="flex flex-col items-center">
-            <span className="text-2xl font-semibold tabular-nums">{fmt.number(kcal)}</span>
-            <span className="text-xs text-muted-foreground">{t('kcal')}</span>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart accessibilityLayer={false}>
+              <Pie
+                data={parts}
+                dataKey="kcal"
+                nameKey="name"
+                innerRadius={hole}
+                outerRadius={hole + ring.band}
+                paddingAngle={parts.length > 1 ? 2 : 0}
+                stroke="none"
+                rootTabIndex={-1}
+                animationDuration={700}
+                label={wide ? FloatingLabel : false}
+                labelLine={false}
+              >
+                {parts.map((part) => (
+                  <Cell key={part.key} fill={part.color} />
+                ))}
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div ref={words} className="flex flex-col items-center">
+              <span className="text-2xl font-semibold tabular-nums">{fmt.number(kcal)}</span>
+              <span className="text-xs text-muted-foreground">{t('kcal')}</span>
+            </div>
           </div>
         </div>
+        {wide ? (
+          <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+            {parts.map((part) => (
+              <li key={part.key} className="flex items-center gap-2">
+                <LegendDot color={part.color} />
+                <span className="font-medium tabular-nums">{amount(part.key, part.grams)}</span>
+                <span className="text-muted-foreground">
+                  {part.name}
+                  {DOT}
+                  {part.share}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="grid gap-3 text-sm">
+            {parts.map((part) => (
+              <li key={part.key} className="flex gap-2.5">
+                {/* In the middle of the name's first line. */}
+                <span className="flex h-4 items-center">
+                  <LegendDot color={part.color} />
+                </span>
+                <span>
+                  <span className="block text-xs text-muted-foreground">{part.name}</span>
+                  <span className="whitespace-nowrap font-medium tabular-nums">
+                    {amount(part.key, part.grams)}
+                    <span className="font-normal text-muted-foreground">
+                      {DOT}
+                      {part.share}
+                    </span>
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
-        {parts.map((part) => (
-          <li key={part.key} className="flex items-center gap-2">
-            <span
-              className="size-2.5 shrink-0 rounded-full"
-              style={{ background: part.color }}
-              aria-hidden="true"
-            />
-            <span className="font-medium tabular-nums">{amount(part.key, part.grams)}</span>
-            <span className="text-muted-foreground">
-              {part.name}
-              {DOT}
-              {part.share}
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
+  );
+}
+
+/** The colour of a part, before its words. */
+function LegendDot({ color }: { color: string }) {
+  return (
+    <span
+      className="size-2.5 shrink-0 rounded-full"
+      style={{ background: color }}
+      aria-hidden="true"
+    />
   );
 }
 

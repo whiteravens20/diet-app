@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { Page } from '@playwright/test';
-import { expect, settled, test, type Messages } from './fixtures';
+import { expect, legendOf, settled, test, type Messages } from './fixtures';
 
 /**
  * The two ways a phone shows a page larger: its text twice as large, every rem of the page doubled while the screen
@@ -220,8 +220,7 @@ test.describe("the ring of a profile's split shown larger on a phone", () => {
           }),
       );
       expect(over).toEqual([]);
-      // The room above and below the ring is what it is at the usual size of text, 44 px, not a box grown with the
-      // text around a ring that grew less.
+      // The ring's box ends where the ring does, and is not one grown with the text around a ring that grew less.
       const room = await page.locator('path.recharts-sector').evaluateAll((parts) => {
         const box = parts[0]!.closest('.recharts-responsive-container')!.parentElement!;
         const frame = box.getBoundingClientRect();
@@ -231,8 +230,15 @@ test.describe("the ring of a profile's split shown larger on a phone", () => {
           below: Math.round(frame.bottom - Math.max(...rects.map((rect) => rect.bottom))),
         };
       });
-      expect(room.above).toBeLessThanOrEqual(45);
-      expect(room.below).toBeLessThanOrEqual(45);
+      expect(room.above).toBeLessThanOrEqual(2);
+      expect(room.below).toBeLessThanOrEqual(2);
+      // The legend, whose words have no room beside the ring now, stands under it, a part under a part.
+      const ring = (await page.locator('.recharts-wrapper').first().boundingBox())!;
+      const parts = await legendOf(page);
+      expect(parts).toHaveLength(3);
+      expect(parts[0]!.top).toBeGreaterThanOrEqual(ring.y + ring.height);
+      expect(new Set(parts.map((part) => part.left)).size, JSON.stringify(parts)).toBe(1);
+      for (const part of parts) expect(part.right).toBeLessThanOrEqual(page.viewportSize()!.width);
     } finally {
       await back();
     }

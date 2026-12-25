@@ -232,6 +232,22 @@ export async function settled(page: Page): Promise<void> {
   await expect(page.locator('.skeleton')).toHaveCount(0);
 }
 
+/** Where each part of the legend of a profile's split stands on the screen, and where its words end. */
+export function legendOf(page: Page): Promise<{ left: number; top: number; right: number }[]> {
+  return page
+    .locator('.recharts-wrapper')
+    .first()
+    .evaluate((ring) =>
+      [...ring.closest('[aria-hidden="true"]')!.nextElementSibling!.children].map((part) => {
+        const words = document.createRange();
+        words.selectNodeContents(part);
+        const { left, top } = part.getBoundingClientRect();
+        const { right } = words.getBoundingClientRect();
+        return { left: Math.round(left), top: Math.round(top), right: Math.round(right) };
+      }),
+    );
+}
+
 /** The form for a new plan, unfolded: a profile that has a plan has it folded. */
 export async function theFormForAPlan(page: Page, messages: Messages): Promise<void> {
   const title = (messages.mealPlans as Record<string, string>).generateFor!.split('{')[0]!;
