@@ -255,9 +255,10 @@ function RecipesContent() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['recipes'] });
     },
+    onError: (e) => setSubmitted({ ok: false, text: errorText(e, t('deleteFailed')) }),
   });
 
-  // What came of suggesting a recipe of one's own for the shared library.
+  // What came of suggesting a recipe of one's own for the shared library, and why one could not be deleted.
   const [submitted, setSubmitted] = useState<{ ok: boolean; text: string } | null>(null);
   const submitRecipe = useMutation({
     mutationFn: (id: string) => api.post<void>(`/recipes/${id}/submit`),
@@ -532,7 +533,7 @@ function RecipesContent() {
 
       {tab === 'mine' && submitted && (
         <p
-          role="status"
+          role={submitted.ok ? 'status' : 'alert'}
           className={
             submitted.ok
               ? 'rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground'
@@ -621,7 +622,7 @@ function RecipesContent() {
                   <button
                     type="button"
                     title={t('submit')}
-                    aria-label={t('submit')}
+                    aria-label={t('submitOf', { title: r.title })}
                     onClick={(e) => {
                       e.preventDefault();
                       if (typeof window !== 'undefined' && !window.confirm(t('submitConfirm'))) {
@@ -640,12 +641,13 @@ function RecipesContent() {
                   <button
                     type="button"
                     title={t('delete')}
-                    aria-label={t('delete')}
+                    aria-label={t('deleteOf', { title: r.title })}
                     onClick={(e) => {
                       e.preventDefault();
                       if (typeof window !== 'undefined' && !window.confirm(t('deleteConfirm'))) {
                         return;
                       }
+                      setSubmitted(null);
                       deleteRecipe.mutate(r.id);
                     }}
                     disabled={deleteRecipe.isPending}

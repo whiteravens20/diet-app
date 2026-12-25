@@ -2809,11 +2809,13 @@
     "mineEmpty": "Trafiają tu przepisy, które napiszesz, te, które model przygotuje dla Ciebie, oraz warianty zachowane po zamianie składnika.",
     "delete": "Usuń",
     "deleteConfirm": "Usunąć ten przepis? Plany, które go mają, zachowają go, ale zniknie z Twoich przepisów i żaden nowy plan go nie weźmie. Jeśli przepis został zgłoszony do wspólnej biblioteki, zgłoszenie zostaje do recenzji kuratorów.",
+    "deleteOf": "Usuń: {title}",
     "deleteFailed": "Nie udało się usunąć przepisu.",
     "deleteSuccess": "Przepis usunięty.",
     "submit": "Zgłoś do wspólnej biblioteki",
     "submitConfirm": "Zgłosić ten przepis do biblioteki, z której korzystają wszyscy? Kuratorzy zobaczą jego treść i składniki, ale nie to, kto go wysłał. Jeśli go przyjmą, stanie się przepisem biblioteki. Zgłoszony przepis jest udostępniany na licencji projektu, GNU AGPL 3.0.",
     "submitDone": "Wysłano do kuratorów.",
+    "submitOf": "Zgłoś do wspólnej biblioteki: {title}",
     "submitFailed": "Nie udało się wysłać przepisu.",
     "pagination": {
       "label": "Strony przepisów",

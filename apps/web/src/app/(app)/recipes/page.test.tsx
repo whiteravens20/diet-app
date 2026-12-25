@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import { ApiClientError } from '@/lib/http';
 import { aPublicConfig } from '@/testing/public-config';
 import { failReadsAgain } from '@/testing/read-again';
 import { plain } from '@/testing/spaces';
@@ -13,6 +14,8 @@ import messages from '../../../../messages/en.json';
 import RecipesPage from './page';
 
 const texts = messages.recipes;
+/** A text with the title it names put in. */
+const named = (text: string, title: string): string => text.replace('{title}', title);
 
 // The address the page is opened at: `?tab=mine` opens on one's own recipes.
 let address = '';
@@ -426,10 +429,14 @@ describe("the recipes of one's own", () => {
     const card = async (title: string) =>
       (await screen.findByText(title)).closest('div.relative') as HTMLElement;
     expect(
-      within(await card('A dinner a model wrote')).getByRole('button', { name: texts.submit }),
+      within(await card('A dinner a model wrote')).getByRole('button', {
+        name: named(texts.submitOf, 'A dinner a model wrote'),
+      }),
     ).toBeInTheDocument();
     for (const title of ['My bowl with chicken for tofu', 'A lunch the curators have']) {
-      expect(within(await card(title)).queryByRole('button', { name: texts.submit })).toBeNull();
+      expect(
+        within(await card(title)).queryByRole('button', { name: named(texts.submitOf, title) }),
+      ).toBeNull();
     }
   });
 
@@ -448,6 +455,21 @@ describe("the recipes of one's own", () => {
     }
   });
 
+  it('stay, and say why, where one could not be deleted', async () => {
+    const id = '2c9a1f0e-1b2c-4d3e-8f4a-5b6c7d8e9f01';
+    await renderPage(1, [TOFU], [own(id, 'A dinner a model wrote', 'ai')]);
+    vi.spyOn(api, 'delete').mockRejectedValue(new ApiClientError(0, 'NETWORK', 'Failed to fetch'));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await userEvent.click(screen.getByRole('button', { name: texts.tabs.mine }));
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: named(texts.deleteOf, 'A dinner a model wrote') }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+    expect(screen.getByText('A dinner a model wrote')).toBeInTheDocument();
+  });
+
   it('offer it no more once it is sent', async () => {
     const id = '2c9a1f0e-1b2c-4d3e-8f4a-5b6c7d8e9f01';
     const mine = [own(id, 'A dinner a model wrote', 'ai')];
@@ -461,12 +483,18 @@ describe("the recipes of one's own", () => {
     // What the list says of it from now on.
     mine[0] = own(id, 'A dinner a model wrote', 'ai', true);
 
-    await userEvent.click(within(card).getByRole('button', { name: texts.submit }));
+    await userEvent.click(
+      within(card).getByRole('button', { name: named(texts.submitOf, 'A dinner a model wrote') }),
+    );
 
     expect(post).toHaveBeenCalledExactlyOnceWith(`/recipes/${id}/submit`);
     expect(await screen.findByText(texts.submitDone)).toBeInTheDocument();
     await vi.waitFor(() =>
-      expect(within(card).queryByRole('button', { name: texts.submit })).toBeNull(),
+      expect(
+        within(card).queryByRole('button', {
+          name: named(texts.submitOf, 'A dinner a model wrote'),
+        }),
+      ).toBeNull(),
     );
   });
 

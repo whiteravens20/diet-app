@@ -68,7 +68,10 @@ test("a recipe of one's own is deleted from its page, and its card's buttons sta
   await page.goto('/recipes?tab=mine');
   await settled(page);
   await expect(page.getByText('Rice of my own')).toBeVisible();
-  const onTheCard = page.getByRole('button', { name: texts.delete, exact: true });
+  const onTheCard = page.getByRole('button', {
+    name: texts.deleteOf!.replace('{title}', 'Rice of my own'),
+    exact: true,
+  });
   await expect(onTheCard).toHaveCSS('opacity', use.hasTouch ? '1' : '0');
   if (!use.hasTouch) {
     await page.getByText('Rice of my own').hover();
