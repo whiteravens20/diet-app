@@ -1979,20 +1979,7 @@ export class MealPlansService {
     if (!start) return null;
     const { day, pots, rows, counted } = start;
     await keepPots(tx, day.meals, pots);
-    const topped = day.meals.filter((meal) => meal.toppingKey !== null);
-    const toppings =
-      topped.length === 0
-        ? []
-        : toppingRowsOf(
-            topped.map((meal) => ({
-              mealId: meal.id,
-              key: meal.toppingKey,
-              amount: meal.toppingAmount,
-            })),
-            await toppingOptionsOf(tx),
-            new Map(topped.map((meal) => [meal.id, meal.mealType])),
-          );
-    const held = [...counted, ...toppings];
+    const held = [...counted, ...(await storedToppingRows(tx, [day])).get(day.id)!];
     const size = (of: readonly RebalanceRow[]) =>
       sizeInProportion(of.map(toEngineMeal), day.calorieTarget, moved);
     const macrosBefore = rowsMacros(held, (r) => r.quantityScale);
@@ -2547,15 +2534,18 @@ export class MealPlansService {
     // What lies before the day asked for is not changed after the fact.
     const days = plan.days.filter((d) => isoDate(d.date) >= from && !isSkipped(d));
     const diary = await diaryOfDays(db, plan.profileId, days, plan.id);
+    const toppings = await storedToppingRows(db, days);
     const dayRows = days.map((d) => ({
       id: d.id,
       target: d.calorieTarget,
       past: isoDate(d.date) < today,
       ...sizingOfDay(d, plan),
       rows: cappedBy(d.meals.map(toRebalanceRow), pots),
-      // Each day's own row of what its diary holds: the ids of the meals are the plan's.
-      diary: [
+      // What the day holds beside its dishes, which stays as it is: the rests of packs, the toppings and what its diary
+      // holds, in a row of the day's own, as the ids of the meals are the plan's.
+      beside: [
         ...restRebalanceRows(d.meals),
+        ...toppings.get(d.id)!,
         ...diaryRows(diary.get(isoDate(d.date)), `diary:${isoDate(d.date)}`),
       ],
     }));
@@ -2567,7 +2557,7 @@ export class MealPlansService {
           aim: d.aim,
           dietType: d.dietType,
           kinds: d.kinds,
-          meals: [...rowsOf(d), ...d.diary].map((row) => ({
+          meals: [...rowsOf(d), ...d.beside].map((row) => ({
             ...toEngineMeal(row),
             locked: toEngineMeal(row).locked || d.past,
           })),
@@ -2617,7 +2607,7 @@ export class MealPlansService {
     const { dayRows, result, pots, free } = planned;
     const { scales, feasibility, unabsorbed } = result;
     const allRows = dayRows.flatMap((d) => d.rows);
-    const counted = dayRows.flatMap((d) => [...d.rows, ...d.diary]);
+    const counted = dayRows.flatMap((d) => [...d.rows, ...d.beside]);
     const macrosBefore = rowsMacros(counted, (r) => r.quantityScale);
     // What a pot cooked already holds for a meal eaten from it is kept before the meal moves, and a meal it holds
     // says so where the sizing would have given it more.
@@ -4709,6 +4699,37 @@ function toppingRowsOf(
     const option = key !== null && amount !== null ? optionOf.get(key) : undefined;
     return option ? [toppingRebalanceRow(mealId, mealTypeOf.get(mealId)!, option, amount!)] : [];
   });
+}
+
+/** The toppings the meals of each of `days` hold as they are, as rows the sizing of the day counts: by the day's id. */
+async function storedToppingRows(
+  db: Pick<Prisma.TransactionClient, 'ingredient'>,
+  days: readonly {
+    id: string;
+    meals: readonly {
+      id: string;
+      mealType: string;
+      toppingKey: string | null;
+      toppingAmount: number | null;
+    }[];
+  }[],
+): Promise<Map<string, RebalanceRow[]>> {
+  const topped = days.some((day) => day.meals.some((meal) => meal.toppingKey !== null));
+  const options = topped ? await toppingOptionsOf(db) : [];
+  return new Map(
+    days.map((day) => [
+      day.id,
+      toppingRowsOf(
+        day.meals.map((meal) => ({
+          mealId: meal.id,
+          key: meal.toppingKey,
+          amount: meal.toppingAmount,
+        })),
+        options,
+        new Map(day.meals.map((meal) => [meal.id, meal.mealType])),
+      ),
+    ]),
+  );
 }
 
 const toEngineMeal = (r: RebalanceRow): RebalanceMeal => ({

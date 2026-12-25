@@ -761,6 +761,28 @@ describe('a topping on one plate of a joint plan', () => {
       expect(held).toBeGreaterThan(0);
       expect(moved).toBeGreaterThan(0);
     });
+
+    it('counts in its day as the rest of the plan is shared again, which leaves a day on its target there', async () => {
+      const onTarget = toppingsOf(adams).filter(({ day }) => day!.offTarget === null);
+      expect(onTarget.length).toBeGreaterThan(0);
+
+      await t
+        .http()
+        .post(`/api/meal-plans/${adams.id}/rebalance`)
+        .set(as(user))
+        .send({ scope: 'plan', date: adams.days[0]!.date })
+        .expect(201);
+
+      const after = await read(adams.id);
+      for (const { day, meal } of onTarget) {
+        const now = after.days.find((one) => one.id === day!.id)!;
+        expect(now.meals.find((one) => one.id === meal.id)!.topping).toEqual(meal.topping);
+        // No further from its target than it was, but for the rounding of its meals.
+        expect(Math.abs(now.dayNutrition.calories - now.calorieTarget)).toBeLessThanOrEqual(
+          Math.abs(day!.dayNutrition.calories - day!.calorieTarget) + now.meals.length,
+        );
+      }
+    });
   });
 
   it('is drawn again with the days made again for both, and goes with a dish made again for one alone', async () => {
