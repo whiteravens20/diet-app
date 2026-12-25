@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../messages/en.json';
 import pl from '../../messages/pl.json';
-import { MacroChart } from './macro-chart';
+import { MacroChart, ringFor } from './macro-chart';
 import { plain } from '@/testing/spaces';
 
 const shown = (locale: 'en' | 'pl' = 'en') =>
@@ -26,6 +26,50 @@ const items = () =>
     .map((item) => plain(item.textContent));
 
 afterEach(() => vi.restoreAllMocks());
+
+describe('the size of the ring and the place of its legend', () => {
+  // The words of the hole at the usual size of text, and an amount as wide as keto's range of fat.
+  const at = (width: number, more: Partial<Parameters<typeof ringFor>[0]> = {}) =>
+    ringFor({ width, rem: 16, words: 42, said: 115, ...more });
+
+  it('leaves the legend what it needs beside the ring, on a card of a phone 360, 375 and 412 px wide', () => {
+    for (const [width, across] of [
+      [286, 136],
+      [301, 152],
+      [338, 170],
+    ] as const) {
+      const { legend, hole, band } = at(width);
+      expect(legend).toBe('beside');
+      expect(2 * (hole + band + 1)).toBe(across);
+      // The ring, the gap, the dot and the room after it, and the amount: within the card.
+      expect(across + 34 + 115).toBeLessThanOrEqual(width);
+      expect(hole).toBeGreaterThanOrEqual(42);
+    }
+  });
+
+  it('puts the legend under a whole ring where the ring beside it would be too small', () => {
+    expect(at(250)).toEqual({ legend: 'under', hole: 58, band: 26 });
+    // The same card with its text half as large again.
+    expect(at(286, { rem: 24, words: 60, said: 173 })).toEqual({
+      legend: 'under',
+      hole: 60,
+      band: 26,
+    });
+  });
+
+  it('puts the legend under the ring where the words of the hole need a larger one than stands beside it', () => {
+    expect(at(286, { words: 46 })).toMatchObject({ legend: 'beside', hole: 46 });
+    expect(at(286, { words: 47 })).toEqual({ legend: 'under', hole: 58, band: 26 });
+  });
+
+  it('has the ring grow with the words of its hole, beside the legend too where the card has the room', () => {
+    expect(at(600, { rem: 24, words: 70, said: 173 })).toEqual({
+      legend: 'beside',
+      hole: 70,
+      band: 26,
+    });
+  });
+});
 
 describe("the ring of a day's macronutrients", () => {
   it('lists each part with its grams and its share of the energy, not of the weight', () => {

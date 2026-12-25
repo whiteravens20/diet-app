@@ -3,7 +3,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, type PieLabelRenderProps } from 'recharts';
 import type { Macros } from '@diet-app/shared';
 import { energySplit, type EnergyPart } from '@/lib/energy-split';
@@ -21,11 +21,56 @@ const LINE_FROM = 42;
 
 const RADIAN = Math.PI / 180;
 
-/** The ring's hole at the usual size of text and its band, over a line of legend and with the legend beside it. */
-const OVER_A_LINE = { hole: 58, band: 26 };
-const BESIDE = { hole: 50, band: 22 };
+/** The ring's hole at the usual size of text and its band, and the least it is across from its middle beside a legend. */
+const HOLE = 58;
+const BAND = 26;
+const LEAST = 66;
 /** The room kept between the band and the words in the hole. */
 const CLEAR = 6;
+/** What stands between the ring and the words of a legend beside it, in rem: a gap, the dot, and the room after it. */
+const BEFORE_THE_WORDS = 1 + 0.625 + 0.5;
+
+interface Ring {
+  /** Where the legend stands of the ring: in one line under it, beside it, or under it, a part under a part. */
+  legend: 'line' | 'beside' | 'under';
+  hole: number;
+  band: number;
+}
+
+/**
+ * How large the ring is on a card `width` wide, and where its legend stands. The words in its hole need it `words` from
+ * its middle, which a large text makes it grow by; the widest amount of the legend, which does not break, takes `said`.
+ * Beside a legend the ring is as large as that leaves it, and where that is too little the legend goes under it.
+ */
+export function ringFor({
+  width,
+  rem,
+  words,
+  said,
+}: Record<'width' | 'rem' | 'words' | 'said', number>): Ring {
+  const whole = { hole: Math.max(HOLE, words), band: BAND };
+  if (width >= LINE_FROM * rem) return { legend: 'line', ...whole };
+  // From its middle to its edge, less the hair the edge is drawn with.
+  const radius = Math.floor((width - said - BEFORE_THE_WORDS * rem) / 2) - 1;
+  if (radius >= whole.hole + whole.band) return { legend: 'beside', ...whole };
+  const band = Math.round((radius * BAND) / (HOLE + BAND));
+  return radius >= LEAST && radius - band >= words
+    ? { legend: 'beside', hole: radius - band, band }
+    : { legend: 'under', ...whole };
+}
+
+/** The ring for `card` as it stands on the page, with the `words` of its hole. */
+function measured(card: Element, words: Element): Ring {
+  const { width, height } = words.getBoundingClientRect();
+  const amounts = [...card.querySelectorAll('[data-amount]')];
+  return ringFor({
+    width: card.clientWidth,
+    rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    // Their corners on a circle inside the band: half the diagonal of their block, and a little more.
+    words: Math.ceil(Math.hypot(width, height) / 2) + CLEAR,
+    said: Math.ceil(Math.max(0, ...amounts.map((said) => said.getBoundingClientRect().width))),
+  });
+}
 
 /**
  * The split of a day's energy between protein, fat and carbohydrate, as a
@@ -56,31 +101,29 @@ export function MacroChart({
   const fmt = useFormat();
   const whole = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
-  const [wide, setWide] = useState(false);
-  const [needed, setNeeded] = useState(0);
-  // The words' corners on a circle inside the band: the hole as wide as the diagonal of their block, and a little
-  // more, which a large text makes the ring grow by.
-  useLayoutEffect(() => {
-    const card = whole.current;
-    const block = words.current;
-    if (!card || !block) return;
-    const fit = () => {
-      const { width, height } = block.getBoundingClientRect();
-      setNeeded(Math.ceil(Math.hypot(width, height) / 2) + CLEAR);
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      setWide(card.clientWidth >= LINE_FROM * rem);
-    };
-    fit();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(card);
-    observer.observe(block);
-    return () => observer.disconnect();
+  const [{ legend, hole, band }, setRing] = useState<Ring>({
+    legend: 'under',
+    hole: HOLE,
+    band: BAND,
+  });
+  const measure = useCallback(() => {
+    if (!whole.current || !words.current) return;
+    const now = measured(whole.current, words.current);
+    setRing((was) =>
+      was.legend === now.legend && was.hole === now.hole && was.band === now.band ? was : now,
+    );
   }, []);
-  const ring = wide ? OVER_A_LINE : BESIDE;
-  const hole = Math.max(ring.hole, needed);
-  // As wide as the ring and the hair its edge is drawn with.
-  const across = 2 * (hole + ring.band) + 2;
+  // After each rendering, which may have changed an amount, and whenever the card or the size of its text changes.
+  useLayoutEffect(measure);
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(whole.current!);
+    observer.observe(words.current!);
+    return () => observer.disconnect();
+  }, [measure]);
+  const wide = legend === 'line';
+  const across = 2 * (hole + band + 1);
   // What the legend says of a part: carbohydrate as its band (a ceiling alone on keto), fat as the range the band leaves.
   const amount = (key: string, of: number): string => {
     const floor = grams.carbsFloor ?? null;
@@ -101,12 +144,10 @@ export function MacroChart({
   }));
 
   return (
-    <div ref={whole} className="@container">
+    <div ref={whole}>
       <div
         className={
-          wide
-            ? 'space-y-3'
-            : 'flex flex-col items-center gap-4 @[17.5rem]:flex-row @[17.5rem]:gap-5'
+          wide ? 'space-y-3' : `flex items-center gap-4${legend === 'under' ? ' flex-col' : ''}`
         }
       >
         {/* The ring says nothing the legend does not: the legend is what is read out, and the ring takes no focus
@@ -123,7 +164,7 @@ export function MacroChart({
                 dataKey="kcal"
                 nameKey="name"
                 innerRadius={hole}
-                outerRadius={hole + ring.band}
+                outerRadius={hole + band}
                 paddingAngle={parts.length > 1 ? 2 : 0}
                 stroke="none"
                 rootTabIndex={-1}
@@ -149,7 +190,9 @@ export function MacroChart({
             {parts.map((part) => (
               <li key={part.key} className="flex items-center gap-2">
                 <LegendDot color={part.color} />
-                <span className="font-medium tabular-nums">{amount(part.key, part.grams)}</span>
+                <span data-amount className="font-medium tabular-nums">
+                  {amount(part.key, part.grams)}
+                </span>
                 <span className="text-muted-foreground">
                   {part.name}
                   {DOT}
@@ -161,14 +204,14 @@ export function MacroChart({
         ) : (
           <ul className="grid gap-3 text-sm">
             {parts.map((part) => (
-              <li key={part.key} className="flex gap-2.5">
+              <li key={part.key} className="flex gap-2">
                 {/* In the middle of the name's first line. */}
                 <span className="flex h-4 items-center">
                   <LegendDot color={part.color} />
                 </span>
                 <span>
                   <span className="block text-xs text-muted-foreground">{part.name}</span>
-                  <span className="whitespace-nowrap font-medium tabular-nums">
+                  <span data-amount className="whitespace-nowrap font-medium tabular-nums">
                     {amount(part.key, part.grams)}
                     <span className="font-normal text-muted-foreground">
                       {DOT}
