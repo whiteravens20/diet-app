@@ -236,6 +236,12 @@ export type DisplayAmount = z.infer<typeof DisplayAmount>;
  */
 export const MAX_QUANTITY: Record<Unit, number> = { g: 100_000, ml: 100_000, piece: 1_000 };
 
+/**
+ * The largest amount a request may carry, whatever its unit: far over every ceiling of `MAX_QUANTITY`, so that an amount
+ * no kitchen holds is refused by its unit's own refusal (`QUANTITY_TOO_LARGE`), which says the most there may be.
+ */
+export const LARGEST_SENT_QUANTITY = 1_000_000_000_000;
+
 /** Recognised allergen flags. */
 export const Allergen = z.enum(ALLERGENS);
 export type Allergen = z.infer<typeof Allergen>;

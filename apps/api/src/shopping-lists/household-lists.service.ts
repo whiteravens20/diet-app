@@ -232,7 +232,8 @@ export class HouseholdListsService {
       .flatMap((part) => part.items)
       .filter((item) => item.ingredientId === named.ingredientId && item.unit === named.unit)
       .map((item) => item.id);
-    if (patch.purchasedQuantity != null) assertWithinCeiling(patch.purchasedQuantity, named.unit);
+    for (const amount of [patch.purchasedQuantity, patch.alreadyHaveQuantity])
+      if (amount != null) assertWithinCeiling(amount, named.unit);
 
     await this.prisma.$transaction(async (tx) => {
       // Read under a lock, so that a second change of the row waits for this one and works from what it left.

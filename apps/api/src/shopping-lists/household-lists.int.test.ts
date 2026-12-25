@@ -1,6 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { HouseholdList, MealPlan, Profile, ShoppingList } from '@diet-app/shared';
+import {
+  MAX_QUANTITY,
+  type HouseholdList,
+  type MealPlan,
+  type Profile,
+  type ShoppingList,
+} from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -124,6 +130,21 @@ describe('a shopping list for a household', () => {
   const listsOf = async (plan: MealPlan): Promise<ShoppingList[]> =>
     (await t.http().get(`/api/shopping-lists?planId=${plan.id}`).set(as(user)).expect(200))
       .body as ShoppingList[];
+
+  it('refuses an amount no kitchen holds by one refusal, bought or at home, however large', async () => {
+    const list = (await make().expect(201)).body as HouseholdList;
+    const path = `/api/household-lists/${list.id}/items/${rowOf(list, 'Chicken breast').id}`;
+
+    for (const field of ['purchasedQuantity', 'alreadyHaveQuantity'])
+      for (const amount of [MAX_QUANTITY.g + 1, 1e12]) {
+        const said = await t
+          .http()
+          .patch(path)
+          .set(as(user))
+          .send({ [field]: amount });
+        expect([said.status, said.body.error]).toEqual([400, 'QUANTITY_TOO_LARGE']);
+      }
+  });
 
   it('sums what the plans need by ingredient, counts packs of the sum, and says who needs what', async () => {
     const made = (await make().expect(201)).body as HouseholdList;

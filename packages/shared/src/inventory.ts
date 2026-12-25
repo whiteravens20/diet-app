@@ -2,7 +2,7 @@
 
 import * as z from './zod.js';
 import { MAX_PORTIONS } from './portions.js';
-import { CalendarDay, DisplayAmount, MAX_QUANTITY, Unit } from './enums.js';
+import { CalendarDay, DisplayAmount, LARGEST_SENT_QUANTITY, Unit } from './enums.js';
 import { Ingredient } from './ingredient.js';
 
 /** The most rows the pantry of a profile may hold. */
@@ -68,10 +68,8 @@ export type InventoryItem = z.infer<typeof InventoryItem>;
  */
 export const UpsertInventoryItem = z.object({
   ingredientId: z.string().uuid(),
-  quantity: z
-    .number()
-    .positive()
-    .max(Math.max(...Object.values(MAX_QUANTITY))),
+  /** Held to its unit's ceiling (`MAX_QUANTITY`) by the API: 400 `QUANTITY_TOO_LARGE` over it. */
+  quantity: z.number().positive().max(LARGEST_SENT_QUANTITY),
   unit: Unit,
   bestBefore: CalendarDay.nullable().optional(),
   /** Into the freezer, as packages of their own beside what is fresh of the ingredient. */
@@ -111,14 +109,11 @@ export type UpsertInventoryItemRequest = z.infer<typeof UpsertInventoryItemReque
 
 /**
  * Patch — anything omitted preserves the current value. The quantity is in the
- * row's unit and may not exceed that unit's ceiling (`MAX_QUANTITY`).
+ * row's unit and may not exceed that unit's ceiling (`MAX_QUANTITY`): 400
+ * `QUANTITY_TOO_LARGE` where it does.
  */
 export const PatchInventoryItem = z.object({
-  quantity: z
-    .number()
-    .min(0)
-    .max(Math.max(...Object.values(MAX_QUANTITY)))
-    .optional(),
+  quantity: z.number().min(0).max(LARGEST_SENT_QUANTITY).optional(),
   bestBefore: CalendarDay.nullable().optional(),
 });
 export type PatchInventoryItem = z.infer<typeof PatchInventoryItem>;

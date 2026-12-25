@@ -1,7 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { randomUUID } from 'node:crypto';
-import { dayAfter, MAX_QUANTITY, type InventoryItem, type Profile } from '@diet-app/shared';
+import {
+  dayAfter,
+  LARGEST_SENT_QUANTITY,
+  MAX_QUANTITY,
+  type InventoryItem,
+  type Profile,
+} from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -283,6 +289,10 @@ describe('the pantry', () => {
       const tooManyEggs = await add('large-egg', MAX_QUANTITY.piece + 1, 'piece');
       expect(tooManyEggs.status).toBe(400);
       expect(tooManyEggs.body.error).toBe('QUANTITY_TOO_LARGE');
+      // However large an amount a request may carry; one past that is no amount at all.
+      expect((await add('rolled-oats', LARGEST_SENT_QUANTITY, 'g')).body.error).toBe(
+        'QUANTITY_TOO_LARGE',
+      );
       expect((await add('rolled-oats', 1e308, 'g')).status).toBe(400);
 
       expect((await add('rolled-oats', MAX_QUANTITY.g, 'g')).status).toBe(201);
@@ -396,6 +406,7 @@ describe('the pantry', () => {
       expect(set.body.quantity).toBe(125);
       expect(emptied.body.quantity).toBe(0);
       expect(tooMuch.status).toBe(400);
+      expect(tooMuch.body.error).toBe('QUANTITY_TOO_LARGE');
     });
 
     it('keeps what a patch does not name', async () => {

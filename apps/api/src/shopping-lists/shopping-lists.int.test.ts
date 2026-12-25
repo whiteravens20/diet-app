@@ -789,6 +789,11 @@ describe('shopping lists and the pantry', () => {
       expect(tooManyEggs.status).toBe(400);
       expect(tooManyEggs.body.error).toBe('QUANTITY_TOO_LARGE');
       expect(absurd.status).toBe(400);
+      expect(absurd.body.error).toBe('QUANTITY_TOO_LARGE');
+      for (const atHome of [MAX_QUANTITY.piece + 1, 1e12]) {
+        const said = await t.http().patch(path).set(as(user)).send({ alreadyHaveQuantity: atHome });
+        expect([said.status, said.body.error]).toEqual([400, 'QUANTITY_TOO_LARGE']);
+      }
       expect(await pantry('large-egg')).toEqual([]);
     });
   });

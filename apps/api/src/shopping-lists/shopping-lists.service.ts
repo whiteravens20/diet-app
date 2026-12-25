@@ -245,6 +245,7 @@ export class ShoppingListsService {
       const item = await tx.shoppingListItem.findUniqueOrThrow({ where: { id: itemId } });
       // What is at home is said first: the quantity and the tick of the same request are read against it.
       const { alreadyHaveQuantity, boughtLoose, ...edit } = patch;
+      if (alreadyHaveQuantity !== undefined) assertWithinCeiling(alreadyHaveQuantity, item.unit);
       const atHome =
         alreadyHaveQuantity === undefined ? null : withAtHome(item, alreadyHaveQuantity);
       const edited = { ...atHome, ...editRow({ ...item, ...atHome }, edit) };

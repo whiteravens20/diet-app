@@ -5,7 +5,7 @@ import { AiGenerationMeta } from './ai.js';
 import {
   CalendarDay,
   DisplayUnit,
-  MAX_QUANTITY,
+  LARGEST_SENT_QUANTITY,
   MealType,
   ProductCategory,
   Unit,
@@ -275,9 +275,6 @@ export const HouseholdList = z.object({
 });
 export type HouseholdList = z.infer<typeof HouseholdList>;
 
-/** The most a quantity of a row may be, whatever its unit: each unit has a ceiling of its own, which the API holds a row to. */
-const MOST = Math.max(...Object.values(MAX_QUANTITY));
-
 /**
  * Change a row: what the user has for it, whether it is done, how much of it
  * was at home already. Setting `purchasedQuantity` to null clears it; a value
@@ -285,16 +282,17 @@ const MOST = Math.max(...Object.values(MAX_QUANTITY));
  * the place of what the list took from the pantry: more than the row needs
  * counts as the need, what was bought beyond what was at home stays what it
  * was, and the row is ticked or unticked by what that comes to. A quantity is
- * in the row's `unit` and may not exceed that unit's ceiling (`MAX_QUANTITY`).
- * `boughtLoose` says whether what was bought beyond what was at home was bought
- * by weight, on the client's day (`X-Client-Date`), or in packs: it is kept for
- * a row of meat or fish sold in packs while something is bought for it
- * (`ShoppingListItem.boughtLooseOn`), the day it was first said with it.
+ * in the row's `unit` and may not exceed that unit's ceiling (`MAX_QUANTITY`):
+ * 400 `QUANTITY_TOO_LARGE` where it does. `boughtLoose` says whether what was
+ * bought beyond what was at home was bought by weight, on the client's day
+ * (`X-Client-Date`), or in packs: it is kept for a row of meat or fish sold in
+ * packs while something is bought for it (`ShoppingListItem.boughtLooseOn`),
+ * the day it was first said with it.
  */
 export const UpdateShoppingItemRequest = z.object({
-  purchasedQuantity: z.number().min(0).max(MOST).nullable().optional(),
+  purchasedQuantity: z.number().min(0).max(LARGEST_SENT_QUANTITY).nullable().optional(),
   checked: z.boolean().optional(),
-  alreadyHaveQuantity: z.number().min(0).max(MOST).optional(),
+  alreadyHaveQuantity: z.number().min(0).max(LARGEST_SENT_QUANTITY).optional(),
   boughtLoose: z.boolean().optional(),
 });
 export type UpdateShoppingItemRequest = z.infer<typeof UpdateShoppingItemRequest>;

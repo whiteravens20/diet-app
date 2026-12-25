@@ -24662,7 +24662,7 @@
           "quantity": {
             "type": "number",
             "minimum": 0,
-            "maximum": 100000
+            "maximum": 1000000000000
           },
           "bestBefore": {
             "anyOf": [
@@ -32643,7 +32643,7 @@
               {
                 "type": "number",
                 "minimum": 0,
-                "maximum": 100000
+                "maximum": 1000000000000
               },
               {
                 "type": "null"
@@ -32656,7 +32656,7 @@
           "alreadyHaveQuantity": {
             "type": "number",
             "minimum": 0,
-            "maximum": 100000
+            "maximum": 1000000000000
           },
           "boughtLoose": {
             "type": "boolean"
@@ -32721,7 +32721,7 @@
           "quantity": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "maximum": 100000
+            "maximum": 1000000000000
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
