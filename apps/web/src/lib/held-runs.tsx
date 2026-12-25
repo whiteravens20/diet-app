@@ -102,7 +102,8 @@ function broken(run: string, level: number, key: string): ReactNode {
  * between a word and its figure ("Dzień: | 1850"), after an arrow ("512 → | 640") or before a word of one letter
  * ("1850 | z 2100"); and only a part wider still between a figure and its unit ("2100 | kcal"). It never breaks inside
  * a number ("2 300"), before a sign ("kcal ·") or after a word of one letter. A text with no such run comes back as it
- * is. The app on Android breaks a run the same way.
+ * is. The app on Android breaks a run the same way, and in its narrow cards lets a word of one letter go last, before a
+ * long word that would be cut.
  */
 export function heldRuns(text: string): ReactNode {
   if (!text.includes(NO_BREAK)) return text;
