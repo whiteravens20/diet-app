@@ -828,7 +828,9 @@ export async function keepEvents(
 
 /**
  * What stood on the plates of the meals before the change that left the plan `planId` at `revision`, for those whose
- * plate it moved: none where `restore` is not of that change, its scales other than those its meals had before it.
+ * plate it moved, on the days `restore` puts portions of back: a day the change moved besides, through the rests of its
+ * packs, keeps the plates its portions were sized with. None where `restore` is not of that change, its scales other
+ * than those its meals had before it.
  */
 export async function platesBefore(
   db: Pick<Tx, 'planDayEvent'>,
@@ -840,10 +842,13 @@ export async function platesBefore(
     where: { revision, day: { planId } },
     select: { changes: true },
   });
-  const meals = events.flatMap((event) => (event.changes as unknown as StoredEventChanges).meals);
-  const before = new Map(meals.map((meal) => [meal.mealId, meal.before?.scale]));
+  const days = events.map((event) => (event.changes as unknown as StoredEventChanges).meals);
+  const before = new Map(days.flat().map((meal) => [meal.mealId, meal.before?.scale]));
   if (!restore.every(({ mealId, scale }) => near(before.get(mealId) ?? NaN, scale))) return [];
-  return meals.flatMap(({ mealId, side }) => (side ? [{ mealId, side }] : []));
+  const back = new Set(restore.map(({ mealId }) => mealId));
+  return days
+    .filter((meals) => meals.some(({ mealId }) => back.has(mealId)))
+    .flatMap((meals) => meals.flatMap(({ mealId, side }) => (side ? [{ mealId, side }] : [])));
 }
 
 /**
