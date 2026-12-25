@@ -497,6 +497,11 @@ test.describe('a meal of a plan', () => {
       await expect(box).toBeChecked();
       await expect(box).toBeEnabled();
       await expect(box).toBeFocused();
+
+      // Taken back the same way: a meal still eaten when its plan goes stays in the diary, which other tests read.
+      await page.keyboard.press('Space');
+      await expect(box).not.toBeChecked();
+      await expect(box).toBeEnabled();
     } finally {
       await request.delete(`/api/meal-plans/${plan.id}`, { headers: plan.headers });
     }
