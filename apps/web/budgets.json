@@ -10,21 +10,21 @@
     "/privacy": 176
   },
   "account": {
-    "/dashboard": 208,
+    "/dashboard": 209,
     "/diary": 218,
     "/shopping-lists": 206,
-    "/inventory": 203,
+    "/inventory": 204,
     "/settings": 213,
-    "/recipes": 204,
-    "/favorites": 205,
+    "/recipes": 205,
+    "/favorites": 208,
     "/admin": 218,
     "/review": 189,
     "/split": 197
   },
   "contract": {
-    "/profile": 252,
+    "/profile": 253,
     "/products": 234,
     "/calculator": 241,
-    "/meal-plans": 280
+    "/meal-plans": 281
   }
 }
