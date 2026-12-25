@@ -457,12 +457,21 @@ interface StoredMealState {
   leftover: boolean;
 }
 
+/** What stands on a meal's plate beside its portion: its topping, and how its plate parts the dish. */
+interface StoredSide {
+  toppingKey: string | null;
+  toppingAmount: number | null;
+  plate: unknown;
+}
+
 /** A meal an event moved, as it keeps it (`PlanDayEvent.changes`). */
 export interface StoredEventMeal {
   mealId: string;
   mealType: string;
   before: StoredMealState | null;
   after: StoredMealState | null;
+  /** What stood on its plate before, where the change moved that: not told, and put back with the portions. */
+  side?: StoredSide;
 }
 
 /** The changes of a day that its history takes back whole (`PlanDayEvent.undo`), not by their portions alone. */
@@ -660,6 +669,12 @@ function stateOf(meal: MealMark): StoredMealState {
   };
 }
 
+const sideOf = (meal: MealMark): StoredSide => ({
+  toppingKey: (meal.row.toppingKey ?? null) as string | null,
+  toppingAmount: (meal.row.toppingAmount ?? null) as number | null,
+  plate: meal.row.plate ?? null,
+});
+
 const typeOrder = (mealType: string): number => {
   const at = (MealType.options as readonly string[]).indexOf(mealType);
   return at < 0 ? MealType.options.length : at;
@@ -675,13 +690,16 @@ function movedMeals(dayId: string, was: Marks, now: Marks): StoredEventMeal[] {
   for (const [mealId, meal] of before) {
     const then = after.get(mealId);
     if (!then) gone.push([mealId, meal]);
-    else if (!sameMeal(meal, then))
+    else if (!sameMeal(meal, then)) {
+      const side = sideOf(meal);
       moved.push({
         mealId,
         mealType: then.mealType,
         before: stateOf(meal),
         after: stateOf(then),
+        ...(asJson(side) === asJson(sideOf(then)) ? {} : { side }),
       });
+    }
   }
   for (const [mealId, meal] of after) {
     if (before.has(mealId)) continue;
@@ -806,6 +824,26 @@ export async function keepEvents(
     )
     INSERT INTO "PlanDayEvent" ("id", "dayId", "change", "cause", "own", "detail", "changes", "effects", "undo", "revision")
     VALUES ${Prisma.join(rows)}`;
+}
+
+/**
+ * What stood on the plates of the meals before the change that left the plan `planId` at `revision`, for those whose
+ * plate it moved: none where `restore` is not of that change, its scales other than those its meals had before it.
+ */
+export async function platesBefore(
+  db: Pick<Tx, 'planDayEvent'>,
+  planId: string,
+  revision: number,
+  restore: readonly { mealId: string; scale: number }[],
+): Promise<{ mealId: string; side: StoredSide }[]> {
+  const events = await db.planDayEvent.findMany({
+    where: { revision, day: { planId } },
+    select: { changes: true },
+  });
+  const meals = events.flatMap((event) => (event.changes as unknown as StoredEventChanges).meals);
+  const before = new Map(meals.map((meal) => [meal.mealId, meal.before?.scale]));
+  if (!restore.every(({ mealId, scale }) => near(before.get(mealId) ?? NaN, scale))) return [];
+  return meals.flatMap(({ mealId, side }) => (side ? [{ mealId, side }] : []));
 }
 
 /**

@@ -1321,9 +1321,10 @@ describe('the diary of a profile', () => {
   describe('a day of a plan made together', () => {
     /** A plan of yesterday, today and tomorrow, made with another profile of the account. */
     let plan: MealPlan;
+    let other: Profile;
 
     beforeEach(async () => {
-      const other = await aProfile(t, user, {
+      other = await aProfile(t, user, {
         name: 'Ewa',
         sex: 'female',
         heightCm: 165,
@@ -1385,6 +1386,58 @@ describe('the diary of a profile', () => {
         resizes: true,
       });
       expect((await dayOf(day(0))).plan).toMatchObject({ offTarget: 'over', resizes: true });
+    });
+
+    it('takes what a sizing put on the plates back with its portions, and leaves it so while they are held', async () => {
+      plansTodayIs(day(0));
+      // The menu of the seeds that follow: its day is given a topping as it is sized.
+      plan = await aPlan(t, user, profile, {
+        startDate: day(-1),
+        durationDays: 3,
+        withProfileId: other.id,
+      });
+      const today = planDay(plan, day(0));
+      const plates = () =>
+        t.prisma.plannedMeal.findMany({
+          where: { dayId: today.id },
+          orderBy: { id: 'asc' },
+          select: {
+            id: true,
+            quantityScale: true,
+            toppingKey: true,
+            toppingAmount: true,
+            plate: true,
+          },
+        });
+      const before = await plates();
+
+      const written = (await write(meal(900)).expect(201)).body as WrittenDiaryEntry;
+      const sized = await plates();
+      expect(sized.map((row) => row.toppingKey)).not.toEqual(before.map((row) => row.toppingKey));
+      expect(sized.map((row) => row.plate)).not.toEqual(before.map((row) => row.plate));
+
+      await t
+        .http()
+        .post(`/api/meal-plans/${plan.id}/rebalance`)
+        .set(as(user))
+        .set('X-Client-Date', day(0))
+        .send({
+          scope: 'day',
+          restore: written.planChange!.rebalance!.changes.map((change) => ({
+            mealId: change.mealId,
+            scale: change.before,
+          })),
+        })
+        .expect(201);
+      expect(await plates()).toEqual(before);
+      expect(planDay(await planOf(plan.id), day(0))).toMatchObject({
+        offTarget: 'over',
+        resizes: false,
+      });
+
+      // Every meal is held: another entry sizes the day around them, and moves nothing on their plates.
+      await write(meal(200)).expect(201);
+      expect(await plates()).toEqual(before);
     });
   });
 

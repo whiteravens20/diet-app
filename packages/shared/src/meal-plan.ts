@@ -2114,6 +2114,8 @@ export type AddCustomMealRequest = z.infer<typeof AddCustomMealRequest>;
  * not touched. `restore` is the undo path:
  * when present the service writes those exact scales verbatim and skips the
  * solver (the toast's "Undo last rebalance" sends the pre-edit `before` map).
+ * Where they are those of before the plan's last change, what that change moved
+ * on the plates of its days goes back with them.
  */
 export const RebalanceRequest = z
   .object({

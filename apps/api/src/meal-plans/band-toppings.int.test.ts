@@ -227,6 +227,42 @@ describe('a topping of carbohydrate on a low-carb day under the floor of its ban
     expect(after.days[0]!.meals.some((meal) => meal.eatenAt === null)).toBe(true);
   });
 
+  it('keeps the topping of a meal whose portion is held, and takes it off once the hold is', async () => {
+    const profile = await lowCarb();
+    const plan = await aPlan(t, user, profile, { startDate: day(0), durationDays: 1 });
+    const [given] = toppingsOf(plan);
+    expect(given).toBeDefined();
+    const hold = (held: boolean) =>
+      t
+        .http()
+        .patch(`/api/meal-plans/${plan.id}/meals/${given!.mealId}/hold`)
+        .set(as(user))
+        .set('X-Client-Date', day(0))
+        .send({ held })
+        .expect(200);
+
+    // Carbohydrate enough written beside it: the day, sized around the entry, has no more use for the topping.
+    await hold(true);
+    await t
+      .http()
+      .post('/api/diary/entries')
+      .set(as(user))
+      .set('X-Client-Date', day(0))
+      .send({
+        profileId: profile.id,
+        date: day(0),
+        mealType: 'snack',
+        kind: 'meal',
+        name: 'Rice',
+        nutrition: { calories: 400, protein: 8, fat: 1, carbs: 88 },
+      })
+      .expect(201);
+    expect(toppingsOf(await read(plan.id))).toEqual([given]);
+
+    await hold(false);
+    expect(toppingsOf(await read(plan.id))).toEqual([]);
+  });
+
   it('gives no topping to a plan of a diet whose carbohydrate is no band', async () => {
     const plan = await aPlan(t, user, await lowCarb({ dietType: 'high_protein' }), {
       startDate: day(0),

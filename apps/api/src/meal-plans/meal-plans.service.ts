@@ -182,6 +182,7 @@ import {
 } from './plan-days.js';
 import {
   changeAnswerOf,
+  platesBefore,
   PLAN_UNDONE_COLUMNS,
   UNDONE_COLUMNS,
   type StoredUndo,
@@ -1734,7 +1735,8 @@ export class MealPlansService {
    * Explicit rebalance. `day` rebalances one date; `plan` shares the
    * surplus/deficit across the days from that date to the end of the plan.
    * `restore` is the undo path: it writes the supplied scales verbatim (the
-   * toast's pre-edit `before` map) and skips the solver.
+   * toast's pre-edit `before` map), with what the sizing it takes back had moved
+   * on those plates, and skips the solver.
    */
   async rebalance(
     userId: string,
@@ -1751,7 +1753,7 @@ export class MealPlansService {
     const restore = req.restore;
     if (restore && restore.length > 0) {
       await writePlan(this.prisma, planId, revision, clientToday ?? this.today(), 'undo', (tx) =>
-        this.restoreScales(planId, restore, tx),
+        this.restoreScales(planId, restore, revision, tx),
       );
       return this.buildRebalanceResult(userId, locale, planId, req.scope, null, revision);
     }
@@ -2036,11 +2038,14 @@ export class MealPlansService {
       banded(dayPlan.dietType) && storedPlanGrams(dayPlan.macroSplit) === null
         ? { sugars: preferences?.sugarsAtMost ?? null, salt: preferences?.saltAtMost ?? null }
         : null;
-    // A topping of carbohydrate eaten with its meal is the day's one.
-    const eatenCarbs = day.meals.some(
-      (m) => m.eatenAt !== null && m.toppingKey !== null && BAND_CARB_TOPPINGS.has(m.toppingKey),
+    // A topping of carbohydrate eaten with its meal, or on one whose portion is held, is the day's one.
+    const standingCarbs = day.meals.some(
+      (m) =>
+        (m.eatenAt !== null || m.portionHeld) &&
+        m.toppingKey !== null &&
+        BAND_CARB_TOPPINGS.has(m.toppingKey),
     );
-    return { day, pots, rows, diary, counted, dayPlan, band, eatenCarbs };
+    return { day, pots, rows, diary, counted, dayPlan, band, standingCarbs };
   }
 
   /** The sizing of a day `rebalanceDayInternal` makes, made and written. */
@@ -2053,17 +2058,19 @@ export class MealPlansService {
   ): Promise<RebalanceSummary | null> {
     const start = await this.dayToSize(dayId, tx, today, least);
     if (!start) return null;
-    const { day, pots, rows, counted, dayPlan, band, eatenCarbs } = start;
+    const { day, pots, rows, counted, dayPlan, band, standingCarbs } = start;
     // A meal eaten from a pot cooked already is held to what the pot holds for it, which it keeps before it moves.
     await keepPots(tx, day.meals, pots);
     if (day.plan.jointPlanId === null && band) {
       // A day of one person's plan of a banded diet: one of its meals not eaten yet may be given the topping, as a run
-      // of the planner gives it (`bandTopAssignments`). A topping eaten with its meal counts and stays; one on a meal
-      // that is no longer a place for it goes.
+      // of the planner gives it (`bandTopAssignments`). A topping eaten with its meal counts and stays, as one on a meal
+      // whose portion is held does; one on a meal that is no longer a place for it goes.
+      const stands = (m: (typeof day.meals)[number]): boolean =>
+        m.eatenAt !== null || m.portionHeld;
       const open = day.meals
         .filter(
           (m) =>
-            m.eatenAt === null &&
+            !stands(m) &&
             m.leftoverFromDate === null &&
             m.source === 'CATALOGUE' &&
             m.recipeId !== null,
@@ -2081,11 +2088,7 @@ export class MealPlansService {
         key: m.toppingKey,
         amount: m.toppingAmount,
       });
-      const stays = toppingRowsOf(
-        day.meals.filter((m) => m.eatenAt !== null).map(stored),
-        ask.options,
-        mealTypeOf,
-      );
+      const stays = toppingRowsOf(day.meals.filter(stands).map(stored), ask.options, mealTypeOf);
       const macrosBefore = rowsMacros(
         [...counted, ...toppingRowsOf(day.meals.map(stored), ask.options, mealTypeOf)],
         (r) => r.quantityScale,
@@ -2096,13 +2099,13 @@ export class MealPlansService {
       // a topping stands on a meal that is no longer a place for one.
       if (
         keep &&
-        day.meals.every((m) => m.eatenAt !== null || m.toppingKey === null || open.includes(m)) &&
+        day.meals.every((m) => stands(m) || m.toppingKey === null || open.includes(m)) &&
         onTarget(macrosBefore.calories, day.calorieTarget)
       )
         return { feasibility: 'in-window', changes: [], macrosBefore, macrosAfter: macrosBefore };
       const size = (of: RebalanceMeal[]) =>
         sizeDay(of, day.calorieTarget, sizing.aim, sizing.dietType, sizing.kinds, keep);
-      const places = eatenCarbs
+      const places = standingCarbs
         ? []
         : open.flatMap((m) => {
             const dish = ask.traits.get(m.recipeId!);
@@ -2133,7 +2136,7 @@ export class MealPlansService {
         ),
       );
       for (const m of day.meals) {
-        if (m.eatenAt !== null) continue;
+        if (stands(m)) continue;
         const mine = topping?.mealId === m.id ? topping : null;
         if ((mine?.key ?? null) === m.toppingKey && (mine?.amount ?? null) === m.toppingAmount)
           continue;
@@ -2172,7 +2175,7 @@ export class MealPlansService {
 
     // A day of a joint plan: the plates of its shared meals not eaten are chosen again (`plateDay`), and their
     // toppings put on again as the day is sized (`topAndSizeDay`). A plate or a topping eaten with its meal counts
-    // and stays, and a leftover keeps the plate it was cooked on; one on a meal that is no longer a place for it
+    // and stays, as one of a meal whose portion is held does, and a leftover keeps the plate it was cooked on; one on a meal that is no longer a place for it
     // goes: a meal eaten apart, or one whose dish the other plan's meal no longer holds, which the end of the
     // write unlinks.
     const joint = await this.jointSizing(start, tx, named, least);
@@ -2186,6 +2189,7 @@ export class MealPlansService {
     const {
       partners,
       oneDish,
+      stands,
       open,
       rowsWith,
       stays,
@@ -2208,7 +2212,7 @@ export class MealPlansService {
       ),
     );
     for (const m of day.meals) {
-      if (m.eatenAt !== null) continue;
+      if (stands(m)) continue;
       const chosen = toppings.find((choice) => choice.mealId === m.id);
       const key = chosen?.key ?? null;
       const amount = chosen?.amount ?? null;
@@ -2280,7 +2284,7 @@ export class MealPlansService {
     named: ReadonlyMap<string, string>,
     least: ReadonlyMap<string, number>,
   ) {
-    const { day, pots, diary, counted, band, eatenCarbs } = start;
+    const { day, pots, diary, counted, band, standingCarbs } = start;
     const linked = day.meals.filter((m) => m.sharedMealId !== null && m.recipeId !== null);
     const partners = linked.length
       ? await tx.sharedMeal.findMany({
@@ -2296,13 +2300,18 @@ export class MealPlansService {
         )
         .map((shared) => shared.id),
     );
+    // What is on the plate of a meal eaten stays there, and so it does where the meal's portion is held, while the other
+    // plan has the same dish: a hold keeps the meal as the user left it.
+    const stands = (m: (typeof day.meals)[number]): boolean =>
+      m.eatenAt !== null ||
+      (m.portionHeld && m.sharedMealId !== null && oneDish.has(m.sharedMealId));
     // In the order they are eaten, as a run of the planner takes them: the rows come in no order of their own, and
     // a topping that brings the day as near on two plates goes on the first, wherever it was before a change.
     const places = linked
       .filter(
         (m) =>
           oneDish.has(m.sharedMealId!) &&
-          m.eatenAt === null &&
+          !stands(m) &&
           m.leftoverFromDate === null &&
           m.source === 'CATALOGUE',
       )
@@ -2317,8 +2326,8 @@ export class MealPlansService {
       day.date,
       places.map((m) => m.recipeId!),
     );
-    // The meals not eaten yet, whose plates are chosen here: those of the places, if they are served on a plate.
-    const open = day.meals.filter((m) => m.eatenAt === null && m.leftoverFromDate === null);
+    // The meals whose plates are chosen here: those of the places, if they are served on a plate.
+    const open = day.meals.filter((m) => !stands(m) && m.leftoverFromDate === null);
     const dishes = await plateDishesOf(
       tx,
       places.map((m) => m.recipeId!),
@@ -2349,7 +2358,7 @@ export class MealPlansService {
     ) => toppingRowsOf(of, ask.options, mealTypeOf);
     const stays = toppingRows(
       day.meals
-        .filter((m) => m.eatenAt !== null)
+        .filter(stands)
         .map((m) => ({ mealId: m.id, key: m.toppingKey, amount: m.toppingAmount })),
     );
     const macrosBefore = rowsMacros(
@@ -2398,13 +2407,14 @@ export class MealPlansService {
         ask.used,
         undefined,
         // Last, the topping of carbohydrate of a banded diet's day, on a place still without a topping.
-        band && !eatenCarbs ? { limits: band, now: carbsToppingOf(places) } : undefined,
+        band && !standingCarbs ? { limits: band, now: carbsToppingOf(places) } : undefined,
       );
     const { scales, toppings } = topAndSize(bare);
     return {
       kept: false as const,
       partners,
       oneDish,
+      stands,
       open,
       rowsWith,
       stays,
@@ -2485,7 +2495,7 @@ export class MealPlansService {
     )
       return true;
     return start.day.meals.some((m) => {
-      if (m.eatenAt !== null) return false;
+      if (joint.stands(m)) return false;
       const chosen = joint.toppings.find((choice) => choice.mealId === m.id);
       const plate = joint.open.includes(m)
         ? (joint.storedPlates.get(m.id) ?? null)
@@ -3133,10 +3143,15 @@ export class MealPlansService {
     return this.buildRebalanceResult(userId, locale, req.planId, 'day', null, req.revision);
   }
 
-  /** Undo: write the supplied scales verbatim (the toast's pre-edit map). */
+  /**
+   * Undo: write the supplied scales verbatim (the toast's pre-edit map). A sizing of a joint plan, or of a banded diet,
+   * may have changed the plates and toppings of its days as well: where the scales are those of before the change that
+   * left the plan at `revision`, what that change moved on a plate goes back with them (`platesBefore`).
+   */
   private async restoreScales(
     planId: string,
     restore: { mealId: string; scale: number }[],
+    revision: number,
     tx: Prisma.TransactionClient,
   ): Promise<void> {
     const meals = await tx.plannedMeal.findMany({
@@ -3176,6 +3191,15 @@ export class MealPlansService {
         data: { quantityScale: r.scale, lastRebalanceAt: now, portionHeld: true },
       });
     }
+    for (const { mealId, side } of await platesBefore(tx, planId, revision, restore))
+      await tx.plannedMeal.updateMany({
+        where: { id: mealId, eatenAt: null },
+        data: {
+          toppingKey: side.toppingKey,
+          toppingAmount: side.toppingAmount,
+          plate: plateAsJson(plateOfMeal(side.plate)),
+        },
+      });
   }
 
   /** A day of the plan and its changes ("Historia dnia", `dayHistoryOf`); 404 where the plan or the day is not the user's. */
@@ -4488,7 +4512,7 @@ type DayToSize = {
   counted: RebalanceRow[];
   dayPlan: SizingDay['plan'];
   band: BandLimits | null;
-  eatenCarbs: boolean;
+  standingCarbs: boolean;
 };
 
 /** The rows a day is sized by (`dayToSize`): its meals' rows, the rests of packs they finish, and what its diary holds. */
