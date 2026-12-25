@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { diaryOfPlans } from '../diary/diary-days.js';
 import { MealPlansService } from './meal-plans.service.js';
 import { isoDate, isSkipped, mealNutrition, standingOf, sumNutrition } from './plan-days.js';
+import { toppingFiguresOf, toppingFoodsOf } from './toppings-store.js';
 import { pieced, pieceUsesOf } from './whole-pieces-store.js';
 
 /**
@@ -61,6 +62,8 @@ export class PlanCalendarService {
             customMacros: true,
             rests: true,
             plate: true,
+            toppingKey: true,
+            toppingAmount: true,
             eatenAt: true,
             recipe: { select: amount },
           },
@@ -75,19 +78,25 @@ export class PlanCalendarService {
       plan.days.push(day);
       byPlan.set(day.planId, plan);
     }
-    const [diary, pieces] = await Promise.all([
+    const topped = days.some((day) => day.meals.some((meal) => meal.toppingKey !== null));
+    const [diary, pieces, toppingFoods] = await Promise.all([
       diaryOfPlans(this.prisma, asked.profileId, [...byPlan.values()]),
       pieceUsesOf(
         this.prisma,
         days.flatMap((day) => day.meals.map((meal) => meal.id)),
       ),
+      topped ? toppingFoodsOf(this.prisma) : new Map(),
     ]);
 
     return {
       days: days.map((day) => {
         const calories =
-          sumNutrition(day.meals.map((meal) => mealNutrition(pieced(meal, pieces)))).calories +
-          (diary.get(day.planId)?.get(isoDate(day.date))?.nutrition.calories ?? 0);
+          sumNutrition(
+            day.meals.flatMap((meal) => {
+              const topping = toppingFiguresOf(meal, toppingFoods);
+              return [mealNutrition(pieced(meal, pieces)), ...(topping ? [topping.nutrition] : [])];
+            }),
+          ).calories + (diary.get(day.planId)?.get(isoDate(day.date))?.nutrition.calories ?? 0);
         const skipped = isSkipped(day);
         return {
           date: isoDate(day.date),

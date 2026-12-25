@@ -8,6 +8,7 @@ import {
   type DaySettingsPreview,
   type MealPlan,
   type MealPlanDay,
+  type PlanCalendar,
   type PlannedMeal,
   type Profile,
   type RebalanceResult,
@@ -180,6 +181,32 @@ describe('a topping on one plate of a joint plan', () => {
     // The meal's own figures are its dish's.
     expect(meal!.nutrition.calories).toBe(
       Math.round(meal!.recipe!.nutritionPerServing.calories * meal!.servings * meal!.quantityScale),
+    );
+  });
+
+  it('counts in its day in the calendar as in the plan, and in where the day stands', async () => {
+    const ewas = await together(ewa, adam);
+    const adams = await read(ewas.joint!.planId);
+    expect(toppingsOf(adams).length).toBeGreaterThan(0);
+
+    const calendar = (
+      await t
+        .http()
+        .get(
+          `/api/meal-plans/calendar?profileId=${adam.id}&from=${adams.startDate}&to=${adams.days.at(-1)!.date}`,
+        )
+        .set(as(user))
+        .expect(200)
+    ).body as PlanCalendar;
+
+    expect(
+      calendar.days.map(({ date, calories, offTarget }) => ({ date, calories, offTarget })),
+    ).toEqual(
+      adams.days.map(({ date, dayNutrition, offTarget }) => ({
+        date,
+        calories: dayNutrition.calories,
+        offTarget,
+      })),
     );
   });
 
