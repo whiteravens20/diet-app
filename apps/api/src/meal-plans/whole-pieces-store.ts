@@ -100,7 +100,9 @@ export async function pieceUsesOf(
   if (mealIds.length === 0) return new Map();
   // Each set of ids is worked out before the rows that use it (`= ANY(ARRAY(...))`), so that the planner knows how
   // few rows it reads and needs no compiling of the query; the meals of the plans are read once, those of a plan a
-  // leftover links them to only where there is one, and the lines of eggs and tortillas from the two foods' side.
+  // leftover links them to only where there is one, and the lines of eggs and tortillas from the two foods' side. What
+  // is said of the plans and of the dishes they share is read by its ids too: joined to the meals, whose number the
+  // planner can only guess, every plan of the instance would be read for it.
   const rows = await db.$queryRaw<PotRow[]>`
     WITH "asked" AS MATERIALIZED (
       SELECT d."planId", m."sharedMealId"
@@ -137,6 +139,12 @@ export async function pieceUsesOf(
         m."wholePieces", m."keptPieces", m."sharedMealId", m."givenLeftoverId", m."leftoverFromDate", m."leftoverFromMealType"
       FROM "MealPlanDay" d JOIN "PlannedMeal" m ON m."dayId" = d."id"
       WHERE d."planId" = ANY(ARRAY(SELECT "planId" FROM "farther"))
+    ), "plans" AS MATERIALIZED (
+      SELECT "id", "options" FROM "MealPlan"
+      WHERE "id" = ANY(ARRAY(SELECT "planId" FROM "near" UNION ALL SELECT "planId" FROM "farther"))
+    ), "shares" AS MATERIALIZED (
+      SELECT "id", "apart" FROM "SharedMeal"
+      WHERE "id" = ANY(ARRAY(SELECT "sharedMealId" FROM "meals" WHERE "sharedMealId" IS NOT NULL))
     ), "lines" AS MATERIALIZED (
       SELECT ri."recipeId", r."servings",
         json_agg(
@@ -167,8 +175,8 @@ export async function pieceUsesOf(
       s."apart", m."givenLeftoverId", m."leftoverFromDate", m."leftoverFromMealType",
       l."servings" AS "recipeServings", l."lines"
     FROM "meals" m
-    JOIN "MealPlan" p ON p."id" = m."planId"
-    LEFT JOIN "SharedMeal" s ON s."id" = m."sharedMealId"
+    JOIN "plans" p ON p."id" = m."planId"
+    LEFT JOIN "shares" s ON s."id" = m."sharedMealId"
     LEFT JOIN "lines" l ON l."recipeId" = m."recipeId"
     ORDER BY m."planId", m."date"`;
   const plans = new Map<

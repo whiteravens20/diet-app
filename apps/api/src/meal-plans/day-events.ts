@@ -63,8 +63,8 @@ interface MarkRow {
   /** The meal's whole row, which the undo of a whole change keeps of the meals it moved. */
   row: Record<string, unknown> | null;
   aim: unknown;
-  /** The plan's whole row, which the undo of a whole change keeps where the change moved it. */
-  planRow: Record<string, unknown>;
+  /** The plan's whole row, which the undo of a whole change keeps where the change moved it: with one row of each plan. */
+  planRow: Record<string, unknown> | null;
 }
 
 /** A meal as a mark holds it. */
@@ -139,6 +139,8 @@ async function kitchenPlans(
   planIds: readonly string[],
   today: string,
 ): Promise<KitchenPlan[]> {
+  // The plans by their ids, worked out first: a condition of the plan or of its joint plan would have every plan of the
+  // instance read.
   return tx.$queryRaw<KitchenPlan[]>`
     SELECT plan."id", plan."profileId", plan."options", plan."report", plan."jointPlanId", profile."userId",
       EXISTS (
@@ -146,10 +148,12 @@ async function kitchenPlans(
         WHERE list."planId" = plan."id" AND list."toDate" >= ${today}::date
       ) AS "listed"
     FROM "MealPlan" AS plan JOIN "Profile" AS profile ON profile."id" = plan."profileId"
-    WHERE plan."id" = ANY(${[...planIds]}::text[])
-      OR plan."jointPlanId" IN (
-        SELECT "jointPlanId" FROM "MealPlan" WHERE "id" = ANY(${[...planIds]}::text[])
-      )
+    WHERE plan."id" = ANY(ARRAY(
+      SELECT "id" FROM "MealPlan" WHERE "id" = ANY(${[...planIds]}::text[])
+      UNION
+      SELECT other."id" FROM "MealPlan" AS one JOIN "MealPlan" AS other ON other."jointPlanId" = one."jointPlanId"
+      WHERE one."id" = ANY(${[...planIds]}::text[])
+    ))
     ORDER BY plan."id"`;
 }
 
@@ -157,9 +161,12 @@ const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.m
 
 /** What the days of `planIds` and their meals hold, in one read; with what each meal comes to where `figures`. */
 async function marksOf(tx: Tx, planIds: readonly string[], figures: boolean): Promise<Marks> {
+  // A plan's own row comes once, with the first of its rows: it is long, and there is a row for every meal.
   const rows = await tx.$queryRaw<MarkRow[]>`
     SELECT day."id" AS "dayId", day."planId", plan."revision", day."date", day."calorieTarget", day."overrides",
-      day."keptChoice", day."aim", to_jsonb(plan) AS "planRow", meal."id", meal."mealType", meal."recipeId", meal."source"::text AS "source",
+      day."keptChoice", day."aim",
+      CASE WHEN row_number() OVER (PARTITION BY plan."id") = 1 THEN to_jsonb(plan) END AS "planRow",
+      meal."id", meal."mealType", meal."recipeId", meal."source"::text AS "source",
       meal."customName", meal."customMacros", meal."servings", meal."quantityScale", meal."eatenAt",
       meal."leftoverFromDate", meal."toppingKey", meal."toppingAmount", meal."rests", meal."plate",
       recipe."caloriesPerServing", recipe."proteinPerServing", recipe."fatPerServing", recipe."carbsPerServing",
@@ -208,7 +215,7 @@ async function marksOf(tx: Tx, planIds: readonly string[], figures: boolean): Pr
   };
   for (const row of rows) {
     marks.revisions.set(row.planId, row.revision);
-    marks.plans.set(row.planId, row.planRow);
+    if (row.planRow) marks.plans.set(row.planId, row.planRow);
     if (marks.days.has(row.dayId)) continue;
     const kept = KeptChoice.safeParse(row.keptChoice);
     marks.days.set(row.dayId, {
