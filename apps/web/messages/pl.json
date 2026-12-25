@@ -334,7 +334,6 @@
     "REFERENCE_CONFLICT": "Żądanie odwołuje się do czegoś, co nie istnieje albo jest nadal używane.",
     "WRITE_CONFLICT": "Dane zmieniły się w trakcie operacji. Spróbuj ponownie.",
     "VALIDATION_FAILED": "Niektóre pola wymagają poprawy.",
-    "VALIDATION_FAILED_FIELDS": "Niektóre pola wymagają poprawy: {fields}.",
     "HELD_UP_MINUTES": "Zbyt wiele prób. Spróbuj ponownie za {count, plural, one {{count, number, ::group-off}\u00a0minutę} few {{count, number, ::group-off}\u00a0minuty} many {{count, number, ::group-off}\u00a0minut} other {{count, number, ::group-off}\u00a0minuty}}.",
     "HELD_UP_SECONDS": "Zbyt wiele prób. Spróbuj ponownie za {count, plural, one {{count, number, ::group-off}\u00a0sekundę} few {{count, number, ::group-off}\u00a0sekundy} many {{count, number, ::group-off}\u00a0sekund} other {{count, number, ::group-off}\u00a0sekundy}}.",
     "FORBIDDEN": "Brak dostępu.",

@@ -24,8 +24,8 @@ const SAYS_ITS_OWN_WAIT = new Set([
  *
  *  - a request that was held up says for how long, when the server said,
  *    unless its refusal says that in words of its own;
- *  - a refusal says what its code stands for, with the fields a refused form
- *    named;
+ *  - a refusal says what its code stands for. The fields a refused form
+ *    named are not said: they come by the API's names, which no screen shows;
  *  - a code this version has no words for is shown as the API put it, which
  *    is English but says something;
  *  - anything else (no answer that could be read, an error of the page's
@@ -46,10 +46,6 @@ export function useErrorText(): (err: unknown, fallback?: string) => string {
         return t(wait.unit === 'minutes' ? 'HELD_UP_MINUTES' : 'HELD_UP_SECONDS', {
           count: wait.count,
         });
-      if (err.code === 'VALIDATION_FAILED' && err.issues && err.issues.length > 0) {
-        const fields = [...new Set(err.issues.map((issue) => issue.path).filter(Boolean))];
-        if (fields.length > 0) return t('VALIDATION_FAILED_FIELDS', { fields: fields.join(', ') });
-      }
       if (t.has(err.code)) return t(err.code);
       // `ERROR` is no code of the API's: the answer was not one of its refusals.
       if (err.code !== 'ERROR' && err.message) return err.message;

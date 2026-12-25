@@ -87,7 +87,7 @@ describe('what anybody is told when a request failed', () => {
     }
   });
 
-  it('names the fields a refused form got wrong', () => {
+  it("is one sentence for a form that was refused, the fields' names in the API said to nobody", () => {
     const refused = new ApiClientError(
       400,
       'VALIDATION_FAILED',
@@ -99,11 +99,9 @@ describe('what anybody is told when a request failed', () => {
       ],
     );
 
-    expect(told(refused)).toBe('Some fields need attention: weightKg, name.');
-    expect(told(refused, { locale: 'pl' })).toBe('Niektóre pola wymagają poprawy: weightKg, name.');
-    expect(
-      told(new ApiClientError(400, 'VALIDATION_FAILED', 'Request payload failed validation.')),
-    ).toBe(en.errors.VALIDATION_FAILED);
+    expect(told(refused)).toBe(en.errors.VALIDATION_FAILED);
+    expect(told(refused, { locale: 'pl' })).toBe(plain(pl.errors.VALIDATION_FAILED));
+    expect(en.errors.VALIDATION_FAILED).not.toContain('{');
   });
 
   it('is what the API said for a code this version has no words for', () => {
