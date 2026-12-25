@@ -182,6 +182,37 @@ describe('the weights a profile logs', () => {
     await waitFor(() => expect(reads).toEqual({ profiles: 2, calories: 2, diary: 2 }));
   });
 
+  it('tell a screen reader the entry just logged, and the one a removal leaves the last, not the one the card came with', async () => {
+    const logged = { entries: [anEntry()] };
+    const { field, log } = await shown(aProfile(), 'kg', logged);
+    await screen.findByRole('button', { name: /79\s*kg\s*·\s*Nov\s*5/ });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+    logged.entries = [
+      anEntry({
+        id: '1c9f6e1f-4d2b-4a8f-8b62-3e7d8f9a0b1c',
+        kg: 79.4,
+        recordedAt: '2026-11-06T07:00:00.000Z',
+      }),
+      ...logged.entries,
+    ];
+    await userEvent.type(field, '79.4');
+    await log();
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(/^79\.4\s*kg\s*·\s*Nov\s*6/),
+    );
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(api, 'delete').mockResolvedValue(undefined as never);
+    logged.entries = logged.entries.slice(1);
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(messages.weightCard.removeLatest) }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(/^79\s*kg\s*·\s*Nov\s*5/),
+    );
+  });
+
   it("have them read again once the newest is removed, as the one before it becomes the profile's", async () => {
     const entry = anEntry();
     const { reads } = await shown(aProfile(), 'kg', { entries: [entry] });

@@ -128,6 +128,14 @@ export function WeightCard({ profile }: { profile: Profile }) {
   const latest = entries.data?.[0] ?? null;
   const latestDate = latest ? fmt.dayOf(latest.recordedAt) : '';
   const latestWeight = latest ? inUnit(shownWeight(latest.kg, unit)) : '';
+  // A screen reader is told the last entry as it changes, not the one the card came with: the one just logged, or the
+  // one a removal leaves the last. Nothing else on the card names it.
+  const last = entries.data ? (latest?.id ?? '') : null;
+  const [told, setTold] = useState<{ last: string | null; changed: boolean }>({
+    last: null,
+    changed: false,
+  });
+  if (last !== null && last !== told.last) setTold({ last, changed: told.last !== null });
 
   function onRemoveLatest(): void {
     if (!latest) return;
@@ -185,6 +193,11 @@ export function WeightCard({ profile }: { profile: Profile }) {
                 />
               )}
             </div>
+            <p role="status" className="sr-only">
+              {told.changed && latest
+                ? t('removeLatestLabel', { weight: latestWeight, date: latestDate })
+                : ''}
+            </p>
           </form>
 
           {hasData ? (
