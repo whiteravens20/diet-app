@@ -97,7 +97,7 @@ import {
   type Held,
 } from '../profiles/profile-targets.js';
 import { planBaseOf } from '../meal-plans/plan-base.js';
-import { pickIngredient, pickTitle } from '../recipes/recipes.service.js';
+import { DISH_FIELDS, dishOf, pickIngredient, pickTitle } from '../recipes/recipes.service.js';
 import { eatenFiber, entryFiber, settingOfRow, wholeFigures } from './diary-days.js';
 import { readDiaryReminder } from '../notifications/diary-reminder.service.js';
 import { entryDto, entryWith, languages } from './diary-entries.js';
@@ -250,6 +250,7 @@ export class DiaryService {
                     where: { locale: { in: languages(locale) } },
                     select: { locale: true, title: true },
                   },
+                  ...DISH_FIELDS,
                 },
               },
             },
@@ -308,6 +309,7 @@ export class DiaryService {
               ? (meal.customName ?? '')
               : pickTitle(locale, meal.recipe.translations, meal.recipe.title),
           recipeId: meal.source === 'USER_CUSTOM' ? null : (meal.recipe?.id ?? null),
+          dish: meal.source === 'USER_CUSTOM' || !meal.recipe ? null : dishOf(meal.recipe),
           eaten: meal.eatenAt !== null,
           nutrition: topping
             ? sumNutrition([mealNutrition(meal), topping.nutrition])

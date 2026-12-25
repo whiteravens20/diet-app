@@ -52,6 +52,27 @@ export const RECIPE_TASTES = ['savoury', 'sweet'] as const;
 export const RECIPE_FORMS = ['plate', 'soup', 'salad', 'sandwich', 'porridge_dessert'] as const;
 
 /**
+ * What is drawn for a dish (`DishKind`): the kind of dish it is at a glance, by how it is made (a soup, a salad, pancakes, a
+ * stew) and otherwise by what it is mostly of. `plate` is a dish of none of the others.
+ */
+export const DISH_KINDS = [
+  'soup',
+  'salad',
+  'sandwich',
+  'pancakes',
+  'stew',
+  'pasta',
+  'porridge',
+  'yogurt',
+  'fish',
+  'meat',
+  'eggs',
+  'pulses',
+  'grains',
+  'plate',
+] as const;
+
+/**
  * The starch a dish is built on, or none (`StarchBase`): groats take in oats,
  * quinoa and couscous, bread takes in tortillas and pancakes. Nothing put on
  * its plate adds a second.

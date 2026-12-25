@@ -239,7 +239,7 @@ function DiaryContent() {
   // Marking a meal of the plan as eaten sizes its day as every change does, unless the user's own choice holds its
   // portions, as on the plan's page, and says so with the same note.
   const eat = useMutation({
-    mutationFn: ({ planId, meal }: { planId: string; meal: DiaryPlanMeal }) =>
+    mutationFn: ({ planId, meal }: { planId: string; meal: Pick<DiaryPlanMeal, 'id' | 'eaten'> }) =>
       api.patch<RebalanceResult>(`/meal-plans/${planId}/meals/${meal.id}/eaten`, {
         eaten: !meal.eaten,
       }),
@@ -937,7 +937,7 @@ function MealSection({
   busy: boolean;
   onAdd: () => void;
   /** A meal of the day's plan, or of another plan of the profile named by `planId`. */
-  onEat: (meal: DiaryPlanMeal, planId?: string) => void;
+  onEat: (meal: Pick<DiaryPlanMeal, 'id' | 'eaten'>, planId?: string) => void;
   onEdit: (entry: DiaryEntry) => void;
   /** Whether an entry was removed: not shown while it can be taken back, nor once its removal is sent. */
   hidden: (entry: DiaryEntry) => boolean;

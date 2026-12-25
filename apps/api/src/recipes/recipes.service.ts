@@ -4,16 +4,20 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import type { Prisma } from '@prisma/client';
 import {
   Cuisine,
+  ProteinKind,
+  type DishKind,
   type Locale,
   type MyRecipesPage,
   type PlannedIngredient,
   type Recipe,
   type RecipeSearchPage,
   type RecipeSearchQuery,
+  type Unit,
 } from '@diet-app/shared';
 import { collatedFor } from '../common/collation.js';
 import { searchWords } from '../common/search-text.js';
-import { proposeTraits, traitsOf } from '../engine/dish-traits.js';
+import { dishKindOf } from '../engine/dish-kind.js';
+import { proposeTraits, traitsOf, type TraitsIngredient } from '../engine/dish-traits.js';
 import { displayAmount, type DisplayedIngredient } from '../engine/display.js';
 import { convertUnit, UnitConversionError } from '../engine/units.js';
 import { roundLabel, storedTotals, UNKNOWN_LABEL } from '../engine/label-totals.js';
@@ -388,6 +392,71 @@ export function toPlannedIngredients(
   });
 }
 
+/** What is read of a recipe to tell what is drawn for its dish (`dishOf`), where nothing else of its lines is. */
+export const DISH_FIELDS = {
+  taste: true,
+  form: true,
+  starchBase: true,
+  ingredients: {
+    select: {
+      quantity: true,
+      unit: true,
+      ingredient: {
+        select: {
+          slug: true,
+          name: true,
+          category: true,
+          caloriesPer100: true,
+          proteinPer100: true,
+          proteinKind: true,
+          canonicalUnit: true,
+          gramsPerPiece: true,
+          density: true,
+        },
+      },
+    },
+  },
+} as const;
+
+/** A recipe's line as far as what is drawn for its dish goes. */
+interface DishLine {
+  quantity: number;
+  unit: Unit;
+  ingredient: Omit<TraitsIngredient, 'slug'> & {
+    slug?: string | null;
+    proteinPer100: number;
+    proteinKind?: string | null;
+  };
+}
+
+/**
+ * What is drawn for the dish of a stored recipe, by its traits as they are set on it or as they are proposed. Only the
+ * title it was written under is read, never a translation: a reader gets those of their own language alone, and a dish is
+ * drawn the same for every reader.
+ */
+export function dishOf(recipe: {
+  title: string;
+  taste: string | null;
+  form: string | null;
+  starchBase: string | null;
+  ingredients: readonly DishLine[];
+}): DishKind {
+  const lines = recipe.ingredients.map(({ quantity, unit, ingredient }) => ({
+    quantity,
+    unit,
+    ingredient: {
+      ...ingredient,
+      slug: ingredient.slug ?? null,
+      proteinKind: ProteinKind.safeParse(ingredient.proteinKind).data ?? null,
+    },
+  }));
+  return dishKindOf(
+    recipe.title,
+    traitsOf(recipe, () => proposeTraits([recipe.title], lines)),
+    lines,
+  );
+}
+
 /** Prisma recipe row (+ ingredients + translations) → shared Recipe contract. */
 export function toRecipeDto(
   row: {
@@ -412,8 +481,11 @@ export function toRecipeDto(
     fatPerServing: number;
     carbsPerServing: number;
     labelPerServing: unknown;
+    taste: string | null;
+    form: string | null;
+    starchBase: string | null;
     translations?: { locale: string; title: string; description: string; steps: string[] }[];
-    ingredients: RecipeLine[];
+    ingredients: (RecipeLine & DishLine)[];
   },
   locale: Locale,
 ): Recipe {
@@ -454,5 +526,6 @@ export function toRecipeDto(
     // A recipe a model wrote says so by its origin; one of the user's that a model had a part in, by its flag.
     byModel: row.origin === 'ai' ? 'written' : row.modelAssisted ? 'changed' : null,
     source: row.sourceLicense === null ? null : { url: row.sourceUrl, license: row.sourceLicense },
+    dish: dishOf(row),
   };
 }

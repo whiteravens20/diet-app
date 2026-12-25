@@ -805,6 +805,10 @@ describe('the diary of a profile', () => {
       expect(shown.plan!.meals.map((meal) => meal.eaten)).toEqual(
         today.meals.map((meal) => meal.id === first.id),
       );
+      // The same drawing for a dish here as with its recipe, read there with all of its lines.
+      expect(shown.plan!.meals.map((meal) => meal.dish)).toEqual(
+        today.meals.map((meal) => meal.recipe!.dish),
+      );
       const eatenMeal = (await planOf(plan.id)).days
         .find((d) => d.date === day(0))!
         .meals.find((meal) => meal.id === first.id)!;

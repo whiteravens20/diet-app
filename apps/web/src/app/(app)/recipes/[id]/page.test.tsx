@@ -23,6 +23,7 @@ vi.mock('next/navigation', () => ({
 const recipe = (origin: Recipe['origin']): Recipe => ({
   id: ID,
   title: 'Lentil soup',
+  dish: 'soup',
   description: 'A soup.',
   servings: 2,
   mealTypes: ['lunch'],

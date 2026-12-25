@@ -9,7 +9,7 @@ import {
   MAX_OTHER_PLAN_MEALS_A_DAY,
   OWN_MEAL_LIMITS,
 } from './constants.js';
-import { CalendarDay, DayKind, DisplayAmount, MealType, Unit } from './enums.js';
+import { CalendarDay, DayKind, DishKind, DisplayAmount, MealType, Unit } from './enums.js';
 import {
   CountedCarbs,
   EnteredNutrition,
@@ -307,6 +307,8 @@ export const DiaryPlanMeal = z.object({
   name: z.string(),
   /** The recipe it is of; null for a meal of one's own. */
   recipeId: z.string().uuid().nullable(),
+  /** What is drawn for its dish, as its recipe has it; null for a meal of one's own. */
+  dish: DishKind.nullable(),
   eaten: z.boolean(),
   /** What the meal holds, its topping (`topping`) with it: it is eaten with the meal. */
   nutrition: Nutrition,
@@ -325,9 +327,12 @@ export type DiaryPlanMeal = z.infer<typeof DiaryPlanMeal>;
 
 /**
  * A meal marked eaten on a day in another plan of the profile that holds the day, not the one a reader
- * shows for it: what was eaten counts whichever plan it came from. With the plan it is of.
+ * shows for it: what was eaten counts whichever plan it came from. With the plan it is of; it stands as a line
+ * of words, so nothing is said of what is drawn for it.
  */
-export const EatenInOtherPlan = DiaryPlanMeal.extend({ planId: z.string().uuid() });
+export const EatenInOtherPlan = DiaryPlanMeal.omit({ dish: true }).extend({
+  planId: z.string().uuid(),
+});
 export type EatenInOtherPlan = z.infer<typeof EatenInOtherPlan>;
 
 /**

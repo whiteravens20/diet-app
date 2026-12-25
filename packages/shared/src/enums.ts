@@ -6,6 +6,7 @@ import {
   COOKING_METHODS,
   CUISINES,
   DIET_TYPES,
+  DISH_KINDS,
   FIRST_DAY,
   LAST_DAY,
   MEAL_TYPES,
@@ -94,6 +95,10 @@ export type MealType = z.infer<typeof MealType>;
 /** Whether a dish is savoury or sweet. */
 export const RecipeTaste = z.enum(RECIPE_TASTES);
 export type RecipeTaste = z.infer<typeof RecipeTaste>;
+
+/** What is drawn for a dish (`DISH_KINDS`). */
+export const DishKind = z.enum(DISH_KINDS);
+export type DishKind = z.infer<typeof DishKind>;
 
 /** What a dish is as it is eaten: a plate, a soup, a salad, a sandwich, or a porridge or dessert. */
 export const RecipeForm = z.enum(RECIPE_FORMS);

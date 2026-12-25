@@ -110,6 +110,7 @@ const aPlan = (over: Partial<MealPlan> = {}): MealPlan => ({
           recipe: {
             id: '44444444-4444-4444-8444-444444444444',
             title: 'Oat porridge',
+            dish: 'porridge',
             description: 'Porridge for one.',
             servings: 1,
             mealTypes: ['breakfast'],

@@ -26,6 +26,7 @@ const egg = {
 const recipe = (origin: Recipe['origin']): Recipe => ({
   id: ID,
   title: 'Scrambled eggs',
+  dish: 'eggs',
   description: 'Eggs for breakfast.',
   servings: 1,
   mealTypes: ['breakfast'],

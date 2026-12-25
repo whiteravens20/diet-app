@@ -275,6 +275,45 @@ describe('who can see a recipe', () => {
     expect((await listMine(owner)).items[0]!.cuisine).toBeNull();
   });
 
+  it("says what is drawn for a recipe's dish, in a list as on the recipe's own page", async () => {
+    const library = await search(owner);
+    const dishOf = (title: string) => library.items.find((recipe) => recipe.title === title)!.dish;
+
+    expect(dishOf('Tofu rice bowl')).toBe('pulses');
+    expect(dishOf('Chickpea tomato stew')).toBe('stew');
+    expect(dishOf('Milk porridge')).toBe('porridge');
+    for (const listed of library.items.slice(0, 5)) {
+      const opened = (await t.http().get(`/api/recipes/${listed.id}`).set(as(owner)).expect(200))
+        .body as Recipe;
+      expect(opened.dish).toBe(listed.dish);
+    }
+  });
+
+  it("draws a dish the same in every reader's language, whatever its translation calls it", async () => {
+    await t.prisma.recipeTranslation.create({
+      data: {
+        recipeId: mine.id,
+        locale: 'pl',
+        title: 'Placuszki ryżowe',
+        description: 'Widzi je tylko właściciel.',
+        steps: ['Ugotuj ryż.', 'Podaj.'],
+      },
+    });
+    const read = async (locale: string) =>
+      (
+        await t
+          .http()
+          .get(`/api/recipes/${mine.id}`)
+          .set(as(owner))
+          .set('Accept-Language', locale)
+          .expect(200)
+      ).body as Recipe;
+
+    expect((await read('pl')).title).toBe('Placuszki ryżowe');
+    expect((await read('pl')).dish).toBe('grains');
+    expect((await read('en')).dish).toBe('grains');
+  });
+
   describe('by its id', () => {
     it('opens for its owner and looks like nothing at all to anyone else', async () => {
       const opened = (await t.http().get(`/api/recipes/${mine.id}`).set(as(owner)).expect(200))

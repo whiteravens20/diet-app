@@ -210,8 +210,8 @@ function asideOf(
   };
 }
 
-/** A meal eaten as a day of the diary lists it, in a reader's language. */
-export function diaryMealOf(meal: EatenMeal, locale: Locale): DiaryPlanMeal {
+/** A meal eaten as a day of the diary lists it beside its plan's own, in a reader's language: a line of words, undrawn. */
+export function diaryMealOf(meal: EatenMeal, locale: Locale): Omit<DiaryPlanMeal, 'dish'> {
   return {
     id: meal.id,
     mealType: meal.mealType,

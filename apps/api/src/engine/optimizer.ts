@@ -1576,22 +1576,23 @@ export function requirementsPerServing(recipe: {
 }
 
 /** The share of a recipe's protein a kind of protein has to give for the recipe to count as a meal of that kind. */
-const KIND_SHARE = 0.2;
+export const KIND_SHARE = 0.2;
+
+/** A line of a recipe as far as its protein goes. */
+export interface ProteinLine {
+  quantity: number;
+  unit: Unit;
+  ingredient: ConvertibleIngredient & { proteinPer100: number; proteinKind: ProteinKind | null };
+}
 
 /**
- * The kinds of protein a recipe counts as, for the limits on one kind: each
- * that gives at least a fifth (`KIND_SHARE`) of the protein of the recipe's
- * ingredients. Chicken in a yogurt sauce is a chicken meal, and the spoon of
- * yogurt does not make it a dairy one as well. A line that cannot be
- * converted counts for nothing.
+ * The protein of a recipe's ingredients in grams, all of it and by its kind; what is of no kind (rice, a vegetable) is in
+ * the whole alone. A line that cannot be converted counts for nothing.
  */
-export function proteinKindsOf(recipe: {
-  ingredients: readonly {
-    quantity: number;
-    unit: Unit;
-    ingredient: ConvertibleIngredient & { proteinPer100: number; proteinKind: ProteinKind | null };
-  }[];
-}): ProteinKind[] {
+export function proteinByKind(recipe: { ingredients: readonly ProteinLine[] }): {
+  protein: number;
+  byKind: Map<ProteinKind, number>;
+} {
   let protein = 0;
   const byKind = new Map<ProteinKind, number>();
   for (const line of recipe.ingredients) {
@@ -1608,6 +1609,17 @@ export function proteinKindsOf(recipe: {
     const kind = line.ingredient.proteinKind;
     if (kind !== null) byKind.set(kind, (byKind.get(kind) ?? 0) + grams);
   }
+  return { protein, byKind };
+}
+
+/**
+ * The kinds of protein a recipe counts as, for the limits on one kind: each
+ * that gives at least a fifth (`KIND_SHARE`) of the protein of the recipe's
+ * ingredients. Chicken in a yogurt sauce is a chicken meal, and the spoon of
+ * yogurt does not make it a dairy one as well.
+ */
+export function proteinKindsOf(recipe: { ingredients: readonly ProteinLine[] }): ProteinKind[] {
+  const { protein, byKind } = proteinByKind(recipe);
   return [...byKind]
     .filter(([, grams]) => grams > 0 && grams >= KIND_SHARE * protein)
     .map(([kind]) => kind);

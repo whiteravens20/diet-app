@@ -16,6 +16,7 @@ import {
   Cuisine,
   DietType,
   Difficulty,
+  DishKind,
   DishTraits,
   DisplayAmount,
   MealType,
@@ -106,6 +107,8 @@ export const Recipe = z.object({
    * a recipe written here.
    */
   source: RecipeSource.nullable(),
+  /** What is drawn for the dish, as its form, its ingredients and its title say. */
+  dish: DishKind,
   /**
    * The dish's taste, form and starch base, which decide what may be put on its
    * plate: those set on it, the rest as its ingredients and title suggest.

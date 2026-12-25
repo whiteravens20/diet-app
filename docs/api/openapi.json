@@ -18564,6 +18564,16 @@
               }
             ]
           },
+          "dish": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DishKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "eaten": {
             "type": "boolean"
           },
@@ -18605,6 +18615,7 @@
           "mealType",
           "name",
           "recipeId",
+          "dish",
           "eaten",
           "nutrition",
           "label",
@@ -18791,6 +18802,25 @@
           "easy",
           "medium",
           "hard"
+        ]
+      },
+      "DishKind": {
+        "type": "string",
+        "enum": [
+          "soup",
+          "salad",
+          "sandwich",
+          "pancakes",
+          "stew",
+          "pasta",
+          "porridge",
+          "yogurt",
+          "fish",
+          "meat",
+          "eggs",
+          "pulses",
+          "grains",
+          "plate"
         ]
       },
       "DishTraits": {
@@ -23813,6 +23843,9 @@
               }
             ]
           },
+          "dish": {
+            "$ref": "#/components/schemas/DishKind"
+          },
           "traits": {
             "$ref": "#/components/schemas/DishTraits"
           },
@@ -23839,6 +23872,7 @@
           "origin",
           "byModel",
           "source",
+          "dish",
           "submitted"
         ],
         "additionalProperties": false
@@ -29143,6 +29177,9 @@
               }
             ]
           },
+          "dish": {
+            "$ref": "#/components/schemas/DishKind"
+          },
           "traits": {
             "$ref": "#/components/schemas/DishTraits"
           }
@@ -29165,7 +29202,8 @@
           "labelPerServing",
           "origin",
           "byModel",
-          "source"
+          "source",
+          "dish"
         ],
         "additionalProperties": false
       },
