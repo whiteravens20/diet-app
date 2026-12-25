@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { Page } from '@playwright/test';
-import { expect, legendOf, settled, test, type Messages } from './fixtures';
+import { expect, legendOf, settled, splitRing, test, type Messages } from './fixtures';
 
 /**
  * The two ways a phone shows a page larger: its text twice as large, every rem of the page doubled while the screen
@@ -233,7 +233,7 @@ test.describe("the ring of a profile's split shown larger on a phone", () => {
       expect(room.above).toBeLessThanOrEqual(2);
       expect(room.below).toBeLessThanOrEqual(2);
       // The legend, whose words have no room beside the ring now, stands under it, a part under a part.
-      const ring = (await page.locator('.recharts-wrapper').first().boundingBox())!;
+      const ring = (await splitRing(page).boundingBox())!;
       const parts = await legendOf(page);
       expect(parts).toHaveLength(3);
       expect(parts[0]!.top).toBeGreaterThanOrEqual(ring.y + ring.height);

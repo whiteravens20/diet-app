@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { expect, legendOf, narrowScreen, settled, test } from './fixtures';
+import { expect, legendOf, narrowScreen, settled, splitRing, test } from './fixtures';
 
 type Texts = Record<string, string>;
 
@@ -66,16 +66,14 @@ test.describe('the dashboard', () => {
       .toBe(true);
 
     // On a phone the parts stand beside the ring, one under another; on a wide screen in one line under it.
-    const ring = (await page.locator('.recharts-wrapper').first().boundingBox())!;
+    const ring = (await splitRing(page).boundingBox())!;
     const parts = await legendOf(page);
     const said = JSON.stringify({ ring, parts });
     expect(parts, said).toHaveLength(3);
     if (narrowScreen(page)) {
       expect(new Set(parts.map((part) => part.left)).size, said).toBe(1);
       expect(parts[0]!.left, said).toBeGreaterThanOrEqual(Math.floor(ring.x + ring.width));
-      const card = (await page
-        .locator('.recharts-wrapper')
-        .first()
+      const card = (await splitRing(page)
         .locator('xpath=ancestor::*[contains(@class,"border")][1]')
         .boundingBox())!;
       for (const part of parts) expect(part.right, said).toBeLessThan(card.x + card.width);
