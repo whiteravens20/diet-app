@@ -576,12 +576,13 @@ const boughtOf = (item: ShoppingListItem): number =>
 
 /**
  * A row of the list: what is still to be bought of it, ticked off with its box
- * or its name, and the packs it takes. How much of it is at home and how much
- * was bought open under it with the pencil, and a closed row says them under its
- * name. The API keeps one number for everything the user has for a row; the row
- * shows it as its two parts, and sends the part that changed. What is at home
- * starts at what the pantry had when the list was made, and is the user's to
- * correct: a pantry does not know everything that is in a kitchen.
+ * alone, and the packs it takes. How much of it is at home and how much was
+ * bought open under it with a press anywhere else on the row, or its pencil,
+ * and a closed row says them under its name. The API keeps one number for
+ * everything the user has for a row; the row shows it as its two parts, and
+ * sends the part that changed. What is at home starts at what the pantry had
+ * when the list was made, and is the user's to correct: a pantry does not know
+ * everything that is in a kitchen.
  */
 function ItemRow({
   item,
@@ -744,21 +745,29 @@ function ItemRow({
   ].filter((part) => part !== null);
 
   return (
-    <li className="py-2 text-sm">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        {/* The name ticks the row as the box does, as a row of a list is ticked on a phone. */}
-        {/* The whole height of the row ticks it: the label takes the padding of the row. */}
-        <label className="-my-2 flex min-w-32 flex-1 items-center gap-x-3 py-2">
-          {/* A tick does not wait for the one before it: only a list that is being replaced takes none. */}
-          <input
-            type="checkbox"
-            aria-label={item.name}
-            className="h-4 w-4 shrink-0"
-            checked={item.checked}
-            disabled={locked}
-            onChange={(e) => patchRow({ checked: e.target.checked, ...pending() })}
-          />
-          <span className="min-w-0 flex-1">
+    <li className="text-sm">
+      <div
+        className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 py-2"
+        // A press of the row opens its amounts, wherever it lands. The keyboard and a screen reader have the pencil for
+        // it; the box and the buttons are pressed for themselves.
+        onClick={(event) => {
+          if (!(event.target as Element).closest('label, button')) onToggle();
+        }}
+      >
+        <div className="flex min-w-32 flex-1 items-center gap-x-3">
+          {/* The box ticks the row: a finger has the row's whole height for it, and the room from the edge to the name. */}
+          <label className="-my-2 -ml-3 -mr-3 flex min-h-11 w-10 shrink-0 cursor-pointer items-center self-stretch pl-3">
+            {/* A tick does not wait for the one before it: only a list that is being replaced takes none. */}
+            <input
+              type="checkbox"
+              aria-label={item.name}
+              className="h-4 w-4 shrink-0"
+              checked={item.checked}
+              disabled={locked}
+              onChange={(e) => patchRow({ checked: e.target.checked, ...pending() })}
+            />
+          </label>
+          <div className="min-w-0 flex-1">
             <span className={item.checked ? 'text-muted-foreground line-through' : undefined}>
               {fmt.text(item.name)}
               {item.pantryBestBefore != null && item.alreadyHaveQuantity > 0 && (
@@ -798,8 +807,8 @@ function ItemRow({
                 {t('frozenKept', { amount: rowAmount(item.frozenKept, item, formatQty) })}
               </span>
             )}
-          </span>
-        </label>
+          </div>
+        </div>
         {/* What is left to buy, the packs and the pencil go under the name together where the line is short, the pencil with the packs where even that line is. */}
         <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
           <span className="tabular-nums text-muted-foreground">
@@ -845,7 +854,7 @@ function ItemRow({
         </span>
       </div>
       {open && (
-        <div id={amountsId} className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 pl-7">
+        <div id={amountsId} className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2 pl-7">
           {/* Pieces that have a weight are typed in them or in grams, as this browser was last told. */}
           {perPiece !== null && (
             <div

@@ -571,6 +571,9 @@ describe('a row of a shopping list', () => {
   const atHome = () => screen.getByRole('spinbutton', { name: new RegExp(`^${texts.atHome}`) });
   const bought = () => screen.getByRole('spinbutton', { name: new RegExp(`^${texts.bought}`) });
   const pencil = (name: string) => screen.getByRole('button', { name: `Amounts of ${name}` });
+  /** The name of a row with what it says under it, beside its box. */
+  const underTheName = (name: string) =>
+    screen.getByRole('checkbox', { name }).closest('label')!.nextElementSibling!.textContent;
   /** The page with a list of one row, opened, and what the row sends. */
   async function aRow(entry: Entry, answer: Entry = entry) {
     await renderPage(aListOf([entry], []));
@@ -594,6 +597,34 @@ describe('a row of a shopping list', () => {
     expect(screen.queryByRole('spinbutton')).toBeNull();
   });
 
+  it('opens with a press anywhere on it, and is ticked with its box alone', async () => {
+    const row = anEntry('White rice', 'grains', { packs: TWO_PACKS });
+    await renderPage(aListOf([row], []));
+    const patch = vi
+      .spyOn(api, 'patch')
+      .mockResolvedValue(aListOf([{ ...row, checked: true }], []) as never);
+    const open = () => pencil('White rice').getAttribute('aria-expanded') === 'true';
+
+    // Its name, and the amount at its end.
+    await userEvent.click(screen.getByText('White rice'));
+    expect(open()).toBe(true);
+    await userEvent.click(screen.getByText(/^200\s*g/));
+    expect(open()).toBe(false);
+    expect(patch).not.toHaveBeenCalled();
+
+    // The box, and the room around it that belongs to it, tick the row and leave it closed.
+    const box = screen.getByRole('checkbox', { name: 'White rice' });
+    await userEvent.click(box.closest('label')!);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(patch.mock.calls[0]![1]).toEqual({ checked: true });
+    expect(open()).toBe(false);
+
+    // What opened under it is typed in, not pressed to close it.
+    await userEvent.click(screen.getByText('White rice'));
+    await userEvent.click(atHome());
+    expect(open()).toBe(true);
+  });
+
   it('says under the name, while it is closed, what is at home and what was bought', async () => {
     await renderPage(
       aListOf(
@@ -609,8 +640,7 @@ describe('a row of a shopping list', () => {
         [],
       ),
     );
-    const said = (name: string) =>
-      plain(screen.getByRole('checkbox', { name }).closest('label')!.textContent);
+    const said = (name: string) => plain(underTheName(name));
 
     expect(said('White rice')).toBe('White riceat home 50 g · bought 70 g');
     expect(said('Rolled oats')).toBe('Rolled oatsat home 30 g');
@@ -823,11 +853,7 @@ describe('a row of a shopping list', () => {
         ),
       );
 
-      expect(
-        plain(
-          screen.getByRole('checkbox', { name: 'Chicken breast' }).closest('label')!.textContent,
-        ),
-      ).toBe('Chicken breastbought by weight 1000 g');
+      expect(plain(underTheName('Chicken breast'))).toBe('Chicken breastbought by weight 1000 g');
     });
 
     it('is offered for no other row', async () => {

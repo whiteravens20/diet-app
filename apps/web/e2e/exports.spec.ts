@@ -127,10 +127,9 @@ test.describe('a shopping list, taken out of the application', () => {
     const row = page
       .getByRole('main')
       .locator('li', { has: page.getByRole('checkbox', { name: entry!, exact: true }) });
-    // The row's two fields open under it with its pencil.
-    await row
-      .getByRole('button', { name: lists.amountsOf!.replace('{name}', entry!), exact: true })
-      .click();
+    // The row's two fields open under it with a press of its name, which ticks nothing: its box alone does.
+    await row.getByText(new RegExp(`^${loose(entry!)}$`)).click();
+    await expect(row.getByRole('checkbox', { name: entry!, exact: true })).not.toBeChecked();
     const atHome = row.getByRole('spinbutton', { name: new RegExp(`^${loose(lists.atHome!)}`) });
     const changed = () =>
       page.waitForResponse(
