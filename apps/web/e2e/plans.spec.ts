@@ -251,7 +251,7 @@ test.describe('a plan made together with another profile', () => {
       ['Adam', 'Ewa'].map(
         async (name) =>
           (await recipeWindow
-            .getByRole('button', { name: `☆ ${name}`, exact: true })
+            .getByRole('button', { name, exact: true, pressed: false })
             .boundingBox())!.y,
       ),
     );

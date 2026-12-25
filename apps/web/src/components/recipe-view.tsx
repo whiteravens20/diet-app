@@ -2,12 +2,14 @@
 
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Star } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type {
+  FavoriteSentiment,
   LabelTotals,
+  MarkedRecipe,
   PlannedIngredient,
   Profile,
   ProfilePreferencesPatch,
@@ -18,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LabelGrid, LabelLegend, LabelLine } from '@/components/label-figures';
 import { heldRuns } from '@/lib/held-runs';
+import { ApiClientError } from '@/lib/http';
 import { restOfLine, useShownAmount } from '@/lib/ingredient-format';
 import { AiMark, partInRecipe } from '@/components/ai-mark';
 import { RecipeShare } from '@/components/recipe-share';
@@ -75,11 +78,6 @@ function RecipeSourceLine({ source }: { source: NonNullable<Recipe['source']> })
   );
 }
 
-interface FavoriteRow {
-  id: string;
-  recipe: { id: string };
-}
-
 /**
  * Full recipe body. Used both by the standalone /recipes/[id] page and by
  * the RecipeModal opened from meal-plan rows — the page wrapper owns
@@ -117,6 +115,7 @@ export function RecipeView({
   const tDiet = useTranslations('enums.dietType');
   const tAllergen = useTranslations('enums.allergen');
   const tCuisine = useTranslations('enums.cuisine');
+  const tFavorites = useTranslations('favorites');
   const fmt = useFormat();
   const errorText = useErrorText();
   const shownAmount = useShownAmount();
@@ -127,29 +126,33 @@ export function RecipeView({
     queryFn: () => api.get<Profile[]>('/profiles'),
   });
 
-  const favorites = useQuery({
-    queryKey: ['favorites-index'],
-    enabled: (profiles.data ?? []).length > 0,
-    queryFn: async () => {
-      const ps = profiles.data ?? [];
-      const entries = await Promise.all(
-        ps.map(async (p) => {
-          const rows = await api.get<FavoriteRow[]>(`/favorites?profileId=${p.id}`);
-          return [p.id, new Set(rows.map((f) => f.recipe.id))] as const;
-        }),
-      );
-      return new Map(entries);
+  const profileList = profiles.data ?? [];
+  // Each profile's marks, by the key every page reads them by: a mark changed here is changed there as well.
+  const marks = useQueries({
+    queries: profileList.map((p) => ({
+      queryKey: ['favorites', p.id],
+      queryFn: () => api.get<MarkedRecipe[]>(`/favorites?profileId=${p.id}`),
+    })),
+  });
+  /** How the profile at `index` marked the recipe: null where it did not, undefined while that is not known. */
+  const markOf = (index: number): FavoriteSentiment | null | undefined => {
+    const read = marks[index]?.data;
+    return read && (read.find((marked) => marked.recipe.id === recipe.id)?.sentiment ?? null);
+  };
+  const [markError, setMarkError] = useState<string | null>(null);
+  /** Puts the recipe among a profile's favourites, or takes the profile's mark off it, however it was marked. */
+  const toggleMark = useMutation({
+    mutationFn: ({ profileId, marked }: { profileId: string; marked: boolean }) =>
+      marked
+        ? api.delete<unknown>(`/favorites/${profileId}/${recipe.id}`)
+        : api.post<unknown>('/favorites', { profileId, recipeId: recipe.id }),
+    onError: (e, { marked }) => {
+      // A mark that was gone already (taken off in another tab) is off, which is what was asked.
+      if (marked && e instanceof ApiClientError && e.code === 'FAVORITE_NOT_FOUND') return;
+      setMarkError(errorText(e, tFavorites(marked ? 'errRemove' : 'errSave')));
     },
-  });
-
-  const addFav = useMutation({
-    mutationFn: (profileId: string) => api.post('/favorites', { profileId, recipeId: recipe.id }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['favorites-index'] }),
-  });
-  const removeFav = useMutation({
-    mutationFn: (profileId: string) => api.delete(`/favorites/${profileId}/${recipe.id}`),
-    // A mark that was gone already (taken off in another tab) is off, which is what was asked: the list is read again either way.
-    onSettled: () => qc.invalidateQueries({ queryKey: ['favorites-index'] }),
+    onSettled: (_answer, _error, { profileId }) =>
+      qc.invalidateQueries({ queryKey: ['favorites', profileId] }),
   });
 
   const [prefsProfileId, setPrefsProfileId] = useState<string | null>(null);
@@ -162,8 +165,6 @@ export function RecipeView({
     onError: (e) => setPrefsError(errorText(e, t('prefsSaveFailed'))),
   });
 
-  const profileList = profiles.data ?? [];
-  const favIndex = favorites.data ?? new Map<string, Set<string>>();
   const activePrefsProfile =
     profileList.find((p) => p.id === prefsProfileId) ?? profileList[0] ?? null;
   const favIngredientSet = new Set(activePrefsProfile?.preferences.favoriteIngredientIds ?? []);
@@ -241,25 +242,42 @@ export function RecipeView({
           <span className="text-sm text-muted-foreground">{t('saveToFavorites')}</span>
           {/* The profiles stay together: on a narrow screen they go under the words as one, as the ways to share do. */}
           <div className="flex min-w-0 max-w-full flex-wrap gap-2">
-            {profileList.map((p) => {
-              const saved = favIndex.get(p.id)?.has(recipe.id) ?? false;
-              const busy = addFav.isPending || removeFav.isPending;
+            {profileList.map((p, index) => {
+              const mark = markOf(index);
+              const marked = Boolean(mark);
               return (
                 <Button
                   key={p.id}
                   type="button"
-                  variant={saved ? 'primary' : 'outline'}
+                  variant={marked ? 'primary' : 'outline'}
                   size="sm"
-                  disabled={busy}
+                  aria-pressed={marked}
+                  // Until a profile's marks are read nothing is written over them unseen.
+                  disabled={mark === undefined || toggleMark.isPending}
                   className="h-auto max-w-full py-1 wrap-anywhere"
-                  onClick={() => (saved ? removeFav.mutate(p.id) : addFav.mutate(p.id))}
+                  onClick={() => {
+                    setMarkError(null);
+                    toggleMark.mutate({ profileId: p.id, marked });
+                  }}
                 >
-                  {saved ? '★' : '☆'} {fmt.text(p.name)}
+                  {/* A star is a favourite's: a recipe to be avoided has the sign its ingredients have. */}
+                  {mark === 'avoid' ? (
+                    <Ban size={14} aria-hidden className="shrink-0" />
+                  ) : (
+                    <span aria-hidden>{marked ? '★' : '☆'}</span>
+                  )}{' '}
+                  {fmt.text(p.name)}
+                  {mark && mark !== 'favorite' && `${DOT}${tFavorites(`sentiment.${mark}`)}`}
                 </Button>
               );
             })}
           </div>
         </div>
+      )}
+      {markError && (
+        <p role="alert" className="text-sm text-destructive">
+          {markError}
+        </p>
       )}
 
       <RecipeShare recipe={recipe} amounts={amounts} servings={servings} />
