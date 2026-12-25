@@ -917,6 +917,7 @@ describe('the rest of a pack a meal finishes, as the plan changes', () => {
       (
         await t.prisma.plannedMeal.findMany({
           where: { dayId: plan.days[index]!.id, portionHeld: true },
+          orderBy: { id: 'asc' },
           select: { id: true },
         })
       ).map((meal) => meal.id);
