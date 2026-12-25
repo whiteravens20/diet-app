@@ -10,6 +10,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
+import { OutcomeTitle } from '@/components/outcome-title';
 import { TurnstileWidget } from '@/components/turnstile-widget';
 import { useConfig } from '@/lib/use-config';
 
@@ -76,7 +77,7 @@ export default function ForgotPasswordPage() {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">{t('resetSent')}</CardTitle>
+          <OutcomeTitle className="text-xl">{t('resetSent')}</OutcomeTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <p className="text-muted-foreground">{t('resetSentBody')}</p>

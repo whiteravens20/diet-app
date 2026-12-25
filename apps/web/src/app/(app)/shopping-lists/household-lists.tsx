@@ -13,6 +13,7 @@ import { useAmount } from '@/lib/ingredient-format';
 import { dayAfter } from '@/lib/plan-dates';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
+import { useLanding } from '@/lib/use-landing';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ReadsFailed, unread } from '@/components/load-failed';
@@ -24,6 +25,9 @@ const selectClass = 'h-10 w-full rounded-md border border-input bg-background px
 
 /** What marks a change of a row of a household list among the requests on their way. */
 const ROW_CHANGE = ['household-list-item'];
+
+/** The button that opens the form of a new list, where the focus goes back once it closes. */
+const NEW_LIST = 'new-household-list';
 
 /** A tick and nothing with it: the one change of a row the page can show before the server has it. */
 const plainTick = (patch: RowPatch): boolean | undefined =>
@@ -98,6 +102,7 @@ export function HouseholdLists({
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [making, setMaking] = useState(preset !== null);
+  const land = useLanding();
   const inSight = useRef(false);
   const [from, setFrom] = useState(() => preset?.from ?? localDate());
   const [to, setTo] = useState(() => preset?.to ?? dayAfter(localDate(), 6));
@@ -159,6 +164,7 @@ export function HouseholdLists({
       void qc.invalidateQueries({ queryKey: ['household-lists'] });
       touched();
       setMaking(false);
+      land(NEW_LIST);
       onOpen(list.id);
     },
     onError: (err) => setError(errorText(err, t('errMake'))),
@@ -273,7 +279,7 @@ export function HouseholdLists({
             </div>
           )}
           {!making ? (
-            <Button type="button" variant="outline" onClick={() => setMaking(true)}>
+            <Button id={NEW_LIST} type="button" variant="outline" onClick={() => setMaking(true)}>
               {t('open')}
             </Button>
           ) : (
@@ -365,7 +371,14 @@ export function HouseholdLists({
                 <Button type="submit" disabled={planIds.length < 2 || make.isPending}>
                   {make.isPending ? tLists('generating') : t('make')}
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => setMaking(false)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setMaking(false);
+                    land(NEW_LIST);
+                  }}
+                >
                   {tCommon('cancel')}
                 </Button>
               </div>

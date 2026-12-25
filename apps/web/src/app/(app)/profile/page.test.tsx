@@ -124,6 +124,34 @@ describe('the profile page, on how many profiles an account may hold', () => {
     ).toBeInTheDocument();
   });
 
+  it('gives the focus to a profile added, by its name, and to what opened a form that is put aside', async () => {
+    const profiles = [aProfile('First')];
+    await renderPage(profiles, 2);
+    const add = () => screen.getByRole('button', { name: messages.profile.addProfile });
+    await userEvent.click(add());
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+    expect(add()).toHaveFocus();
+
+    vi.spyOn(api, 'post').mockImplementation((path: string) => {
+      if (path !== '/profiles') return Promise.resolve(aPreview() as never);
+      profiles.push(aProfile('Added'));
+      return Promise.resolve(profiles.at(-1) as never);
+    });
+    await userEvent.click(add());
+    const texts = messages.profile;
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), 'Added');
+    await userEvent.type(screen.getByLabelText(texts.age), '30');
+    await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
+    await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '180');
+    const button = screen.getByRole('button', { name: texts.createProfile });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+
+    // The account is at its limit then: nothing on the page adds another.
+    await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Added$/));
+    expect(screen.queryByRole('button', { name: texts.addProfile })).toBeNull();
+  });
+
   it('words an instance that allows one profile as one', async () => {
     await renderPage([aProfile('Only')], 1);
 
@@ -1318,7 +1346,8 @@ describe('the profile page of an account that has no profile yet', () => {
 
     await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
 
-    expect(await screen.findByText('The profile “Anna” is ready')).toBeInTheDocument();
+    // The steps took the pressed button with them: the title of what came of them has the focus, and is said.
+    await waitFor(() => expect(screen.getByText('The profile “Anna” is ready')).toHaveFocus());
     expect(screen.getByRole('link', { name: texts.wizard.madeCta })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/meal-plans\?profile=6f1c2b1e/),

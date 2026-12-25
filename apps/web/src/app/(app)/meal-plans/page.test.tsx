@@ -255,6 +255,18 @@ const daysOnTheCalendar = (plan: MealPlan): PlanCalendarDay[] =>
     skipped: day.skipped,
   }));
 
+/** What the list of plans answers: each plan as a summary, a page at a time. A plan that is opened is read whole. */
+const listOf = (plans: readonly MealPlan[]) => ({
+  items: plans.map(
+    ({ days: _days, report: _report, targetMacros: _targetMacros, packs: _packs, ...summary }) =>
+      summary,
+  ),
+  page: 1,
+  pageSize: 20,
+  total: plans.length,
+  totalPages: 1,
+});
+
 /** The favourite sets the profile has, for the tests that are about them. */
 let favoriteSets: FavoriteSet[] = [];
 
@@ -271,17 +283,7 @@ async function renderPage(
   aiMode: 'none' | 'admin' = 'none',
   operator: Partial<PublicConfig> = {},
 ) {
-  // The list answers each plan as a summary, a page at a time; a plan that is opened is read whole.
-  const listed = {
-    items: plans.map(
-      ({ days: _days, report: _report, targetMacros: _targetMacros, packs: _packs, ...summary }) =>
-        summary,
-    ),
-    page: 1,
-    pageSize: 20,
-    total: plans.length,
-    totalPages: 1,
-  };
+  const listed = listOf(plans);
   vi.spyOn(api, 'get').mockImplementation((path: string) =>
     Promise.resolve(
       (path === '/profiles'
@@ -419,6 +421,40 @@ async function refusedWith(details: UnfilledMeal) {
   );
   await userEvent.click(generate);
 }
+
+describe('the plan page, a plan being made', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('says the wait aloud, and gives the focus to the plan made as its card comes, unfolded', async () => {
+    const plan = aPlan();
+    const generate = await renderPage();
+    const read = vi.mocked(api.get).getMockImplementation()!;
+    let made: (plan: MealPlan) => void;
+    vi.spyOn(api, 'post').mockReturnValue(
+      new Promise<MealPlan>((resolve) => (made = resolve)) as never,
+    );
+
+    await userEvent.click(generate);
+    // The button names the wait, and a line a screen reader is told says it once it lasts.
+    await waitFor(() => expect(screen.getAllByText(messages.mealPlans.generating)).toHaveLength(2));
+
+    // The list is read again with the plan in it.
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      path.startsWith('/meal-plans?')
+        ? Promise.resolve(listOf([plan]) as never)
+        : path === `/meal-plans/${plan.id}`
+          ? Promise.resolve(plan as never)
+          : read(path),
+    );
+    act(() => made(plan));
+
+    const card = await screen.findByRole('button', {
+      name: spaced(messages.mealPlans.hidePlan, { start: true }),
+    });
+    expect(card).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(card).toHaveFocus());
+  });
+});
 
 describe('the plan page, its parts in their order', () => {
   afterEach(() => {

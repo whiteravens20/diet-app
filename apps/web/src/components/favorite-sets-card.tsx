@@ -15,6 +15,7 @@ import type {
 import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
+import { useLanding } from '@/lib/use-landing';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReadsFailed, unread } from '@/components/load-failed';
@@ -42,6 +43,9 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
   const errorText = useErrorText();
   const qc = useQueryClient();
   const [composing, setComposing] = useState(false);
+  const land = useLanding();
+  /** The button that begins a set, where the focus goes back once its form closes. */
+  const newSet = `new-set-${profileId}`;
   const [error, setError] = useState<string | null>(null);
 
   const setsQ = useQuery({
@@ -61,6 +65,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
     onSuccess: () => {
       invalidate();
       setComposing(false);
+      land(newSet);
     },
     onError: (e) => setError(errorText(e, t('errCreate'))),
   });
@@ -108,7 +113,13 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
           <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
         {!composing && hasFavorites && sets.length > 0 && (
-          <Button type="button" size="sm" variant="outline" onClick={() => setComposing(true)}>
+          <Button
+            id={newSet}
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setComposing(true)}
+          >
             {t('newSet')}
           </Button>
         )}
@@ -127,7 +138,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
         {!loading && hasFavorites && sets.length === 0 && !composing && (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted-foreground">{t('empty')}</p>
-            <Button type="button" size="sm" onClick={() => setComposing(true)}>
+            <Button id={newSet} type="button" size="sm" onClick={() => setComposing(true)}>
               {t('newSet')}
             </Button>
           </div>
@@ -210,6 +221,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
                 onClick={() => {
                   setComposing(false);
                   setError(null);
+                  land(newSet);
                 }}
               >
                 {t('cancel')}

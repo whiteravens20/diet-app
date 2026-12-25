@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -45,5 +45,15 @@ describe('a new password after a reset', () => {
       token: 'a-token-from-the-mail',
       password: 'New-Passw0rd-456',
     });
+  });
+
+  it('gives the focus to the word that it is set, which takes the place of the form and its button', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+
+    await setNew('New-Passw0rd-456', 'New-Passw0rd-456');
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: messages.auth.newPasswordDone })).toHaveFocus(),
+    );
   });
 });

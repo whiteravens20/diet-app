@@ -332,6 +332,18 @@ describe('a saved AI provider, changed', () => {
     return { put, post };
   }
 
+  it('gives the focus back to what opened its form, a new one and one being changed, once it is put aside', async () => {
+    await changing(saved);
+    const putAside = () =>
+      userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+    await putAside();
+    expect(screen.getByRole('button', { name: s.aiChange })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: s.aiAddProvider }));
+    await putAside();
+    expect(screen.getByRole('button', { name: s.aiAddProvider })).toHaveFocus();
+  });
+
   it('opens from its model, choice and priority, with the provider fixed and no key asked for', async () => {
     await changing(saved);
 

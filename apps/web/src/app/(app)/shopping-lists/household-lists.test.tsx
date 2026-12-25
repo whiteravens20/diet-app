@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
@@ -194,6 +194,11 @@ describe('the household lists of an account', () => {
       fromDate: '2026-01-06',
       toDate: '2026-01-07',
     });
+    // The form folds once it is made, or put aside: the focus goes back to what opened it.
+    await waitFor(() => expect(screen.getByRole('button', { name: texts.open })).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: texts.open }));
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+    expect(screen.getByRole('button', { name: texts.open })).toHaveFocus();
   });
 
   it('asks for the plans of two profiles at least', async () => {

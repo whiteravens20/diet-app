@@ -11,6 +11,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PasswordField } from '@/components/ui/password-field';
+import { OutcomeTitle } from '@/components/outcome-title';
 import { heldRuns } from '@/lib/held-runs';
 
 /**
@@ -79,7 +80,7 @@ function ResetPasswordInner() {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">{t('newPasswordDone')}</CardTitle>
+          <OutcomeTitle className="text-xl">{t('newPasswordDone')}</OutcomeTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">{t('redirecting')}</CardContent>
       </Card>

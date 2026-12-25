@@ -9,6 +9,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { session } from '@/lib/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { OutcomeTitle } from '@/components/outcome-title';
 
 type Status = 'pending' | 'success' | 'failed' | 'missing';
 
@@ -47,7 +48,11 @@ function ConfirmEmailChangeInner() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle className="text-xl">{copy[status].title}</CardTitle>
+        {status === 'success' || status === 'failed' ? (
+          <OutcomeTitle className="text-xl">{copy[status].title}</OutcomeTitle>
+        ) : (
+          <CardTitle className="text-xl">{copy[status].title}</CardTitle>
+        )}
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {copy[status].body && <p className="text-muted-foreground">{copy[status].body}</p>}

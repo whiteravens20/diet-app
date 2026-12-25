@@ -127,7 +127,9 @@ test.describe('a plan and what it is made for', () => {
     expect(made.days.map((day) => [day.meals.length, day.calorieTarget])).toEqual(
       made.days.map(() => [2, 1900]),
     );
-    // The new plan opens by itself, and each of its days says what it aims at.
+    // The new plan opens by itself, its card with the focus the form took away, and each of its days says what it aims at.
+    const head = page.getByRole('button', { name: plans.hidePlan! });
+    await expect(head).toBeFocused();
     await expect(page.getByText(/\/\s1900\skcal/).first()).toBeVisible();
 
     // The plan was made for this test. It goes again, so that the tests after this one find what the account had: a plan with a shopping list.
@@ -137,7 +139,6 @@ test.describe('a plan and what it is made for', () => {
         res.request().method() === 'DELETE' &&
         new URL(res.url()).pathname === `/api/meal-plans/${made.id}`,
     );
-    const head = page.getByRole('button', { name: plans.hidePlan! });
     await head
       .locator('xpath=..')
       .getByRole('button', { name: (messages.common as Texts).delete!, exact: true })

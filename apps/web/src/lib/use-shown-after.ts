@@ -4,6 +4,9 @@
 
 import { useEffect, useState } from 'react';
 
+/** How long a wait lasts before it is said: an answer sooner than that changes nothing on the screen. */
+export const WAIT_SAID_AFTER_MS = 300;
+
 /**
  * Whether `active` has held for `ms`: a wait said only once it lasts long enough to notice, so that an answer that
  * comes sooner changes nothing on the screen. False again as soon as `active` is.

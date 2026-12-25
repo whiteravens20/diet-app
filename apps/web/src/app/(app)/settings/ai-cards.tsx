@@ -19,6 +19,7 @@ import {
 import { api } from '@/lib/api';
 import { useConfig } from '@/lib/use-config';
 import { useErrorText } from '@/lib/use-error-text';
+import { useLanding } from '@/lib/use-landing';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReadsFailed, unread } from '@/components/load-failed';
@@ -252,12 +253,20 @@ export function AiProvidersCard() {
   });
   /** The form open: for a provider to add, or for a saved one to change. */
   const [editing, setEditing] = useState<AiProviderConfig | 'new' | null>(null);
+  const land = useLanding();
+  /** The buttons that open the form, where the focus goes back once it closes. */
+  const opener = (of: AiProviderConfig | 'new' | null): string =>
+    of && of !== 'new' ? `change-provider-${of.id}` : 'add-provider';
+  const closeForm = (): void => {
+    land(opener(editing));
+    setEditing(null);
+  };
   const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
     mutationFn: (dto: AiProviderConfigInput) => api.put<AiProviderConfig>('/ai/providers', dto),
     onSuccess: () => {
-      setEditing(null);
+      closeForm();
       qc.invalidateQueries({ queryKey: ['ai-providers'] });
     },
     onError: (err) => setError(errorText(err, t('aiFailed'))),
@@ -309,6 +318,7 @@ export function AiProvidersCard() {
                     </span>
                   )}
                   <Button
+                    id={opener(p)}
                     type="button"
                     size="sm"
                     variant="ghost"
@@ -344,7 +354,7 @@ export function AiProvidersCard() {
             saved={list}
             entry={editing === 'new' ? undefined : editing}
             onCancel={() => {
-              setEditing(null);
+              closeForm();
               setError(null);
             }}
             onSubmit={(dto) => save.mutate(dto)}
@@ -352,7 +362,13 @@ export function AiProvidersCard() {
             error={error}
           />
         ) : (
-          <Button type="button" variant="outline" size="sm" onClick={() => setEditing('new')}>
+          <Button
+            id={opener('new')}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setEditing('new')}
+          >
             {t('aiAddProvider')}
           </Button>
         )}

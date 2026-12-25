@@ -31,6 +31,7 @@ import { localDate } from '@/lib/http';
 import { useProfileForm } from '@/lib/use-profile-form';
 import { useConfig } from '@/lib/use-config';
 import { useErrorText } from '@/lib/use-error-text';
+import { useLanding } from '@/lib/use-landing';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AllergenPicker } from '@/components/allergen-picker';
@@ -60,6 +61,7 @@ import {
   splitIn,
 } from '@/lib/own-targets-form';
 import { LoadFailed } from '@/components/load-failed';
+import { OutcomeTitle } from '@/components/outcome-title';
 import { useFormat } from '@/lib/use-format';
 import { boundsIn, shownToOne, shownWeight, useWeightUnit, weightIn } from '@/lib/weight-unit';
 import { LABEL_LIMIT_PARTS, useAutosave } from './autosave';
@@ -111,6 +113,12 @@ const DIARY_REMINDER_HOURS = Array.from(
   (_, index) => DIARY_REMINDER_FROM_HOUR + index,
 );
 
+/** Where the focus goes once a form of the page closes: what adds a profile, a profile's name on its card, what changes it. */
+const ADD_PROFILE = 'add-profile';
+const nameOf = (id: string): string => `profile-${id}`;
+const editOf = (id: string): string => `edit-profile-${id}`;
+
+/** Profile manager — create, edit and delete the account's profiles. */
 export default function ProfilePage() {
   const t = useTranslations('profile');
   const tCommon = useTranslations('common');
@@ -190,6 +198,7 @@ export default function ProfilePage() {
   const [made, setMade] = useState<Profile | null>(null);
   // Creation is opt-in: the form stays hidden until the user clicks "Add".
   const [creating, setCreating] = useState(false);
+  const land = useLanding();
 
   const list = profiles.data ?? [];
   const fmt = useFormat();
@@ -215,10 +224,11 @@ export default function ProfilePage() {
   // A new profile is made at once, from the whole form; one being changed keeps each change as it is made.
   const save = useMutation({
     mutationFn: (input: ProfileInput) => api.post<Profile>('/profiles', input),
-    onSuccess: () => {
+    onSuccess: (added) => {
       recalculate();
       setEditing(null);
       setCreating(false);
+      land(nameOf(added.id));
     },
     onError: (e) => {
       // Grams that stand the API refused are said by their bound.
@@ -397,7 +407,13 @@ export default function ProfilePage() {
             {list.map((p) => (
               <Card key={p.id} className="flex flex-col gap-3 p-4">
                 <div>
-                  <p className="font-medium wrap-anywhere">{p.name}</p>
+                  <p
+                    id={nameOf(p.id)}
+                    tabIndex={-1}
+                    className="font-medium wrap-anywhere focus:outline-none"
+                  >
+                    {p.name}
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     {heldRuns(
                       t('summary', {
@@ -415,6 +431,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="mt-auto flex gap-2">
                   <Button
+                    id={editOf(p.id)}
                     type="button"
                     variant="outline"
                     size="sm"
@@ -455,7 +472,7 @@ export default function ProfilePage() {
       {made && list.some((p) => p.id === made.id) && (
         <Card className="border-primary/40">
           <CardHeader>
-            <CardTitle>{tWizard('made', { name: made.name })}</CardTitle>
+            <OutcomeTitle>{tWizard('made', { name: made.name })}</OutcomeTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -474,6 +491,7 @@ export default function ProfilePage() {
       {canCreate && list.length > 0 && (
         <div>
           <Button
+            id={ADD_PROFILE}
             type="button"
             onClick={() => {
               setError(null);
@@ -807,7 +825,9 @@ export default function ProfilePage() {
                     type="button"
                     disabled={shown.waiting}
                     onClick={async () => {
-                      if (await autosave.settle()) setEditing(null);
+                      if (!(await autosave.settle())) return;
+                      setEditing(null);
+                      land(editOf(editing.id));
                     }}
                   >
                     {t('autosave.done')}
@@ -836,6 +856,7 @@ export default function ProfilePage() {
                     onClick={() => {
                       setError(null);
                       setCreating(false);
+                      land(ADD_PROFILE);
                     }}
                   >
                     {tCommon('cancel')}

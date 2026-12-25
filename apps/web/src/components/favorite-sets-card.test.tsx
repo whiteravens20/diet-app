@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +78,47 @@ describe("the card of a profile's favourite sets", () => {
     expect(screen.getByText('Breakfast: Oat bowl')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: text.newSet })).toBeInTheDocument();
     expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+  });
+
+  it('names the recipes of a set by their titles, marked still or not, and says which was deleted', async () => {
+    const set = {
+      ...aSet,
+      slots: { breakfast: 'r-oats', dinner: 'r-stew' },
+      titles: { breakfast: 'Oat bowl', dinner: null },
+    };
+    await renderCard([liked('r-other', 'Another one')], [set]);
+
+    expect(await screen.findByText(`Breakfast: Oat bowl · Dinner: ${text.gone}`)).toBeVisible();
+    expect(screen.queryByText(/r-oats|r-stew/)).not.toBeInTheDocument();
+  });
+
+  it('says so where a set could not be deleted', async () => {
+    await renderCard([liked('r-oats', 'Oat bowl')], [aSet]);
+    vi.spyOn(api, 'delete').mockRejectedValue(new Error('gone'));
+
+    await userEvent.click(await screen.findByRole('button', { name: text.delete }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text.errDelete);
+  });
+
+  it('gives the focus back to the button that begins a set once its form is put aside, or sent', async () => {
+    await renderCard([liked('r-oats', 'Oat bowl')], [aSet]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(aSet as never);
+    const begin = () => screen.findByRole('button', { name: text.newSet });
+
+    await userEvent.click(await begin());
+    await userEvent.click(screen.getByRole('button', { name: text.cancel }));
+    await waitFor(() => expect(screen.getByRole('button', { name: text.newSet })).toHaveFocus());
+
+    await userEvent.click(await begin());
+    await userEvent.type(screen.getByLabelText(text.label), 'Weekend');
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: messages.enums.mealType.breakfast }),
+      'r-oats',
+    );
+    await userEvent.click(screen.getByRole('button', { name: text.save }));
+    expect(post).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByRole('button', { name: text.newSet })).toHaveFocus());
   });
 
   it('says nothing is missing while the answers are on their way', async () => {

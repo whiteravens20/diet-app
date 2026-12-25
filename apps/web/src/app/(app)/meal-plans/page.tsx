@@ -61,13 +61,15 @@ import { NAMED_DIETS, supplyOf } from '@/lib/catalogue';
 import { perKgSplit } from '@/lib/own-split';
 import { useConfig } from '@/lib/use-config';
 import { IMAGERY } from '@/lib/imagery';
-import { PlanCard, type Offered, type SwapAsk, type SwapOffer } from './plan-card';
+import { PlanCard, planAnchor, type Offered, type SwapAsk, type SwapOffer } from './plan-card';
 import { RebalanceToast, toldEffects, type PlanChange, type PlanWord } from './rebalance-toast';
 import type { HistoryOf } from './day-history-dialog';
 import { rerollBody, type Reroll } from './reroll';
 import { AdvancedOptions, buildAdvancedRequest, type AdvancedValue } from './advanced-options';
 import { askedOf, repeatsOf, WasteLevelChoice, type WasteLevel } from './less-waste';
 import { useFormat } from '@/lib/use-format';
+import { useLanding } from '@/lib/use-landing';
+import { useShownAfter, WAIT_SAID_AFTER_MS } from '@/lib/use-shown-after';
 import { cn } from '@/lib/utils';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { DOT } from '@/lib/figure-line';
@@ -175,6 +177,7 @@ function MealPlansContent() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [openPlan, setOpenPlan] = useState<string | null>(linked?.planId ?? null);
+  const land = useLanding();
   // The day of a plan that a link or the calendar leads to, until its card has gone there: the plan may still be on its way, and the list still being narrowed to it.
   const [sought, setSought] = useState(linked);
   // Whether the form for a new plan was opened or closed by hand, or a link asked for it (`?new=1`): until then it is open only where the profile has no plan to read.
@@ -404,6 +407,8 @@ function MealPlansContent() {
       setFormAsked(false);
       invalidate();
       setOpenPlan(plan.id);
+      // The form folds, and the plan it made is named to a screen reader as its card comes.
+      land(planAnchor(plan.id));
     },
     onError: (e: unknown, body: GenerateBody) => {
       const needed = relaxationNeeded(e);
@@ -411,6 +416,9 @@ function MealPlansContent() {
       if (!needed) fail(t('errGenerate'))(e);
     },
   });
+  // A plan on its way: said aloud as well, once the wait is long enough to notice.
+  const making = generate.isPending || saveTargets.isPending;
+  const makingSaid = useShownAfter(making, WAIT_SAID_AFTER_MS);
 
   // A re-roll that was refused for something the user can allow: a locked
   // recipe that may no longer go into the plan can be dropped, days that have
@@ -1100,9 +1108,12 @@ function MealPlansContent() {
               }}
             />
             {active && <SupplyNote diet={planDiet} mealCount={planMeals} />}
-            <Button type="submit" disabled={generate.isPending || saveTargets.isPending}>
-              {generate.isPending || saveTargets.isPending ? t('generating') : t('generateButton')}
+            <Button type="submit" disabled={making}>
+              {making ? t('generating') : t('generateButton')}
             </Button>
+            <p aria-live="polite" className="sr-only">
+              {makingSaid ? t('generating') : ''}
+            </p>
           </form>
         </CardContent>
       </Card>

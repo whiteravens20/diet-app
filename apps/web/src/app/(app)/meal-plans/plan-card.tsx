@@ -63,7 +63,7 @@ import { saveText } from '@/lib/save-file';
 import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
 import { SIDE_BY_SIDE, useMediaMatch } from '@/lib/media-match';
-import { useShownAfter } from '@/lib/use-shown-after';
+import { useShownAfter, WAIT_SAID_AFTER_MS } from '@/lib/use-shown-after';
 import { useEntryAmount } from '@/components/diary-entry-amount';
 import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { lastDayOf, planTable, type PlanWords } from './plan-export';
@@ -195,6 +195,9 @@ const PANTRY_LINE: Partial<Record<PantryUse, 'pantryCounted' | 'pantryLeftOut' |
 
 /** The name a day of a plan has on the page, for whatever leads to it. */
 export const dayAnchor = (planId: string, date: string): string => `plan-${planId}-${date}`;
+
+/** The button of a plan's card that names the plan and shows its days. */
+export const planAnchor = (planId: string): string => `plan-${planId}`;
 
 /** Another day of the plan, from today on and not skipped, can take a part of a day's gap. */
 const spreadsFrom = (plan: MealPlan, day: MealPlanDay, today: string): boolean =>
@@ -1919,6 +1922,7 @@ export function PlanCard({
       {/* What the plan is opens it: one control, with the triangle of a list that unfolds beside what it names. On a narrow screen what can be done with the plan goes under it. */}
       <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4">
         <button
+          id={planAnchor(summary.id)}
           type="button"
           onClick={onToggle}
           aria-expanded={open}
@@ -2534,9 +2538,6 @@ function MacrosLine({
 /** The controls of a meal that ask for an offer: where the wait of the offer is said. */
 type OfferAskedBy =
   'swap' | 'ai' | 'favorite_ingredients' | 'favorites' | 'same' | 'another' | 'forWhom';
-
-/** How long a wait lasts before it is said: an answer sooner than that changes nothing on the screen. */
-const WAIT_SAID_AFTER_MS = 300;
 
 /** A ring that turns while something lasts. */
 function Turning({ className }: { className?: string }) {
