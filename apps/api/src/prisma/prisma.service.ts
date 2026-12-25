@@ -13,6 +13,18 @@ import type { Env } from '../config/env.js';
  */
 const TRANSACTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 
+/**
+ * How the driver connects: a statement waits for a connection, one of the pool or a new one, as long as a transaction
+ * does. Left to the driver it waits for ever, so a database gone quiet kept every request waiting until it was back;
+ * now a request is refused as by a busy server (`AllExceptionsFilter`). A statement under way has no limit here: a load
+ * of the catalogue or an import of products has ones longer than any request's, and the driver puts a connection whose
+ * statement it gave up on back into the pool, with its transaction still open.
+ */
+export const connectionTo = (url: string) => ({
+  connectionString: url,
+  connectionTimeoutMillis: TRANSACTIONS.maxWait,
+});
+
 /** How much of a slow statement is written to the log. */
 const MOST_OF_A_STATEMENT = 400;
 
@@ -39,7 +51,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor(config: ConfigService<Env, true>) {
     const slow = config.get('SLOW_QUERY_MS', { infer: true });
     super({
-      adapter: new PrismaPg({ connectionString: config.get('DATABASE_URL', { infer: true }) }),
+      adapter: new PrismaPg(connectionTo(config.get('DATABASE_URL', { infer: true }))),
       transactionOptions: TRANSACTIONS,
       ...(slow === undefined ? {} : { log: [{ emit: 'event' as const, level: 'query' as const }] }),
     });

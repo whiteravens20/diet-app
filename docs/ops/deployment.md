@@ -335,7 +335,8 @@ API process: see [More than one API process](#more-than-one-api-process).
 
 Checking a password costs about a fifth of a second of processor time by design. The
 checks run beside the request handling, not in it, and at most 64 wait at once; beyond
-that a request is answered `503 SERVER_BUSY`.
+that a request is answered `503 SERVER_BUSY`. So is one that waited ten seconds for a
+connection to the database: with every connection taken, or a database that does not answer.
 
 ### How much an account may hold
 

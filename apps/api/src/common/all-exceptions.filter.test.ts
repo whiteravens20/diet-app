@@ -1,7 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import {
-  type ArgumentsHost,
   BadRequestException,
   ConflictException,
   HttpException,
@@ -9,29 +8,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { describe, expect, it, vi } from 'vitest';
-import { AllExceptionsFilter } from './all-exceptions.filter.js';
-
-/** Run the filter on `exception` and return the status and body it wrote. */
-function answerTo(exception: unknown): { status: number; body: Record<string, unknown> } {
-  const written = { status: 0, body: {} as Record<string, unknown> };
-  const res = {
-    status(code: number) {
-      written.status = code;
-      return this;
-    },
-    json(body: Record<string, unknown>) {
-      written.body = body;
-    },
-  };
-  const host = { switchToHttp: () => ({ getResponse: () => res }) } as unknown as ArgumentsHost;
-  const filter = new AllExceptionsFilter();
-  // The filter logs what it could not classify; keep the test output quiet.
-  vi.spyOn(filter['logger'], 'error').mockImplementation(() => undefined);
-  vi.spyOn(filter['logger'], 'warn').mockImplementation(() => undefined);
-  filter.catch(exception, host);
-  return written;
-}
+import { describe, expect, it } from 'vitest';
+import { answerTo } from '../testing/answer-to.js';
 
 const databaseError = (code: string) =>
   new Prisma.PrismaClientKnownRequestError('refused', { code, clientVersion: 'test' });
@@ -158,7 +136,15 @@ describe('AllExceptionsFilter', () => {
 
   it.each([
     [new Error('connection string postgresql://user:secret@db/app is wrong')],
-    [databaseError('P1001')],
+    // A column the database does not have.
+    [databaseError('P2022')],
+    // A transaction that had its connection and went past its time: no want of one.
+    [
+      new Prisma.PrismaClientKnownRequestError(
+        'Transaction API error: Transaction already closed: the timeout was 30000 ms',
+        { code: 'P2028', clientVersion: 'test' },
+      ),
+    ],
     ['a thrown string'],
   ])('answers anything else as a 500 that says nothing about the cause (%#)', (exception) => {
     const { status, body } = answerTo(exception);

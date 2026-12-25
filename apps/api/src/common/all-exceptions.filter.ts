@@ -72,6 +72,29 @@ function textNoDatabaseTakes(exception: unknown): boolean {
   return cause?.code === '22021' || cause?.originalCode === '22021';
 }
 
+/** What the driver says where it got no connection in time: from a pool all taken, or from a database that is silent. */
+const NO_CONNECTION: ReadonlySet<string> = new Set([
+  'timeout exceeded when trying to connect',
+  'Connection terminated due to connection timeout',
+]);
+
+/**
+ * Whether the database gave the request no connection: every one was taken for as long as a request waits, or it does
+ * not answer. That passes, as a server busy with passwords does, and is answered the same.
+ */
+function databaseGaveNoConnection(exception: unknown): boolean {
+  if (!(exception instanceof Prisma.PrismaClientKnownRequestError))
+    return exception instanceof Error && NO_CONNECTION.has(exception.message);
+  const meta = exception.meta as
+    { driverAdapterError?: { cause?: { kind?: unknown } } } | undefined;
+  return (
+    exception.code === 'P1001' ||
+    meta?.driverAdapterError?.cause?.kind === 'DatabaseNotReachable' ||
+    // A transaction that began and went past its time has the same code.
+    (exception.code === 'P2028' && exception.message.includes('Unable to start a transaction'))
+  );
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -124,6 +147,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
         statusCode: 400,
         error: 'VALIDATION_FAILED',
         message: 'Request payload failed validation.',
+      });
+      return;
+    }
+
+    if (databaseGaveNoConnection(exception)) {
+      this.logger.warn('No connection to the database in time, answered as 503 SERVER_BUSY');
+      res.status(503).json({
+        statusCode: 503,
+        error: 'SERVER_BUSY',
+        message: 'The server is busy right now. Try again in a moment.',
       });
       return;
     }
