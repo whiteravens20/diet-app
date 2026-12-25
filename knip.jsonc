@@ -1,13 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // A test makes a pipe with the system's own tool: Node has no call for it.
-  "ignoreBinaries": ["mkfifo"],
   "workspaces": {
     "apps/api": {
-      // `start:worker` runs the built `dist/worker.js`, and the Compose service
-      // `db-init` the built `dist/db-init.js`; declare the sources so knip
-      // doesn't report those entrypoints as unused files.
-      "entry": ["src/main.ts", "src/worker.ts", "src/db-init.ts", "scripts/*.ts"],
+      // The Compose service `db-init` runs the built `dist/db-init.js`; declare
+      // the source so knip doesn't report that entrypoint as an unused file.
+      "entry": ["src/db-init.ts", "scripts/*.ts"],
     },
     "apps/web": {
       // The icon script is run by hand: nothing imports it. The web server's container loads
