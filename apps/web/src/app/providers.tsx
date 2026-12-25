@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Palette } from '@diet-app/shared';
+import { foldsGoAlong } from '../lib/folds-go-along';
 import { DEFAULT_PALETTE, PALETTE_COOKIE } from '../lib/palette';
 import { LOCALE_COOKIE, pickFromBrowserLanguage } from '../lib/locale';
 import { removeOfflineLeftovers } from '../lib/offline-leftovers';
@@ -59,6 +60,8 @@ export function Providers({
   useEffect(() => {
     void removeOfflineLeftovers();
   }, []);
+
+  useEffect(foldsGoAlong, []);
 
   // Mirror palette changes onto `<html data-palette>` + the cookie so SSR and
   // CSR agree. `PATCH /users/me` (cross-device sync) is owned by the settings

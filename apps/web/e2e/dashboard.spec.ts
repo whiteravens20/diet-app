@@ -34,4 +34,32 @@ test.describe('the dashboard', () => {
     await page.getByRole('link', { name: texts.open!, exact: true }).click();
     await page.waitForURL(`**/meal-plans?profile=${account.profileId}`);
   });
+
+  test('goes along with its fold as a press opens it', async ({ session, messages }) => {
+    const page = session.page;
+    await page.goto('/dashboard');
+    await settled(page);
+    const line = page
+      .locator('summary')
+      .filter({ hasText: (messages.profileSummary as Texts).more! });
+    const fold = line.locator('..');
+
+    // What the fold holds is read as it opens for the first time. Closed then, it opens with all of it from the first.
+    await line.click();
+    await expect(page.locator('.recharts-sector').first()).toBeVisible();
+    await settled(page);
+    await line.click();
+    await expect(fold).not.toHaveAttribute('open');
+    await line.click();
+
+    // The page has moved on until all the fold holds is seen, or its line stands at the top.
+    await expect
+      .poll(() =>
+        fold.evaluate((element) => {
+          const { top, bottom } = element.getBoundingClientRect();
+          return bottom <= window.innerHeight || Math.abs(top) <= 1;
+        }),
+      )
+      .toBe(true);
+  });
 });
