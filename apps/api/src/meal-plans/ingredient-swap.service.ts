@@ -60,7 +60,7 @@ import {
   mayCarry,
   type CookedMeal,
 } from './meal-plans.service.js';
-import { planOfDay, settleNewRecipes, wholeAddition } from './plan-days.js';
+import { mealNutrition, planOfDay, restsOf, settleNewRecipes } from './plan-days.js';
 import { readPlanLimits, type LimitedRecipe } from './plan-limits.js';
 import { joinSizings, writePlan } from './plan-write.js';
 import {
@@ -127,14 +127,27 @@ export class IngredientSwapService {
       portion,
       { now, plate: s.meal.plate },
     );
-    const held = (perServing: Nutrition, pieces: readonly PieceUse[]): Nutrition => ({
-      calories: Math.round(perServing.calories * portion + wholeAddition(pieces, 'calories')),
-      protein: Math.round(perServing.protein * portion + wholeAddition(pieces, 'protein')),
-      fat: Math.round(perServing.fat * portion + wholeAddition(pieces, 'fat')),
-      carbs: Math.round(perServing.carbs * portion + wholeAddition(pieces, 'carbs')),
-    });
-    const before = held(s.before, now);
-    const after = held(s.facts.perServing, then);
+    // As the plan shows the meal: with its eater's own plate of the dish and the rests of packs it finishes beside it,
+    // which stay with the meal while its dish holds their foods.
+    const shown = (perServing: Nutrition, pieces: readonly PieceUse[], rests: unknown): Nutrition =>
+      mealNutrition({
+        ...s.meal,
+        pieces,
+        rests,
+        recipe: {
+          caloriesPerServing: perServing.calories,
+          proteinPerServing: perServing.protein,
+          fatPerServing: perServing.fat,
+          carbsPerServing: perServing.carbs,
+        },
+      });
+    const rests = restsOf(s.meal.rests);
+    const before = shown(s.before, now, rests);
+    const after = shown(
+      s.facts.perServing,
+      then,
+      rests.filter((rest) => s.lines.some((line) => line.ingredientId === rest.ingredientId)),
+    );
     const taken = (ingredient: typeof s.from, amount: number): PlannedIngredient =>
       toPlannedIngredients(
         [
