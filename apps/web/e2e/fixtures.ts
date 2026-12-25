@@ -293,12 +293,43 @@ export async function planNoteClosed(
 /** The rules a page is held to: WCAG 2.1 and 2.2, levels A and AA. */
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** What stands in the way of somebody using the page as it is now: the two graver of the four degrees. */
+/** How often a page is looked at again where something of it began to change while it was judged. */
+const LOOKS = 3;
+
+/**
+ * What stands in the way of somebody using the page as it is now: the two graver of the four degrees. An answer that
+ * comes while the page is judged begins a change of its own, and a button half-way between two colours is no barrier:
+ * the page is looked at again once that is over, and what does stand in the way is found again.
+ */
 export async function barriers(page: Page): Promise<string[]> {
-  // Once what is changing has come to its end: WebKit ends even a transition cut short for less motion
-  // only at its next frame, and until then a button that has just been enabled is drawn as a disabled one.
-  // What is not drawn is not judged, and nothing is waited for without end: the whole of a test went on this
-  // once, on four projects of a run, and the page is judged as it stands then.
+  for (let look = 1; ; look += 1) {
+    await changesOver(page);
+    const begun = await page.evaluateHandle(() => {
+      const count = { changes: 0 };
+      addEventListener('transitionrun', () => (count.changes += 1), true);
+      return count;
+    });
+    const { violations } = await new AxeBuilder({ page }).withTags(RULES).analyze();
+    const found = violations
+      .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+      .flatMap((violation) =>
+        violation.nodes.map(
+          (node) =>
+            `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary?.split('\n').slice(1).join(' ').trim().slice(0, 200)}`,
+        ),
+      );
+    if (found.length === 0 || look === LOOKS) return found;
+    if ((await begun.evaluate((count) => count.changes)) === 0) return found;
+  }
+}
+
+/**
+ * Waits until what is changing on the page has come to its end: WebKit ends even a transition cut short for less motion
+ * only at its next frame, and until then a button that has just been enabled is drawn as a disabled one. What is not
+ * drawn is not waited for, and nothing is without end: the whole of a test went on this once, on four projects of a run,
+ * and the page is judged as it stands then.
+ */
+async function changesOver(page: Page): Promise<void> {
   const running = await page.evaluate(async () => {
     const drawn = document
       .getAnimations()
@@ -318,13 +349,4 @@ export async function barriers(page: Page): Promise<string[]> {
       );
   });
   if (running.length > 0) console.log('Still changing after 3 s:', running);
-  const { violations } = await new AxeBuilder({ page }).withTags(RULES).analyze();
-  return violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .flatMap((violation) =>
-      violation.nodes.map(
-        (node) =>
-          `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary?.split('\n').slice(1).join(' ').trim().slice(0, 200)}`,
-      ),
-    );
 }
