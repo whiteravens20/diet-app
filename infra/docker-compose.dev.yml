@@ -23,6 +23,11 @@ services:
       - '127.0.0.1:5432:5432'
     volumes:
       - postgres-dev:/var/lib/postgresql
+    # Root only gives the data to the server's own user and hands the server over to it: these five are what
+    # that takes, on a new volume and on one that exists. The server itself runs with no capability at all.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ['no-new-privileges:true']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-diet}']
       interval: 10s
@@ -37,6 +42,9 @@ services:
       - '127.0.0.1:11434:11434'
     volumes:
       - ollama-dev:/root/.ollama
+    # Root owns its volume of models: it needs no capability for them, nor for its port.
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
 
 volumes:
   postgres-dev:

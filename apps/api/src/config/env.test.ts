@@ -106,6 +106,27 @@ describe('the Compose files', () => {
       }
   });
 
+  it('leave no service a capability it was not seen to need, nor a way to a new privilege', () => {
+    /** What each service may still do as root; none for one that is not here. */
+    const KEPT: Record<string, string> = {
+      postgres: '[CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]',
+      'data-init': '[CHOWN, DAC_OVERRIDE]',
+      mirror: '[DAC_OVERRIDE]',
+    };
+    for (const file of [...FILES, 'docker-compose.dev.yml']) {
+      const services = servicesOf(file);
+      expect(services.size, file).toBeGreaterThanOrEqual(2);
+      for (const [service, block] of services) {
+        const lines = block.join('\n');
+        expect(lines, `${file} ${service}`).toMatch(/^ {4}cap_drop: \[ALL\]$/m);
+        expect(lines, `${file} ${service}`).toMatch(
+          /^ {4}security_opt: \['no-new-privileges:true'\]$/m,
+        );
+        expect(/^ {4}cap_add: (.*)$/m.exec(lines)?.[1], `${file} ${service}`).toBe(KEPT[service]);
+      }
+    }
+  });
+
   it('give each of the three a limit of memory, which .env can change, and one of processes', () => {
     for (const file of FILES)
       for (const [service, memory] of [

@@ -64,8 +64,11 @@ keeps the pictures it resizes in memory (`/web/apps/web/.next/cache`, owned by t
 image's user), so they are made again after a restart. An override of yours that mounts a
 directory of the host into one of them read-write keeps working; one that has them write
 inside the image's own tree does not, and says so with `EROFS` in the service's log.
-`db-init` and `data-init` run once at a start and end, unconfined: they migrate the database
-and own the data volume. `postgres`, `ollama` and `traefik` are as their images ship them.
+The other services gain no new privilege either, and keep of root's capabilities only what
+they were seen to need: `postgres` five (`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`,
+`SETUID`), with which root gives the data to the server's own user and starts it as that user,
+`data-init` two (`CHOWN`, `DAC_OVERRIDE`), with which it brings the curated data into its
+volume, `mirror` one, to read your key, and `db-init`, `ollama` and `traefik` none.
 
 Each of the three may take so much memory and no more: 1 GB the API and the worker, 512 MB
 the web server (`API_MEMORY`, `WORKER_MEMORY` and `WEB_MEMORY` in `.env`), and 256 processes.

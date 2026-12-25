@@ -53,6 +53,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-diet_app}
     volumes:
       - postgres-data:/var/lib/postgresql
+    # Root only gives the data to the server's own user and hands the server over to it: these five are what
+    # that takes, on a new volume and on one that exists. The server itself runs with no capability at all.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ['no-new-privileges:true']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-diet}']
       interval: 10s
@@ -76,6 +81,8 @@ services:
     working_dir: /app/apps/api
     # The migrations, then the role `api` and `worker` connect as (apps/api/src/db-init.ts).
     command: ['node', 'dist/db-init.js']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     depends_on:
       postgres: { condition: service_healthy }
     restart: 'no'
@@ -227,6 +234,9 @@ services:
     networks: [internal, out]
     volumes:
       - ollama-models:/root/.ollama
+    # Root owns its volume of models: it needs no capability for them, nor for its port.
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     # On the loopback alone, for `ollama pull` from this machine: Ollama asks nobody who they are, so a port open
     # to the network lets anybody on it run and pull models here. The API reaches it at `http://ollama:11434`.
     ports:
@@ -279,6 +289,8 @@ services:
       - '80:80'
     volumes:
       - ./traefik:/etc/traefik:ro
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
 
 volumes:
   postgres-data:
