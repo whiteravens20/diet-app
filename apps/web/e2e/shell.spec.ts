@@ -247,6 +247,57 @@ test.describe('the navigation', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
+  test('stays in sight on a wide screen to the very end of a long page, whole in a low window too', async ({
+    session,
+    messages,
+  }) => {
+    const page = session.page;
+    test.skip(narrow(page), 'a narrow screen has a bar over the page');
+    const nav = texts(messages, 'nav');
+    const menu = page.getByRole('complementary');
+    const signOut = menu.getByRole('button', { name: nav.signOut! });
+    await page.goto('/recipes');
+    await settled(page);
+    const size = page.viewportSize()!;
+    // The middle of the page, then its end, where the footer stands under the menu too.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(size.height / 2);
+    const first = menu.getByRole('link', { name: nav.dashboard! });
+    const wholeInSight = async () => {
+      await expect(first).toBeInViewport({ ratio: 1 });
+      await expect(signOut).toBeInViewport({ ratio: 1 });
+    };
+    await wholeInSight();
+    const footer = page.getByRole('contentinfo');
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer).toBeInViewport({ ratio: 1 });
+    await wholeInSight();
+
+    // What its bell opens is wider than the menu, and stands over the page.
+    const bell = texts(messages, 'notifications').label!;
+    await menu.getByRole('button', { name: bell }).click();
+    const opened = page.getByRole('dialog', { name: bell });
+    await expect(opened).toBeInViewport({ ratio: 1 });
+    const over = await opened.evaluate((panel) => {
+      const { right, top, height } = panel.getBoundingClientRect();
+      return panel.contains(document.elementFromPoint(right - 4, top + height / 2));
+    });
+    expect(over).toBe(true);
+    await page.keyboard.press('Escape');
+
+    // In a window too low for all of it the links scroll between what stays.
+    try {
+      await page.setViewportSize({ width: size.width, height: 360 });
+      await expect(signOut).toBeInViewport({ ratio: 1 });
+      const last = menu.getByRole('link', { name: nav.settings! });
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await expect(signOut).toBeInViewport({ ratio: 1 });
+    } finally {
+      await page.setViewportSize(size);
+    }
+  });
+
   test('shuts its drawer when the screen grows wide enough to have it beside the page', async ({
     session,
     messages,
