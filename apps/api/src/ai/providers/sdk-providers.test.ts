@@ -6,6 +6,7 @@ import {
   type AiProviderAdapter,
   type CompletionOptions,
 } from '../provider.interface.js';
+import { THINKING_ROOM_TOKENS } from '../operations.js';
 import { AnthropicProvider } from './anthropic.provider.js';
 import { OpenAiProvider } from './openai.provider.js';
 import { OpenRouterProvider } from './openrouter.provider.js';
@@ -79,7 +80,7 @@ const cases: Record<string, Case> = {
     adapter: new OpenAiProvider(),
     url: 'https://api.openai.com/v1/chat/completions',
     capField: 'max_completion_tokens',
-    temperature: 0.2,
+    temperature: undefined,
     answer: (text) => openAiAnswer(text),
     cutOff: (text) => openAiAnswer(text, 'length'),
   },
@@ -114,6 +115,10 @@ const options = (overrides: Partial<CompletionOptions> = {}): CompletionOptions 
   dataPolicy: 'any',
   ...overrides,
 });
+
+/** How much a request to OpenRouter asks the model to think. */
+const thinks = (request: Sent): unknown =>
+  (request.body.reasoning as { effort?: unknown } | undefined)?.effort;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -213,7 +218,7 @@ describe('the endpoints OpenRouter may send a request to', () => {
       error: { message: 'Reasoning is mandatory for this endpoint and cannot be disabled.' },
     };
     transport((request) =>
-      request.body.reasoning ? json(400, refusal) : json(200, openAiAnswer('{}')),
+      thinks(request) === 'none' ? json(400, refusal) : json(200, openAiAnswer('{}')),
     );
 
     await openrouter.chat(messages, options({ reasoning: 'none', dataPolicy: 'no_retention' }));
@@ -589,18 +594,23 @@ describe('asking for an answer without thinking first', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('asks a model that refuses the setting once more without it, and gives that answer', async () => {
+  it('asks a model that cannot do without once more, for the least it takes and with room for it', async () => {
     // A model whose thinking cannot be turned off answers 400 to the request that asks for it.
     transport((request) =>
-      request.body.reasoning ? json(400, refusal) : json(200, openAiAnswer('thought it over')),
+      thinks(request) === 'none' ? json(400, refusal) : json(200, openAiAnswer('thought it over')),
     );
 
     await expect(openrouter.chat(messages, options({ reasoning: 'none' }))).resolves.toMatchObject({
       text: 'thought it over',
     });
     expect(sent).toHaveLength(2);
-    expect(sent[1]!.body).not.toHaveProperty('reasoning');
-    expect(sent[1]!.body).toMatchObject({ model: 'some-model', max_tokens: 321 });
+    expect(sent[0]!.body.max_tokens).toBe(321);
+    expect(sent[1]!.body).toMatchObject({
+      model: 'some-model',
+      reasoning: { effort: 'low' },
+      // What it thinks counts against the cap, and must not eat the answer's.
+      max_tokens: 321 + THINKING_ROOM_TOKENS,
+    });
   });
 
   it('reports a request that is refused either way, after asking twice', async () => {
@@ -626,7 +636,7 @@ describe('asking for an answer without thinking first', () => {
   it('gives the second request what is left of the wait, not the whole of it again', async () => {
     // The refusal comes late, and the second request is never answered: the call ends when the one wait does.
     transport(async (request, signal) => {
-      if (!request.body.reasoning) return hang(request, signal);
+      if (thinks(request) !== 'none') return hang(request, signal);
       await new Promise((tick) => setTimeout(tick, 200));
       return json(400, refusal);
     });
@@ -638,14 +648,172 @@ describe('asking for an answer without thinking first', () => {
     expect(slow.timedOut).toBe(true);
     expect(performance.now() - started).toBeLessThan(900);
   });
+});
 
-  it.each(['openai', 'anthropic'])('changes nothing of what %s is sent', async (name) => {
-    const { adapter, answer } = cases[name]!;
-    transport(() => json(200, answer('{}')));
+describe('asking OpenAI for an answer without thinking first', () => {
+  const openai = cases.openai!.adapter;
+  /** In the words OpenAI refuses a value of the setting with, and the setting itself. */
+  const refusedValue = {
+    error: {
+      message: "Unsupported value: 'reasoning_effort' does not support 'none' with this model.",
+      type: 'invalid_request_error',
+      param: 'reasoning_effort',
+      code: 'unsupported_value',
+    },
+  };
+  const refusedSetting = {
+    error: {
+      message: 'Unrecognized request argument supplied: reasoning_effort',
+      type: 'invalid_request_error',
+      param: null,
+      code: null,
+    },
+  };
 
-    await adapter.chat(messages, options({ reasoning: 'none' }));
-    await adapter.chat(messages, options());
+  it('says so in the field it has for that, and says nothing where nothing was asked', async () => {
+    transport(() => json(200, openAiAnswer('{}')));
 
-    expect(sent[0]!.body).toEqual(sent[1]!.body);
+    await openai.chat(messages, options({ reasoning: 'none' }));
+    await openai.chat(messages, options({ reasoning: 'low' }));
+    await openai.chat(messages, options());
+
+    expect(sent.map((one) => one.body.reasoning_effort)).toEqual(['none', 'low', undefined]);
+    expect(sent.map((one) => one.body.max_completion_tokens)).toEqual([321, 321, 321]);
+  });
+
+  it('asks a model that cannot do without for the least it takes, with room for it', async () => {
+    transport((request) =>
+      request.body.reasoning_effort === 'none'
+        ? json(400, refusedValue)
+        : json(200, openAiAnswer('thought it over')),
+    );
+
+    await expect(openai.chat(messages, options({ reasoning: 'none' }))).resolves.toMatchObject({
+      text: 'thought it over',
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.body).toMatchObject({
+      reasoning_effort: 'low',
+      max_completion_tokens: 321 + THINKING_ROOM_TOKENS,
+    });
+  });
+
+  it('asks a model that does not think with nothing said of it', async () => {
+    transport((request) =>
+      'reasoning_effort' in request.body
+        ? json(400, refusedSetting)
+        : json(200, openAiAnswer('at once')),
+    );
+
+    await expect(openai.chat(messages, options({ reasoning: 'none' }))).resolves.toMatchObject({
+      text: 'at once',
+    });
+    await expect(openai.chat(messages, options({ reasoning: 'low' }))).resolves.toMatchObject({
+      text: 'at once',
+    });
+    expect(sent.map((one) => one.body.reasoning_effort)).toEqual([
+      'none',
+      'low',
+      undefined,
+      'low',
+      undefined,
+    ]);
+  });
+
+  it('asks once when the request is refused for something else of it', async () => {
+    transport(() =>
+      json(400, { error: { message: 'Invalid value for messages', param: 'messages' } }),
+    );
+
+    const failed = await failure(openai.chat(messages, options({ reasoning: 'none' })));
+
+    expect(failed.failure).toBe('request_refused');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('keeps every request of one call within its one wait', async () => {
+    transport(async (request, signal) => {
+      if (request.body.reasoning_effort !== 'none') return hang(request, signal);
+      await new Promise((tick) => setTimeout(tick, 200));
+      return json(400, refusedValue);
+    });
+
+    const started = performance.now();
+    const slow = await failure(
+      openai.chat(messages, options({ reasoning: 'none', timeoutMs: 500 })),
+    );
+
+    expect(slow.timedOut).toBe(true);
+    expect(performance.now() - started).toBeLessThan(900);
+  });
+});
+
+describe('asking Claude for an answer without thinking first', () => {
+  const claude = cases.anthropic!.adapter;
+  const refusal = (message: string) => ({
+    type: 'error',
+    error: { type: 'invalid_request_error', message },
+  });
+
+  it('switches it off, asks for the least of it, or says nothing, as asked', async () => {
+    transport(() => json(200, anthropicAnswer('{}')));
+
+    await claude.chat(messages, options({ reasoning: 'none' }));
+    await claude.chat(messages, options({ reasoning: 'low' }));
+    await claude.chat(messages, options());
+
+    expect(sent[0]!.body).toMatchObject({ thinking: { type: 'disabled' }, max_tokens: 321 });
+    expect(sent[1]!.body).toMatchObject({ output_config: { effort: 'low' }, max_tokens: 321 });
+    expect(sent[1]!.body).not.toHaveProperty('thinking');
+    expect(sent[2]!.body).not.toHaveProperty('thinking');
+    expect(sent[2]!.body).not.toHaveProperty('output_config');
+  });
+
+  it('asks a model that cannot be told not to for the least it takes, with room for it', async () => {
+    // As Claude Opus 5.6 and Sonnet 5.6 do: they think at every setting.
+    transport((request) =>
+      request.body.thinking
+        ? json(400, refusal('thinking.type: disabled is not supported on this model'))
+        : json(200, anthropicAnswer('thought it over')),
+    );
+
+    await expect(claude.chat(messages, options({ reasoning: 'none' }))).resolves.toMatchObject({
+      text: 'thought it over',
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.body).toMatchObject({
+      output_config: { effort: 'low' },
+      max_tokens: 321 + THINKING_ROOM_TOKENS,
+    });
+  });
+
+  it('asks a model without the setting with nothing said of it', async () => {
+    // As Claude Haiku 4.5 does, which does not think unless it is asked to.
+    transport((request) =>
+      request.body.output_config
+        ? json(400, refusal('This model does not support the effort parameter.'))
+        : json(200, anthropicAnswer('at once')),
+    );
+
+    await expect(claude.chat(messages, options({ reasoning: 'low' }))).resolves.toMatchObject({
+      text: 'at once',
+    });
+    expect(sent[1]!.body).toMatchObject({ max_tokens: 321 });
+  });
+
+  it('reads the answer beside what the model thought', async () => {
+    transport(() =>
+      json(200, {
+        ...anthropicAnswer(''),
+        content: [
+          { type: 'thinking', thinking: '', signature: 'x' },
+          { type: 'text', text: '{"pick":"A"}' },
+        ],
+      }),
+    );
+
+    await expect(claude.chat(messages, options({ reasoning: 'low' }))).resolves.toMatchObject({
+      text: '{"pick":"A"}',
+    });
   });
 });

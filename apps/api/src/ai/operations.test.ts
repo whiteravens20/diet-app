@@ -78,6 +78,12 @@ describe('the limits of a user request', () => {
         1_500,
       );
   });
+
+  it('leaves the names and the translations of the panel room for a model that thinks by itself', () => {
+    // A name took up to 80 tokens in one language, a translation 100 for its title and description and 40 a step.
+    expect(ingredientNames(1, 1, 0.2).maxTokens).toBeGreaterThanOrEqual(80 + 1_500);
+    expect(recipeTranslation(6, 0.2).maxTokens).toBeGreaterThanOrEqual(100 + 6 * 40 + 1_500);
+  });
 });
 
 describe('the size of an admin batch', () => {
@@ -93,7 +99,7 @@ describe('the size of an admin batch', () => {
       const names = ingredientNames(namesPerCall(locales), locales, 0.2);
       // The answer itself, beside the room for its thinking.
       expect(recipes.maxTokens - 1_500).toBeLessThanOrEqual(6_200);
-      expect(names.maxTokens).toBeLessThanOrEqual(6_200);
+      expect(names.maxTokens - 1_500).toBeLessThanOrEqual(6_200);
     }
   });
 

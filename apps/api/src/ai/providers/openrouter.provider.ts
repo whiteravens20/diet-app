@@ -10,7 +10,7 @@ import {
   type CompletionOptions,
   type CompletionResult,
 } from '../provider.interface.js';
-import type { Reasoning } from '../operations.js';
+import { THINKING_ROOM_TOKENS, type Reasoning } from '../operations.js';
 import { openRouterFailure } from './failures.js';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
@@ -74,15 +74,16 @@ export class OpenRouterProvider implements AiProviderAdapter {
         return await this.ask(messages, opts, opts.reasoning, opts.timeoutMs);
       } catch (err) {
         // A model whose thinking cannot be turned off refuses the request that
-        // asks for it, at once and unbilled. It is asked again as it is set up,
-        // in the time that is left: that is the same request made acceptable,
-        // not another try of one that failed.
+        // asks for it, at once and unbilled. It is asked again to think the
+        // least it can, with room for it beside the answer, in the time that
+        // is left: that is the same request made acceptable, not another try
+        // of one that failed.
         if (!(opts.reasoning === 'none' && err instanceof OpenAI.APIError && err.status === 400))
           throw err;
         return await this.ask(
           messages,
-          opts,
-          undefined,
+          { ...opts, maxTokens: opts.maxTokens + THINKING_ROOM_TOKENS },
+          'low',
           Math.max(1, opts.timeoutMs - (Date.now() - started)),
         );
       }

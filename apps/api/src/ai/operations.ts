@@ -19,19 +19,28 @@ export interface Operation {
    */
   timeoutMs: number;
   /**
-   * How much the model thinks before it answers, where its provider has a
-   * setting for that. What a user waits for is mostly short, and a model that
-   * thinks about it spends the cap, and the user's time, on the thinking:
-   * those are asked with `none`. A recipe draft is asked with `low`: a little
+   * How much the model thinks before it answers, where it has a setting for
+   * that. What a user waits for is mostly short, and a model that thinks about
+   * it spends the cap, and the user's time, on the thinking: those are asked
+   * with `none`, and a model that cannot do without gets the least it takes,
+   * with room for it beside the answer. A recipe draft is asked with `low`: a little
    * thinking measurably keeps it to what was asked (`docs/ops/ai-models.md`).
-   * The runs of the administrator's panel leave a model as its provider sets
-   * it up: they wait longer and their caps are wider.
+   * The other runs of the administrator's panel leave a model as its provider
+   * sets it up, and hold room for what it thinks beside the answer.
    */
   reasoning?: Reasoning;
 }
 
 /** How much a model is asked to think before it answers. */
 export type Reasoning = 'none' | 'low';
+
+/**
+ * The room left beside the answer for a model that cannot answer without
+ * thinking first: what it thinks counts against the cap, and a cap measured
+ * for the answer alone can be spent before a word of it is written. Only what
+ * is used of it is billed.
+ */
+export const THINKING_ROOM_TOKENS = 1_500;
 
 /**
  * The longest a user's request waits for a model. The web front-end proxies
@@ -108,8 +117,6 @@ export function recipeDraft(locales: number): Operation {
 
 const BATCH_WAIT_MS = 180_000;
 const BATCH_ANSWER_TOKENS = 6_000;
-/** The room a call of a recipe batch leaves for a little thinking, which counts against its cap. */
-const BATCH_THINKING_TOKENS = 1_500;
 
 const recipeTokens = (locales: number): number => 400 + 700 * locales;
 const nameTokens = (locales: number): number => 40 + 40 * locales;
@@ -126,7 +133,7 @@ export function recipesPerCall(locales: number): number {
 export function recipeBatch(recipes: number, locales: number, temperature: number): Operation {
   return {
     name: 'admin-recipe-batch',
-    maxTokens: 200 + BATCH_THINKING_TOKENS + recipes * recipeTokens(locales),
+    maxTokens: 200 + THINKING_ROOM_TOKENS + recipes * recipeTokens(locales),
     temperature,
     timeoutMs: BATCH_WAIT_MS,
     reasoning: 'low',
@@ -142,7 +149,7 @@ export function namesPerCall(locales: number): number {
 export function ingredientNames(names: number, locales: number, temperature: number): Operation {
   return {
     name: 'admin-ingredient-names',
-    maxTokens: 200 + names * nameTokens(locales),
+    maxTokens: 200 + THINKING_ROOM_TOKENS + names * nameTokens(locales),
     temperature,
     timeoutMs: BATCH_WAIT_MS,
   };
@@ -152,7 +159,7 @@ export function ingredientNames(names: number, locales: number, temperature: num
 export function recipeTranslation(steps: number, temperature: number): Operation {
   return {
     name: 'admin-recipe-translation',
-    maxTokens: 300 + 120 * steps,
+    maxTokens: 300 + THINKING_ROOM_TOKENS + 120 * steps,
     temperature,
     timeoutMs: BATCH_WAIT_MS,
   };
