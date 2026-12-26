@@ -67,6 +67,15 @@ test.describe('a page of a signed-in account has nothing that keeps somebody fro
 
     expect(await barriers(page), 'the open plan').toEqual([]);
 
+    // What a meal's card says of the ways to change it, and of the dish it is offered, on the colour of its time of day.
+    const ofAMeal = (action: string) => new RegExp(`^${loose(`${action}: `)}`);
+    const lunch = page.locator('li[id^="meal-"]').nth(1);
+    await lunch.getByRole('button', { name: ofAMeal(plans.changeMeal!) }).click();
+    await lunch.getByRole('button', { name: ofAMeal(plans.swap!) }).click();
+    await expect(lunch.getByRole('group', { name: plans.offerTitle!, exact: true })).toBeVisible();
+    expect(await barriers(page), 'a dish offered for a meal').toEqual([]);
+    await lunch.getByRole('button', { name: ofAMeal(plans.changeMeal!) }).click();
+
     await page.getByRole('button', { name: plans.addCustomMeal! }).first().click();
     await expect(page.getByRole('dialog', { name: plans.customModalTitle! })).toBeVisible();
     expect(await barriers(page), "the window for a meal of one's own").toEqual([]);
