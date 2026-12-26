@@ -28,13 +28,13 @@
  * recipes never carry hand-authored values.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { RECIPE_DIET_TAGS, type LabelTotals, type Unit } from '@diet-app/shared';
+import { RECIPE_DIET_TAGS, RECIPE_LIMITS, type LabelTotals, type Unit } from '@diet-app/shared';
 import { sameTotals, storedTotals } from '../../engine/label-totals.js';
 import { allergensOf, recipeFacts, servingColumns } from '../../engine/recipe-facts.js';
 import { UnitConversionError } from '../../engine/units.js';
 import { computeFingerprint } from '../drafts/fingerprint.js';
 import { sameName } from '../drafts/ship/ingredient-overrides.writer.js';
-import { asLocaleMap, en, loadCatalogue, type Catalogue } from './catalogue.js';
+import { asLocaleMap, en, loadCatalogue, slugify, type Catalogue } from './catalogue.js';
 import { fillEntryLabels } from './entry-labels.js';
 import { resolveDataDir } from './data-hash.js';
 import { MOVABLE, moveUses, UnitsStandInTheWay, type MovedUses } from './move-uses.js';
@@ -478,7 +478,8 @@ async function applyRecipes(
   // A slug is one recipe's. Where the data now uses a slug that a recipe of
   // this instance holds, the two are told apart by what they are made of: the
   // same making is the same recipe, which becomes the data's and keeps its
-  // id; another making keeps its row and gives the slug up.
+  // id; another making keeps its row and gets another slug, by which the
+  // instance's files go on knowing it.
   const held = await db.recipe.findMany({
     where: {
       slug: { in: catalogue.recipes.map((recipe) => recipe.slug) },
@@ -487,8 +488,20 @@ async function applyRecipes(
     select: { id: true, slug: true, fingerprint: true, createdByUserId: true },
   });
   const heldBySlug = new Map(held.map((row) => [row.slug!, row]));
+  const ofTheData = new Set(catalogue.recipes.map((recipe) => recipe.slug));
   let adopted = 0;
   let renamed = 0;
+  // One of the instance's library that gave its slug up to an earlier update was left without any.
+  const unnamed = await db.recipe.findMany({
+    where: { slug: null, origin: 'curated', createdByUserId: null },
+    select: { id: true, title: true },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  for (const row of unnamed)
+    await db.recipe.update({
+      where: { id: row.id },
+      data: { slug: await freeSlug(db, slugify(row.title), ofTheData) },
+    });
 
   let done = 0;
   for (const recipe of catalogue.recipes) {
@@ -544,7 +557,10 @@ async function applyRecipes(
       id = holder.id;
       adopted += 1;
     } else if (holder) {
-      await db.recipe.update({ where: { id: holder.id }, data: { slug: null } });
+      await db.recipe.update({
+        where: { id: holder.id },
+        data: { slug: await freeSlug(db, recipe.slug, ofTheData) },
+      });
       renamed += 1;
     }
     if (id) {
@@ -602,8 +618,18 @@ async function applyRecipes(
     );
   if (renamed > 0)
     log(
-      `${renamed} recipe(s) this instance added gave up a slug the data now uses for another recipe; they stay in the library.`,
+      `${renamed} recipe(s) this instance added got another slug, the data now using theirs for another recipe; they stay in the library.`,
     );
+}
+
+/** `base`, or `base` with the first number from 2 on, that no recipe has and `taken` does not hold. */
+async function freeSlug(db: Db, base: string, taken: ReadonlySet<string>): Promise<string> {
+  for (let number = 1; ; number += 1) {
+    const end = number === 1 ? '' : `-${number}`;
+    const slug = `${base.slice(0, RECIPE_LIMITS.slug - end.length)}${end}`;
+    if (taken.has(slug)) continue;
+    if (!(await db.recipe.findUnique({ where: { slug }, select: { id: true } }))) return slug;
+  }
 }
 
 /**

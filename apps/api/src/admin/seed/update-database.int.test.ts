@@ -604,7 +604,7 @@ describe('updating the curated database', () => {
       expect(await t.prisma.recipe.count({ where: { fingerprint: mine.fingerprint } })).toBe(1);
     });
 
-    it('gives the slug up when the recipe of the data is made differently, and both are in the library', async () => {
+    it('gets another slug when the recipe of the data is made differently, and both are in the library', async () => {
       const mine = await shipped([100, 100]);
 
       await updateDatabase(t.prisma, dataWithTomatoRice().dir, quiet);
@@ -613,7 +613,7 @@ describe('updating the curated database', () => {
       expect(fromData).toMatchObject({ origin: 'seed', title: 'Tomato rice' });
       expect(fromData.id).not.toBe(mine.id);
       expect(await t.prisma.recipe.findUniqueOrThrow({ where: { id: mine.id } })).toMatchObject({
-        slug: null,
+        slug: 'tomato-rice-2',
         origin: 'curated',
         title: 'Tomato rice of this instance',
         retiredAt: null,
@@ -622,6 +622,17 @@ describe('updating the curated database', () => {
       await updateDatabase(t.prisma, dataWithTomatoRice().dir, quiet);
       expect(await t.prisma.recipe.count({ where: { title: { startsWith: 'Tomato rice' } } })).toBe(
         2,
+      );
+    });
+
+    it('gets one from its title when an earlier update left it with none', async () => {
+      const mine = await shipped([100, 100]);
+      await t.prisma.recipe.update({ where: { id: mine.id }, data: { slug: null } });
+
+      await updateDatabase(t.prisma, dataWithTomatoRice().dir, quiet);
+
+      expect((await t.prisma.recipe.findUniqueOrThrow({ where: { id: mine.id } })).slug).toBe(
+        'tomato-rice-of-this-instance',
       );
     });
   });
