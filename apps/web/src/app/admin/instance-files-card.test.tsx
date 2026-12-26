@@ -45,8 +45,10 @@ function shown(
       recipeFiles: 1,
       recipes: 4,
       names: 2,
+      products: 1,
       version: null,
-      notRestored: 0,
+      waiting: { recipes: 0, names: 0, products: 0 },
+      unreadable: [],
       ...files,
     },
   } as ShipConfigDto);
@@ -68,16 +70,38 @@ describe("the instance's own files, in the panel", () => {
     expect(
       await screen.findByText('Written by version 0.78.0 of the application.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/earlier layout/)).toBeNull();
+    expect(screen.queryByText(/The database does not have all/)).toBeNull();
+    expect(screen.queryByText(/cannot be read/)).toBeNull();
   });
 
-  it('say that files of the earlier layout are to be restored before anything is written', async () => {
-    shown({ notRestored: 2 });
+  it('say how much of them the database does not have, and that it stays there until a restore', async () => {
+    shown({ waiting: { recipes: 3, names: 7, products: 1 } });
+
+    // The figures are held together with their words, each in an element of its own.
+    const said = await screen.findByText(
+      (_, element) =>
+        element?.tagName === 'P' &&
+        Boolean(element.textContent?.startsWith('The database does not have all of what')),
+    );
+    expect(said.textContent?.replace(/\s/g, ' ')).toBe(
+      'The database does not have all of what these files hold: recipes: 3 · names: 7 · products: 1. They stay in the files until you restore them.',
+    );
+  });
+
+  it('say it of the products or the names alone too', async () => {
+    shown({ waiting: { recipes: 0, names: 0, products: 1 } });
+
+    expect(await screen.findByText(/^The database does not have all/)).toBeInTheDocument();
+  });
+
+  it('name the files that cannot be read, and that nothing is written until they can', async () => {
+    shown({ unreadable: ['recipes/library.json', 'products.json'] });
 
     expect(
-      await screen.findByText(/^2 files of the earlier layout hold recipes/),
+      await screen.findByText(
+        /^2\s+files cannot be read: recipes\/library\.json, products\.json\. Until you correct or remove them, nothing is written/,
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Written by version/)).toBeNull();
   });
 
   it('refuse in words a restore of files a newer version wrote', async () => {

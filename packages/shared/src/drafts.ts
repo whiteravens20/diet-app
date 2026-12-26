@@ -715,11 +715,17 @@ export const InstanceDataState = z.object({
   /** The version of the application that wrote the files; null before they are first written. */
   version: z.string().nullable(),
   /**
-   * How many files of the earlier layout, one for each ship, hold recipes the
-   * library does not have, or cannot be read. Nothing is written to the
-   * directory while there are any: they are to be restored first.
+   * How much of it the database does not have: the files of another server, or
+   * of a later day than the database, and what a restore had to leave out. It
+   * stays in the files, whatever is written there, until a restore takes it in.
    */
-  notRestored: z.number().int().min(0),
+  waiting: z.object({
+    recipes: z.number().int().min(0),
+    names: z.number().int().min(0),
+    products: z.number().int().min(0),
+  }),
+  /** The files that cannot be read. Nothing is written to the directory while there are any. */
+  unreadable: z.array(z.string()),
 });
 export type InstanceDataState = z.infer<typeof InstanceDataState>;
 
@@ -920,7 +926,7 @@ export type LibraryRecipePatch = z.infer<typeof LibraryRecipePatch>;
 
 /**
  * A recipe as an edit left it, or as it would leave it with `?dryRun=true`. `filesError` says why the instance's files
- * could not be written after a saved edit (`files-not-restored`, or what the file system said); the edit stands.
+ * could not be written after a saved edit (`files-unreadable`, or what the file system said); the edit stands.
  */
 export const LibraryRecipeSaved = z.object({
   recipe: LibraryRecipe,

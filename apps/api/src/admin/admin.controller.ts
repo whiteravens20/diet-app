@@ -54,7 +54,7 @@ import { InstanceFilesService } from './drafts/ship/instance-files.service.js';
 import { retiredIngredientsInUse } from './retired-ingredients.js';
 import { computeDataState, resolveDataDir } from './seed/data-hash.js';
 import { SeedRunner } from './seed/runner.js';
-import { replaceIngredient, ReplaceRefused } from './seed/seeder.js';
+import { replaceIngredient, ReplaceRefused, type Replaced } from './seed/seeder.js';
 import { UsdaImportRunner } from './usda/runner.js';
 
 @Controller('admin')
@@ -281,7 +281,7 @@ export class AdminController {
     @Param('id', requiredUuid) id: string,
     @Body(new ZodValidationPipe(ReplaceIngredientRequest)) body: ReplaceIngredientRequest,
   ): Promise<ReplacedIngredient> {
-    let replaced: ReplacedIngredient;
+    let replaced: Replaced;
     try {
       replaced = await replaceIngredient(this.prisma, id, body.by);
     } catch (err) {
@@ -305,7 +305,8 @@ export class AdminController {
           });
       }
     }
-    await this.files.write();
-    return replaced;
+    const { deletedSlug, ...moved } = replaced;
+    await this.files.write({ ingredients: deletedSlug === null ? [] : [deletedSlug] });
+    return { ...moved, deleted: deletedSlug !== null };
   }
 }

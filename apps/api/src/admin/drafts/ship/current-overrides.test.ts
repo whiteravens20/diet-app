@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { buildCurrentIngredientOverrides } from './current-overrides.js';
+import { buildCurrentIngredientOverrides, mergeNames } from './current-overrides.js';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
 
 type Row = {
@@ -71,5 +71,29 @@ describe('buildCurrentIngredientOverrides', () => {
   it('returns an empty object when there are no MANUAL rows', async () => {
     const file = await buildCurrentIngredientOverrides(fakePrisma([]));
     expect(file).toEqual({});
+  });
+});
+
+describe('the names of two files made one', () => {
+  it('holds every name of both, the second on top in each language, by slug', () => {
+    expect(
+      mergeNames(
+        {
+          tomato: { name: { pl: 'Pomidor', de: 'Tomate' }, storageHint: { pl: 'W cieple' } },
+          kale: { name: { pl: 'Jarmuż' } },
+        },
+        {
+          tomato: { name: { pl: 'Pomidor malinowy' } },
+          apple: { name: { pl: 'Jabłko' } },
+        },
+      ),
+    ).toEqual({
+      apple: { name: { pl: 'Jabłko' } },
+      kale: { name: { pl: 'Jarmuż' } },
+      tomato: {
+        name: { pl: 'Pomidor malinowy', de: 'Tomate' },
+        storageHint: { pl: 'W cieple' },
+      },
+    });
   });
 });

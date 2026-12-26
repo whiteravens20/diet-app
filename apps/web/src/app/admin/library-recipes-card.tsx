@@ -234,8 +234,8 @@ function LibraryRecipeRow({
       ? { text: t('saved'), warning: false }
       : {
           text:
-            saved.filesError === 'files-not-restored'
-              ? t('filesNotRestored')
+            saved.filesError === 'files-unreadable'
+              ? t('filesUnreadable')
               : t('filesWarning', { error: saved.filesError }),
           warning: true,
         };

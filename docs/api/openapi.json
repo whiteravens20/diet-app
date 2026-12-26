@@ -20902,9 +20902,34 @@
               "null"
             ]
           },
-          "notRestored": {
-            "type": "integer",
-            "minimum": 0
+          "waiting": {
+            "type": "object",
+            "properties": {
+              "recipes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "names": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "products": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "recipes",
+              "names",
+              "products"
+            ],
+            "additionalProperties": false
+          },
+          "unreadable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -20914,7 +20939,8 @@
           "names",
           "products",
           "version",
-          "notRestored"
+          "waiting",
+          "unreadable"
         ],
         "additionalProperties": false
       },

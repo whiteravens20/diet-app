@@ -7,6 +7,7 @@ import {
   type ProductQueue,
   type ProductUnderReview,
 } from '@diet-app/shared';
+import type { Removed } from '../admin/drafts/ship/instance-export.js';
 import { InstanceFilesService } from '../admin/drafts/ship/instance-files.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -194,7 +195,7 @@ export class ProductReviewService {
    * it keeps its figures.
    */
   async withdraw(id: string, reason: string, now = new Date()): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    const code = await this.prisma.$transaction(async (tx) => {
       const product = await tx.product.findUnique({ where: { id } });
       if (!product || product.origin !== 'accepted') {
         throw new NotFoundException({
@@ -253,13 +254,14 @@ export class ProductReviewService {
         data: { correction: false },
       });
       await tx.product.delete({ where: { id } });
+      return product.code;
     });
-    await this.writeFiles();
+    await this.writeFiles({ products: [code] });
   }
 
   /** The instance's files hold what the base accepted: what was decided stands whatever becomes of writing them. */
-  private async writeFiles(): Promise<void> {
-    const done = await this.files.write();
+  private async writeFiles(removed?: Removed): Promise<void> {
+    const done = await this.files.write(removed);
     if (done.error) this.logger.warn(`The instance's files were not written: ${done.error}`);
   }
 }

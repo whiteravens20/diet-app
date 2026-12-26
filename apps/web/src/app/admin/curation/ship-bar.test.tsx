@@ -20,7 +20,8 @@ const configWith = (files: Partial<InstanceDataState> = {}): ShipConfigDto =>
       recipes: 4,
       names: 2,
       version: null,
-      notRestored: 0,
+      waiting: { recipes: 0, names: 0, products: 0 },
+      unreadable: [],
       ...files,
     },
     approvedCounts: { recipe: 1, ingredientName: 0 },
@@ -117,14 +118,14 @@ describe("what a ship did with the instance's own files", () => {
       shippedDraftIds: ['d1'],
       skipped: [],
       sidecarPaths: [],
-      sidecarError: 'files-not-restored',
+      sidecarError: 'files-unreadable',
     });
 
     await userEvent.click(
       await screen.findByRole('button', { name: new RegExp(text.shipModeLocal) }),
     );
 
-    expect(await screen.findByText(text.shipFilesNotRestored)).toBeInTheDocument();
+    expect(await screen.findByText(text.shipFilesUnreadable)).toBeInTheDocument();
   });
 
   it('say which files a ship wrote', async () => {

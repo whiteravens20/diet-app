@@ -54,8 +54,10 @@ beforeEach(() => {
       recipeFiles: 0,
       recipes: 0,
       names: 0,
+      products: 0,
       version: null,
-      notRestored: 0,
+      waiting: { recipes: 0, names: 0, products: 0 },
+      unreadable: [],
     },
     approvedCounts: { recipe: 0, ingredientName: 0 },
   } as ShipConfigDto);

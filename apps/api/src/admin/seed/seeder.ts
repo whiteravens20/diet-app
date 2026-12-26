@@ -114,8 +114,8 @@ export class ReplaceRefused extends Error {
 
 /** What replacing a retired ingredient did. */
 export interface Replaced extends MovedUses {
-  /** Whether the retired ingredient was deleted, nothing using it any more. */
-  deleted: boolean;
+  /** The slug of the retired ingredient where it was deleted, nothing using it any more; null where it stays. */
+  deletedSlug: string | null;
   /** Recipes outside the seed whose figures changed with it. */
   recomputedRecipes: number;
 }
@@ -161,7 +161,7 @@ export async function replaceIngredient(
     const recomputedRecipes = await recomputeDerivedRecipes(tx);
     await recountDraftDiets(tx);
     await repairDanglingReferences(tx);
-    return { ...moved, deleted: !stillUsed, recomputedRecipes };
+    return { ...moved, deletedSlug: stillUsed ? null : retired.slug, recomputedRecipes };
   }, TRANSACTION);
 }
 

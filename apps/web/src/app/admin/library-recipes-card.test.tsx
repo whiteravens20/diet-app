@@ -272,14 +272,14 @@ describe('the card of the instance’s own recipes', () => {
   it('says when the instance’s files could not be written after a change', async () => {
     vi.spyOn(adminApi, 'patchLibraryRecipe').mockResolvedValue({
       recipe: aRecipe({ cuisine: 'polish' }),
-      filesError: 'files-not-restored',
+      filesError: 'files-unreadable',
     });
     shown();
     const { user, row } = await opened();
 
     await user.selectOptions(row.getByLabelText(curation.cuisine), 'polish');
 
-    expect(await row.findByText(text.filesNotRestored)).toBeInTheDocument();
+    expect(await row.findByText(text.filesUnreadable)).toBeInTheDocument();
   });
 
   it('shows a recipe the queue asked to open alone, open, until the list is asked for again', async () => {

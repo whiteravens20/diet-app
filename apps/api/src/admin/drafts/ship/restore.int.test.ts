@@ -1,5 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -8,6 +9,7 @@ import { resetDatabase, resetUserData } from '../../../testing/database.js';
 import { aRecipeDraft, anIngredientNameDraft, asAdmin } from '../../../testing/factories.js';
 import { createTestApp, type TestApp } from '../../../testing/test-app.js';
 import { PACKAGE_VERSION } from '../../../app-config/package-version.js';
+import { InstanceFilesService } from './instance-files.service.js';
 
 describe('restoring what an instance added to its catalogue', () => {
   let t: TestApp;
@@ -400,13 +402,14 @@ describe('restoring what an instance added to its catalogue', () => {
       names: 0,
       products: 0,
       version: null,
-      notRestored: 0,
+      waiting: { recipes: 0, names: 0, products: 0 },
+      unreadable: [],
     });
 
     aBatch('ship-2026-01-01.json', [aRow(), aRow({ slug: 'another-rice' })]);
     writeFileSync(
       join(dir, 'ingredient-overrides.json'),
-      JSON.stringify({ tomato: { name: { pl: 'Pomidor' } } }),
+      JSON.stringify({ tomato: { name: { pl: 'Pomidor malinowy' } } }),
     );
 
     expect((await config()).body.instanceData).toEqual({
@@ -416,8 +419,9 @@ describe('restoring what an instance added to its catalogue', () => {
       names: 1,
       products: 0,
       version: null,
-      // A file of the earlier layout whose recipes the library does not have: it is to be restored first.
-      notRestored: 1,
+      // None of it is in the database yet: it is to be restored.
+      waiting: { recipes: 2, names: 1, products: 0 },
+      unreadable: [],
     });
   });
 
@@ -480,22 +484,214 @@ describe('restoring what an instance added to its catalogue', () => {
       ]);
     });
 
-    it('are not written while a file of the earlier layout holds a recipe the library does not have', async () => {
-      aBatch('ship-2026-01-01.json', [aRow()]);
+    /** The catalogue update of the panel, to its end. */
+    const update = async () => {
+      await t.http().post('/api/admin/db/update').set(asAdmin).expect(202);
+      for (let waited = 0; waited < 200; waited += 1) {
+        const state = await t.http().get('/api/admin/db/update/status').set(asAdmin).expect(200);
+        if (state.body.status !== 'running') return state.body as { status: string };
+        await new Promise((tick) => setTimeout(tick, 50));
+      }
+      throw new Error('the update still runs');
+    };
+    const slugs = () => (read('recipes/library.json') as { slug: string }[]).map((row) => row.slug);
+    const waiting = async () =>
+      (await t.http().get('/api/admin/drafts/ship/config').set(asAdmin).expect(200)).body
+        .instanceData.waiting as unknown;
+    const aProduct = (code: string) => ({
+      code,
+      name: 'Twaróg półtłusty',
+      brand: 'Mleczarnia',
+      pack: '200 g',
+      unit: 'g',
+      packAmount: 200,
+      servingAmount: null,
+      per100: {
+        calories: 133,
+        protein: 18,
+        fat: 5,
+        carbs: 3.7,
+        fiber: null,
+        sugars: null,
+        salt: null,
+        saturatedFat: null,
+      },
+      alcoholByVolume: null,
+      acceptedAt: null,
+    });
+    /** The files of another server, as its application wrote them. */
+    const filesOfAnotherServer = () => {
+      aBatch('library.json', [aRow()]);
+      writeFileSync(
+        join(dir, 'ingredient-overrides.json'),
+        JSON.stringify({ tomato: { name: { pl: 'Pomidor malinowy' } } }),
+      );
+      writeFileSync(
+        join(dir, 'products.json'),
+        JSON.stringify({ license: 'ODbL-1.0', products: [aProduct('5900512320359')] }),
+      );
+      writeFileSync(
+        join(dir, 'manifest.json'),
+        JSON.stringify({
+          app: 'diet-app',
+          version: PACKAGE_VERSION,
+          recipes: 1,
+          names: 1,
+          products: 1,
+        }),
+      );
+    };
+
+    it('go through the move to a new server: the update that comes before the restore leaves all of them as they are', async () => {
+      filesOfAnotherServer();
+
+      expect(await update()).toMatchObject({ status: 'done' });
+
+      expect(slugs()).toEqual(['tomato-rice']);
+      expect(read('ingredient-overrides.json')).toEqual({
+        tomato: { name: { pl: 'Pomidor malinowy' } },
+      });
+      expect(read('products.json')).toMatchObject({ products: [{ code: '5900512320359' }] });
+      expect(read('manifest.json')).toMatchObject({ recipes: 1, names: 1, products: 1 });
+      expect(await waiting()).toEqual({ recipes: 1, names: 1, products: 1 });
+
+      const res = await restore();
+
+      expect(res.body).toMatchObject({
+        recipes: { added: 1, skipped: [] },
+        names: { applied: 1 },
+        products: { added: 1, skipped: 0 },
+      });
+      expect((await curated()).map((recipe) => recipe.slug)).toEqual(['tomato-rice']);
+      expect(await waiting()).toEqual({ recipes: 0, names: 0, products: 0 });
+    });
+
+    it('take in what the instance adds beside what waits there', async () => {
+      filesOfAnotherServer();
+      const draft = await aRecipeDraft(t, { status: 'APPROVED' });
+
+      const shipped = await ship('recipe');
+
+      expect(shipped.body.sidecarError).toBeUndefined();
+      expect(slugs()).toEqual([draft.slug, 'tomato-rice'].sort());
+      expect(await waiting()).toEqual({ recipes: 1, names: 1, products: 1 });
+    });
+
+    it('keep what a restore had to leave out, and a later restore takes it in once the catalogue has what it lacked', async () => {
+      const lacking = aRow({
+        slug: 'kiwi-rice',
+        title: { en: 'Kiwi rice' },
+        description: { en: 'Rice with kiwi.' },
+        steps: { en: ['Cook the rice.', 'Add the kiwi.'] },
+        ingredients: [
+          { slug: 'white-rice', quantity: 150, unit: 'g' },
+          { slug: 'kiwi-imported', quantity: 80, unit: 'g' },
+        ],
+      });
+      aBatch('library.json', [aRow(), lacking]);
+      writeFileSync(
+        join(dir, 'ingredient-overrides.json'),
+        JSON.stringify({ 'kiwi-imported': { name: { pl: 'Kiwi z importu' } } }),
+      );
+
+      const first = await restore();
+
+      expect(first.body).toMatchObject({
+        recipes: { added: 1, skipped: [{ slug: 'kiwi-rice' }] },
+        names: { applied: 0, skippedSlugs: ['kiwi-imported'] },
+      });
+      expect(slugs()).toEqual(['kiwi-rice', 'tomato-rice']);
+      expect(await waiting()).toEqual({ recipes: 1, names: 1, products: 0 });
+
+      const tomato = await t.prisma.ingredient.findUniqueOrThrow({ where: { slug: 'tomato' } });
+      await t.prisma.ingredient.create({
+        data: { ...tomato, id: randomUUID(), slug: 'kiwi-imported', name: 'Kiwi, imported' },
+      });
+      try {
+        const second = await restore();
+
+        expect(second.body).toMatchObject({
+          recipes: { added: 1, rewritten: 1, skipped: [] },
+          names: { applied: 1, skippedSlugs: [] },
+        });
+        expect(await waiting()).toEqual({ recipes: 0, names: 0, products: 0 });
+      } finally {
+        await forget();
+        await t.prisma.ingredient.delete({ where: { slug: 'kiwi-imported' } });
+      }
+    });
+
+    it('lose the product the instance withdraws, and no other', async () => {
+      filesOfAnotherServer();
+      await restore();
+      aBatch('library.json', []);
+      const files = read('products.json') as { products: unknown[] };
+      files.products.push(aProduct('4001724819806'));
+      writeFileSync(join(dir, 'products.json'), JSON.stringify(files));
+      const { id } = await t.prisma.product.findUniqueOrThrow({ where: { code: '5900512320359' } });
+
+      await t
+        .http()
+        .post(`/api/admin/products/accepted/${id}/withdraw`)
+        .set(asAdmin)
+        .send({ reason: 'The figures are those of another product.' })
+        .expect(204);
+
+      expect(
+        (read('products.json') as { products: { code: string }[] }).products.map((row) => row.code),
+      ).toEqual(['4001724819806']);
+    });
+
+    it('leave a recipe out once a shared recipe is made the same way, whatever slug the two have', async () => {
+      aBatch('library.json', [aRow()]);
+      await restore();
+      aBatch('library.json', [aRow({ slug: 'tomato-rice-of-old' })]);
+
+      const draft = await aRecipeDraft(t, { status: 'APPROVED' });
+      await ship('recipe');
+
+      expect(slugs()).toEqual([draft.slug, 'tomato-rice'].sort());
+    });
+
+    it('are not written while one of them cannot be read, so that nothing in it is lost', async () => {
+      aBatch('library.json', '[{"slug":"tomato-rice",');
       await aRecipeDraft(t, { status: 'APPROVED' });
 
       const shipped = await ship('recipe');
 
-      expect(shipped.body).toMatchObject({ sidecarPaths: [], sidecarError: 'files-not-restored' });
-      expect(recipeFiles()).toEqual(['ship-2026-01-01.json']);
+      expect(shipped.body).toMatchObject({ sidecarPaths: [], sidecarError: 'files-unreadable' });
+      expect(readFileSync(join(dir, 'recipes/library.json'), 'utf8')).toBe(
+        '[{"slug":"tomato-rice",',
+      );
       expect(existsSync(join(dir, 'manifest.json'))).toBe(false);
+      const config = await t.http().get('/api/admin/drafts/ship/config').set(asAdmin).expect(200);
+      expect(config.body.instanceData.unreadable).toEqual(['recipes/library.json']);
 
+      aBatch('library.json', [aRow()]);
       await restore();
 
-      expect(recipeFiles()).toEqual(['library.json']);
-      expect(
-        (read('recipes/library.json') as { slug: string }[]).map((row) => row.slug).sort(),
-      ).toHaveLength(2);
+      expect(slugs()).toHaveLength(2);
+    });
+
+    it('are written by one process after another: the last to write says what the database says then', async () => {
+      aBatch('library.json', [aRow()]);
+      await restore();
+      const files = t.app.get(InstanceFilesService);
+      let written: Promise<unknown> | undefined;
+
+      await t.prisma.$transaction(async (another) => {
+        // Another process is at the files, and has not finished when this one is asked to write them.
+        await another.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('instance-files'))`;
+        written = files.write();
+        await new Promise((tick) => setTimeout(tick, 300));
+        await t.prisma.recipe.updateMany({
+          where: { slug: 'tomato-rice' },
+          data: { servings: 3 },
+        });
+      });
+      await written;
+
+      expect(read('recipes/library.json')).toMatchObject([{ slug: 'tomato-rice', servings: 3 }]);
     });
 
     it('are not restored when a newer version of the application wrote them', async () => {
@@ -519,12 +715,7 @@ describe('restoring what an instance added to its catalogue', () => {
       await restore();
       rmSync(join(dir, 'manifest.json'));
 
-      await t.http().post('/api/admin/db/update').set(asAdmin).expect(202);
-      for (let waited = 0; waited < 200; waited += 1) {
-        const state = await t.http().get('/api/admin/db/update/status').set(asAdmin).expect(200);
-        if (state.body.status !== 'running') break;
-        await new Promise((tick) => setTimeout(tick, 50));
-      }
+      await update();
 
       expect(read('manifest.json')).toMatchObject({ version: PACKAGE_VERSION, recipes: 1 });
     });

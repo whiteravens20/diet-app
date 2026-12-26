@@ -288,8 +288,8 @@ function ShipSuccess({
         )}
         {result.sidecarError && (
           <p className="mt-1 text-warning">
-            {result.sidecarError === 'files-not-restored'
-              ? t('shipFilesNotRestored')
+            {result.sidecarError === 'files-unreadable'
+              ? t('shipFilesUnreadable')
               : t('shipSidecarWarning', { error: result.sidecarError })}
           </p>
         )}

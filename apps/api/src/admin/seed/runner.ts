@@ -115,8 +115,8 @@ export class SeedRunner {
         (msg) => this.logger.log(msg),
         onProgress,
       );
-      // The instance's files are written again, in the shape this version writes.
-      await this.files.write();
+      // The instance's files are written again, in the shape this version writes, without the names of what is gone.
+      await this.files.write({ ingredients: result.deletedSlugs });
       this.state = {
         ...this.state,
         status: 'done',

@@ -15,15 +15,34 @@
  * time, and by the instance's own files (`instance-export.ts`), which keep the
  * names the catalogue's data does not give.
  */
-import type { PrismaService } from '../../../prisma/prisma.service.js';
+import type { Prisma } from '@prisma/client';
 import type { IngredientOverrideFile } from './ingredient-overrides.writer.js';
+import type { NamesAsWritten } from './instance-directory.js';
+
+/** Names by slug, those of `over` on top of those of `under` in each language, in the order of the slugs. */
+export function mergeNames(
+  under: Record<string, NamesAsWritten>,
+  over: IngredientOverrideFile,
+): Record<string, NamesAsWritten> {
+  const merged: Record<string, NamesAsWritten> = {};
+  const slugs = [...new Set([...Object.keys(under), ...Object.keys(over)])];
+  // By code unit, so that the order of a file does not depend on where it is written.
+  for (const slug of slugs.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const hints = { ...under[slug]?.storageHint, ...over[slug]?.storageHint };
+    merged[slug] = {
+      name: { ...under[slug]?.name, ...over[slug]?.name },
+      ...(Object.keys(hints).length > 0 ? { storageHint: hints } : {}),
+    };
+  }
+  return merged;
+}
 
 /** Query all MANUAL ingredient translations and fold them into the slug-keyed
  *  override file shape. Keys are sorted for stable, diff-friendly output. */
 export async function buildCurrentIngredientOverrides(
-  prisma: PrismaService,
+  db: Prisma.TransactionClient,
 ): Promise<IngredientOverrideFile> {
-  const rows = await prisma.ingredientTranslation.findMany({
+  const rows = await db.ingredientTranslation.findMany({
     where: { source: 'MANUAL' },
     select: {
       locale: true,

@@ -143,10 +143,10 @@ function MirrorCopy({ mirror }: { mirror: InstanceMirror }) {
 }
 
 /**
- * The instance's own data directory: what the database wrote there and which
- * version wrote it, a warning when the API cannot write to it or when files
- * of the earlier layout wait to be restored, and the restore that reads the
- * files back.
+ * The instance's own data directory: what is there and which version wrote it,
+ * a warning when the API cannot write to it, when a file cannot be read or
+ * when the files hold what the database does not, and the restore that reads
+ * them back.
  */
 function InstanceData({
   state,
@@ -212,9 +212,19 @@ function InstanceData({
           {t('instanceDataVersion', { version: state.version })}
         </p>
       )}
-      {state.notRestored > 0 && (
+      {state.waiting.recipes + state.waiting.names + state.waiting.products > 0 && (
         <p className="mt-1 text-xs text-warning">
-          {heldRuns(t('instanceDataNotRestored', { count: state.notRestored }))}
+          {heldRuns(t('instanceDataWaiting', state.waiting))}
+        </p>
+      )}
+      {state.unreadable.length > 0 && (
+        <p className="mt-1 text-xs text-warning">
+          {heldRuns(
+            t('instanceDataUnreadable', {
+              count: state.unreadable.length,
+              files: state.unreadable.join(', '),
+            }),
+          )}
         </p>
       )}
       {!state.writable && (
