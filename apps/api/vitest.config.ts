@@ -62,6 +62,7 @@ export default defineConfig({
           exclude: ['src/**/*.int.test.ts'],
           environment: 'node',
           globals: true,
+          globalSetup: ['src/testing/temporary-files.ts'],
         },
       },
       {
@@ -70,7 +71,7 @@ export default defineConfig({
           include: ['src/**/*.int.test.ts'],
           environment: 'node',
           globals: true,
-          globalSetup: ['src/testing/global-setup.ts'],
+          globalSetup: ['src/testing/temporary-files.ts', 'src/testing/global-setup.ts'],
           // Every answer of a test application is held to what its route declares.
           setupFiles: ['src/testing/hold-answers.ts', 'src/testing/pinned-seeds.ts'],
           fileParallelism: false,
@@ -87,7 +88,7 @@ export default defineConfig({
           include: ['src/**/*.bench.ts'],
           environment: 'node',
           globals: true,
-          globalSetup: ['src/testing/global-setup.ts'],
+          globalSetup: ['src/testing/temporary-files.ts', 'src/testing/global-setup.ts'],
           fileParallelism: false,
           testTimeout: 300_000,
           hookTimeout: 600_000,
