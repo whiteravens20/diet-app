@@ -31,7 +31,7 @@ model. Self-hosted, AI optional.
 
 </div>
 
-![Diet App's dashboard: the day's target, maintenance and the deficit, and what the plan under way comes to](docs/screenshots/dashboard.png)
+![Diet App's dashboard: what the day holds so far against its target, the next meal, and the day's other meals in the colours of their time of day](docs/screenshots/dashboard.png)
 
 **Why this exists:** a meal plan is only as good as its numbers. Diet App works every calorie and macro out from a
 curated database of foods, plans meals around your target, your pantry and the packs you buy, and keeps a diary of what
@@ -94,8 +94,8 @@ PostgreSQL holds the accounts, profiles, plans and the curated data. E-mail addr
 
 ## What it looks like
 
-| ![A week's plan with today open: every meal with its figures](docs/screenshots/meal-plan.png) | ![A shopping list by aisle, with what was bought](docs/screenshots/shopping-list.png) | ![The recipe library with its filters](docs/screenshots/recipes.png) |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![A week's plan, two days side by side: every meal with a drawing of its dish, its energy and its protein](docs/screenshots/meal-plan.png) | ![A shopping list by aisle, with what was bought](docs/screenshots/shopping-list.png) | ![The recipe library searched for spinach, each recipe with a drawing of its dish](docs/screenshots/recipes.png) |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 
 The pictures are of an instance installed from this repository, with the catalogue it ships.
 
