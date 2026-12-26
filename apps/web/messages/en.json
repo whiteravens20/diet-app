@@ -1195,6 +1195,7 @@
         "unknown-slug": "the catalogue has no ingredient {detail}",
         "unit-not-convertible": "an amount cannot be converted ({detail})",
         "not-approved": "is not approved any more",
+        "no-english": "has no English yet: write it with “Fill a missing language”, then approve it",
         "draft-gone": "was deleted in the meantime",
         "db-write-failed": "could not be written ({detail})"
       },

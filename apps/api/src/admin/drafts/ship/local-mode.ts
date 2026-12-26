@@ -75,7 +75,12 @@ export function shipRecipeDraftLocal(
     // rule existed does not ship until it is edited.
     const shippable = shippableRecipe(draft);
     if (!shippable.ok)
-      return { ok: false, reasons: [shippable.reason], problems: shippable.problems };
+      return {
+        ok: false,
+        reasons: [shippable.reason],
+        // What an edit of the text mends is named as a refused edit names it; any other reason stands for itself.
+        ...(shippable.problems.length > 0 ? { problems: shippable.problems } : {}),
+      };
     // A draft of a recipe the library has is that recipe in more languages: its text is added, and nothing else is written.
     const same = await sameLibraryRecipe(tx, shippable.content);
     if (same === 'changed')

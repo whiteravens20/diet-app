@@ -437,7 +437,11 @@ export class DraftsController {
           (slug) => !live.has(slug),
         );
         draft.libraryBlock =
-          missing.length > 0 ? `unknown-slug-at-ship: ${missing.join(', ')}` : null;
+          missing.length > 0
+            ? `unknown-slug-at-ship: ${missing.join(', ')}`
+            : draft.locales.includes('en')
+              ? null
+              : 'no-english';
       }
     }
     return { ...found, items };

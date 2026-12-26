@@ -110,8 +110,14 @@ function inDataShape(
   };
 }
 
-/** The recipe a draft ships as, or why it does not ship. */
+/**
+ * The recipe a draft ships as, or why it does not ship. A recipe somebody sent
+ * in in their own language has no English until the run that fills a missing
+ * language writes it, and the library and the data's files are kept in English
+ * first: until then it stays, whatever languages were approved.
+ */
 export function shippableRecipe(draft: RecipeDraftContent): Shippable<ShippedRecipe> {
+  if (!draft.locales.includes('en')) return { ok: false, reason: 'no-english', problems: [] };
   const checked = checkRecipe(
     {
       slug: draft.slug,

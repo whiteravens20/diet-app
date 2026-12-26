@@ -1195,6 +1195,7 @@
         "unknown-slug": "w katalogu nie ma składnika {detail}",
         "unit-not-convertible": "nie da się przeliczyć ilości ({detail})",
         "not-approved": "nie jest już zatwierdzony",
+        "no-english": "nie ma jeszcze angielskiej wersji: utwórz ją przez „Uzupełnij brakujący język”, a\u00a0potem zatwierdź",
         "draft-gone": "został w międzyczasie usunięty",
         "db-write-failed": "nie udało się zapisać ({detail})"
       },

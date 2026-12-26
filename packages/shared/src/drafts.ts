@@ -412,7 +412,7 @@ export const RecipeDraft = z.object({
   /**
    * Said in a page of drafts of a recipe a user made that was approved: why it
    * cannot go into the library as it is, in the words a refused shipping uses
-   * (`unknown-slug-at-ship: …`), or null when it can.
+   * (`unknown-slug-at-ship: …`, `no-english`), or null when it can.
    */
   libraryBlock: z.string().nullable().optional(),
 });

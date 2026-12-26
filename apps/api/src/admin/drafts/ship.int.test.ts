@@ -257,6 +257,39 @@ describe('shipping approved drafts', () => {
       ]);
     });
 
+    it('holds back a recipe sent in without English, approved in its own language, until its English is there', async () => {
+      const draft = await aRecipeDraft(t, {
+        status: 'APPROVED',
+        source: 'AI_USER',
+        locales: ['pl'],
+        titles: { pl: 'Owsianka' },
+        descriptions: { pl: 'Płatki z bananem.' },
+        steps: { pl: ['Podgrzej napój.', 'Wymieszaj.'] },
+      });
+
+      const page = await t.http().get('/api/admin/drafts/recipes').set(asAdmin).expect(200);
+      const held = await ship('recipe', 'local').expect(201);
+      const promoted = await t
+        .http()
+        .post(`/api/admin/drafts/recipes/${draft.id}/promote`)
+        .set(asAdmin);
+      const bundled = await ship('recipe', 'bundle').expect(409);
+
+      // The panel says so beside the draft, before anybody presses anything.
+      expect(page.body.items).toMatchObject([{ id: draft.id, libraryBlock: 'no-english' }]);
+      const why = [{ draftId: draft.id, slug: draft.slug, reasons: ['no-english'] }];
+      expect(held.body).toMatchObject({ shippedDraftIds: [], skipped: why });
+      expect([promoted.status, promoted.body]).toEqual([
+        409,
+        expect.objectContaining({
+          error: 'DRAFT_NOT_SHIPPABLE',
+          details: { reasons: ['no-english'] },
+        }),
+      ]);
+      expect(bundled.body).toMatchObject({ details: { skipped: why } });
+      expect(await t.prisma.recipe.count({ where: { origin: 'curated' } })).toBe(0);
+    });
+
     it('waits for an edit that holds the draft, and does not ship what the edit sent back to review', async () => {
       const draft = await aRecipeDraft(t, { status: 'APPROVED' });
 

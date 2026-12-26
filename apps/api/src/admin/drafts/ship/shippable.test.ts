@@ -153,6 +153,11 @@ describe('a recipe draft that is about to ship', () => {
       { servings: 500, mealTypes: ['brunch'] },
       'invalid-draft: servings: servings-out-of-range; mealTypes[0]: invalid-meal-type',
     ],
+    [
+      'no English, which the library and the data are kept in first',
+      { locales: ['pl'], titles: { pl: 'Owsianka' } },
+      'no-english',
+    ],
   ])('does not ship with %s, and says why', (_what, over, reason) => {
     expect(shippableRecipe(draft(over))).toMatchObject({ ok: false, reason });
   });
