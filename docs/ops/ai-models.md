@@ -18,16 +18,20 @@ models" — they are picks that fit _this_ app.
 Different AI surfaces stress the model differently. Pick the cheapest
 provider/model that clears the demand bar for the surface you actually use.
 
-| Surface                                | Endpoint / file                                                                                                                                                                                                                                  | Input                                                                                                                          | Output                                              | JSON strictness                                    | Locale-keyed                         |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------- | ------------------------------------ |
-| **Recipe draft from prompt**           | `POST /api/recipes/drafts/from-prompt` ([ai-recipe-draft.service.ts](../../apps/api/src/recipes/ai-recipe-draft.service.ts))                                                                                                                     | ~3.5k tok (the curated catalogue in English and the user's language, the account's recipes of the meal and cuisine, the rules) | ~1.5k tok per locale                                | strict, nested                                     | yes                                  |
-| **Admin recipe batch**                 | `POST /api/admin/drafts/recipes/generate` ([recipe-generator.runner.ts](../../apps/api/src/admin/drafts/recipe-generator.runner.ts))                                                                                                             | ~9k tok a call (the rules, six examples, the curated catalogue with its names in each language)                                | ~1.5k tok per locale                                | strict, nested                                     | yes                                  |
-| **AI meal swap**                       | `POST /api/meal-plans/ai-swap-meal`                                                                                                                                                                                                              | ~1k tok (candidate pool)                                                                                                       | ~100 tok (pick + reason)                            | lenient                                            | no                                   |
-| **AI ingredient swap suggest**         | `POST /api/meal-plans/swap-ingredient/ai-suggest`                                                                                                                                                                                                | ~800 tok                                                                                                                       | ~100 tok                                            | lenient                                            | no                                   |
-| **Swap rewrite**                       | `POST /api/meal-plans/swap-ingredient/apply` with `rewriteWithAi: true`, only when the user ticks it                                                                                                                                             | ~500 tok (sentences only)                                                                                                      | ~500 tok                                            | strict (two keys)                                  | no: one call, in the user's language |
-| **Weighing what the planner proposes** | `POST /api/meal-plans/:id/days/:dayId/variations`, `POST /api/meal-plans/:id/use-up` and `POST /api/shopping-lists/:id/proposals`, each with `weigh: true`, only when the user asks ([weigh.service.ts](../../apps/api/src/ai/weigh.service.ts)) | ~300–700 tok (up to eight options, a line each)                                                                                | ~200 tok (an order, and a sentence for each option) | lenient                                            | no: one call, in the user's language |
-| **Admin missing language**             | `POST /api/admin/drafts/translations/generate` ([translation.runner.ts](../../apps/api/src/admin/drafts/translation.runner.ts))                                                                                                                  | one recipe a call, ~600 tok (the title, the description and the steps, with two examples)                                      | ~300 tok                                            | strict (three keys, as many steps as it was given) | no: one call, one language           |
-| **Admin ingredient-name draft**        | `POST /api/admin/drafts/ingredient-names/generate` and `.../regenerate` ([ingredient-namer.runner.ts](../../apps/api/src/admin/drafts/ingredient-namer.runner.ts))                                                                               | per-row, ~150 tok                                                                                                              | ~80 tok                                             | strict                                             | yes                                  |
+| Surface                                | Endpoint / file                                                                                                                                                                                                                                  | Input                                                                                                                              | Output                                              | JSON strictness                                    | Locale-keyed                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------- | ------------------------------------ |
+| **Recipe draft from prompt**           | `POST /api/recipes/drafts/from-prompt` ([ai-recipe-draft.service.ts](../../apps/api/src/recipes/ai-recipe-draft.service.ts))                                                                                                                     | ~5.4–5.9k tok (the curated catalogue in English and the user's language, the account's recipes of the meal and cuisine, the rules) | ~1.5k tok per locale                                | strict, nested                                     | yes                                  |
+| **Admin recipe batch**                 | `POST /api/admin/drafts/recipes/generate` ([recipe-generator.runner.ts](../../apps/api/src/admin/drafts/recipe-generator.runner.ts))                                                                                                             | ~16–17k tok a call (the rules, six examples, the curated catalogue with its names in each language)                                | ~1.5k tok per locale                                | strict, nested                                     | yes                                  |
+| **AI meal swap**                       | `POST /api/meal-plans/ai-swap-meal`                                                                                                                                                                                                              | ~1.8–2.2k tok (candidate pool)                                                                                                     | ~100 tok (pick + reason)                            | lenient                                            | no                                   |
+| **AI ingredient swap suggest**         | `POST /api/meal-plans/swap-ingredient/ai-suggest`                                                                                                                                                                                                | ~600–800 tok                                                                                                                       | ~100 tok                                            | lenient                                            | no                                   |
+| **Swap rewrite**                       | `POST /api/meal-plans/swap-ingredient/apply` with `rewriteWithAi: true`, only when the user ticks it                                                                                                                                             | ~350 tok (sentences only)                                                                                                          | ~500 tok                                            | strict (two keys)                                  | no: one call, in the user's language |
+| **Weighing what the planner proposes** | `POST /api/meal-plans/:id/days/:dayId/variations`, `POST /api/meal-plans/:id/use-up` and `POST /api/shopping-lists/:id/proposals`, each with `weigh: true`, only when the user asks ([weigh.service.ts](../../apps/api/src/ai/weigh.service.ts)) | ~700–900 tok (up to eight options, a line each)                                                                                    | ~200 tok (an order, and a sentence for each option) | lenient                                            | no: one call, in the user's language |
+| **Admin missing language**             | `POST /api/admin/drafts/translations/generate` ([translation.runner.ts](../../apps/api/src/admin/drafts/translation.runner.ts))                                                                                                                  | one recipe a call, ~600 tok (the title, the description and the steps, with two examples)                                          | ~300 tok                                            | strict (three keys, as many steps as it was given) | no: one call, one language           |
+| **Admin ingredient-name draft**        | `POST /api/admin/drafts/ingredient-names/generate` and `.../regenerate` ([ingredient-namer.runner.ts](../../apps/api/src/admin/drafts/ingredient-namer.runner.ts))                                                                               | per-row, ~150 tok                                                                                                                  | ~80 tok                                             | strict                                             | yes                                  |
+
+The prompts were counted on 2026-12-26 with the tokenizers of Llama 3.2 and Qwen 3, those of a
+draft and a batch with English and Polish. A name in another language or a larger catalogue
+moves them.
 
 "Strict JSON" means: locale-keyed nested shape, every required key present,
 every required locale populated, no markdown fences, no prose preamble. Small
@@ -44,8 +48,8 @@ model answered, so the cause can be read and need not be guessed.
 
 Every request to a model carries three limits, set per kind of request in
 [apps/api/src/ai/operations.ts](../../apps/api/src/ai/operations.ts). No request
-runs on a provider's defaults, save the temperature of one made to Anthropic
-directly (below).
+runs on a provider's defaults, save the temperature of one made to OpenAI or
+Anthropic directly (below).
 
 | Request                                | Wait           | Output cap                                                                              | Temperature |
 | -------------------------------------- | -------------- | --------------------------------------------------------------------------------------- | ----------- |
@@ -54,8 +58,8 @@ directly (below).
 | Recipe draft from prompt               | 60 s           | 2,800 tokens for one language, 1,200 more for each further one                          | 0.7         |
 | Swap rewrite                           | 20 s           | 3,000 tokens                                                                            | 0.3         |
 | Admin recipe batch                     | 180 s per call | 1,500 tokens, and about 1,100 per recipe in one language, 700 more for each further one | 0.2         |
-| Admin ingredient names                 | 180 s per call | about 80 tokens per name in one language                                                | 0.2         |
-| Admin missing language                 | 180 s per call | 300 tokens and 120 more for each step of the recipe                                     | 0.2         |
+| Admin ingredient names                 | 180 s per call | 1,500 tokens, and about 80 per name in one language                                     | 0.2         |
+| Admin missing language                 | 180 s per call | 1,800 tokens, and 120 more for each step of the recipe                                  | 0.2         |
 
 - **Names written again cost a little more going in.** The model is told the names people
   refused for an ingredient, up to the last five, each with up to 200 characters of its reason,
@@ -68,9 +72,16 @@ directly (below).
   fails at once (a wrong key, a refused connection) costs the next one nothing.
 - **A provider is called once.** The API does not let the provider libraries
   retry on their own; trying the next provider is the router's decision.
-- **A request made to Anthropic directly carries no temperature.** Its
-  Messages API refuses one on every model, so the model samples as it does by
-  default; OpenAI, OpenRouter and Ollama get the temperature of the table.
+- **A request made to OpenAI or Anthropic directly carries no temperature.** No
+  model of OpenAI's since GPT-5 takes one, and Anthropic's Messages API refuses
+  one on every model, so the model samples as it does by default; OpenRouter, which
+  leaves out what a model does not take, and Ollama get the temperature of the table.
+- **A request made to Ollama says how much context it needs.** The window is that of
+  the prompt and the longest answer allowed: 4,096 tokens for the short requests,
+  12,288 for a recipe draft and about 32,768 for a batch. Without it Ollama opens
+  4,096 on a machine with less than 24 GB of graphics memory and cuts a longer prompt
+  to half of that without a word. A prompt that a model cannot hold all the same (its own
+  limit is smaller) fails the request instead of being cut.
 - **A wait that runs out is reported as such.** The user sees that the model
   was too slow, and the engine's own pick is used where there is one.
 - **An answer that reaches its cap is treated as cut off.** The caps are about
@@ -79,18 +90,20 @@ directly (below).
   a little.** A model that thinks before it answers is billed for the thinking
   as output, and the thinking counts against the cap: asked to weigh three
   options, `openai/gpt-6-luna` spent all 700 tokens on it and answered
-  nothing. The short requests an account makes (a swap, a substitute, a
-  rewording, a weighing) therefore carry OpenRouter's setting for no thinking
-  (`reasoning.effort: "none"`), which it turns into each vendor's own and
-  leaves out for a model that does not think. A model whose thinking cannot
-  be turned off refuses such a request at once and unbilled; it is asked once
-  more without the setting, in the time that is left. A recipe draft carries
-  `reasoning.effort: "low"`: a little thinking keeps it to what was asked
-  (measured below), and its cap holds a thousand tokens more than the answer
-  needs. A recipe batch of the administrator's panel carries it as well, with
-  1,500 tokens of room. The panel's other runs carry no such setting, and
-  neither do requests made to OpenAI, Anthropic or Ollama directly: what a
-  setting does there was not measured.
+  nothing, and so did Claude Haiku 5.5 with the 400 of a meal swap. The short
+  requests an account makes (a swap, a substitute, a rewording, a weighing)
+  therefore say that there is to be no thinking, each provider in its own words:
+  `reasoning.effort: "none"` to OpenRouter, `reasoning_effort: "none"` to OpenAI,
+  `thinking: {type: "disabled"}` to Anthropic, `think: false` to Ollama. A model
+  that cannot do without (GPT-6.1 Sol, Claude Sonnet 5.6) refuses such a request at
+  once and unbilled; it is asked again for the least it takes, with 1,500 tokens of
+  room for it beside the answer, in the time that is left. A recipe draft asks for a
+  little (`"low"`): it keeps the draft to what was asked (measured below), and its cap
+  holds a thousand tokens more than the answer needs. A recipe batch of the
+  administrator's panel asks for it as well, with 1,500 tokens of room; a local model
+  is asked for none in either. The panel's other runs say nothing of it, and their caps
+  hold the same 1,500 for a model that thinks by itself: without them Claude Haiku 5.5 was
+  cut off in one translation of two (2026-12-26).
 - **A model that translates writes words and nothing else.** The run that
   fills a language recipes lack sends the title, the description and the steps
   of one recipe, and no ingredient, amount or figure. What comes back has to
@@ -344,9 +357,9 @@ those of the day, per million tokens.
   OpenRouter's list, and the one tried on that day
   (`google/gemma-4-31b-it:free`) answered 429 at once. A whole batch on a paid
   model costs one to three cents.
-- **A direct OpenAI or Anthropic key works the same way**: set the provider
-  and one of its models. The figures above are for the models named, not for
-  a provider.
+- **A direct OpenAI or Anthropic key is asked the same questions**: set the
+  provider and one of its models; the test of the key lists them. The figures above
+  are for the models named, not for a provider.
 
 On the same day `openai/gpt-6-luna` wrote the thirty recipes that brought every
 diet to six for every meal, in two runs and for under four cents, and after
@@ -388,6 +401,12 @@ and runs out of the 60-second wait on the recipe-draft prompt.
 Set the model on the BYOK provider config in **Settings → AI providers** or
 via `AI_DEFAULT_MODEL` for admin-mode.
 
+The sizes are those of the model alone. The context it reads takes memory of its own beside
+it, the more the larger the model: a recipe draft asks for 12,288 tokens, about 2.4 GB for
+`qwen2.5:14b`, and a batch for 32,768. `ollama ps` says how much of a loaded model is on the
+GPU, and `OLLAMA_KV_CACHE_TYPE=q8_0` in the environment of the Ollama server about halves what
+the context takes ([Ollama's FAQ](https://docs.ollama.com/faq)).
+
 ### Tier 3 — Self-hosted Ollama without a real GPU
 
 Honest answer: this tier is **not viable for recipe drafting or the admin
@@ -396,12 +415,18 @@ needs a model that simply does not run fast enough on CPU/iGPU to answer
 inside the 60-second wait. Use cloud for those surfaces and reserve local
 Ollama for the lighter ones.
 
-| Surface                         | Viable model on CPU/iGPU    | Notes                                                     |
-| ------------------------------- | --------------------------- | --------------------------------------------------------- |
-| AI meal/ingredient swap         | `llama3.2:3b`, `qwen2.5:3b` | Borderline; pick fixed candidates so the prompt is short. |
-| Admin missing language          | `qwen2.5:3b`, `gemma3:4b`   | One recipe a call; works but slow on CPU.                 |
-| Admin ingredient-name draft     | `qwen2.5:3b`                | Per-row request is small.                                 |
-| **Recipe draft / recipe batch** | — none —                    | Use cloud.                                                |
+| Surface                         | Viable model on CPU/iGPU    | Notes                                     |
+| ------------------------------- | --------------------------- | ----------------------------------------- |
+| AI meal/ingredient swap         | `llama3.2:3b`, `qwen2.5:3b` | Borderline: see the times below.          |
+| Admin missing language          | `qwen2.5:3b`, `gemma3:4b`   | One recipe a call; works but slow on CPU. |
+| Admin ingredient-name draft     | `qwen2.5:3b`                | Per-row request is small.                 |
+| **Recipe draft / recipe batch** | — none —                    | Use cloud.                                |
+
+Measured on 2026-12-26 with `llama3.2:3b` on six threads of a laptop's processor (i7-10710U)
+that had other work: it read 39 tokens a second and wrote 8 to 10. An ingredient took 22
+seconds, a shopping list 24, other ways to fill a day 31, what uses packs up 38, and a meal
+swap 59 of the 60 it may take; a recipe draft ran out of time. The picks were usable, the
+sentences beside them were not good Polish.
 
 `gemma3:1b` and `gemma3:4b` are too dumb for the locale-keyed JSON shape
 even when they're fast. Symptom: a string of `AI_DRAFT_INVALID` toasts with
@@ -416,10 +441,10 @@ WARN lines showing prose preambles or missing locale keys.
   under ~7B reliably collapse this to a flat `{title, description, steps}`,
   which the parser rejects. The pre-fix path was a generic toast; the post-fix
   log shows you exactly what the model emitted.
-- **Context windows ≥ 8k.** Ollama defaults to 4k for many models. Either
-  pull a `-32k` variant or set `OLLAMA_NUM_CTX=8192` on the host. The recipe
-  prompt is ~2.5k input + the model's reasoning + ~1.5k output per locale —
-  4k is too tight.
+- **The context is the application's to ask for.** Nothing has to be set on the Ollama server
+  for it. `OLLAMA_CONTEXT_LENGTH` there is the default for programs that do not ask, and a request
+  that asks for another size than the model was loaded with loads it again, which takes a few
+  seconds: the short requests stay at Ollama's own 4,096 for that reason.
 - **JSON-mode helps, doesn't save.** OpenAI/Ollama support `response_format:
 json_object` / `format: 'json'` and this app uses both. It eliminates
   markdown fences and prose preambles but does not enforce the _shape_. A
