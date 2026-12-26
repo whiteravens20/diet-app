@@ -33,7 +33,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ReadsFailed, type Read } from '@/components/load-failed';
 import { Tabs } from '@/components/ui/tabs';
 import { ApplyFavoriteSetButton } from '@/components/apply-favorite-set-button';
-import { IngredientSubstituteModal } from '@/components/ingredient-substitute-modal';
 import { LabelAverage, LabelLegend, LabelLine, LabelNotes } from '@/components/label-figures';
 import { AiMark, partInMeal } from '@/components/ai-mark';
 import { apart, largeFigure } from '@/components/reading';
@@ -106,6 +105,15 @@ const SplitDialog = dynamic(() => import('./split-dialog').then((dialog) => dial
 /** Fetched when a recipe is opened from a meal: no first visit of the page waits for the window. */
 const RecipeModal = dynamic(
   () => import('@/components/recipe-modal').then((modal) => modal.RecipeModal),
+  { ssr: false },
+);
+
+/** Fetched when an ingredient of a meal is swapped: no first visit of the page waits for the window. */
+const IngredientSubstituteModal = dynamic(
+  () =>
+    import('@/components/ingredient-substitute-modal').then(
+      (modal) => modal.IngredientSubstituteModal,
+    ),
   { ssr: false },
 );
 

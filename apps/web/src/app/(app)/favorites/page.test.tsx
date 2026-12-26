@@ -44,6 +44,8 @@ async function renderPage(marks: MarkedRecipe[], profiles = [{ id: PROFILE, name
       if (Object.keys(query).length > 1) asked = query;
       return Promise.resolve(marks as never);
     }
+    // What a recipe holds is the business of its window's own tests.
+    if (path.startsWith('/recipes/')) return new Promise(() => undefined);
     return Promise.resolve((path === '/profiles' ? profiles : []) as never);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -82,6 +84,17 @@ describe('the recipes a profile marked, on a page of their own', () => {
     expect(screen.getAllByText(wholeText('520 kcal a serving · Lunch and Dinner'))).toHaveLength(2);
     // What the marks mean is said on the page.
     expect(screen.getByText(texts.legend)).toBeInTheDocument();
+  });
+
+  it('opens a recipe in a window over the page, and shuts it', async () => {
+    await renderPage([stew, porridge]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Chickpea stew' }));
+    const opened = await screen.findByRole('dialog', { name: messages.recipeModal.title });
+    expect(api.get).toHaveBeenCalledWith(`/recipes/${stew.recipe.id}`);
+
+    await userEvent.click(within(opened).getByRole('button', { name: messages.recipeModal.close }));
+    expect(screen.queryByRole('dialog', { name: messages.recipeModal.title })).toBeNull();
   });
 
   it('offers the tags of the profile to narrow by, and asks the API for what was chosen', async () => {

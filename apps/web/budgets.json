@@ -14,17 +14,17 @@
     "/diary": 218,
     "/shopping-lists": 206,
     "/inventory": 204,
-    "/settings": 214,
+    "/settings": 213,
     "/recipes": 205,
-    "/favorites": 208,
+    "/favorites": 199,
     "/admin": 218,
     "/review": 189,
-    "/split": 198
+    "/split": 197
   },
   "contract": {
     "/profile": 253,
     "/products": 234,
     "/calculator": 241,
-    "/meal-plans": 281
+    "/meal-plans": 280
   }
 }

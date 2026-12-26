@@ -4,6 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Star } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -26,7 +27,12 @@ import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { PageBanner } from '@/components/page-banner';
 import { RemovedBar, useRemovedLater } from '@/components/removed-later';
 import { ProfileChips } from '@/components/profile-chips';
-import { RecipeModal } from '@/components/recipe-modal';
+
+/** Fetched when a recipe is opened: no first visit of the page waits for the window. */
+const RecipeModal = dynamic(
+  () => import('@/components/recipe-modal').then((modal) => modal.RecipeModal),
+  { ssr: false },
+);
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 
@@ -356,7 +362,7 @@ export default function FavoritesPage() {
         </>
       )}
 
-      <RecipeModal recipeId={openRecipe} onClose={() => setOpenRecipe(null)} />
+      {openRecipe && <RecipeModal recipeId={openRecipe} onClose={() => setOpenRecipe(null)} />}
       {later.waiting && <RemovedBar name={later.waiting.marked.recipe.title} onUndo={later.undo} />}
     </div>
   );
