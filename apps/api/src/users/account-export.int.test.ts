@@ -432,6 +432,39 @@ describe('everything an account holds, as one file', () => {
     expect(exported!.days[0]).toMatchObject({ keptChoice: null, keptAt: null });
   });
 
+  it("lists a day's meals in the order they are eaten and a list's rows by aisle and name, wherever the database keeps them", async () => {
+    const { plan } = await filled();
+    // A row that is written again moves within its table, and a table that was restored is laid out anew.
+    for (const { id } of [...plan.days[0]!.meals].reverse())
+      await t.prisma.plannedMeal.update({ where: { id }, data: { servings: 1 } });
+    const listed = await t.prisma.shoppingListItem.findMany({ orderBy: { name: 'desc' } });
+    for (const { id } of listed)
+      await t.prisma.shoppingListItem.update({ where: { id }, data: { alreadyHaveQuantity: 0 } });
+
+    const { file } = await fileOf();
+
+    const exported = file.plans.find((one) => one.id === plan.id)!;
+    const eaten = ['breakfast', 'second_breakfast', 'lunch', 'snack', 'dinner'];
+    const meals = exported.days[0]!.meals.map((meal) => meal.mealType as string);
+    expect(meals).toEqual([...meals].sort((a, b) => eaten.indexOf(a) - eaten.indexOf(b)));
+    expect(new Set(meals).size).toBeGreaterThan(2);
+    const rows = exported.shoppingLists.flatMap((list) =>
+      (list.items as { category: string; name: string }[]).map((item) => [
+        item.category,
+        item.name,
+      ]),
+    );
+    expect(rows.length).toBeGreaterThan(3);
+    const byAisle = new Map<string, string[]>();
+    for (const [category, name] of rows)
+      byAisle.set(category!, [...(byAisle.get(category!) ?? []), name!]);
+    // Each aisle once, its rows by name.
+    expect(rows.map(([category]) => category)).toEqual(
+      [...byAisle].flatMap(([category, names]) => names.map(() => category)),
+    );
+    for (const names of byAisle.values()) expect(names).toEqual([...names].sort());
+  });
+
   it('holds the fibre, sugars, salt and saturated fat of what was logged, and which of them are only a part', async () => {
     const profile = await aProfile(t, user);
     const today = new Date().toISOString().slice(0, 10);

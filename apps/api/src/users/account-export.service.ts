@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { Injectable } from '@nestjs/common';
+import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared';
 import { SessionsService } from '../auth/sessions.service.js';
 import { labelLimitsOf } from '../common/label-limits.js';
 import { isoDate } from '../meal-plans/plan-days.js';
@@ -13,6 +14,16 @@ export const ACCOUNT_EXPORT_FORMAT = 'diet-app/account/1';
 /** How many rows of a table are read at a time, and how many plans. */
 const PAGE = 200;
 const PLANS_AT_A_TIME = 20;
+
+/** The meals of a day in the order they are eaten; of two of one time of day, as they came. */
+const EATEN_IN_ORDER: readonly string[] = MEAL_SLOTS_BY_COUNT[5]!;
+const inEatingOrder = <T extends { mealType: string }>(meals: readonly T[]): T[] => {
+  const place = (meal: T) => {
+    const at = EATEN_IN_ORDER.indexOf(meal.mealType);
+    return at === -1 ? EATEN_IN_ORDER.length : at;
+  };
+  return [...meals].sort((a, b) => place(a) - place(b));
+};
 
 /** A day of the calendar as the API writes days, or nothing. */
 const day = (date: Date | null): string | null => (date ? isoDate(date) : null);
@@ -374,6 +385,7 @@ export class AccountExportService {
               orderBy: { date: 'asc' },
               include: {
                 meals: {
+                  orderBy: { id: 'asc' },
                   include: {
                     recipe: { select: { slug: true, title: true } },
                     shared: { select: { apart: true } },
@@ -382,7 +394,12 @@ export class AccountExportService {
                 events: { orderBy: [{ revision: 'asc' }, { at: 'asc' }, { id: 'asc' }] },
               },
             },
-            shoppingLists: { orderBy: { createdAt: 'asc' }, include: { items: true } },
+            shoppingLists: {
+              orderBy: { createdAt: 'asc' },
+              include: {
+                items: { orderBy: [{ category: 'asc' }, { name: 'asc' }, { id: 'asc' }] },
+              },
+            },
           },
           ...page,
         }),
@@ -430,7 +447,7 @@ export class AccountExportService {
             changes: event.changes,
             effects: event.effects,
           })),
-          meals: planned.meals.map((meal) => ({
+          meals: inEatingOrder(planned.meals).map((meal) => ({
             mealType: meal.mealType,
             recipeId: meal.recipeId,
             recipe: meal.recipe?.title ?? null,
