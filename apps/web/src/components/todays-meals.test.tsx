@@ -119,6 +119,52 @@ describe("the day's meals on the dashboard", () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('give the focus to the words that all are eaten once the last meal is marked', async () => {
+    const state = shown({ meals: [{ ...breakfast, eaten: true }, lunch] });
+    vi.spyOn(api, 'patch').mockImplementation((() => {
+      state.plan = { meals: [breakfast, { ...lunch, eaten: true }] };
+      return Promise.resolve({ rebalance: null });
+    }) as typeof api.patch);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Eaten: Lentil soup' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: texts.allEaten })).toHaveFocus(),
+    );
+  });
+
+  it("ask what to take off the pantry of the day's last meal as of any other", async () => {
+    const state = shown({ meals: [lunch] });
+    const read = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(((path: string) =>
+      path === `/meal-plans/${PLAN}/meals/meal-lunch/pantry`
+        ? Promise.resolve({
+            profileName: 'Me',
+            offer: [
+              {
+                ingredientId: '55555555-5555-4555-8555-555555555551',
+                name: 'Red lentils',
+                eaten: { quantity: 80, unit: 'g' },
+                held: { quantity: 400, unit: 'g' },
+                taken: { quantity: 80, unit: 'g' },
+                borrowed: null,
+              },
+            ],
+            taken: [],
+          })
+        : read(path)) as typeof api.get);
+    vi.spyOn(api, 'patch').mockImplementation((() => {
+      state.plan = { meals: [{ ...lunch, eaten: true }] };
+      return Promise.resolve({ rebalance: null });
+    }) as typeof api.patch);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Eaten: Lentil soup' }));
+
+    const asked = await screen.findByRole('dialog', { name: messages.eatenPantry.takeTitle });
+    expect(within(asked).getByText('Red lentils')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: texts.allEaten })).toBeInTheDocument();
+  });
+
   it("say that the day's other portions were sized again where a mark did that", async () => {
     const state = shown({ meals: [lunch, dinner] });
     vi.spyOn(api, 'patch').mockImplementation((() => {
@@ -145,6 +191,7 @@ describe("the day's meals on the dashboard", () => {
     shown({ meals: [breakfast, { ...lunch, eaten: true }, { ...dinner, eaten: true }] });
 
     expect(await screen.findByRole('heading', { name: texts.allEaten })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: texts.allEaten })).not.toHaveFocus();
     expect(
       within(screen.getByRole('list', { name: texts.others })).getAllByRole('link'),
     ).toHaveLength(3);

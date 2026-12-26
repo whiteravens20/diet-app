@@ -22,6 +22,7 @@ import { planDates } from '@/lib/plan-dates';
 import { todaysMeals } from '@/lib/todays-meals';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
+import { useLanding } from '@/lib/use-landing';
 import { useShownAmount } from '@/lib/ingredient-format';
 import { cn } from '@/lib/utils';
 import { useEatenPantry } from '@/components/eaten-pantry';
@@ -51,12 +52,34 @@ const useToday = (profile: Profile) => {
   });
 };
 
-/** The meal the plan gives next, on a card of its time of day, or what is said in its place where there is none. */
+/**
+ * The meal the plan gives next, on a card of its time of day, or what is said in its place where there is none. What a
+ * meal eaten takes off the pantry is asked from here: the card of the day's last meal is gone by the time of the answer.
+ */
 export function NextMeal({ profile }: { profile: Profile }) {
+  const eatenPantry = useEatenPantry();
+  return (
+    <>
+      <NextMealPlace profile={profile} onEaten={(path) => eatenPantry.ask(path, 'take')} />
+      {eatenPantry.dialog}
+    </>
+  );
+}
+
+function NextMealPlace({
+  profile,
+  onEaten,
+}: {
+  profile: Profile;
+  /** Told the path of a meal marked eaten here, once the day is read again. */
+  onEaten: (path: string) => void;
+}) {
   const t = useTranslations('todaysMeals');
   const tPlans = useTranslations('planOverview');
   const day = useToday(profile);
   const hour = useHour();
+  const allEaten = useId();
+  const land = useLanding();
   if (unread(day)) return null;
   if (!day.data) return <Skeleton className="h-44" />;
   const { plan } = day.data;
@@ -81,12 +104,28 @@ export function NextMeal({ profile }: { profile: Profile }) {
       <Card className="flex items-center">
         <CardContent className="flex items-center gap-3 py-5">
           <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-          <h3 className="text-lg font-semibold tracking-tight">{t('allEaten')}</h3>
+          <h3
+            id={allEaten}
+            tabIndex={-1}
+            className="text-lg font-semibold tracking-tight focus:outline-none"
+          >
+            {t('allEaten')}
+          </h3>
         </CardContent>
       </Card>
     );
+  const last = plan.meals.filter((meal) => !meal.eaten).length === 1;
   return (
-    <NextMealCard profile={profile} planId={plan.id} date={day.data.date} meal={next} late={late} />
+    <NextMealCard
+      profile={profile}
+      planId={plan.id}
+      date={day.data.date}
+      meal={next}
+      late={late}
+      // The button pressed goes with the last meal: the words that take the card's place are given the focus.
+      onMarked={() => last && land(allEaten)}
+      onEaten={onEaten}
+    />
   );
 }
 
@@ -103,42 +142,47 @@ function NextMealCard({
   date,
   meal,
   late,
+  onMarked,
+  onEaten,
 }: {
   profile: Profile;
   planId: string;
   date: string;
   meal: DiaryPlanMeal;
   late: boolean;
+  /** Told that the mark is set, before the day is read again. */
+  onMarked: () => void;
+  onEaten: (path: string) => void;
 }) {
   const t = useTranslations('todaysMeals');
   const tDiary = useTranslations('diary');
   const tPlans = useTranslations('mealPlans');
   const errorText = useErrorText();
   const qc = useQueryClient();
-  const eatenPantry = useEatenPantry();
   const shownAmount = useShownAmount();
   const fmt = useFormat();
   const id = useId();
+  const path = `/meal-plans/${planId}/meals/${meal.id}`;
   const tone = DAY_TONE[meal.mealType];
   const [error, setError] = useState<string | null>(null);
   // A meal marked eaten may size the day's other portions again: said here in a word, the plan shows how.
   const [resized, setResized] = useState(false);
   const eat = useMutation({
-    mutationFn: () =>
-      api.patch<RebalanceResult>(`/meal-plans/${planId}/meals/${meal.id}/eaten`, { eaten: true }),
+    mutationFn: () => api.patch<RebalanceResult>(`${path}/eaten`, { eaten: true }),
     onMutate: () => {
       setError(null);
       setResized(false);
     },
     onSuccess: async (result) => {
       setResized((result.rebalance?.changes.length ?? 0) > 0);
+      onMarked();
       void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await Promise.all(
         ['diary', 'plan-overview', 'meal-plans', 'meal-plan', 'week-summary'].map((key) =>
           qc.invalidateQueries({ queryKey: [key] }),
         ),
       );
-      eatenPantry.ask(`/meal-plans/${planId}/meals/${meal.id}`, 'take');
+      onEaten(path);
     },
     onError: (e) => setError(errorText(e, tDiary('errEaten'))),
   });
@@ -217,7 +261,6 @@ function NextMealCard({
           </p>
         )}
       </div>
-      {eatenPantry.dialog}
     </section>
   );
 }
