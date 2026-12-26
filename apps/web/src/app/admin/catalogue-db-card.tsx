@@ -39,6 +39,7 @@ export function CatalogueDbCard({
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [progress, setProgress] = useState<DbUpdateState | null>(null);
   const [lastUpdate, setLastUpdate] = useState<string | null>(null);
+  const [keptImported, setKeptImported] = useState(0);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopPolling = useCallback((): void => {
@@ -67,6 +68,7 @@ export function CatalogueDbCard({
             newRecipes: r.counts.recipes,
           }),
         );
+        setKeptImported(r.keptImported);
         await onUpdated();
       } else if (state.status === 'error') {
         setUpdateError(state.error ?? t('updateFailed'));
@@ -108,6 +110,7 @@ export function CatalogueDbCard({
   async function onUpdate(): Promise<void> {
     setUpdateError(null);
     setLastUpdate(null);
+    setKeptImported(0);
     try {
       const state = await adminApi.startDbUpdate();
       setProgress(state);
@@ -204,9 +207,10 @@ export function CatalogueDbCard({
           </Explain>
           {updating && progress && <ProgressBar state={progress} stageLabel={stageLabel} />}
           {lastUpdate && (
-            <p role="status" className="text-xs text-success">
-              {heldRuns(lastUpdate)}
-            </p>
+            <div role="status" className="space-y-1 text-xs text-success">
+              <p>{heldRuns(lastUpdate)}</p>
+              {keptImported > 0 && <p>{heldRuns(t('keptImported', { count: keptImported }))}</p>}
+            </div>
           )}
           {updateError && (
             <p role="alert" className="text-xs text-destructive">

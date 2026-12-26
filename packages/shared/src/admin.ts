@@ -255,6 +255,8 @@ export const CatalogueUpdateState = z.object({
       retiredIngredients: z.number().int(),
       /** Foods of an import whose uses moved to the curated ingredient that is that food. */
       movedToSuccessors: z.number().int(),
+      /** Foods an import brought before, left as they are: the file it wrote is not on this server. */
+      keptImported: z.number().int(),
       /** Profiles whose preferences or favourite sets pointed at rows that are gone. */
       repairedProfiles: z.number().int(),
       counts: z.object({

@@ -20,7 +20,9 @@
  *
  * A row the data no longer carries is deleted only when nothing refers to it.
  * Otherwise it is retired: hidden from search and from every candidate pool,
- * still there for whatever uses it.
+ * still there for whatever uses it. Where the file of a food import is not
+ * there at all (a new server, a database restored beside an empty volume), it
+ * says nothing of the foods an import brought before: they stay as they are.
  *
  * Nutrition and allergens are always recomputed from the ingredient table;
  * recipes never carry hand-authored values.
@@ -67,6 +69,10 @@ export interface UpdateResult extends SeedCounts {
   retiredIngredients: number;
   /** Foods of an import whose uses moved to the curated ingredient that is that food. */
   movedToSuccessors: number;
+  /** Foods an import brought before that were left as they are, its file not being there. */
+  keptImported: number;
+  /** The slugs of the ingredients that were deleted: whatever else is kept of them goes too. */
+  deletedSlugs: string[];
   /** Profiles whose preferences or favourite sets pointed at rows that no longer exist. */
   repairedProfiles: number;
   hash: string;
@@ -187,8 +193,12 @@ export async function updateDatabase(
     const moved = await moveToSuccessors(tx, catalogue, log);
     const ingredients = await retireIngredients(tx, catalogue);
     log(
-      `Ingredients the data dropped: ${ingredients.deleted} deleted, ${ingredients.retired} retired (still in use).`,
+      `Ingredients the data dropped: ${ingredients.deleted.length} deleted, ${ingredients.retired} retired (still in use).`,
     );
+    if (ingredients.keptImported > 0)
+      log(
+        `There is no file of a food import: the ${ingredients.keptImported} food(s) an import brought before stay as they are.`,
+      );
 
     onProgress({ stage: 'recompute' });
     const recomputed = await recomputeDerivedRecipes(tx);
@@ -227,10 +237,12 @@ export async function updateDatabase(
     return {
       ...counts,
       deletedRecipes: recipes.deleted,
-      deletedIngredients: ingredients.deleted,
+      deletedIngredients: ingredients.deleted.length,
       retiredRecipes: recipes.retired,
       retiredIngredients: ingredients.retired,
       movedToSuccessors: moved,
+      keptImported: ingredients.keptImported,
+      deletedSlugs: ingredients.deleted,
       repairedProfiles,
       hash: catalogue.state.hash,
       seededAt,
@@ -245,7 +257,19 @@ async function applyCatalogue(
   onProgress: ProgressCallback,
 ): Promise<SeedCounts> {
   const ingredientIds = await applyIngredients(db, catalogue, log, onProgress);
-  await applyNameOverrides(db, catalogue, ingredientIds, log);
+  // A food that stays without the file of its import takes the names of the data as before.
+  const staying = importFileThere(catalogue)
+    ? []
+    : await db.ingredient.findMany({
+        where: { tags: { has: IMPORTED_TAG }, slug: { notIn: [...ingredientIds.keys()] } },
+        select: { id: true, slug: true },
+      });
+  await applyNameOverrides(
+    db,
+    catalogue,
+    new Map([...ingredientIds, ...staying.map((row) => [row.slug!, row.id] as const)]),
+    log,
+  );
   await applyRecipes(db, catalogue, ingredientIds, log, onProgress);
 
   log('Seeding substitution rules…');
@@ -271,6 +295,13 @@ async function applyCatalogue(
     substitutions: catalogue.substitutions.length,
   };
 }
+
+/** The tag of a food that an import brought (`usda/importer.ts`). */
+const IMPORTED_TAG = 'usda-imported';
+
+/** Whether the file a food import writes is there, and so says which foods it brings. */
+const importFileThere = (catalogue: Catalogue): boolean =>
+  catalogue.state.files.some((file) => file.name === 'ingredients.generated.json' && file.present);
 
 /** Create or update every ingredient of the data. Returns their ids by slug. */
 async function applyIngredients(
@@ -644,21 +675,36 @@ async function moveToSuccessors(
  * Ingredients the data no longer carries. One that a recipe, a pantry row, a
  * preference, a shopping list or a draft still uses is retired; the rest are
  * deleted.
+ *
+ * Without the file of a food import the data does not say that the foods an
+ * import brought are gone, only that nobody ran one here: they are kept. One
+ * that a curated ingredient is (its `importedAs`) goes all the same, its uses
+ * having moved.
  */
 async function retireIngredients(
   db: Db,
   catalogue: Catalogue,
-): Promise<{ deleted: number; retired: number }> {
+): Promise<{ deleted: string[]; retired: number; keptImported: number }> {
   const live = new Set(catalogue.ingredients.map((ingredient) => ingredient.slug));
   const all = await db.ingredient.findMany({
     select: {
       id: true,
       slug: true,
+      tags: true,
       _count: { select: { recipeIngredients: true, inventoryItems: true } },
     },
   });
-  const dropped = all.filter((row) => !row.slug || !live.has(row.slug));
-  if (dropped.length === 0) return { deleted: 0, retired: 0 };
+  const gone = all.filter((row) => !row.slug || !live.has(row.slug));
+  const saysOfImported = importFileThere(catalogue);
+  const kept = gone.filter(
+    (row) =>
+      !saysOfImported &&
+      row.slug !== null &&
+      row.tags.includes(IMPORTED_TAG) &&
+      !catalogue.successors.has(row.slug),
+  );
+  const dropped = gone.filter((row) => !kept.includes(row));
+  if (dropped.length === 0) return { deleted: [], retired: 0, keptImported: kept.length };
 
   const referenced = new Set<string>();
   for (const pref of await db.profilePreference.findMany({
@@ -689,7 +735,11 @@ async function retireIngredients(
     data: { retiredAt: new Date() },
   });
   await db.ingredient.deleteMany({ where: { id: { in: unused.map((row) => row.id) } } });
-  return { deleted: unused.length, retired: inUse.length };
+  return {
+    deleted: unused.flatMap((row) => row.slug ?? []),
+    retired: inUse.length,
+    keptImported: kept.length,
+  };
 }
 
 /**

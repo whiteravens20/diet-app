@@ -891,7 +891,7 @@
     "upToDate": "Up to date",
     "seedFiles": "Seed files (data/)",
     "notPresent": "not present",
-    "generatedMissing": "<code>ingredients.generated.json</code> is missing — only the hand-curated baseline will be seeded. Run <code>npm run import:usda</code> with an FDC_API_KEY first to add USDA whole foods.",
+    "generatedMissing": "The file a USDA import writes (<code>ingredients.generated.json</code>) is not on this server. Foods an import brought before stay in the database as they are; the USDA importer below brings new ones.",
     "updating": "Updating…",
     "updateDb": "Update database",
     "updateExplain": "Wipes seed-origin recipes not referenced by any plan/favorite and any ingredient no recipe uses, then re-seeds from <code>data/*.json</code>. User profiles, plans, diaries, favorites, inventory and products are preserved.",
@@ -899,6 +899,7 @@
     "lostConnection": "Lost connection to API.",
     "updateFailed": "Update failed.",
     "updatedSummary": "Updated {when} · removed {recipes, number, ::group-off}\u00a0recipes and {ingredients, number, ::group-off}\u00a0ingredients that nothing used · hid {retiredRecipes, number, ::group-off}\u00a0recipes and {retiredIngredients, number, ::group-off}\u00a0ingredients that are still in use · replaced {moved, number, ::group-off}\u00a0imported foods with their curated counterparts · now {newIngredients, number, ::group-off}\u00a0ingredients / {newRecipes, number, ::group-off}\u00a0recipes.",
+    "keptImported": "The file of the USDA import is not on this server, so the foods it brought before stayed as they are ({count, number, ::group-off}).",
     "stages": {
       "starting": "Starting…",
       "ingredientsStage": "Seeding ingredients",

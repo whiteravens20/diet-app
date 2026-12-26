@@ -891,7 +891,7 @@
     "upToDate": "Aktualne",
     "seedFiles": "Pliki danych (data/)",
     "notPresent": "brak",
-    "generatedMissing": "Brakuje <code>ingredients.generated.json</code> — wczytany zostanie tylko ręcznie opracowany katalog. Uruchom <code>npm run import:usda</code> z FDC_API_KEY, aby dodać produkty USDA.",
+    "generatedMissing": "Na tym serwerze nie ma pliku, który zapisuje import USDA (<code>ingredients.generated.json</code>). Produkty wczytane przez import wcześniej zostają w\u00a0bazie bez zmian; nowe pobierze importer USDA poniżej.",
     "updating": "Aktualizacja…",
     "updateDb": "Zaktualizuj bazę",
     "updateExplain": "Usuwa przepisy katalogu, których nie używa żaden plan ani żadne ulubione, oraz składniki, których nie używa żaden przepis, a potem wczytuje dane od nowa z <code>data/*.json</code>. Profile użytkowników, plany, dzienniki, ulubione, spiżarnia i produkty zostają.",
@@ -899,6 +899,7 @@
     "lostConnection": "Utracono połączenie z API.",
     "updateFailed": "Aktualizacja nie powiodła się.",
     "updatedSummary": "Zaktualizowano {when} · usunięto przepisy ({recipes, number, ::group-off}) i składniki ({ingredients, number, ::group-off}), z których nic nie korzystało · ukryto przepisy ({retiredRecipes, number, ::group-off}) i składniki ({retiredIngredients, number, ::group-off}), które są nadal w użyciu · produkty z importu zastąpiono ich odpowiednikami z katalogu ({moved, number, ::group-off}) · obecnie {newIngredients, number, ::group-off}\u00a0składników / {newRecipes, number, ::group-off}\u00a0przepisów.",
+    "keptImported": "Na tym serwerze nie ma pliku importu USDA, więc produkty, które wczytał wcześniej, zostały bez zmian ({count, number, ::group-off}).",
     "stages": {
       "starting": "Uruchamianie…",
       "ingredientsStage": "Wczytywanie składników",

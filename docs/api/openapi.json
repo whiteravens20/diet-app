@@ -15849,6 +15849,9 @@
                   "movedToSuccessors": {
                     "type": "integer"
                   },
+                  "keptImported": {
+                    "type": "integer"
+                  },
                   "repairedProfiles": {
                     "type": "integer"
                   },
@@ -15885,6 +15888,7 @@
                   "retiredRecipes",
                   "retiredIngredients",
                   "movedToSuccessors",
+                  "keptImported",
                   "repairedProfiles",
                   "counts",
                   "hash",

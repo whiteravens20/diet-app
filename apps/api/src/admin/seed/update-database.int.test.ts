@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -883,6 +883,94 @@ describe('updating the curated database', () => {
           .ingredientId,
       ).toBe(drink);
       expect(said).toContain(`"${DRINK}" stays, retired: "greek-yogurt" cannot be weighed in ml.`);
+    });
+  });
+
+  describe('the foods of an import whose file is not on this server', () => {
+    /** The fixture data with an import of two foods beside it, taken into the database. */
+    async function imported() {
+      const data = editableData();
+      const rows = JSON.parse(readFileSync(join(data.dir, 'ingredients.json'), 'utf8')) as Row[];
+      const like = rows.find((row) => row.slug === 'tomato')!;
+      const foods = ['kiwifruit-green-raw', 'kale-raw'].map((slug) => ({
+        ...like,
+        slug,
+        name: { en: `${slug} of the import` },
+        tags: ['usda-imported'],
+      }));
+      const file = join(data.dir, 'ingredients.generated.json');
+      writeFileSync(file, JSON.stringify(foods));
+      await updateDatabase(t.prisma, data.dir, quiet);
+      return { data, file, foods };
+    }
+    const named = async (slug: string, locale: string) =>
+      (
+        await t.prisma.ingredientTranslation.findFirst({
+          where: { locale, ingredient: { slug } },
+          select: { name: true },
+        })
+      )?.name;
+
+    it('stay as they are, used by somebody or not, with the names the instance gave them', async () => {
+      const { data, file } = await imported();
+      const [kiwi, kale] = [await idOf('kiwifruit-green-raw'), await idOf('kale-raw')];
+      const profile = await aProfile(t, await aUser(t));
+      await t.prisma.inventoryItem.create({
+        data: { profileId: profile.id, ingredientId: kale, quantity: 100, unit: 'g' },
+      });
+      await t.prisma.ingredientTranslation.create({
+        data: { ingredientId: kiwi, locale: 'pl', name: 'Kiwi zielone', source: 'MANUAL' },
+      });
+      // A new server: the database is the old one, the volume the import wrote its file to is new.
+      rmSync(file);
+      writeFileSync(
+        join(data.dir, 'ingredient-overrides.json'),
+        JSON.stringify({ 'kale-raw': { name: { pl: 'Jarmuż' } } }),
+      );
+      const said: string[] = [];
+
+      const result = await updateDatabase(t.prisma, data.dir, (msg) => said.push(msg));
+
+      expect(result).toMatchObject({
+        deletedIngredients: 0,
+        retiredIngredients: 0,
+        keptImported: 2,
+        deletedSlugs: [],
+      });
+      expect(
+        await t.prisma.ingredient.findMany({
+          where: { id: { in: [kiwi, kale] } },
+          select: { slug: true, retiredAt: true },
+          orderBy: { slug: 'asc' },
+        }),
+      ).toEqual([
+        { slug: 'kale-raw', retiredAt: null },
+        { slug: 'kiwifruit-green-raw', retiredAt: null },
+      ]);
+      expect(await named('kiwifruit-green-raw', 'pl')).toBe('Kiwi zielone');
+      // The names of the data reach them as before.
+      expect(await named('kale-raw', 'pl')).toBe('Jarmuż');
+      expect(said).toContain(
+        'There is no file of a food import: the 2 food(s) an import brought before stay as they are.',
+      );
+    });
+
+    it('go again as the data says once a file is there', async () => {
+      const { data, file, foods } = await imported();
+      rmSync(file);
+      await updateDatabase(t.prisma, data.dir, quiet);
+      writeFileSync(file, JSON.stringify(foods.slice(1)));
+
+      const result = await updateDatabase(t.prisma, data.dir, quiet);
+
+      expect(result).toMatchObject({
+        deletedIngredients: 1,
+        keptImported: 0,
+        deletedSlugs: ['kiwifruit-green-raw'],
+      });
+      expect(await t.prisma.ingredient.count({ where: { tags: { has: 'usda-imported' } } })).toBe(
+        1,
+      );
     });
   });
 

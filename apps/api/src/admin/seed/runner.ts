@@ -39,6 +39,7 @@ export interface RunnerState {
     retiredRecipes: number;
     retiredIngredients: number;
     movedToSuccessors: number;
+    keptImported: number;
     repairedProfiles: number;
     counts: { ingredients: number; recipes: number; substitutions: number };
     hash: string;
@@ -129,6 +130,7 @@ export class SeedRunner {
           retiredRecipes: result.retiredRecipes,
           retiredIngredients: result.retiredIngredients,
           movedToSuccessors: result.movedToSuccessors,
+          keptImported: result.keptImported,
           repairedProfiles: result.repairedProfiles,
           counts: {
             ingredients: result.ingredients,
