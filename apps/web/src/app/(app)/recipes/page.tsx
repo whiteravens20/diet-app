@@ -33,6 +33,7 @@ import { Button, PlainButton } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Card } from '@/components/ui/card';
 import { AiMark, partInRecipe } from '@/components/ai-mark';
+import { dishDrawing, LineDrawing } from '@/components/line-drawing';
 import { EmptyState } from '@/components/empty-state';
 import { PageBanner } from '@/components/page-banner';
 import { IMAGERY } from '@/lib/imagery';
@@ -45,6 +46,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DraftButton } from './draft-button';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { heldRuns } from '@/lib/held-runs';
+import { mealsInOrder, toneOfRecipe } from '@/lib/day-tone';
+import { cn } from '@/lib/utils';
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 
@@ -122,6 +125,7 @@ function RecipesContent() {
   const fmt = useFormat();
   const tDiet = useTranslations('enums.dietType');
   const tMeal = useTranslations('enums.mealType');
+  const tToday = useTranslations('todaysMeals');
   const tDifficulty = useTranslations('enums.difficulty');
   const tCuisine = useTranslations('enums.cuisine');
   const errorText = useErrorText();
@@ -579,33 +583,48 @@ function RecipesContent() {
         )
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
             {filtered.map((r) => (
               <div key={r.id} className="relative group">
                 <Link href={`/recipes/${r.id}`} className="block h-full">
-                  <Card className="h-full p-4 transition-shadow hover:shadow-md">
-                    <p className={`font-medium ${tab === 'mine' ? 'pr-20' : 'pr-7'}`}>
-                      {fmt.text(r.title)}
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {heldRuns(
-                        t('cardMeta', {
-                          kcal: r.nutritionPerServing.calories,
-                          difficulty: tDifficulty(r.difficulty),
-                          minutes: r.prepMinutes + r.cookMinutes,
-                        }),
+                  {/* The drawing stands beside the words where they have room, and over them, as wide as they are, where
+                      large text leaves none. */}
+                  <Card className="flex h-full flex-wrap items-center gap-3 p-2.5 transition-shadow hover:shadow-md">
+                    <div
+                      className={cn(
+                        'relative h-[min(5rem,22vw)] flex-[1_0_6rem] rounded-md',
+                        toneOfRecipe(r.mealTypes).ground,
                       )}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {partInRecipe(r) && <AiMark part={partInRecipe(r)!} />}
-                      {r.dietTags.map((d) => (
-                        <span
-                          key={d}
-                          className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
-                        >
-                          {tDiet.has(d) ? tDiet(d) : d.replace('_', ' ')}
-                        </span>
-                      ))}
+                    >
+                      <LineDrawing
+                        name={dishDrawing(r.dish)}
+                        tone={toneOfRecipe(r.mealTypes)}
+                        className="absolute inset-2"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-[999_1_9rem]">
+                      <p
+                        className={cn(
+                          'text-xs font-semibold',
+                          toneOfRecipe(r.mealTypes).ink,
+                          tab === 'mine' && 'pr-20',
+                        )}
+                      >
+                        {mealsInOrder(r.mealTypes)
+                          .map((meal, at) => (at === 0 ? tMeal(meal) : tToday('said', { meal })))
+                          .join(', ')}
+                      </p>
+                      <p className="font-medium leading-snug">{fmt.text(r.title)}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {heldRuns(
+                          t('cardMeta', {
+                            kcal: r.nutritionPerServing.calories,
+                            difficulty: tDifficulty(r.difficulty),
+                            minutes: r.prepMinutes + r.cookMinutes,
+                          }),
+                        )}
+                      </p>
+                      {partInRecipe(r) && <AiMark part={partInRecipe(r)!} className="mt-1" />}
                     </div>
                   </Card>
                 </Link>

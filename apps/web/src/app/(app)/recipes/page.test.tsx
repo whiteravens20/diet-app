@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import { aPublicConfig } from '@/testing/public-config';
 import { failReadsAgain } from '@/testing/read-again';
-import { plain } from '@/testing/spaces';
+import { plain, wholeText } from '@/testing/spaces';
 import messages from '../../../../messages/en.json';
 import RecipesPage from './page';
 
@@ -105,6 +105,7 @@ const dinner = {
   servings: 1,
   mealTypes: ['dinner'],
   dietTags: [],
+  dish: 'fish',
   ingredients: [],
   steps: ['Cook.'],
   prepMinutes: 10,
@@ -136,6 +137,19 @@ describe('the recipe library, narrowed', () => {
     expect(Object.fromEntries(asked)).toEqual({ page: '1', pageSize: '36' });
     // The narrower ways to look are folded away, and none of them is at work.
     expect(screen.getByText(texts.moreFilters)).toBeInTheDocument();
+  });
+
+  it('names on a card the meals the recipe is for in the order of the day, and leaves its diets to the recipe', async () => {
+    await renderPage(1, [TOFU], [], {
+      items: [{ ...dinner, mealTypes: ['dinner', 'lunch'], dietTags: ['keto'] }],
+      total: 1,
+      totalPages: 1,
+    });
+
+    const card = within(screen.getByRole('link', { name: /A curated dinner/ }));
+    expect(card.getByText('Lunch, dinner')).toBeInTheDocument();
+    expect(card.getByText(wholeText('500 kcal · Easy · 20 min'))).toBeInTheDocument();
+    expect(card.queryByText(messages.enums.dietType.keto)).toBeNull();
   });
 
   it('asks for a cuisine and for what a serving holds, and says how many of the folded filters are at work', async () => {

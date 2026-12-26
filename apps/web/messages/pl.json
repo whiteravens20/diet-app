@@ -3415,6 +3415,7 @@
     "rewriteWithAiHint": "Zużywa jedno zapytanie AI. Bez tego nazwa nowego składnika po prostu zastąpi w treści starą."
   },
   "todaysMeals": {
+    "said": "{meal, select, breakfast {śniadanie} second_breakfast {drugie śniadanie} lunch {obiad} snack {przekąska} other {kolacja}}",
     "next": "{late, select, yes {Zostało na dziś} other {Następny posiłek}}: {meal, select, breakfast {śniadanie} second_breakfast {drugie śniadanie} lunch {obiad} snack {przekąska} other {kolacja}}",
     "protein": "{grams, number, ::group-off}\u00a0g białka",
     "recipe": "Przepis",

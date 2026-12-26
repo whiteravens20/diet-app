@@ -19,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RecipeView } from '@/components/recipe-view';
 import { AiMark } from '@/components/ai-mark';
 import { Dialog } from '@/components/ui/dialog';
-import { dishDrawing, LineDrawing } from '@/components/line-drawing';
+import { DishBand } from '@/components/dish-band';
 import { heldRuns } from '@/lib/held-runs';
 
 /** A plate of a shared dish: what each person's holds of a line whose amount differs from the recipe's. */
@@ -126,17 +126,7 @@ export function RecipeModal({
           <X className="h-4 w-4" aria-hidden />
         </Button>
       </div>
-      {/*
-        The place of a recipe's photo. Recipes carry none of their own: a line
-        drawing of its kind of dish stands here (a plate, a soup, a salad, a
-        sandwich, a porridge or dessert), which says what kind of dish it is
-        without passing for a photograph of this one. Decorative.
-      */}
-      {recipe.data && (
-        <div className="relative h-28 bg-muted/40 sm:h-36" data-recipe-photo>
-          <LineDrawing name={dishDrawing(recipe.data.dish)} className="absolute inset-3" />
-        </div>
-      )}
+      {recipe.data && <DishBand recipe={recipe.data} />}
       <div className="p-6">
         {recipe.isLoading && <Skeleton className="h-64" />}
         {recipe.error && (

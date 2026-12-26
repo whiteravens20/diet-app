@@ -3415,6 +3415,7 @@
     "rewriteWithAiHint": "Uses one AI request. Without it, the name of the new ingredient simply replaces the old one in the text."
   },
   "todaysMeals": {
+    "said": "{meal, select, breakfast {breakfast} second_breakfast {second breakfast} lunch {lunch} snack {snack} other {dinner}}",
     "next": "{late, select, yes {Left for today} other {Next meal}}: {meal, select, breakfast {breakfast} second_breakfast {second breakfast} lunch {lunch} snack {snack} other {dinner}}",
     "protein": "{grams, number, ::group-off}\u00a0g protein",
     "recipe": "Recipe",

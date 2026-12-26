@@ -3,7 +3,7 @@
 import type { DiaryPlanMeal, MealType } from '@diet-app/shared';
 
 /** The meals of a day in the order they are eaten. */
-const EATING_ORDER: readonly MealType[] = [
+export const EATING_ORDER: readonly MealType[] = [
   'breakfast',
   'second_breakfast',
   'lunch',
