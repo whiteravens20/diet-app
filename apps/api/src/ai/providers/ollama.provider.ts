@@ -23,6 +23,27 @@ import {
  */
 
 /**
+ * How few characters a token of the application's prompts may hold. Counted by the tokenizers of Llama 3.2 and Qwen 3
+ * on every prompt it sends (2026-12-26), a token held 2.2 to 3.7 of them, and 1.8 in the shortest ones, which leave
+ * room to spare in the smallest window.
+ */
+const CHARACTERS_A_TOKEN = 2;
+
+/** The window grows by this many tokens: Ollama loads a model anew for every other size it is asked for. */
+const WINDOW_STEP = 4_096;
+
+/**
+ * The window a request needs: its prompt and the longest answer it allows. Left unsaid, Ollama takes its own default,
+ * 4,096 tokens on a machine with less than 24 GB of graphics memory, and cuts a longer prompt to half of that without
+ * a word: the model then answers without its rules.
+ */
+function windowFor(messages: ChatMessage[], maxTokens: number): number {
+  const characters = messages.reduce((sum, message) => sum + message.content.length, 0);
+  const tokens = Math.ceil(characters / CHARACTERS_A_TOKEN) + maxTokens;
+  return Math.ceil(tokens / WINDOW_STEP) * WINDOW_STEP;
+}
+
+/**
  * The largest response body that is read. An admin batch of recipes is a few
  * hundred kilobytes; an endpoint that sends more is not answering the prompt,
  * and the body is not buffered beyond this.
@@ -51,7 +72,15 @@ export class OllamaProvider implements AiProviderAdapter {
             messages,
             stream: false,
             ...(opts.json ? { format: 'json' } : {}),
-            options: { temperature: opts.temperature, num_predict: opts.maxTokens },
+            // A model that thinks unless told not to would spend the cap, and the wait, on it before it writes a word.
+            ...(opts.reasoning ? { think: false } : {}),
+            // A prompt that does not fit all the same is an error to pass on, never one that is cut.
+            truncate: false,
+            options: {
+              temperature: opts.temperature,
+              num_predict: opts.maxTokens,
+              num_ctx: windowFor(messages, opts.maxTokens),
+            },
           },
           timeoutMs: opts.timeoutMs,
           maxBytes: MAX_RESPONSE_BYTES,
@@ -64,9 +93,13 @@ export class OllamaProvider implements AiProviderAdapter {
           `Ollama HTTP ${res.status} ${res.statusText}${res.text ? `: ${res.text.slice(0, 200)}` : ''}`,
           false,
           false,
-          // A model the server does not have is a 404, and a server whose queue
-          // is full or whose model is still loading a 503; anything else is its own error.
-          res.status === 404 ? 'request_refused' : res.status === 503 ? 'busy' : 'other',
+          // A model the server does not have is a 404, a prompt longer than the model can read a 400, and a server
+          // whose queue is full or whose model is still loading a 503; anything else is its own error.
+          res.status === 404 || res.status === 400
+            ? 'request_refused'
+            : res.status === 503
+              ? 'busy'
+              : 'other',
         );
       }
       const body = JSON.parse(res.text) as OllamaChatResponse;

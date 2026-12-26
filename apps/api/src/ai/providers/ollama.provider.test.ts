@@ -81,6 +81,58 @@ describe('OllamaProvider', () => {
       options: { temperature: 0.2, num_predict: 300 },
     });
     expect(sent).not.toHaveProperty('format');
+    expect(sent).not.toHaveProperty('think');
+  });
+
+  it('asks for the window its prompt and its answer need, and never to have the prompt cut', async () => {
+    const asks: { num_ctx: number }[] = [];
+    respond = (body, res) => {
+      const sent = JSON.parse(body) as { truncate: boolean; options: { num_ctx: number } };
+      expect(sent.truncate).toBe(false);
+      asks.push(sent.options);
+      json(res, 200, { message: { content: 'ok' } });
+    };
+    // As long as the prompts were on 2026-12-26: a meal swap, a recipe in two languages, a batch of recipes.
+    const ofLength = (characters: number, maxTokens: number) =>
+      new OllamaProvider().chat(
+        [
+          { role: 'system', content: 'x'.repeat(characters / 2) },
+          { role: 'user', content: 'y'.repeat(characters / 2) },
+        ],
+        {
+          model: 'test-model',
+          baseUrl,
+          maxTokens,
+          temperature: 0.2,
+          timeoutMs: 5_000,
+          dataPolicy: 'any',
+        },
+      );
+
+    await ofLength(4_838, 400);
+    await ofLength(15_432, 4_000);
+    await ofLength(45_166, 7_100);
+
+    // Their tokens, by the hungrier of the two tokenizers they were counted with, and the longest answer allowed.
+    expect(asks[0]!.num_ctx).toBeGreaterThanOrEqual(2_188 + 400);
+    expect(asks[1]!.num_ctx).toBeGreaterThanOrEqual(5_856 + 4_000);
+    expect(asks[2]!.num_ctx).toBeGreaterThanOrEqual(16_794 + 7_100);
+    // The short ones stay at the window Ollama opens by itself, so that the model is not loaded anew for them.
+    expect(asks.map((one) => one.num_ctx)).toEqual([4_096, 12_288, 32_768]);
+  });
+
+  it('asks a model not to think wherever the thinking is to be held down', async () => {
+    const asks: unknown[] = [];
+    respond = (body, res) => {
+      asks.push((JSON.parse(body) as { think?: unknown }).think);
+      json(res, 200, { message: { content: 'ok' } });
+    };
+
+    await chat({ reasoning: 'none' });
+    await chat({ reasoning: 'low' });
+    await chat();
+
+    expect(asks).toEqual([false, false, undefined]);
   });
 
   it('says so when the model stopped at the token limit', async () => {
@@ -136,6 +188,18 @@ describe('OllamaProvider', () => {
       json(res, 404, { error: "model 'test-model' not found, try pulling it first" });
     const missing = await failure(chat());
     expect(missing.failure).toBe('request_refused');
+  });
+
+  it('reports a prompt longer than the model can read as a request to change', async () => {
+    // As Ollama 0.40 says it, asked not to cut the prompt.
+    respond = (_body, res) =>
+      json(res, 400, {
+        error:
+          'request (8235 tokens) exceeds the available context size (4096 tokens), try increasing it',
+      });
+    const long = await failure(chat());
+    expect(long.failure).toBe('request_refused');
+    expect(long.message).toContain('exceeds the available context size');
   });
 
   it("reports any other status as the server's own error", async () => {
