@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import messages from '../../messages/en.json';
 import { TodayCard } from './today-card';
-import { wholeLine } from '@/testing/spaces';
+import { plain, wholeLine } from '@/testing/spaces';
 
 // The diary's window is fetched on the press: a stand-in writes one meal of one's own when it is sent.
 vi.mock('next/dynamic', async () => {
@@ -95,6 +95,47 @@ describe("today's card on the dashboard", () => {
     expect(get.mock.calls[0]![0]).toMatch(
       new RegExp(`^/diary/day\\?profileId=${profile.id}&date=`),
     );
+  });
+
+  it('says what was eaten of each macronutrient against its target in small print', async () => {
+    shown(aDay());
+    await screen.findByText(wholeLine('750 of 2000 kcal'));
+
+    const said = screen.getAllByRole('definition').map((one) => plain(one.textContent ?? ''));
+    expect(screen.getAllByRole('term').map((one) => one.textContent)).toEqual([
+      messages.macrosLine.protein,
+      messages.macrosLine.fat,
+      messages.macrosLine.carbs,
+    ]);
+    expect(said).toEqual(['34 of 125 g', '19 of 67 g', '109 of 225 g'].map(plain));
+  });
+
+  it("says a diet's band on a line of its own, the carbohydrate as the diet counts it, in a warning's colour only over it", async () => {
+    const low = aDay();
+    shown({
+      ...low,
+      target: { ...low.target, carbs: 102, carbsFloor: 51 },
+      eatenCountedCarbs: 40,
+    } as DiaryDay);
+    const under = await screen.findByText(wholeLine('Carbs less fibre: below the range 51–102 g'));
+
+    expect(under).not.toHaveClass('text-warning');
+    expect(screen.getAllByRole('definition').map((one) => plain(one.textContent ?? ''))).toContain(
+      plain('40 g'),
+    );
+  });
+
+  it("says over a diet's band in a warning's colour", async () => {
+    const low = aDay();
+    shown({
+      ...low,
+      target: { ...low.target, carbs: 102, carbsFloor: 51 },
+      eatenCountedCarbs: 108,
+    } as DiaryDay);
+
+    expect(
+      await screen.findByText(wholeLine('Carbs less fibre: above the range 51–102 g')),
+    ).toHaveClass('text-warning');
   });
 
   it("opens the diary's window over the dashboard, and writes what it is given for today", async () => {

@@ -617,8 +617,8 @@
     "welcome": "Welcome to Diet App",
     "createFirstProfile": "Create your first profile to calculate your calorie target and make a meal plan.",
     "createFirstProfileCta": "Create profile",
-    "subheadSingle": "Your calorie target and macro split.",
-    "subheadMultiple": "Calorie targets across your {count} profiles."
+    "subheadSingle": "Today’s meals, calories, water and weight.",
+    "subheadMultiple": "Today’s meals, calories, water and weight of each profile."
   },
   "diary": {
     "mealKcalFromPot": "≈{kcal, number, ::group-off}\u00a0kcal from a shared pot",
@@ -3416,11 +3416,24 @@
     "rewriteWithAi": "Reword the recipe text with AI",
     "rewriteWithAiHint": "Uses one AI request. Without it, the name of the new ingredient simply replaces the old one in the text."
   },
+  "todaysMeals": {
+    "next": "{late, select, yes {Left for today} other {Next meal}}: {meal, select, breakfast {breakfast} second_breakfast {second breakfast} lunch {lunch} snack {snack} other {dinner}}",
+    "protein": "{grams, number, ::group-off}\u00a0g protein",
+    "recipe": "Recipe",
+    "markEaten": "Eaten: {meal}",
+    "others": "The day’s other meals",
+    "allEaten": "All of today’s meals are eaten",
+    "noPlan": "No plan for today",
+    "noPlanBody": "Make a plan, and the meal whose time has come shows here.",
+    "nextPlan": "Next plan: {dates}",
+    "skipped": "The plan skips this day",
+    "macroLine": "{macro}: {standing}"
+  },
   "profileSummary": {
     "macroSplit": "Target macro split",
     "customSplitHeld": "Protein per kg held at a limit: at the current weight and target it went past the limits of a split.",
     "figures": "{source, select, manual {Target set by hand · maintenance} grams {Target from grams · maintenance} other {Maintenance}} {maintenance} kcal · {kind, select, surplus {{average, select, yes {average surplus} other {surplus}} {amount} kcal} keep {maintaining weight} other {{average, select, yes {average deficit} other {deficit}} {amount} kcal}} · {meals, plural, one {{meals, number, ::group-off} meal} other {{meals, number, ::group-off} meals}} a day",
-    "more": "Week, macros and favourite sets",
+    "more": "Plan, week, macros and favourite sets",
     "moreDiary": "Week and macros",
     "kcal": "kcal",
     "atMost": "at most {amount}",

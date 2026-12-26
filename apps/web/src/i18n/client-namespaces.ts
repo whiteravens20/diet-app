@@ -67,6 +67,7 @@ export const CLIENT_NAMESPACES = {
     'ownRecipe',
     'pickers',
     'planOverview',
+    'todaysMeals',
     'products',
     'profile',
     'profileSummary',

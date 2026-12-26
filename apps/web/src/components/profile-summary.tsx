@@ -8,25 +8,22 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import type { CalorieCalculation, Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { TargetNotices } from '@/components/target-notices';
-import { FavoriteSetsCard } from '@/components/favorite-sets-card';
-import { PlanOverviewCard } from '@/components/plan-overview-card';
 import { ExpenditureCard } from '@/components/expenditure-card';
 import { KeepWeightCard } from '@/components/keep-weight-card';
 import { WaterCard } from '@/components/water-card';
 import { TodayCard } from '@/components/today-card';
-import { WeekSummaryCard } from '@/components/week-summary';
+import { NextMeal, OtherMeals } from '@/components/todays-meals';
 import { WeightCard } from '@/components/weight-card';
 import { useFormat } from '@/lib/use-format';
-import { carbsBandOf } from '@/lib/carbs-band';
 import { heldRuns } from '@/lib/held-runs';
+import { cn } from '@/lib/utils';
 
-/** Fetched when a ring is first shown: the charting library is the heaviest thing the dashboard has. */
-const MacroChart = dynamic(
-  () => import('@/components/macro-chart').then((chart) => chart.MacroChart),
+/** What the fold holds, fetched once it is first opened. */
+const ProfileMore = dynamic(
+  () => import('@/components/profile-more').then((more) => more.ProfileMore),
   {
     ssr: false,
     loading: () => <Skeleton className="h-80" />,
@@ -35,9 +32,10 @@ const MacroChart = dynamic(
 
 /**
  * A profile's dashboard, in the order of what is done daily: the day with what its target comes from in a line under
- * what was eaten, the offers that stand on the target, the plan, water and weight; the seven days, the macro split
- * and favourite sets folded under one line, drawn only once it is opened (the chart's library is the heaviest thing
- * here).
+ * what was eaten, the meal its plan gives next and the day's others, the offers that stand on the target, water and
+ * weight; the plan's figures, the seven days, the macro split and favourite sets folded under one line, fetched and drawn
+ * only once it is opened. Two cards stand side by side where the profile's own width leaves them room, which a column
+ * beside another profile's does not.
  */
 export function ProfileSummary({ profile }: { profile: Profile }) {
   const t = useTranslations('profileSummary');
@@ -49,20 +47,28 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
   const c = calories.data;
 
   return (
-    <section className="space-y-4">
-      {/* Making a plan is the plan card's, below; a profile that keeps the diary alone has the planner in the menu. */}
+    <section className="@container space-y-4">
+      {/* Making a plan is the next meal's place, where there is none; a profile that keeps the diary alone has the planner in the menu. */}
       <h2 className="text-lg font-semibold tracking-tight">{profile.name}</h2>
 
       {/* What the day holds so far, first: the dashboard is where a day is opened, as on the phone. */}
-      <TodayCard profile={profile}>
-        {c ? (
-          <TargetLine calories={c} meals={profile.mealCount} average={profile.weekKinds !== null} />
-        ) : unread(calories) ? (
-          <ReadsFailed reads={[calories]} unanswered />
-        ) : (
-          <Skeleton className="h-5" />
-        )}
-      </TodayCard>
+      <div className={cn('grid gap-4', !profile.diaryOnly && '@4xl:grid-cols-2')}>
+        <TodayCard profile={profile}>
+          {c ? (
+            <TargetLine
+              calories={c}
+              meals={profile.mealCount}
+              average={profile.weekKinds !== null}
+            />
+          ) : unread(calories) ? (
+            <ReadsFailed reads={[calories]} unanswered />
+          ) : (
+            <Skeleton className="h-5" />
+          )}
+        </TodayCard>
+        {!profile.diaryOnly && <NextMeal profile={profile} />}
+      </div>
+      {!profile.diaryOnly && <OtherMeals profile={profile} />}
 
       {c && <TargetNotices calories={c} />}
 
@@ -70,39 +76,14 @@ export function ProfileSummary({ profile }: { profile: Profile }) {
 
       <ExpenditureCard profile={profile} />
 
-      {!profile.diaryOnly && <PlanOverviewCard profile={profile} />}
-
-      {profile.waterTracking && <WaterCard profile={profile} />}
-
-      <WeightCard profile={profile} />
+      <div className={cn('grid items-start gap-4', profile.waterTracking && '@4xl:grid-cols-2')}>
+        {profile.waterTracking && <WaterCard profile={profile} />}
+        <WeightCard profile={profile} />
+      </div>
 
       {/* Its name says what it holds: a profile that keeps the diary alone has no favourite sets under it. */}
       <More label={t(profile.diaryOnly ? 'moreDiary' : 'more')}>
-        <WeekSummaryCard profile={profile} />
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('macroSplit')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {c ? (
-              <>
-                <MacroChart
-                  grams={c.targetMacros}
-                  kcal={c.dailyTarget}
-                  carbsLessFibre={carbsBandOf(c.targetMacros) !== 'none'}
-                />
-                {c.customSplitHeld && (
-                  <p className="mt-3 text-sm text-warning">{t('customSplitHeld')}</p>
-                )}
-              </>
-            ) : unread(calories) ? (
-              <ReadsFailed reads={[calories]} unanswered />
-            ) : (
-              <Skeleton className="h-80" />
-            )}
-          </CardContent>
-        </Card>
-        {!profile.diaryOnly && <FavoriteSetsCard profileId={profile.id} />}
+        <ProfileMore profile={profile} calories={calories} />
       </More>
     </section>
   );

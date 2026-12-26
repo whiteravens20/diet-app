@@ -617,8 +617,8 @@
     "welcome": "Witaj w Diet App",
     "createFirstProfile": "Utwórz pierwszy profil, aby wyliczyć cel kaloryczny i ułożyć plan posiłków.",
     "createFirstProfileCta": "Utwórz profil",
-    "subheadSingle": "Twój cel kaloryczny i podział makro.",
-    "subheadMultiple": "Cele kaloryczne dla {count} profili."
+    "subheadSingle": "Posiłki na dziś, kalorie, woda i\u00a0waga.",
+    "subheadMultiple": "Posiłki na dziś, kalorie, woda i\u00a0waga każdego profilu."
   },
   "diary": {
     "mealKcalFromPot": "≈{kcal, number, ::group-off}\u00a0kcal z\u00a0podziału garnka",
@@ -3416,11 +3416,24 @@
     "rewriteWithAi": "Przeredaguj treść przepisu z pomocą AI",
     "rewriteWithAiHint": "Zużywa jedno zapytanie AI. Bez tego nazwa nowego składnika po prostu zastąpi w treści starą."
   },
+  "todaysMeals": {
+    "next": "{late, select, yes {Zostało na dziś} other {Następny posiłek}}: {meal, select, breakfast {śniadanie} second_breakfast {drugie śniadanie} lunch {obiad} snack {przekąska} other {kolacja}}",
+    "protein": "{grams, number, ::group-off}\u00a0g białka",
+    "recipe": "Przepis",
+    "markEaten": "Zjedzone: {meal}",
+    "others": "Pozostałe posiłki dnia",
+    "allEaten": "Wszystko na dziś zjedzone",
+    "noPlan": "Na dziś nie ma planu",
+    "noPlanBody": "Ułóż plan, a\u00a0tu zobaczysz posiłek, na który przyszła pora.",
+    "nextPlan": "Najbliższy plan: {dates}",
+    "skipped": "Ten dzień jest w\u00a0planie pominięty",
+    "macroLine": "{macro}: {standing}"
+  },
   "profileSummary": {
     "macroSplit": "Docelowy podział makro",
     "customSplitHeld": "Białko na kg trzymane na granicy: przy obecnej wadze i celu wychodziło poza granice podziału.",
     "figures": "{source, select, manual {Cel ustawiony ręcznie · zapotrzebowanie} grams {Cel z gramów · zapotrzebowanie} other {Zapotrzebowanie}} {maintenance} kcal · {kind, select, surplus {{average, select, yes {średnia nadwyżka} other {nadwyżka}} {amount} kcal} keep {utrzymanie wagi} other {{average, select, yes {średni deficyt} other {deficyt}} {amount} kcal}} · {meals, plural, one {{meals, number, ::group-off} posiłek} few {{meals, number, ::group-off} posiłki} many {{meals, number, ::group-off} posiłków} other {{meals, number, ::group-off} posiłku}} dziennie",
-    "more": "Tydzień, makro i\u00a0zestawy ulubionych",
+    "more": "Plan, tydzień, makro i\u00a0zestawy ulubionych",
     "moreDiary": "Tydzień i\u00a0makro",
     "kcal": "kcal",
     "atMost": "do {amount}",

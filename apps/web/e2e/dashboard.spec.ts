@@ -1,11 +1,108 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { expect, legendOf, narrowScreen, settled, splitRing, test } from './fixtures';
+import type { MealPlan } from '@diet-app/shared';
+import { signUp } from './accounts';
+import {
+  barriers,
+  expect,
+  legendOf,
+  loose,
+  narrowScreen,
+  settled,
+  signInHere,
+  splitRing,
+  test,
+} from './fixtures';
 
 type Texts = Record<string, string>;
 
+/** A day of the browser's clock, as the API takes days, and the noon of it. */
+const today = (): string => {
+  const now = new Date();
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+};
+
 test.describe('the dashboard', () => {
-  test('says what the plan under way comes to while it runs, its days, and leads to the plan', async ({
+  test('gives the meal the plan has next at noon, marks it eaten and goes on to the one after, and opens another in the plan and comes back', async ({
+    anonymous: page,
+    request,
+    messages,
+    appLocale,
+  }) => {
+    const email = `next-${appLocale}-${Date.now().toString(36)}@example.test`;
+    const password = 'Browser-Test-Passw0rd';
+    const registered = await signUp(request, { email, password, displayName: 'Ala' }, appLocale);
+    expect(registered.status(), await registered.text()).toBe(201);
+    const { tokens } = (await registered.json()) as { tokens: { accessToken: string } };
+    const made = async <T>(path: string, data: unknown): Promise<T> => {
+      const answer = await request.post(`/api${path}`, {
+        data,
+        headers: { authorization: `Bearer ${tokens.accessToken}`, 'accept-language': appLocale },
+      });
+      expect(answer.ok(), `${path} answered ${answer.status()}`).toBe(true);
+      return (await answer.json()) as T;
+    };
+    const profile = await made<{ id: string }>('/profiles', {
+      name: 'Ala',
+      age: 34,
+      sex: 'female',
+      heightCm: 168,
+      weightKg: 64,
+    });
+    const plan = await made<MealPlan>('/meal-plans/generate', {
+      profileId: profile.id,
+      startDate: today(),
+      durationDays: 2,
+    });
+    const titleAt = (slot: string): string =>
+      plan.days[0]!.meals.find((meal) => meal.mealType === slot)!.recipe!.title;
+    /** The dish of the day at a time of day, as a page may write its title. */
+    const dishAt = (slot: string): RegExp => new RegExp(loose(titleAt(slot)));
+    const next = (slot: string) => page.getByRole('region', { name: dishAt(slot) });
+
+    await page.goto('/login');
+    await settled(page);
+    await page.clock.setFixedTime(new Date(`${today()}T12:20:00`));
+    await signInHere(page, { email, password }, messages);
+    await page.waitForURL('**/dashboard');
+    await settled(page);
+
+    // At noon it is lunch, though breakfast is not marked: the others stand beside it in the order of the day.
+    const texts = messages.todaysMeals as Texts;
+    const others = page.getByRole('list', { name: texts.others! });
+    await expect(next('lunch')).toBeVisible();
+    await expect(others.getByRole('link')).toHaveText([dishAt('breakfast'), dishAt('dinner')]);
+    expect(await barriers(page)).toEqual([]);
+
+    // Marked, it goes among the others with its tick, and dinner takes its place.
+    const eaten = (messages.diary as Texts).eatenToggle!;
+    await page
+      .getByRole('button', { name: new RegExp(`^${loose(`${eaten}: ${titleAt('lunch')}`)}$`) })
+      .click();
+    await expect(next('dinner')).toBeVisible();
+    await expect(
+      others
+        .getByRole('link')
+        .filter({ hasText: dishAt('lunch') })
+        .getByLabel(eaten)
+        .filter({ visible: true }),
+    ).toBeVisible();
+
+    // A small card opens its meal in the plan; closed, the dashboard is back.
+    await others
+      .getByRole('link')
+      .filter({ hasText: dishAt('breakfast') })
+      .click();
+    await page.waitForURL('**/meal-plans?*from=dashboard');
+    const window = page.getByRole('dialog', { name: (messages.recipeModal as Texts).title! });
+    await expect(window).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForURL('**/dashboard');
+    await expect(next('dinner')).toBeVisible();
+  });
+
+  test('says in its fold what the plan under way comes to while it runs, its days, and leads to the plan', async ({
     session,
     messages,
     account,
@@ -15,15 +112,20 @@ test.describe('the dashboard', () => {
     const titles = (messages.planOverview as unknown as { title: Texts }).title;
     await page.goto('/dashboard');
     await settled(page);
+    await page
+      .locator('summary')
+      .filter({ hasText: (messages.profileSummary as Texts).more! })
+      .click();
 
     // The account's plan began the day the account was made: it is under way.
     await expect(page.getByRole('heading', { name: titles.active!, exact: true })).toBeVisible();
     // The figures that change while the plan runs, and no other.
+    // In the fold: the day's card has names of its own, and the navigation a link of the same name as one of the figures.
+    const figures = page.locator('details[open] dt');
     for (const figure of [texts.energy!, texts.eaten!, texts.shopping!]) {
-      // In the page itself: the navigation has a link of the same name as one of the figures.
-      await expect(page.getByRole('main').getByText(figure, { exact: true })).toBeVisible();
+      await expect(figures.getByText(figure, { exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('main').locator('dt')).toHaveCount(3);
+    await expect(figures).toHaveCount(3);
     // The days stand as a table for whoever does not see a chart; the chart, where they differ, is fetched when shown.
     expect(
       await page.getByRole('table', { name: texts.days!, exact: true }).getByRole('row').count(),

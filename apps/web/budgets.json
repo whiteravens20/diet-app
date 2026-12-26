@@ -10,16 +10,16 @@
     "/privacy": 176
   },
   "account": {
-    "/dashboard": 209,
+    "/dashboard": 208,
     "/diary": 218,
     "/shopping-lists": 206,
     "/inventory": 204,
-    "/settings": 213,
+    "/settings": 214,
     "/recipes": 205,
     "/favorites": 208,
     "/admin": 218,
     "/review": 189,
-    "/split": 197
+    "/split": 198
   },
   "contract": {
     "/profile": 253,

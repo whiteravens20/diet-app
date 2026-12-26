@@ -4193,9 +4193,10 @@ describe('the plan page, on what the planner proposes for a plan', () => {
 
   it.each([
     ['the diary', '&from=diary', 1],
+    ['the dashboard', '&from=dashboard', 1],
     ['elsewhere', '', 0],
   ])(
-    'opens the window of the meal a link from %s names, and goes back on closing it only to the diary',
+    'opens the window of the meal a link from %s names, and goes back on closing it only to a page that says so',
     async (_from, from, backs) => {
       const plan = aPlan();
       const meal = plan.days[0]!.meals[0]!;

@@ -25,6 +25,7 @@ import { useEatenPantry } from '@/components/eaten-pantry';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ScaleBar } from '@/components/day-scale';
+import { MacrosInSmall } from '@/components/macros-in-small';
 import { Reading, largeFigure } from '@/components/reading';
 import { dayScale } from '@/lib/day-scale';
 
@@ -83,11 +84,11 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
 
   return (
     // What the day has eaten, tinted apart from the plan's cards.
-    <Card className="border-eaten-line bg-eaten-soft">
+    <Card className="flex flex-col border-eaten-line bg-eaten-soft">
       <CardHeader>
         <CardTitle>{t('today')}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="flex flex-1 flex-col gap-3">
         {unread(day) ? (
           <ReadsFailed reads={[day]} unanswered />
         ) : !shown ? (
@@ -104,6 +105,7 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
               })}
             </Reading>
             <ScaleBar scale={dayScale(shown.eaten.calories, shown.target.calories)} thick />
+            <MacrosInSmall day={shown} />
           </div>
         )}
         {children}
@@ -112,15 +114,20 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
             {tPlans('rebalanceTitle')}
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
           {/* The window opens on the first meal of a day: it says which one it is written for. */}
-          <Button type="button" onClick={() => setAdding(MEAL_SLOTS_BY_COUNT[5]![0]!)}>
+          <Button
+            type="button"
+            variant="tonal"
+            aria-label={t('addTitle')}
+            onClick={() => setAdding(MEAL_SLOTS_BY_COUNT[5]![0]!)}
+          >
             <Plus className="h-4 w-4" aria-hidden />
-            {t('addTitle')}
+            {t('add')}
           </Button>
           <Link
             href={`/diary?profile=${profile.id}`}
-            className={buttonVariants({ variant: 'outline' })}
+            className={buttonVariants({ variant: 'ghost' })}
           >
             {t('openDiary')}
           </Link>

@@ -31,6 +31,10 @@ vi.mock('@/components/today-card', () => ({
     </div>
   ),
 }));
+vi.mock('@/components/todays-meals', () => ({
+  NextMeal: () => <p>next meal</p>,
+  OtherMeals: () => <p>other meals</p>,
+}));
 vi.mock('@/components/week-summary', () => ({ WeekSummaryCard: () => <p>week</p> }));
 vi.mock('@/components/weight-card', () => ({ WeightCard: () => <p>weight</p> }));
 vi.mock('@/components/water-card', () => ({ WaterCard: () => <p>water</p> }));
@@ -171,13 +175,20 @@ describe("a profile's dashboard", () => {
       </NextIntlClientProvider>,
     );
   }
-  const more = (label: string) => userEvent.click(screen.getByText(label));
+  /** Opens the fold, whose cards are fetched with it. */
+  const more = async (label: string) => {
+    await userEvent.click(screen.getByText(label));
+    await screen.findByText('week');
+  };
 
-  it("holds the planner's cards for a profile that plans, making a plan left to the plan's card", async () => {
+  it("holds the day's meals and, once its fold is opened, the plan's figures for a profile that plans", async () => {
     summaryOf();
+
+    expect(screen.getByText('next meal')).toBeInTheDocument();
+    expect(screen.getByText('other meals')).toBeInTheDocument();
+    expect(screen.queryByText('plan overview')).toBeNull();
     await more(messages.profileSummary.more);
 
-    expect(screen.queryByRole('link', { name: 'Make a meal plan' })).toBeNull();
     expect(screen.getByText('plan overview')).toBeInTheDocument();
     expect(screen.getByText('favourite sets')).toBeInTheDocument();
   });
@@ -212,8 +223,8 @@ describe("a profile's dashboard", () => {
     expect(screen.queryByText(messages.profileSummary.more)).toBeNull();
     await more(messages.profileSummary.moreDiary);
 
-    expect(screen.queryByText('plan overview')).toBeNull();
-    expect(screen.queryByText('favourite sets')).toBeNull();
+    for (const card of ['next meal', 'other meals', 'plan overview', 'favourite sets'])
+      expect(screen.queryByText(card)).toBeNull();
     for (const card of ['today', 'water', 'weight', 'week'])
       expect(screen.getByText(card)).toBeInTheDocument();
   });
