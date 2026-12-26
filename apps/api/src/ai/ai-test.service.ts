@@ -47,11 +47,11 @@ type Probe = Omit<AiTestConnectionResponse, 'noRetentionProviders'>;
  * dropdown before saving. The probe never persists the credential.
  *
  * Provider quirks:
- * - OpenAI / OpenRouter expose `/v1/models` returning `{ data: [{ id }] }`.
+ * - OpenAI, OpenRouter and Anthropic expose `/v1/models` returning
+ *   `{ data: [{ id }] }`; Anthropic takes its key in a header of its own.
  * - Ollama exposes `/api/tags` returning `{ models: [{ name }] }`.
- * - Anthropic has no public models-list endpoint; we send a tiny
- *   `messages.create` ping and treat HTTP 200 as success. The caller must
- *   supply a `model` so the probe knows what to ping.
+ *
+ * A list of models is read with the key and bills nothing.
  */
 @Injectable()
 export class AiTestService {
@@ -122,23 +122,34 @@ export class AiTestService {
     try {
       switch (dto.provider) {
         case 'openai':
-          return await this.testOpenAiCompatible('https://api.openai.com/v1/models', dto.apiKey);
+          return await this.testModelsList('https://api.openai.com/v1/models', dto.apiKey);
         case 'openrouter':
           return await this.testOpenRouter(dto.apiKey);
         case 'ollama':
           return await this.testOllama(dto.baseUrl);
         case 'anthropic':
-          return await this.testAnthropic(dto.apiKey, dto.model);
+          // A page holds twenty models unless more are asked for, a thousand at most.
+          return await this.testModelsList(
+            'https://api.anthropic.com/v1/models?limit=1000',
+            dto.apiKey,
+            (key) => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01' }),
+          );
       }
     } catch (err) {
       return { ok: false, models: [], error: describe(err) };
     }
   }
 
-  private async testOpenAiCompatible(url: string, apiKey: string | undefined): Promise<Probe> {
+  private async testModelsList(
+    url: string,
+    apiKey: string | undefined,
+    headersOf: (key: string) => Record<string, string> = (key) => ({
+      Authorization: `Bearer ${key}`,
+    }),
+  ): Promise<Probe> {
     if (!apiKey) return { ok: false, models: [], error: 'API key required.' };
     const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: headersOf(apiKey),
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
     if (!res.ok) return { ok: false, models: [], error: await refusalOf(res) };
@@ -162,7 +173,7 @@ export class AiTestService {
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
     if (!res.ok) return { ok: false, models: [], error: await refusalOf(res) };
-    return this.testOpenAiCompatible('https://openrouter.ai/api/v1/models', apiKey);
+    return this.testModelsList('https://openrouter.ai/api/v1/models', apiKey);
   }
 
   private async testOllama(baseUrl: string | undefined): Promise<Probe> {
@@ -205,35 +216,6 @@ export class AiTestService {
       .filter((name): name is string => typeof name === 'string')
       .sort();
     return { ok: true, models, error: null };
-  }
-
-  private async testAnthropic(
-    apiKey: string | undefined,
-    model: string | undefined,
-  ): Promise<Probe> {
-    if (!apiKey) return { ok: false, models: [], error: 'API key required.' };
-    if (!model) {
-      return { ok: false, models: [], error: 'Model id required to probe Anthropic.' };
-    }
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 1,
-        messages: [{ role: 'user', content: 'ping' }],
-      }),
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      const text = await res.text();
-      return { ok: false, models: [], error: `HTTP ${res.status}: ${text.slice(0, 200)}` };
-    }
-    return { ok: true, models: [], error: null };
   }
 }
 

@@ -152,9 +152,60 @@ describe('probing a provider that needs a key', () => {
     },
   );
 
-  it('asks for a model to probe anthropic with', async () => {
-    const result = await service().test({ provider: 'anthropic', apiKey: 'key' });
-    expect(result.error).toContain('Model id required');
+  describe('that is Anthropic', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+    /** Answers every request as given, and keeps what was asked. */
+    function anthropic(answer: () => Response) {
+      const asked: { url: string; headers: Record<string, string> }[] = [];
+      vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit = {}) => {
+        asked.push({ url: String(url), headers: init.headers as Record<string, string> });
+        return answer();
+      });
+      return asked;
+    }
+
+    it('lists its models with the key, for no model named and nothing billed', async () => {
+      const asked = anthropic(
+        () =>
+          new Response(
+            JSON.stringify({ data: [{ id: 'claude-sonnet-5-6' }, { id: 'claude-haiku-5-5' }] }),
+            { status: 200 },
+          ),
+      );
+
+      const result = await service().test({ provider: 'anthropic', apiKey: 'key' });
+
+      expect(result).toEqual({
+        ok: true,
+        models: ['claude-haiku-5-5', 'claude-sonnet-5-6'],
+        error: null,
+        noRetentionProviders: null,
+      });
+      expect(asked).toHaveLength(1);
+      expect(asked[0]!.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/models\?/);
+      expect(asked[0]!.headers).toMatchObject({ 'x-api-key': 'key' });
+    });
+
+    it("says in Anthropic's own words that it refused the key", async () => {
+      // As it answered on 2026-12-26.
+      anthropic(
+        () =>
+          new Response(
+            JSON.stringify({
+              type: 'error',
+              error: { type: 'authentication_error', message: 'invalid x-api-key' },
+              request_id: 'req_1',
+            }),
+            { status: 401 },
+          ),
+      );
+
+      const result = await service().test({ provider: 'anthropic', apiKey: 'key' });
+
+      expect(result).toMatchObject({ ok: false, error: 'HTTP 401: invalid x-api-key' });
+    });
   });
 });
 

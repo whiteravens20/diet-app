@@ -284,10 +284,7 @@ export const AiTestConnectionRequest = z.object({
   apiKey: apiKey.optional(),
   /** Required for Ollama; ignored for the cloud providers. */
   baseUrl: baseUrl.optional(),
-  /**
-   * Anthropic has no `/v1/models` endpoint, so the probe needs a model id to
-   * test. Optional for the others (they list models without it).
-   */
+  /** OpenRouter only, with the choice of no retention: the model whose providers that keep no data are named. */
   model: model.optional(),
   /**
    * OpenRouter only: the choice of the endpoints the entry makes. With
@@ -300,7 +297,7 @@ export type AiTestConnectionRequest = z.infer<typeof AiTestConnectionRequest>;
 
 export const AiTestConnectionResponse = z.object({
   ok: z.boolean(),
-  /** Sorted list of model ids the provider returned. Empty for Anthropic. */
+  /** Sorted list of model ids the provider returned. */
   models: z.array(z.string()),
   /** Provider error verbatim when `ok === false`. */
   error: z.string().nullable(),
