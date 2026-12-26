@@ -2,8 +2,11 @@
 
 import { useSyncExternalStore } from 'react';
 
-/** The width from which a page lays two of its parts side by side: Tailwind's `xl`, as those pages' CSS has it. */
-export const SIDE_BY_SIDE = '(min-width: 1280px)';
+/**
+ * The width from which a page lays two of its parts side by side: Tailwind's `xl`, as those pages' CSS has it, which
+ * grows with the size of text the reader set in the browser.
+ */
+export const SIDE_BY_SIDE = '(min-width: 80rem)';
 
 /**
  * Whether the window matches `query`, followed as it changes. On the server and until the page is hydrated it does

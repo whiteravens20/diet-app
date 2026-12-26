@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
+import { SIDE_BY_SIDE } from '@/lib/media-match';
 import { failReadsAgain } from '@/testing/read-again';
 import messages from '../../../../messages/en.json';
 import DashboardPage from './page';
@@ -107,7 +108,7 @@ describe('the dashboard', () => {
 
   it('shows two profiles side by side on a wide screen, with no chips to choose between them', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(min-width: 1280px)',
+      matches: query === SIDE_BY_SIDE,
       addEventListener: () => {},
       removeEventListener: () => {},
     }));
@@ -124,7 +125,7 @@ describe('the dashboard', () => {
 
   it('keeps one profile at a time on a wide screen for three profiles, chosen by their chips', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(min-width: 1280px)',
+      matches: query === SIDE_BY_SIDE,
       addEventListener: () => {},
       removeEventListener: () => {},
     }));

@@ -1,5 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SIDE_BY_SIDE, useMediaMatch } from './media-match';
@@ -35,5 +37,13 @@ describe('useMediaMatch', () => {
 
     unmount();
     expect(window.listening()).toBe(0);
+  });
+});
+
+describe('the width two parts of a page stand side by side from', () => {
+  it("is the one the pages' CSS turns at, whatever size of text the reader set", () => {
+    const theme = readFileSync(createRequire(__filename).resolve('tailwindcss/theme.css'), 'utf8');
+
+    expect(SIDE_BY_SIDE).toBe(`(min-width: ${/--breakpoint-xl: (\S+);/.exec(theme)?.[1]})`);
   });
 });
