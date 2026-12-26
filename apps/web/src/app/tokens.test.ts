@@ -235,6 +235,15 @@ describe('the colour tokens', () => {
             // The name of a meal that is eaten stands back at three quarters.
             [`a faded name on ${time}`, over(c.foreground!, c[time]!, 0.75), c[time]!],
             [`destructive on ${time}`, c.destructive!, c[time]!],
+            [`warning on ${time}`, c.warning!, c[time]!],
+            // A chip on the card: the page's own tone at seven tenths, with the text's words, a warning's or an error's.
+            ...(['foreground', 'warning', 'destructive'] as const).map(
+              (words): [string, Rgb, Rgb] => [
+                `${words} on a chip over ${time}`,
+                c[words]!,
+                over(c.background!, c[time]!, 0.7),
+              ],
+            ),
             // The words over the page too: the list of recipes names the meals in the ink.
             [`${time}-ink on card`, c[`${time}-ink`]!, c.card!],
           ]),

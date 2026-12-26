@@ -36,6 +36,8 @@ import { ApplyFavoriteSetButton } from '@/components/apply-favorite-set-button';
 import { LabelAverage, LabelLegend, LabelLine, LabelNotes } from '@/components/label-figures';
 import { AiMark, partInMeal } from '@/components/ai-mark';
 import { apart, largeFigure } from '@/components/reading';
+import { dishDrawing, LineDrawing } from '@/components/line-drawing';
+import { MacrosInSmall } from '@/components/macros-in-small';
 import {
   CookingNote,
   mealsOfCooking,
@@ -54,6 +56,7 @@ import { RerollDialog, type RerollAsked, type RerollStart } from './reroll-dialo
 import type { OffTargetWays } from './day-off-target-dialog';
 import type { SharedPortion } from '@/components/recipe-modal';
 import { heldRuns } from '@/lib/held-runs';
+import { DAY_TONE } from '@/lib/day-tone';
 import { useAmount, useShownAmount } from '@/lib/ingredient-format';
 import { frozenOfDay } from './freezer';
 import { ThawNote, thawNotesOf } from './thaw-note';
@@ -221,6 +224,11 @@ const PORTION_CHIP_FROM = 0.1;
 
 /** A plan longer than this is shown a week at a time. */
 const DAYS_A_WEEK = 7;
+
+/** A chip on a meal's card: the page's own bright tone on the colour of the meal's time of day. */
+const CHIP =
+  'mr-1.5 mt-1 inline-block whitespace-nowrap rounded bg-background/70 px-1.5 py-0.5 text-2xs text-foreground';
+
 /**
  * The days of a week, one under another, and side by side on a wide screen: two from Tailwind's `xl` (1280 px), three
  * from `2xl` (1536 px). Each day as tall as itself: a day unfolded stretches no folded one beside it.
@@ -450,6 +458,8 @@ export function PlanCard({
   const amount = useAmount();
   const tFreezer = useTranslations('mealPlans.freezer');
   const tSplit = useTranslations('split');
+  const tToday = useTranslations('todaysMeals');
+  const macrosInWords = useMacrosInWords();
   // The dish being split, as the meals it is eaten at, while its window is open.
   const [splitting, setSplitting] = useState<CookedMeal[] | null>(null);
   // What the window a plan is made again in opens on, while it is open.
@@ -740,143 +750,16 @@ export function PlanCard({
           </span>
         </button>
         {dayOpen && (
-          <div className="space-y-2 border-t border-border p-3">
-            {/* The ways to change a day fold behind one button, as a meal's do. A day before today is history: its
-                dishes and its settings stay as they were. */}
-            {day.date >= today && (
-              <div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t('actionFor', { action: t('dayChanges'), title: fmt.day(day.date) })}
-                  aria-expanded={openActions === day.id}
-                  aria-controls={`${day.id}-actions`}
-                  onClick={() => setOpenActions(openActions === day.id ? null : day.id)}
-                >
-                  {t('dayChanges')} <span aria-hidden>{openActions === day.id ? '▲' : '▾'}</span>
-                </Button>
-                <div
-                  id={`${day.id}-actions`}
-                  role="group"
-                  aria-label={t('dayActions', { day: fmt.day(day.date) })}
-                  hidden={openActions !== day.id}
-                  className="ml-3 flex flex-wrap items-center gap-x-3"
-                >
-                  {!day.skipped && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setWaysFor({ id: day.id, date: day.date, held: holdsPortions(day) })
-                        }
-                        disabled={busy}
-                      >
-                        {t('otherWays')}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setReroll({ scope: 'day', day: day.date })}
-                        disabled={busy}
-                      >
-                        {t('changeDay')}
-                      </Button>
-                    </>
-                  )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSettingsFor(day)}
-                    disabled={busy}
-                  >
-                    {t('daySettingsButton')}
-                  </Button>
-                  {/* The shared dishes of the day not eaten by either, cooked the other way than most of them are. */}
-                  {(() => {
-                    const toCook = day.meals.filter(
-                      (meal) => meal.shared && meal.eatenAt === null && !meal.shared.with.eaten,
-                    );
-                    if (toCook.length === 0) return null;
-                    const apart = toCook.every((meal) => meal.shared!.apart);
-                    return (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onSetCookApart(!apart, day.date)}
-                        disabled={busy}
-                      >
-                        {t(apart ? 'dayCookTogether' : 'dayCookApart')}
-                      </Button>
-                    );
-                  })()}
-                  {!day.skipped && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setHelpFor({ id: day.id, date: day.date })}
-                    >
-                      {tHelp('link')}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-            <DaySettingsLine day={day} />
-            {day.date < today && <p className="text-xs text-muted-foreground">{t('dayIsOver')}</p>}
-            {thawNotes.map((note) => (
-              <ThawNote
-                key={note.day.date}
-                plan={plan}
-                day={note.day}
-                tomorrow={note.tomorrow}
-                today={today}
+          <div className="space-y-2 border-t border-border p-[min(0.75rem,3vw)]">
+            {!day.skipped && (
+              <MacrosInSmall
+                held={day.dayNutrition}
+                counted={day.countedCarbs}
+                target={day.targetMacros}
+                kinds={day.macroKinds}
+                figure="text-foreground"
               />
-            ))}
-            {frozenHere.ofDay.map((rest) => frozenLine(rest, false))}
-            {/* What the diary adds to the day is counted in its figures above; the diary of a day that has come is a link away,
-                and the day's history beside it, on every day. */}
-            <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-              {day.diary && (
-                <span>
-                  {day.diary.otherPlans.length > 0
-                    ? heldRuns(
-                        t('otherPlansLine', {
-                          from: day.diary.entries > 0 ? 'both' : 'plans',
-                          kcal: day.diary.nutrition.calories,
-                        }),
-                      )
-                    : heldRuns(
-                        t('diaryLine', {
-                          kcal: day.diary.nutrition.calories,
-                          count: day.diary.entries,
-                        }),
-                      )}
-                </span>
-              )}
-              {day.date <= today && (
-                <Link
-                  href={`/diary?profile=${plan.profileId}&date=${day.date}`}
-                  className="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-foreground"
-                >
-                  {t('openDiary')}
-                </Link>
-              )}
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                className="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-foreground"
-                onClick={() => onHistory(day)}
-              >
-                {t('toastHistory')}
-              </button>
-            </p>
+            )}
             {/* A day off its target says so for as long as it is: a notice that goes away is easy to miss. Where the plan has
                 a way to close the gap, the mark opens the question of what to do, with each way said before it is pressed;
                 where it has none, the mark says why in a line of its own. */}
@@ -926,31 +809,6 @@ export function PlanCard({
                   </span>
                 </p>
               ))}
-            {!day.skipped && (
-              <p className="text-xs text-muted-foreground">
-                {heldRuns(
-                  t('dayMacros', {
-                    protein: day.dayNutrition.protein,
-                    proteinTarget: day.targetMacros.protein,
-                    fat: day.dayNutrition.fat,
-                    fatTarget: day.targetMacros.fat,
-                    // Against a diet's band, the carbohydrate it counts: less its fibre on keto and low-carb.
-                    carbs: day.countedCarbs ?? day.dayNutrition.carbs,
-                    carbsTarget: day.targetMacros.carbs,
-                    ...bandValues(day.targetMacros),
-                    standing: carbsStandingOf(
-                      day.countedCarbs ?? day.dayNutrition.carbs,
-                      day.targetMacros,
-                    ),
-                    ...kindValues(
-                      { ...day.dayNutrition, carbs: day.countedCarbs ?? day.dayNutrition.carbs },
-                      day.targetMacros,
-                      day.macroKinds,
-                    ),
-                  }),
-                )}
-              </p>
-            )}
             {!day.skipped &&
               day.macrosOff &&
               (day.macrosOffWhy ? (
@@ -973,19 +831,154 @@ export function PlanCard({
                 )}
               </p>
             )}
-            {/* Under the day's figures, and after what keeps them off where they are: how the day is changed. A day
-                before today is history and has no way to change it. */}
-            {!day.skipped && day.date >= today && (
-              <p className="text-xs">
+            {/* What the diary adds to the day is counted in its figures above; the diary of a day that has come is a link away,
+                and the day's history beside it, on every day. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                {day.diary && (
+                  <span>
+                    {day.diary.otherPlans.length > 0
+                      ? heldRuns(
+                          t('otherPlansLine', {
+                            from: day.diary.entries > 0 ? 'both' : 'plans',
+                            kcal: day.diary.nutrition.calories,
+                          }),
+                        )
+                      : heldRuns(
+                          t('diaryLine', {
+                            kcal: day.diary.nutrition.calories,
+                            count: day.diary.entries,
+                          }),
+                        )}
+                  </span>
+                )}
+                {day.date <= today && (
+                  <Link
+                    href={`/diary?profile=${plan.profileId}&date=${day.date}`}
+                    className="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-foreground"
+                  >
+                    {t('openDiary')}
+                  </Link>
+                )}
                 <button
                   type="button"
-                  className="inline-flex min-h-6 items-center text-primary underline-offset-2 hover:underline"
-                  onClick={() => setHelpFor({ id: day.id, date: day.date })}
+                  aria-haspopup="dialog"
+                  className="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-foreground"
+                  onClick={() => onHistory(day)}
                 >
-                  {tHelp('link')}
+                  {t('toastHistory')}
                 </button>
+                {/* A day before today is history and has no way to change it. */}
+                {!day.skipped && day.date >= today && (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-foreground"
+                    onClick={() => setHelpFor({ id: day.id, date: day.date })}
+                  >
+                    {tHelp('link')}
+                  </button>
+                )}
               </p>
+              {/* The ways to change a day fold behind one button, as a meal's do. A day before today is history: its
+                  dishes and its settings stay as they were. */}
+              {day.date >= today && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('actionFor', { action: t('dayChanges'), title: fmt.day(day.date) })}
+                  aria-expanded={openActions === day.id}
+                  aria-controls={`${day.id}-actions`}
+                  onClick={() => setOpenActions(openActions === day.id ? null : day.id)}
+                >
+                  {t('dayChanges')} <span aria-hidden>{openActions === day.id ? '▲' : '▾'}</span>
+                </Button>
+              )}
+            </div>
+            {day.date >= today && (
+              <div
+                id={`${day.id}-actions`}
+                role="group"
+                aria-label={t('dayActions', { day: fmt.day(day.date) })}
+                hidden={openActions !== day.id}
+                className="ml-3 flex flex-wrap items-center gap-x-3"
+              >
+                {!day.skipped && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setWaysFor({ id: day.id, date: day.date, held: holdsPortions(day) })
+                      }
+                      disabled={busy}
+                    >
+                      {t('otherWays')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setReroll({ scope: 'day', day: day.date })}
+                      disabled={busy}
+                    >
+                      {t('changeDay')}
+                    </Button>
+                  </>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSettingsFor(day)}
+                  disabled={busy}
+                >
+                  {t('daySettingsButton')}
+                </Button>
+                {/* The shared dishes of the day not eaten by either, cooked the other way than most of them are. */}
+                {(() => {
+                  const toCook = day.meals.filter(
+                    (meal) => meal.shared && meal.eatenAt === null && !meal.shared.with.eaten,
+                  );
+                  if (toCook.length === 0) return null;
+                  const apart = toCook.every((meal) => meal.shared!.apart);
+                  return (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onSetCookApart(!apart, day.date)}
+                      disabled={busy}
+                    >
+                      {t(apart ? 'dayCookTogether' : 'dayCookApart')}
+                    </Button>
+                  );
+                })()}
+                {!day.skipped && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setHelpFor({ id: day.id, date: day.date })}
+                  >
+                    {tHelp('link')}
+                  </Button>
+                )}
+              </div>
             )}
+            <DaySettingsLine day={day} />
+            {day.date < today && <p className="text-xs text-muted-foreground">{t('dayIsOver')}</p>}
+            {thawNotes.map((note) => (
+              <ThawNote
+                key={note.day.date}
+                plan={plan}
+                day={note.day}
+                tomorrow={note.tomorrow}
+                today={today}
+              />
+            ))}
+            {frozenHere.ofDay.map((rest) => frozenLine(rest, false))}
             {!day.skipped && (
               <>
                 {/* What the label adds stands behind a tap: the figures above are what a day is planned by. */}
@@ -1000,8 +993,9 @@ export function PlanCard({
               </>
             )}
             {day.belowSafetyFloor && <p className="text-xs text-warning">{t('dayBelowFloor')}</p>}
-            <ul className="divide-y divide-border text-sm">
+            <ul className="space-y-2 text-sm">
               {day.meals.map((m, index) => {
+                const tone = DAY_TONE[m.mealType];
                 const eaten = m.eatenAt !== null;
                 const isCustom = m.source === 'USER_CUSTOM' || m.recipe === null;
                 const title = fmt.text(
@@ -1098,10 +1092,26 @@ export function PlanCard({
                     <li
                       id={mealAnchor(m.id)}
                       tabIndex={-1}
-                      className="space-y-1 py-2 focus:outline-none"
+                      className={cn(
+                        'space-y-1 rounded-lg border p-[min(0.75rem,3vw)] focus:outline-none',
+                        tone.ground,
+                        tone.edge,
+                      )}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-                        <span className="flex min-w-0 flex-1 basis-64 items-start gap-2 break-words">
+                      <div
+                        className={cn(
+                          'flex min-w-0 flex-wrap items-start gap-2 break-words',
+                          !isCustom && 'cursor-pointer',
+                        )}
+                        // A press of the meal opens its window, wherever it lands, as a row of a list opens. The keyboard and
+                        // a screen reader have its name for it; the box and the buttons are pressed for themselves.
+                        onClick={(event) => {
+                          if (!isCustom && !(event.target as Element).closest('label, button'))
+                            setOpenRecipe(windowOf(plan, m));
+                        }}
+                      >
+                        {/* The drawing stands beside the words where they have room, and under them where large text leaves none. */}
+                        <span className="flex min-w-0 flex-1 basis-[min(100%,9.5rem)] items-start gap-2">
                           {/* The box takes a finger beyond its edge, without moving what stands beside it. */}
                           <label className="-m-2.5 flex shrink-0 p-2.5">
                             <Tick
@@ -1118,36 +1128,44 @@ export function PlanCard({
                               }}
                             />
                           </label>
-                          <span className="min-w-0">
-                            <span className="text-muted-foreground">{mealLabel}</span>
-                            <span aria-hidden className="hidden sm:inline">
-                              {'\u00a0·'}
-                            </span>{' '}
+                          <span className="min-w-0 flex-1">
+                            <span className={cn('block text-xs font-semibold', tone.ink)}>
+                              {mealLabel}
+                            </span>
                             {isCustom ? (
-                              <span className="font-medium">{title}</span>
+                              <span className={cn('text-base font-medium', eaten && 'opacity-75')}>
+                                {title}
+                              </span>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => setOpenRecipe(windowOf(plan, m))}
-                                className="text-left font-medium text-primary wrap-anywhere hover:underline"
+                                className={cn(
+                                  'text-left text-base font-medium leading-snug wrap-anywhere hover:underline',
+                                  eaten && 'opacity-75',
+                                )}
                               >
                                 {title}
                               </button>
                             )}
-                            {isCustom && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-                                {t('customChip')}
-                              </span>
+                            <span className={cn('block text-xs tabular-nums', tone.ink)}>
+                              {/* A meal of one's own has no window to say the rest in. */}
+                              {heldRuns(
+                                `${fmt.number(m.nutrition.calories)}\u00a0kcal${DOT}${
+                                  isCustom
+                                    ? macrosInWords(m.nutrition)
+                                    : tToday('protein', { grams: m.nutrition.protein })
+                                }`,
+                              )}
+                            </span>
+                            {isCustom && <span className={CHIP}>{t('customChip')}</span>}
+                            {m.estimated && <span className={CHIP}>{t('estimatedChip')}</span>}
+                            {byModel && (
+                              <AiMark part={byModel} className="mr-1.5 mt-1 align-middle" />
                             )}
-                            {m.estimated && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-                                {t('estimatedChip')}
-                              </span>
-                            )}
-                            {byModel && <AiMark part={byModel} className="ml-2 align-middle" />}
                             {/* A chip names what there is to say of the meal at a glance; what it means is a line under the meal. */}
                             {m.dietOverride && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-warning/15 px-1.5 py-0.5 text-2xs text-warning">
+                              <span className={cn(CHIP, 'text-warning')}>
                                 {t('dietOverrideChip')}
                               </span>
                             )}
@@ -1155,58 +1173,46 @@ export function PlanCard({
                               <span
                                 key={conflict}
                                 className={cn(
-                                  'ml-2 whitespace-nowrap rounded px-1.5 py-0.5 text-2xs',
-                                  CHOSEN_BY_HAND.has(conflict)
-                                    ? 'bg-muted text-muted-foreground'
-                                    : 'bg-destructive/15 font-medium text-destructive',
+                                  CHIP,
+                                  !CHOSEN_BY_HAND.has(conflict) && 'font-medium text-destructive',
                                 )}
                               >
                                 {t(`conflictChip.${conflict}`)}
                               </span>
                             ))}
                             {disliked.length > 0 && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-                                {t('dislikedChip')}
-                              </span>
+                              <span className={CHIP}>{t('dislikedChip')}</span>
                             )}
                             {outside && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-warning/15 px-1.5 py-0.5 text-2xs text-warning">
+                              <span className={cn(CHIP, 'text-warning')}>
                                 {t('outsideLimitChip')}
                               </span>
                             )}
-                            {onlyRecipe && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-                                {t('onlyRecipeChip')}
-                              </span>
-                            )}
+                            {onlyRecipe && <span className={CHIP}>{t('onlyRecipeChip')}</span>}
                             {/* The portion in words once it is a tenth off the plan's: a smaller difference is the sizing of an ordinary day and says nothing to the reader; the factor itself is in the meal's window. A leftover and the meal it was left of are parts of a portion, not resized; the rest of a pot is none of the meal's portion, which keeps its mark. */}
                             {Math.abs(m.quantityScale - 1) >= PORTION_CHIP_FROM &&
                               !m.leftover &&
                               (!m.carriedTo || m.carriedTo.fromPot) && (
-                                <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-2xs text-foreground">
+                                <span className={CHIP}>
                                   {t('portionChip', { servings: portionOf(m) })}
                                 </span>
                               )}
                             {m.cookAhead && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-2xs text-foreground">
-                                {cookWords.chip(m, day.date)}
-                              </span>
+                              <span className={CHIP}>{cookWords.chip(m, day.date)}</span>
                             )}
                             {m.leftover && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-2xs text-foreground">
-                                {cookWords.leftoverChip(m)}
-                              </span>
+                              <span className={CHIP}>{cookWords.leftoverChip(m)}</span>
                             )}
                             {/* A portion the user holds: no sizing of the day moves it until the hold comes off. */}
                             {m.portionHeld && swappable && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-2xs text-foreground">
+                              <span className={CHIP}>
                                 <Lock aria-hidden className="mr-0.5 inline h-3 w-3 align-[-2px]" />
                                 {t('heldChip')}
                               </span>
                             )}
                             {/* In a plan made together, whether both eat the dish, and how it is cooked; or that it is one person's alone. */}
                             {(m.shared || plan.joint) && (
-                              <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-2xs text-foreground">
+                              <span className={CHIP}>
                                 {m.shared
                                   ? t(m.shared.apart ? 'sharedApartChip' : 'sharedChip')
                                   : t('onlyChip', { name: fmt.text(profileName) })}
@@ -1214,13 +1220,16 @@ export function PlanCard({
                             )}
                           </span>
                         </span>
-
-                        <span className="ml-3 flex flex-wrap items-center gap-x-4 sm:ml-0">
-                          {/* Both eat it: one press marks it eaten for both, as the box marks it for this plan alone. */}
-                          {eaten && (
-                            <span className="text-xs font-medium text-muted-foreground">
-                              {t('eatenBadge')}
-                            </span>
+                        <span className="-mb-1.5 -mr-[min(0.375rem,1.5vw)] ml-auto flex shrink-0 flex-col items-end">
+                          {!isCustom && m.recipe && (
+                            <LineDrawing
+                              name={dishDrawing(m.recipe.dish)}
+                              tone={tone}
+                              className={cn(
+                                'relative mr-1.5 h-[min(3.5rem,15vw)] w-[min(5rem,21vw)] sm:h-16 sm:w-24',
+                                eaten && 'opacity-55',
+                              )}
+                            />
                           )}
                           {!folded && (
                             <Button
@@ -1690,19 +1699,13 @@ export function PlanCard({
                           </div>
                         </div>
                       )}
-                      {/* Per-meal macros sit below the title as plain text — the
-                          modal opened from the recipe title carries the full
-                          ingredient list scaled for this meal. */}
-                      <MacrosLine nutrition={m.nutrition} />
                       {/* What the profile has ruled out since the meal was planned comes first: the plan is not rewritten, it says so. */}
                       {m.restrictionConflicts.map((conflict) => (
                         <p
                           key={conflict}
                           className={cn(
                             'ml-[min(1.5rem,6.7vw)] text-xs',
-                            CHOSEN_BY_HAND.has(conflict)
-                              ? 'text-muted-foreground'
-                              : 'text-destructive',
+                            CHOSEN_BY_HAND.has(conflict) ? tone.ink : 'text-destructive',
                           )}
                         >
                           {t(`conflictHint.${conflict}`)}
@@ -1714,33 +1717,38 @@ export function PlanCard({
                         </p>
                       )}
                       {disliked.length > 0 && (
-                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
+                        <p className={cn('ml-[min(1.5rem,6.7vw)] text-xs', tone.ink)}>
                           {t('dislikedHint', { foods: fmt.list(disliked) })}
                         </p>
                       )}
                       {outside && (
-                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
+                        <p className={cn('ml-[min(1.5rem,6.7vw)] text-xs', tone.ink)}>
                           {t('outsideLimitHint', { limits: limitNames(outside.gaveWay) })}
                         </p>
                       )}
                       {onlyRecipe && (
-                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
+                        <p className={cn('ml-[min(1.5rem,6.7vw)] text-xs', tone.ink)}>
                           {t('onlyRecipeHint')}
                         </p>
                       )}
                       {sameAgain && (
-                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
+                        <p className={cn('ml-[min(1.5rem,6.7vw)] text-xs', tone.ink)}>
                           {t('sameAgainHint')}
                         </p>
                       )}
                       {m.cookAhead && (
-                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
+                        <p className={cn('ml-[min(1.5rem,6.7vw)] text-xs', tone.ink)}>
                           {cookWords.hint(m, day.date)}
                         </p>
                       )}
                       {/* What the pot will have left beside the portion, or that the pot holds the portion where its day would have given it more; nothing where the meal takes what was cooked for it, nor once its rest went to the day after, which the leftover's line says. */}
                       {m.pot && (m.pot.rest > 0 || (m.pot.held && !m.carriedTo)) && (
-                        <div className="ml-[min(1.5rem,6.7vw)] flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        <div
+                          className={cn(
+                            'ml-[min(1.5rem,6.7vw)] flex flex-wrap items-center gap-x-2 text-xs',
+                            tone.ink,
+                          )}
+                        >
                           <span>
                             {m.pot.rest > 0
                               ? heldRuns(
@@ -1781,7 +1789,7 @@ export function PlanCard({
                         </div>
                       )}
                       {(m.leftover || m.carriedTo) && (
-                        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
+                        <p className={cn('ml-[min(1.5rem,6.7vw)] text-xs', tone.ink)}>
                           {cookWords.leftoverHint(m)}
                         </p>
                       )}
@@ -1824,7 +1832,7 @@ export function PlanCard({
                         </p>
                       )}
                       {isCustom && (
-                        <p className="ml-[min(1.5rem,6.7vw)] text-xs italic text-muted-foreground">
+                        <p className={cn('ml-[min(1.5rem,6.7vw)] text-xs italic', tone.ink)}>
                           {t(m.estimated ? 'customEstimatedNote' : 'customMacrosNote')}
                         </p>
                       )}
@@ -2008,7 +2016,7 @@ export function PlanCard({
         </CardContent>
       )}
       {open && plan && (
-        <CardContent className="space-y-4 border-t border-border p-3 pt-4 sm:p-5 sm:pt-4">
+        <CardContent className="space-y-4 border-t border-border px-[min(0.75rem,3vw)] pb-3 pt-4 sm:px-5 sm:pb-5">
           <div className="flex flex-wrap items-center gap-2">
             {/* A long plan is a long way down to the day it is now: one press takes the reader there. */}
             {plan.days.some((day) => day.date === today) && (
@@ -2519,26 +2527,29 @@ function DiaryLines({
   ];
 }
 
-/** Per-meal macros as plain inline text, sitting below the recipe title. Full
- *  macro nouns (Protein / Białko) so it reads as a sentence, not a sticker
- *  strip. Each name keeps its figure on its line; the line breaks only after a dot. */
+/**
+ * The macronutrients of a meal in words, "Protein 30 g · Fat 12 g · Carbs 60 g": each name keeps its figure on its line,
+ * and the line breaks only after a dot.
+ */
+function useMacrosInWords() {
+  const t = useTranslations('macrosLine');
+  const fmt = useFormat();
+  return (nutrition: { protein: number; fat: number; carbs: number }): string =>
+    (['protein', 'fat', 'carbs'] as const)
+      .map((macro) => held(`${t(macro)} ${fmt.unit(nutrition[macro], 'gram')}`))
+      .join(DOT);
+}
+
+/** What a meal of another plan or an entry of the diary holds, under its name. */
 function MacrosLine({
   nutrition,
 }: {
   nutrition: { calories: number; protein: number; fat: number; carbs: number };
 }) {
-  const t = useTranslations('macrosLine');
   const fmt = useFormat();
   return (
     <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
-      {[
-        `${t('protein')} ${fmt.unit(nutrition.protein, 'gram')}`,
-        `${t('fat')} ${fmt.unit(nutrition.fat, 'gram')}`,
-        `${t('carbs')} ${fmt.unit(nutrition.carbs, 'gram')}`,
-        `${fmt.number(nutrition.calories)}\u00a0${t('kcal')}`,
-      ]
-        .map(held)
-        .join(DOT)}
+      {`${useMacrosInWords()(nutrition)}${DOT}${fmt.number(nutrition.calories)}\u00a0kcal`}
     </p>
   );
 }

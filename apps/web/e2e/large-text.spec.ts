@@ -1,7 +1,15 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { Page } from '@playwright/test';
-import { expect, legendOf, settled, splitRing, test, type Messages } from './fixtures';
+import {
+  expect,
+  firstMealName,
+  legendOf,
+  settled,
+  splitRing,
+  test,
+  type Messages,
+} from './fixtures';
 
 /**
  * The two ways a phone shows a page larger: its text twice as large, every rem of the page doubled while the screen
@@ -27,14 +35,16 @@ const LARGER: Record<string, (page: Page) => Promise<() => Promise<void>>> = {
   },
 };
 
-/** What `trouble` finds on `path` shown larger the given `way`: the page is given back as it was after. */
+/** What `trouble` finds on `path`, with what `open` opens there, shown larger the given `way`: the page is given back as it was after. */
 async function larger(
   page: Page,
   path: string,
   way: (page: Page) => Promise<() => Promise<void>>,
+  open: () => Promise<void> = async () => {},
 ): Promise<string[]> {
   await page.goto(path);
   await settled(page);
+  await open();
   const back = await way(page);
   try {
     await settled(page);
@@ -147,6 +157,15 @@ test.describe('a page shown larger on a phone keeps within the screen and its wo
         expect(await larger(session.page, path, way)).toEqual([]);
       });
     }
+
+    test(`a plan with its days open, ${name}`, async ({ session, messages }) => {
+      const plans = textsOf(messages, 'mealPlans');
+      const open = async () => {
+        await session.page.getByRole('button', { name: plans.showPlan! }).first().click();
+        await firstMealName(session.page).waitFor();
+      };
+      expect(await larger(session.page, '/meal-plans', way, open)).toEqual([]);
+    });
 
     test(`a recipe on a page of its own, ${name}`, async ({ session, account }) => {
       expect(await larger(session.page, `/recipes/${account.recipeId}`, way)).toEqual([]);

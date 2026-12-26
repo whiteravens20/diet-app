@@ -228,7 +228,7 @@ test.describe('a plan made together with another profile', () => {
     );
     await row.getByRole('button', { name: ofAMeal(plans.eatenTogether!) }).click();
     expect((await marked).request().postDataJSON()).toMatchObject({ eaten: true, forAll: true });
-    await expect(row.getByText(plans.eatenBadge!, { exact: true })).toBeVisible();
+    await expect(row.getByRole('checkbox', { name: ofAMeal(plans.markEaten!) })).toBeChecked();
     const theirs = (await (
       await request.get(`/api/meal-plans/${plan.joint!.planId}`, { headers })
     ).json()) as { days: { meals: { id: string; eatenAt: string | null }[] }[] };

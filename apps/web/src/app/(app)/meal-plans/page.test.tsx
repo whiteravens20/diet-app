@@ -334,6 +334,12 @@ async function renderPage(
   });
 }
 
+/** The macronutrients of the day that is open, each name with what stands under it, as the eye reads them. */
+const macrosOfTheDay = (): string[] =>
+  screen
+    .getAllByRole('term')
+    .map((name) => `${name.textContent}: ${plain(name.nextElementSibling?.textContent)}`);
+
 /** The name of a control of a meal: what it does, then the meal it does it to. */
 const ofAMeal = (action: string): RegExp => new RegExp(`^${action}: `);
 
@@ -2695,11 +2701,8 @@ describe('the plan page, on how a day stands against its target', () => {
     await userEvent.click(await screen.findByText(wholeText('1-day plan · Keto')));
     await screen.findByRole('button', { name: 'Oat porridge' });
 
-    expect(
-      screen.getByText(
-        wholeText('Protein 8 of 125 g · fat 4 of 156 g · carbs less fibre 22 g, at most 25 g'),
-      ),
-    ).toBeInTheDocument();
+    expect(macrosOfTheDay()).toEqual(['Protein: 8 of 125 g', 'Fat: 4 of 156 g', 'Carbs: 22 g']);
+    expect(screen.getByText(wholeText('Carbs less fibre: at most 25 g'))).toBeInTheDocument();
     expect(
       screen.getByText(
         wholeText(
@@ -2712,9 +2715,11 @@ describe('the plan page, on how a day stands against its target', () => {
   it('says what the day holds of protein, fat and carbohydrate against what it aims at', async () => {
     await opened(aPlan());
 
-    expect(
-      screen.getByText(wholeText('Protein 8 of 100 g · fat 4 of 62 g · carbs 40 of 260 g')),
-    ).toBeInTheDocument();
+    expect(macrosOfTheDay()).toEqual([
+      'Protein: 8 of 100 g',
+      'Fat: 4 of 62 g',
+      'Carbs: 40 of 260 g',
+    ]);
     expect(
       screen.getByText(
         wholeText(
@@ -2730,13 +2735,13 @@ describe('the plan page, on how a day stands against its target', () => {
       macroKinds: kinds,
       days: plan.days.map((day) => ({ ...day, macroKinds: kinds })),
     });
-    expect(
-      screen.getByText(
-        wholeText(
-          'Protein 8 g, below the minimum of 100 g · fat 4 g, at most 62 g · carbs 40 g, at most 260 g',
-        ),
-      ),
-    ).toBeInTheDocument();
+    expect(macrosOfTheDay()).toEqual(['Protein: 8 g', 'Fat: 4 g', 'Carbs: 40 g']);
+    for (const line of [
+      'Protein: below the minimum of 100 g',
+      'Fat: at most 62 g',
+      'Carbs: at most 260 g',
+    ])
+      expect(screen.getByText(wholeText(line))).toBeInTheDocument();
     expect(
       screen.getByText(
         wholeText(
@@ -2744,14 +2749,50 @@ describe('the plan page, on how a day stands against its target', () => {
         ),
       ),
     ).toBeInTheDocument();
-    // A meal's own line keeps each name with its figure and unit, and breaks only after a dot.
-    const meal = screen.getByText('Protein 8 g · Fat 4 g · Carbs 40 g · 230 kcal');
-    expect(meal.textContent!.split(' ').map(plain)).toEqual([
-      'Protein 8 g ·',
-      'Fat 4 g ·',
-      'Carbs 40 g ·',
-      '230 kcal',
-    ]);
+  });
+
+  it('has each meal on the colour of its time of day, with its energy and its protein, the rest in its window', async () => {
+    await opened(aPlan());
+
+    const meal = screen.getByRole('button', { name: 'Oat porridge' }).closest('li')!;
+    expect(meal).toHaveClass('bg-morning');
+    expect(within(meal).getByText(messages.enums.mealType.breakfast)).toBeInTheDocument();
+    expect(within(meal).getByText(wholeText('230 kcal · 8 g protein'))).toBeInTheDocument();
+    expect(within(meal).queryByText(/Fat/)).toBeNull();
+  });
+
+  it("says all the figures of a meal of one's own on its card, which opens no window", async () => {
+    const plan = aPlan();
+    const day = plan.days[0]!;
+    const own = {
+      ...day.meals[0]!,
+      source: 'USER_CUSTOM' as const,
+      recipe: null,
+      customName: 'Pierogi of my aunt',
+      nutrition: { calories: 520, protein: 18, fat: 14, carbs: 80 },
+    };
+    await renderPage(aSupply(), [{ ...plan, days: [{ ...day, meals: [own] }] }]);
+    await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
+
+    const meal = (await screen.findByText('Pierogi of my aunt')).closest('li')!;
+    const figures = within(meal).getByText(
+      wholeText('520 kcal · Protein 18 g · Fat 14 g · Carbs 80 g'),
+    );
+    await userEvent.click(figures);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it("opens a meal's window at a press anywhere on its card, and leaves the box and the buttons to themselves", async () => {
+    await opened(aPlan());
+    const meal = screen.getByRole('button', { name: 'Oat porridge' }).closest('li')!;
+
+    await userEvent.click(
+      within(meal).getByRole('button', { name: ofAMeal(messages.mealPlans.remove) }),
+    );
+    expect(screen.queryByRole('dialog', { name: messages.recipeModal.title })).toBeNull();
+    await userEvent.click(within(meal).getByText(messages.enums.mealType.breakfast));
+
+    expect(await screen.findByRole('dialog', { name: messages.recipeModal.title })).toBeVisible();
   });
 
   it.each([
@@ -2970,6 +3011,14 @@ describe('the plan page, on how a day stands against its target', () => {
     expect(
       within(eggs.closest('li')!).getByText(messages.mealPlans.fromOtherPlanChip),
     ).toBeVisible();
+    // Each name keeps its figure and unit, and the line breaks only after a dot.
+    const figures = within(eggs.closest('li')!).getByText(/^Protein/);
+    expect(figures.textContent!.split(' ').map(plain)).toEqual([
+      'Protein 22 g ·',
+      'Fat 25 g ·',
+      'Carbs 20 g ·',
+      '413 kcal',
+    ]);
     expect(
       screen.getByText(spaced('What was eaten from another plan adds 413 kcal to this day.')),
     ).toBeVisible();

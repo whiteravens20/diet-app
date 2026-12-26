@@ -1887,7 +1887,6 @@
     "errEaten": "Nie udało się zaktualizować posiłku.",
     "errRebalance": "Nie udało się przeliczyć dnia.",
     "markEaten": "Oznacz jako zjedzone",
-    "eatenBadge": "Zjedzone",
     "customMeal": "Własny posiłek",
     "customChip": "Własny",
     "customMacrosNote": "Własny posiłek: makroskładniki wpisane przez Ciebie.",
@@ -3068,8 +3067,7 @@
     "protein": "Białko",
     "fat": "Tłuszcz",
     "carbs": "Węglowodany",
-    "carbsLessFibre": "Węglowodany bez błonnika",
-    "kcal": "kcal"
+    "carbsLessFibre": "Węglowodany bez błonnika"
   },
   "labelFigures": {
     "fiber": "Błonnik",

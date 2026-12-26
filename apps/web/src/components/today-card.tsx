@@ -105,7 +105,14 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
               })}
             </Reading>
             <ScaleBar scale={dayScale(shown.eaten.calories, shown.target.calories)} thick />
-            <MacrosInSmall day={shown} />
+            <MacrosInSmall
+              held={shown.eaten}
+              counted={shown.eatenCountedCarbs}
+              target={shown.target}
+              kinds={shown.target.kinds}
+              figure="text-eaten"
+              warns
+            />
           </div>
         )}
         {children}

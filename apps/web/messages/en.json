@@ -1887,7 +1887,6 @@
     "errEaten": "Could not update the meal.",
     "errRebalance": "Could not rebalance the day.",
     "markEaten": "Mark as eaten",
-    "eatenBadge": "Eaten",
     "customMeal": "Custom meal",
     "customChip": "Custom",
     "customMacrosNote": "A meal of your own: the macronutrients as you typed them.",
@@ -3068,8 +3067,7 @@
     "protein": "Protein",
     "fat": "Fat",
     "carbs": "Carbs",
-    "carbsLessFibre": "Carbs less fibre",
-    "kcal": "kcal"
+    "carbsLessFibre": "Carbs less fibre"
   },
   "labelFigures": {
     "fiber": "Fibre",
