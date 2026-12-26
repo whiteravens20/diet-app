@@ -23,6 +23,12 @@
  *              the day tinted (`bg-eaten-soft`, `border-eaten-line`), its bar
  *              and its marks in the colour itself; a hue far from the
  *              palette's own and from the warning's
+ *   --morning, --noon, --afternoon, --evening
+ *              a meal by its time of day: the ground of its card, the ink of
+ *              the small words on it (`-ink`) and the two colours of the dish
+ *              drawn on it, that of what it holds (`-fill`) and of its line
+ *              (`-line`); the same in every palette but the grey one, and
+ *              never the only sign of the time
  */
 :root {
   --background: oklch(0.99 0.005 120);
@@ -45,6 +51,22 @@
   --eaten: oklch(0.5 0.16 268);
   --eaten-soft: oklch(0.975 0.016 268);
   --eaten-line: oklch(0.86 0.05 268);
+  --morning: oklch(0.935 0.06 86);
+  --morning-ink: oklch(0.43 0.09 65);
+  --morning-fill: oklch(0.86 0.115 80);
+  --morning-line: oklch(0.5 0.11 65);
+  --noon: oklch(0.925 0.055 130);
+  --noon-ink: oklch(0.41 0.09 138);
+  --noon-fill: oklch(0.83 0.105 132);
+  --noon-line: oklch(0.45 0.1 140);
+  --afternoon: oklch(0.925 0.043 42);
+  --afternoon-ink: oklch(0.43 0.11 38);
+  --afternoon-fill: oklch(0.82 0.09 42);
+  --afternoon-line: oklch(0.5 0.125 36);
+  --evening: oklch(0.92 0.038 300);
+  --evening-ink: oklch(0.41 0.13 300);
+  --evening-fill: oklch(0.81 0.08 300);
+  --evening-line: oklch(0.45 0.13 300);
 }
 
 .dark {
@@ -67,6 +89,22 @@
   --eaten: oklch(0.77 0.12 268);
   --eaten-soft: oklch(0.245 0.03 268);
   --eaten-line: oklch(0.38 0.06 268);
+  --morning: oklch(0.305 0.045 75);
+  --morning-ink: oklch(0.88 0.09 82);
+  --morning-fill: oklch(0.47 0.075 75);
+  --morning-line: oklch(0.83 0.11 80);
+  --noon: oklch(0.305 0.045 140);
+  --noon-ink: oklch(0.88 0.09 135);
+  --noon-fill: oklch(0.46 0.08 138);
+  --noon-line: oklch(0.81 0.11 135);
+  --afternoon: oklch(0.305 0.05 38);
+  --afternoon-ink: oklch(0.88 0.065 45);
+  --afternoon-fill: oklch(0.48 0.09 40);
+  --afternoon-line: oklch(0.8 0.1 42);
+  --evening: oklch(0.305 0.05 300);
+  --evening-ink: oklch(0.88 0.06 300);
+  --evening-fill: oklch(0.47 0.09 300);
+  --evening-line: oklch(0.8 0.09 300);
 }
 
 /*
@@ -186,6 +224,22 @@
   --eaten: oklch(0.42 0 0);
   --eaten-soft: oklch(0.955 0 0);
   --eaten-line: oklch(0.84 0 0);
+  --morning: oklch(0.92 0 0);
+  --morning-ink: oklch(0.35 0 0);
+  --morning-fill: oklch(0.82 0 0);
+  --morning-line: oklch(0.42 0 0);
+  --noon: oklch(0.92 0 0);
+  --noon-ink: oklch(0.35 0 0);
+  --noon-fill: oklch(0.82 0 0);
+  --noon-line: oklch(0.42 0 0);
+  --afternoon: oklch(0.92 0 0);
+  --afternoon-ink: oklch(0.35 0 0);
+  --afternoon-fill: oklch(0.82 0 0);
+  --afternoon-line: oklch(0.42 0 0);
+  --evening: oklch(0.92 0 0);
+  --evening-ink: oklch(0.35 0 0);
+  --evening-fill: oklch(0.82 0 0);
+  --evening-line: oklch(0.42 0 0);
 }
 .dark[data-palette='mono'] {
   --background: oklch(0.17 0 0);
@@ -203,6 +257,22 @@
   --eaten: oklch(0.8 0 0);
   --eaten-soft: oklch(0.26 0 0);
   --eaten-line: oklch(0.42 0 0);
+  --morning: oklch(0.3 0 0);
+  --morning-ink: oklch(0.88 0 0);
+  --morning-fill: oklch(0.46 0 0);
+  --morning-line: oklch(0.8 0 0);
+  --noon: oklch(0.3 0 0);
+  --noon-ink: oklch(0.88 0 0);
+  --noon-fill: oklch(0.46 0 0);
+  --noon-line: oklch(0.8 0 0);
+  --afternoon: oklch(0.3 0 0);
+  --afternoon-ink: oklch(0.88 0 0);
+  --afternoon-fill: oklch(0.46 0 0);
+  --afternoon-line: oklch(0.8 0 0);
+  --evening: oklch(0.3 0 0);
+  --evening-ink: oklch(0.88 0 0);
+  --evening-fill: oklch(0.46 0 0);
+  --evening-line: oklch(0.8 0 0);
 }
 
 /* Rose — pink/rose, slightly warm */
@@ -284,6 +354,22 @@
   --color-eaten: var(--eaten);
   --color-eaten-soft: var(--eaten-soft);
   --color-eaten-line: var(--eaten-line);
+  --color-morning: var(--morning);
+  --color-morning-ink: var(--morning-ink);
+  --color-morning-fill: var(--morning-fill);
+  --color-morning-line: var(--morning-line);
+  --color-noon: var(--noon);
+  --color-noon-ink: var(--noon-ink);
+  --color-noon-fill: var(--noon-fill);
+  --color-noon-line: var(--noon-line);
+  --color-afternoon: var(--afternoon);
+  --color-afternoon-ink: var(--afternoon-ink);
+  --color-afternoon-fill: var(--afternoon-fill);
+  --color-afternoon-line: var(--afternoon-line);
+  --color-evening: var(--evening);
+  --color-evening-ink: var(--evening-ink);
+  --color-evening-fill: var(--evening-fill);
+  --color-evening-line: var(--evening-line);
   --color-ring: var(--ring);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 0.25rem);

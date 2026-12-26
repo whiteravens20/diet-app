@@ -13,9 +13,16 @@ export type DrawingName = 'shoot-a' | 'vegetables-a' | `dish-${Exclude<DishKind,
 export const dishDrawing = (kind: DishKind): DrawingName =>
   `dish-${kind === 'plate' ? 'salad' : kind}`;
 
+/** The two colours a drawing is painted in, as classes: that of what it holds and that of its line. */
+export interface DrawingTone {
+  fill: string;
+  line: string;
+}
+
 /**
  * A line drawing made by an image model in one style, kept as two masks, its line and the tint of what it holds,
- * and painted with the theme's own colours: light, dark and every palette follow without another picture. It fills
+ * and painted with the theme's own colours, or with those of its `tone`: light, dark and every palette follow without
+ * another picture. It fills
  * the box its `className` gives (positioned, sized): `contain` keeps the whole drawing inside it, `top` lays it the
  * width of the box from its top, so that a box flatter than the drawing shows only its upper part. Decorative: a
  * screen reader passes it by, and it holds no script.
@@ -24,10 +31,12 @@ export function LineDrawing({
   name,
   className,
   fit = 'contain',
+  tone = { fill: 'bg-primary/15', line: 'bg-primary/70' },
 }: {
   name: DrawingName;
   className?: string;
   fit?: 'contain' | 'top';
+  tone?: DrawingTone;
 }) {
   const fitted =
     fit === 'top'
@@ -41,14 +50,16 @@ export function LineDrawing({
     <div aria-hidden="true" className={cn('pointer-events-none', className)}>
       <div
         className={cn(
-          'absolute inset-0 bg-primary/15 [-webkit-mask-repeat:no-repeat] [mask-repeat:no-repeat]',
+          'absolute inset-0 [-webkit-mask-repeat:no-repeat] [mask-repeat:no-repeat]',
+          tone.fill,
           fitted,
         )}
         style={layer('fill')}
       />
       <div
         className={cn(
-          'absolute inset-0 bg-primary/70 [-webkit-mask-repeat:no-repeat] [mask-repeat:no-repeat]',
+          'absolute inset-0 [-webkit-mask-repeat:no-repeat] [mask-repeat:no-repeat]',
+          tone.line,
           fitted,
         )}
         style={layer('line')}

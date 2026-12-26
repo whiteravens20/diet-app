@@ -224,6 +224,39 @@ describe('the colour tokens', () => {
     ).toEqual([]);
   });
 
+  it("keep a meal's card readable in the colours of its time of day, and the card apart from the page", () => {
+    const TIMES = ['morning', 'noon', 'afternoon', 'evening'] as const;
+    expect(
+      short(
+        (c) =>
+          TIMES.flatMap((time) => [
+            [`foreground on ${time}`, c.foreground!, c[time]!],
+            [`${time}-ink on ${time}`, c[`${time}-ink`]!, c[time]!],
+            // The name of a meal that is eaten stands back at three quarters.
+            [`a faded name on ${time}`, over(c.foreground!, c[time]!, 0.75), c[time]!],
+            [`destructive on ${time}`, c.destructive!, c[time]!],
+            // The words over the page too: the list of recipes names the meals in the ink.
+            [`${time}-ink on card`, c[`${time}-ink`]!, c.card!],
+          ]),
+        4.5,
+      ),
+    ).toEqual([]);
+    expect(
+      short(
+        (c) =>
+          TIMES.flatMap((time) => [
+            [`${time}-line on ${time}`, c[`${time}-line`]!, c[time]!],
+            [`primary on ${time}`, c.primary!, c[time]!],
+            [`ring on ${time}`, c.ring!, c[time]!],
+          ]),
+        3,
+      ),
+    ).toEqual([]);
+    expect(
+      short((c) => TIMES.map((time) => [`${time} off the page`, c[time]!, c.background!]), 1.07),
+    ).toEqual([]);
+  });
+
   it('keep the words of a tonal button readable on its tint, and the tint apart from the card', () => {
     // The tonal button (Button variant="tonal"): the primary colour at 15% over the card, its words in the text's.
     expect(
