@@ -80,8 +80,13 @@ import {
   shipRecipeDraftLocal,
   shipRecipesLocal,
 } from './ship/local-mode.js';
-import { buildCurrentIngredientOverrides } from './ship/current-overrides.js';
+import { buildCurrentIngredientOverrides, mergeNames } from './ship/current-overrides.js';
+import {
+  ingredientOverridesPath,
+  readIngredientOverrides,
+} from './ship/ingredient-overrides.writer.js';
 import { NothingShips } from './ship/shippable.js';
+import { resolveDataDir } from '../seed/data-hash.js';
 import {
   markBundleShipped,
   shipIngredientNamesBundle,
@@ -619,14 +624,17 @@ export class DraftsController {
   }
 
   /**
-   * The names this instance has given its ingredients, as the file `data/`
-   * keeps them: to carry them to another instance or repository at any time,
-   * whatever has shipped.
+   * The names of the catalogue's data with those this instance has given its
+   * ingredients on top, as the file `data/` keeps them: to carry them to
+   * another instance or repository at any time, whatever has shipped.
    */
   @Get('ship/current-overrides')
   @AnswersWithAFile('application/json')
   async downloadCurrentOverrides(@Res() res: Response): Promise<void> {
-    const file = await buildCurrentIngredientOverrides(this.prisma);
+    const file = mergeNames(
+      readIngredientOverrides(ingredientOverridesPath(resolveDataDir())),
+      await buildCurrentIngredientOverrides(this.prisma),
+    );
     res
       .status(200)
       .setHeader('Content-Type', 'application/json; charset=utf-8')

@@ -51,6 +51,7 @@ import {
   INGREDIENT_OVERRIDES_FILE,
   ingredientOverridesPath,
   readIngredientOverrides,
+  sameName,
   type IngredientOverrideFile,
 } from './ingredient-overrides.writer.js';
 import {
@@ -143,8 +144,9 @@ function makingOf(row: unknown): string | null {
  * when the instance's library has its slug, or when a shared recipe is made
  * the same way (the catalogue's data took it over, or it was given another
  * slug). A name is there when the instance gave its ingredient one in that
- * language, and a product when the base has its code from here or from an
- * import. Of two recipes the files hold under one slug the later counts.
+ * language, or the catalogue's data gives the same, and a product when the
+ * base has its code from here or from an import. Of two recipes the files hold
+ * under one slug the later counts.
  */
 export async function waitingOf(
   db: Db,
@@ -172,12 +174,29 @@ export async function waitingOf(
     recipes.set(slug ?? `[${index}]`, row);
   }
 
-  const given = await buildCurrentIngredientOverrides(db);
+  const given = new Map(
+    (
+      await db.ingredientTranslation.findMany({
+        where: { ingredient: { slug: { in: Object.keys(held.names) } } },
+        select: {
+          locale: true,
+          name: true,
+          storageHint: true,
+          source: true,
+          ingredient: { select: { slug: true } },
+        },
+      })
+    ).map((row) => [`${row.ingredient.slug} ${row.locale}`, row]),
+  );
   const names: Waiting['names'] = {};
   for (const [slug, entry] of Object.entries(held.names)) {
     if (removed.ingredients?.includes(slug)) continue;
-    const mine: Record<string, string | undefined> = given[slug]?.name ?? {};
-    const missing = Object.keys(entry.name).filter((locale) => mine[locale] === undefined);
+    const missing = Object.keys(entry.name).filter((locale) => {
+      const row = given.get(`${slug} ${locale}`);
+      if (row?.source === 'MANUAL') return false;
+      const written = { name: entry.name[locale], storageHint: entry.storageHint?.[locale] };
+      return row?.source !== 'CURATED_JSON' || !sameName(row, written);
+    });
     if (missing.length > 0) names[slug] = inLanguages(entry, missing);
   }
 
@@ -308,8 +327,10 @@ export function namesOfTheInstance(
     const theirHints: Record<string, string | undefined> = theirs?.storageHint ?? {};
     const locales = Object.keys(names).filter(
       (locale) =>
-        names[locale] !== theirNames[locale] ||
-        (hints[locale] ?? null) !== (theirHints[locale] ?? null),
+        !sameName(
+          { name: names[locale], storageHint: hints[locale] },
+          { name: theirNames[locale], storageHint: theirHints[locale] },
+        ),
     );
     if (locales.length === 0) continue;
     const pick = (map: Record<string, string | undefined>) =>

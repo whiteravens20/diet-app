@@ -886,6 +886,82 @@ describe('updating the curated database', () => {
     });
   });
 
+  describe('the friendly names the data gives', () => {
+    const name = async (slug: string) =>
+      t.prisma.ingredientTranslation.findUniqueOrThrow({
+        where: { ingredientId_locale: { ingredientId: await idOf(slug), locale: 'pl' } },
+        select: { name: true, source: true },
+      });
+    const dataThatNames = (names: Record<string, string>) => {
+      const data = editableData();
+      const write = (given: Record<string, string>) =>
+        writeFileSync(
+          join(data.dir, 'ingredient-overrides.json'),
+          JSON.stringify(
+            Object.fromEntries(Object.entries(given).map(([slug, pl]) => [slug, { name: { pl } }])),
+          ),
+        );
+      write(names);
+      return { dir: data.dir, write };
+    };
+
+    it('stand on top of those of the ingredient files, and follow the data when it changes them', async () => {
+      const data = dataThatNames({ tomato: 'Pomidor gruntowy' });
+      await updateDatabase(t.prisma, data.dir, quiet);
+      expect(await name('tomato')).toEqual({ name: 'Pomidor gruntowy', source: 'CURATED_JSON' });
+
+      data.write({ tomato: 'Pomidor malinowy' });
+      await updateDatabase(t.prisma, data.dir, quiet);
+
+      expect(await name('tomato')).toEqual({ name: 'Pomidor malinowy', source: 'CURATED_JSON' });
+    });
+
+    it('never take the place of a name people approved on this instance', async () => {
+      const data = dataThatNames({ tomato: 'Pomidor gruntowy' });
+      await updateDatabase(t.prisma, data.dir, quiet);
+      await t.prisma.ingredientTranslation.update({
+        where: { ingredientId_locale: { ingredientId: await idOf('tomato'), locale: 'pl' } },
+        data: { name: 'Pomidor z ogrodu', source: 'MANUAL' },
+      });
+
+      await updateDatabase(t.prisma, data.dir, quiet);
+      await updateDatabase(t.prisma, data.dir, quiet);
+
+      expect(await name('tomato')).toEqual({ name: 'Pomidor z ogrodu', source: 'MANUAL' });
+    });
+
+    it('never take the place of a hint people approved with the same name', async () => {
+      const data = dataThatNames({ tomato: 'Pomidor gruntowy' });
+      const row = { ingredientId: await idOf('tomato'), locale: 'pl' };
+      const approved = { name: 'Pomidor gruntowy', storageHint: 'Nie w lodówce.' };
+      await t.prisma.ingredientTranslation.update({
+        where: { ingredientId_locale: row },
+        data: { ...approved, source: 'MANUAL' },
+      });
+
+      await updateDatabase(t.prisma, data.dir, quiet);
+
+      expect(
+        await t.prisma.ingredientTranslation.findUniqueOrThrow({
+          where: { ingredientId_locale: row },
+        }),
+      ).toMatchObject({ ...approved, source: 'MANUAL' });
+    });
+
+    it("are the data's again where an earlier version stored them as this instance's", async () => {
+      const data = dataThatNames({ tomato: 'Pomidor gruntowy' });
+      await updateDatabase(t.prisma, data.dir, quiet);
+      await t.prisma.ingredientTranslation.updateMany({
+        where: { name: 'Pomidor gruntowy' },
+        data: { source: 'MANUAL' },
+      });
+
+      await updateDatabase(t.prisma, data.dir, quiet);
+
+      expect(await name('tomato')).toEqual({ name: 'Pomidor gruntowy', source: 'CURATED_JSON' });
+    });
+  });
+
   describe('the foods of an import whose file is not on this server', () => {
     /** The fixture data with an import of two foods beside it, taken into the database. */
     async function imported() {

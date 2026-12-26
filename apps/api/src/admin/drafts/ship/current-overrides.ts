@@ -1,19 +1,20 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 /**
- * Rebuilds the full `ingredient-overrides.json` shape from the live DB.
+ * The names people approved on this instance, from its database, in the shape
+ * of `ingredient-overrides.json`.
  *
  * Unlike the ship runners (which operate on draft *status* — approved rows
  * become shipped and then disappear from the queue), this reads the
  * authoritative current state: every `IngredientTranslation` row with
  * `source = 'MANUAL'`, grouped by ingredient slug. That covers everything an
- * operator has shipped locally (plus any curated overrides applied by the
- * seeder), regardless of whether the sidecar file was ever written.
+ * operator has shipped locally or restored, whether or not the instance's own
+ * file was ever written. The names the catalogue's data gives are not among
+ * them: they are stored as the data's (`seeder.ts`).
  *
- * Used by the "download current overrides" admin action, so the operator can
- * lift the accumulated override set into another instance or a repo at any
- * time, and by the instance's own files (`instance-export.ts`), which keep the
- * names the catalogue's data does not give.
+ * Used by the "download current overrides" admin action, which puts them on
+ * top of the data's so that the file can take the place of a repository's, and
+ * by the instance's own files (`instance-export.ts`).
  */
 import type { Prisma } from '@prisma/client';
 import type { IngredientOverrideFile } from './ingredient-overrides.writer.js';

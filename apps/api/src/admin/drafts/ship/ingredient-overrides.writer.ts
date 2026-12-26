@@ -5,9 +5,9 @@
  * own files use as well (`instance-export.ts` writes theirs from the
  * database), and the reader of such a file.
  *
- * Source of truth on the seed side: see `seeder.ts` — the file is read after
- * the ingredient upsert pass and applied as `source = MANUAL`
- * IngredientTranslation rows.
+ * The catalogue's data gives its friendly names in this file: `seeder.ts`
+ * lays them over those of the ingredient files and stores them as the data's,
+ * and a name people approved on the instance stands above both.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,6 +34,16 @@ export const IngredientOverrideFile = z.record(z.string(), IngredientOverrideEnt
 export type IngredientOverrideFile = z.infer<typeof IngredientOverrideFile>;
 
 export const INGREDIENT_OVERRIDES_FILE = 'ingredient-overrides.json';
+
+/** What an ingredient is called in one language, with how to keep it, as a row or a file has the two. */
+interface NameInALanguage {
+  name: string | undefined;
+  storageHint?: string | null;
+}
+
+/** Whether both say the same. A name of the instance that the catalogue's data gives as well is the data's. */
+export const sameName = (a: NameInALanguage, b: NameInALanguage): boolean =>
+  a.name === b.name && (a.storageHint ?? null) === (b.storageHint ?? null);
 
 /** Read the override file at `path` if it exists, returning the parsed
  *  object (or `{}` when absent / malformed — operator-edited files mustn't

@@ -1568,8 +1568,8 @@
         "tags": [
           "admin/drafts"
         ],
-        "summary": "The names this instance has given its ingredients, as the file `data/` keeps them: to carry them to another instance or repository at any time, whatever has shipped.",
-        "description": "The names this instance has given its ingredients, as the file `data/` keeps them: to carry them to another instance or repository at any time, whatever has shipped.\n\nAsked by the administrator.",
+        "summary": "The names of the catalogue's data with those this instance has given its ingredients on top, as the file `data/` keeps them: to carry them to another instance or repository at any time, whatever has shipped.",
+        "description": "The names of the catalogue's data with those this instance has given its ingredients on top, as the file `data/` keeps them: to carry them to another instance or repository at any time, whatever has shipped.\n\nAsked by the administrator.",
         "security": [
           {
             "administrator": []

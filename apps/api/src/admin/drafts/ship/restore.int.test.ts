@@ -566,6 +566,40 @@ describe('restoring what an instance added to its catalogue', () => {
       expect(await waiting()).toEqual({ recipes: 0, names: 0, products: 0 });
     });
 
+    /** The Polish name the catalogue's data gives the tomato, in the database as an update stores it. */
+    const theDataNamesTheTomato = async (name: string) => {
+      const { id } = await t.prisma.ingredient.findUniqueOrThrow({ where: { slug: 'tomato' } });
+      const ofTheData = { name, storageHint: null, source: 'CURATED_JSON' as const };
+      await t.prisma.ingredientTranslation.upsert({
+        where: { ingredientId_locale: { ingredientId: id, locale: 'pl' } },
+        create: { ingredientId: id, locale: 'pl', ...ofTheData },
+        update: ofTheData,
+      });
+    };
+
+    it('leave out a name the catalogue gives as it is, and nothing waits for it', async () => {
+      filesOfAnotherServer();
+      await theDataNamesTheTomato('Pomidor malinowy');
+      expect(await waiting()).toMatchObject({ recipes: 1, names: 0 });
+
+      await t.app.get(InstanceFilesService).write();
+
+      expect(read('ingredient-overrides.json')).toEqual({});
+      expect(slugs()).toEqual(['tomato-rice']);
+    });
+
+    it('keep the name another server gave where the data of this one names the ingredient too', async () => {
+      filesOfAnotherServer();
+      await theDataNamesTheTomato('Pomidor z danych');
+
+      await t.app.get(InstanceFilesService).write();
+
+      expect(read('ingredient-overrides.json')).toEqual({
+        tomato: { name: { pl: 'Pomidor malinowy' } },
+      });
+      expect(await waiting()).toMatchObject({ names: 1 });
+    });
+
     it('take in what the instance adds beside what waits there', async () => {
       filesOfAnotherServer();
       const draft = await aRecipeDraft(t, { status: 'APPROVED' });

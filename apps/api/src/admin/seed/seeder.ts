@@ -33,6 +33,7 @@ import { sameTotals, storedTotals } from '../../engine/label-totals.js';
 import { allergensOf, recipeFacts, servingColumns } from '../../engine/recipe-facts.js';
 import { UnitConversionError } from '../../engine/units.js';
 import { computeFingerprint } from '../drafts/fingerprint.js';
+import { sameName } from '../drafts/ship/ingredient-overrides.writer.js';
 import { asLocaleMap, en, loadCatalogue, type Catalogue } from './catalogue.js';
 import { fillEntryLabels } from './entry-labels.js';
 import { resolveDataDir } from './data-hash.js';
@@ -406,7 +407,11 @@ async function applyIngredients(
   return ids;
 }
 
-/** Friendly names approved in the curation queue, written as manual translations. */
+/**
+ * The friendly names the data gives ingredients (`ingredient-overrides.json`),
+ * on top of those of the ingredient files, and stored as the data's like them:
+ * a name people approved on this instance outranks them.
+ */
 async function applyNameOverrides(
   db: Db,
   catalogue: Catalogue,
@@ -419,13 +424,24 @@ async function applyNameOverrides(
   for (const [slug, entry] of entries) {
     const ingredientId = ingredientIds.get(slug);
     if (!ingredientId) continue;
+    const approved = new Map(
+      (
+        await db.ingredientTranslation.findMany({
+          where: { ingredientId, source: 'MANUAL' },
+          select: { locale: true, name: true, storageHint: true },
+        })
+      ).map((row) => [row.locale, row]),
+    );
     for (const [locale, name] of Object.entries(entry.name)) {
       const storageHint =
         (entry.storageHint as Record<string, string> | undefined)?.[locale] ?? null;
+      const mine = approved.get(locale);
+      // The same from both is the data's: it goes on following the data.
+      if (mine && !sameName(mine, { name, storageHint })) continue;
       await db.ingredientTranslation.upsert({
         where: { ingredientId_locale: { ingredientId, locale } },
-        create: { ingredientId, locale, name, storageHint, source: 'MANUAL' },
-        update: { name, storageHint, source: 'MANUAL' },
+        create: { ingredientId, locale, name, storageHint, source: 'CURATED_JSON' },
+        update: { name, storageHint, source: 'CURATED_JSON' },
       });
     }
     applied += 1;
