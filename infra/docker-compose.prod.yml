@@ -307,7 +307,7 @@ services:
 
   # ── Optional: local self-hosted AI ──────────────────────────────────────────
   # Enable with `--profile ollama`. Models are pulled on demand inside the
-  # container (e.g. `docker compose exec ollama ollama pull llama3.1:8b`).
+  # container: `docker compose -f docker-compose.prod.yml exec ollama ollama pull llama3.1:8b`.
   # Set `AI_DEFAULT_PROVIDER=ollama` and `OLLAMA_BASE_URL=http://ollama:11434`
   # in .env.
   ollama:
@@ -489,10 +489,11 @@ services:
         ## Restoring
 
         1. Copy the files into the \`instance-data\` volume of the instance.
-        2. Start the stack and choose **Update database** in the admin panel, which
-           loads the catalogue's own data that the instance's recipes are made of.
-        3. On the panel's Catalogue tab, under "This instance's own files", choose
-           **Restore from these files**.
+        2. Start the stack. If the instance had foods of a USDA import, run the importer
+           on the admin panel's Catalogue tab first.
+        3. Choose **Update database** there, which loads the catalogue's own data that the
+           instance's recipes are made of.
+        4. Under "This instance's own files", choose **Restore from these files**.
 
         A restore refuses files that a newer version of the application wrote, as
         \`manifest.json\` says: update the application first.

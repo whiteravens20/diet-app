@@ -57,6 +57,7 @@ mkdir diet-app && cd diet-app
 # 1. Grab the compose file and an env template.
 curl -O https://raw.githubusercontent.com/whiteravens20/diet-app/main/infra/docker-compose.prod.yml
 curl -o .env https://raw.githubusercontent.com/whiteravens20/diet-app/main/.env.example
+chmod 600 .env    # it is about to hold the instance's secrets
 
 # 2. Fill in secrets (POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD, JWT_*,
 #    *_ENCRYPTION_SECRET, ADMIN_PASSWORD, APP_URL pointing at your public origin).
@@ -106,9 +107,10 @@ docker compose -f docker-compose.prod.yml up -d
 known-good version and bump manually after testing.
 
 **Local self-hosted AI** — start with `--profile ollama` to add an Ollama
-service on the same host; set `AI_DEFAULT_PROVIDER=ollama` and
-`OLLAMA_BASE_URL=http://ollama:11434` in `.env`. Pull a model after boot:
-`docker compose exec ollama ollama pull llama3.1:8b`.
+service on the same host; set `AI_DEFAULT_PROVIDER=ollama`, `AI_DEFAULT_MODEL=llama3.1:8b` and
+`OLLAMA_BASE_URL=http://ollama:11434` in `.env`. Pull the model after boot:
+`docker compose -f docker-compose.prod.yml exec ollama ollama pull llama3.1:8b`. Which model a
+machine can run is in [AI models](ops/ai-models.md#tier-2--self-hosted-ollama-on-a-real-gpu).
 
 After first boot, follow [First-run](#first-run-populate-the-curated-database)
 below to populate the curated ingredient database from the admin panel.

@@ -454,7 +454,7 @@ has to be configured for it.
 docker compose --env-file .env \
   -f infra/docker-compose.yml -f infra/docker-compose.gpu.yml \
   --profile ollama up -d
-docker compose exec ollama ollama pull llama3.1:8b
+docker compose --env-file .env -f infra/docker-compose.yml exec ollama ollama pull llama3.1:8b
 ```
 
 Set `AI_DEFAULT_PROVIDER=ollama` and `OLLAMA_BASE_URL=http://ollama:11434`. GPU mode needs
@@ -621,7 +621,7 @@ its readers. Start the web service again after adding one, as after any change.
 Make the directory before the first start: Docker makes a missing one itself, empty and
 owned by root. The files have to be readable by the container's user (UID 1000), as files
 of mode 644 are. The web server reads them the first time the page is opened, so after a
-change start it again: `docker compose restart web`. With `infra/docker-compose.yml` the
+change start it again: `docker compose -f docker-compose.prod.yml restart web`. With `infra/docker-compose.yml` the
 mounted directory is `terms/` of the checkout, and you write your terms there.
 
 Raw HTML in the files is shown as text, and a link or a picture keeps its address only when
@@ -732,16 +732,27 @@ added. A dump restored under another `.env` gives a database that nobody can sig
 Keep the operator's terms (`terms/`) with them if you wrote your own.
 
 The commands below are those of the published images, run in the directory of
-`docker-compose.prod.yml` (see the README's production deploy). With the stack built from the
-source, put `--env-file .env -f infra/docker-compose.yml` in place of
-`-f docker-compose.prod.yml`.
+`docker-compose.prod.yml` (see [Production deploy](../INSTALL.md#production-deploy-pre-built-images)).
+With the stack built from the source, put `--env-file .env -f infra/docker-compose.yml` in place
+of `-f docker-compose.prod.yml`.
 
 To back up:
 
 ```bash
+umask 077    # both files are for you alone
 docker compose -f docker-compose.prod.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > diet-app-$(date +%F).dump
-cp -p .env .env.backup-$(date +%F)    # it holds the secrets: keep it as private as .env
+cp -p .env .env.backup-$(date +%F)
 ```
+
+The dump holds what people wrote in clear text, their weights and diaries among it, and `.env`
+the secrets that open the rest: keep both as private as the server itself.
+
+A running instance can be backed up: the dump is of one moment. What else is in the volumes is
+not in it, and an instance is whole without it. `ingredients.generated.json`, which a USDA import
+writes, is needed to update the foods it brought, not to keep them: an instance without the file
+goes on with those foods, their names and what uses them, and the next import writes it again. The
+[instance's own files](curation-shipping.md#backing-up-what-the-instance-added) are written from
+the database.
 
 To restore, into the same instance or into a fresh install that has the backed-up `.env` in
 place of a new one (in a fresh install, put the file there instead of writing new secrets):
@@ -757,13 +768,20 @@ docker compose -f docker-compose.prod.yml up -d
 The dump's grants are left out (`--no-acl`): a fresh install has no application role until
 `db-init` first runs, and `db-init` gives it its rights again whenever the stack starts.
 
+Everybody stays signed in: the sessions are in the database, and `.env` holds what they are
+signed with. What was written after the dump is gone.
+
 Start the version of the application the dump was made with, or a newer one, which moves the
 restored database forward as it starts (`db-init`). An older version was not written for a
 database that a newer one moved, so the way back from an upgrade whose migrations ran is the
-dump made before it, restored as above with the earlier `IMAGE_TAG`. The volume
-`instance-data` keeps the files it held until the instance next writes them from the database:
-at a ship, a decision on a product or an update of the catalogue (see
-[curation-shipping](curation-shipping.md#backing-up-what-the-instance-added)).
+dump made before it, restored as above with the earlier `IMAGE_TAG`.
+
+Recipes, names and products the instance added to its catalogue after the dump may still be in
+its own files, where the volume `instance-data` or the copy of the `mirror` service outlived the
+database. The panel's Catalogue tab then says how much of them the database does not have, and
+**Restore from these files** brings it back. Do that before anything else there: a recipe that was
+changed after the dump is written over in the files at the next ship, decision on a product or
+update of the catalogue.
 
 ## A copy of the instance's own files
 
@@ -786,13 +804,14 @@ To turn it on:
    of your account.
 3. In `.env`, set `MIRROR_REPO` (the SSH address, `git@github.com:you/your-instance-files.git`),
    `MIRROR_NAME` and `COMPOSE_PROFILES=mirror`.
-4. `docker compose up -d`. The service starts once the API is healthy, and
-   `docker compose logs mirror` says what each round did. The admin panel shows how the
+4. `docker compose -f docker-compose.prod.yml up -d`. The service starts once the API is healthy, and
+   `docker compose -f docker-compose.prod.yml logs mirror` says what each round did. The admin panel shows how the
    copy stands, on its Catalogue tab.
 
 The first connection takes the git server's host key and keeps it, and a server that
 answers with another key later is refused. To check it against the one the host publishes
-(GitHub lists its own), read it with `docker compose exec mirror cat /state/known_hosts`.
+(GitHub lists its own), read it with
+`docker compose -f docker-compose.prod.yml exec mirror cat /state/known_hosts`.
 
 The service gets the volume read-only and the key, and nothing else: no database, none of
 the settings of `.env` but its two, and a network of its own, from which the rest of the
@@ -805,7 +824,8 @@ of git's and no other file, and git runs there with no hooks and no file-system 
 Since the API is the one writer of the volume, what an API that was taken over puts there
 runs nowhere. A clone that an earlier version of the service made could already hold what
 such an API planted: after the API was taken over, remove the service's state volume
-(`docker compose rm -sf mirror`, then `docker volume rm <project>_mirror-state`), and the
+(`docker compose -f docker-compose.prod.yml rm -sf mirror`, then
+`docker volume rm diet-app_mirror-state`), and the
 next round clones the repository again.
 
 What the panel shows comes from a small volume of its own, `mirror-report`: after each
@@ -887,11 +907,35 @@ catalogue update, the food import, the two generators of drafts). Whichever proc
 asked about a job answers the same, and one of them runs it. A job whose process died is
 shown as failed three quarters of a minute later and can be started again.
 
+With `docker-compose.prod.yml` it takes an override, as the container's fixed name can belong to
+one container alone. Save it beside that file as `docker-compose.scale.yml`:
+
+```yaml
+services:
+  api:
+    container_name: !reset null
+    deploy:
+      replicas: 3
+```
+
+and name both files in every command from then on, an update's among them:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.scale.yml up -d
+```
+
+The web server asks for the service by its name, `api`, and Docker hands its requests out among
+the processes; one that stops gets no more of them at once. A reverse proxy that reaches the API
+itself has to ask for `api` as well, not for a container. Each process may take `API_MEMORY`. With
+`infra/docker-compose.yml` it is the API's port on the host that one process alone can hold:
+write `ports: !reset []` in place of `container_name: !reset null`.
+
 These are kept in the memory of each process, and so count once for each:
 
 | What                                                                                            | With N processes                                                                       |
 | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | The [rate limits](#rate-limits), and the waits after wrong administrator and reviewer passwords | A client whose requests are spread over the processes is allowed up to N times as much |
+| The wait after five wrong current passwords in an account's settings                            | Up to N times as many tries before it                                                  |
 | The 10 mails a day one address is sent, links to set a new password apart                       | Up to N times as many                                                                  |
 | The 5 links to set a new password one sender has an account sent in a day                       | Up to N times as many                                                                  |
 | The 3 accounts a day one client address may open                                                | Up to N times as many                                                                  |

@@ -129,6 +129,9 @@ and ships like any other.
   what the instance added](#backing-up-what-the-instance-added). The ship does
   not fail when they cannot be written; the panel says so, and warns as long as
   the API cannot write there.
+- A recipe a user wrote in their own language and sent in ships once it has English: the
+  library is kept in English first. Until then it stays in the queue, approved, with that
+  reason; "Fill a missing language" writes its English for you to approve.
 
 ### `bundle`
 
@@ -201,19 +204,26 @@ the instance's data directory. Back up both.
 
 - The directory holds the instance's files, written from the database after
   every ship into the instance, every change of one of its recipes, every
-  restore and every update of the database: `recipes/library.json` (every recipe of the instance's own
-  library, by slug, its lines in their order), `ingredient-overrides.json`
-  (the names of ingredients the instance gave, without those the catalogue's
-  data gives as they are), `products.json` (the products the instance accepted
-  from its people, without their authors) and `manifest.json` (the version of
-  the application that wrote them, and how many recipes, names and products
-  they hold).
+  decision on a product, every restore and every update of the database:
+  `recipes/library.json` (every recipe of the instance's own library, by slug,
+  its lines in their order), `ingredient-overrides.json` (the names of
+  ingredients the instance gave, without those the catalogue's data gives as
+  they are), `products.json` (the products the instance accepted from its
+  people, without their authors) and `manifest.json` (the version of the
+  application that wrote them, and how many recipes, names and products they
+  hold).
+- **What the files hold and the database does not stays in them**, whatever is
+  written there: the files of another server before they are restored, what a
+  restore had to leave out, what was added after the day a restored dump is of.
+  Only what this instance itself removed (a product withdrawn, the names of an
+  ingredient that is gone) leaves the files with it. The panel's Catalogue tab
+  says how much of them the database does not have.
 - With the Compose files the directory is the named volume `instance-data`.
   Copy it out with
   `docker run --rm -v diet-app_instance-data:/d alpine tar -C /d -cf - . > instance-data.tar`.
 - The names of ingredients can also be saved from the panel at any time
-  ("current overrides"): that file is built from the database, with every
-  name it holds.
+  ("current overrides"): the names of the catalogue's data with those this
+  instance gave on top, in the shape of `data/ingredient-overrides.json`.
 - The Compose service `mirror` keeps the directory in a private git repository
   of yours, with a commit when something changed (see
   [deployment](deployment.md#a-copy-of-the-instances-own-files)). Every file is
@@ -222,20 +232,44 @@ the instance's data directory. Back up both.
 
 ## Moving to a new server
 
-Moving the database together with its `.env` (`pg_dump` on the old server,
-restore on the new one, see
-[deployment](deployment.md#backing-up-and-restoring)) carries everything, and
-is the way to move an instance that has users.
+An instance that has users moves with its database and its `.env`:
 
-To carry only what the instance added to its catalogue, without the old
-database:
+1. On the old server stop what writes, and make the backup of
+   [Backing up and restoring](deployment.md#backing-up-and-restoring):
+   `docker compose -f docker-compose.prod.yml stop api worker web`.
+2. Copy into an empty directory of the new server: the dump, `.env`, your `terms/`, and
+   `mirror/` if the [copy of the instance's files](deployment.md#a-copy-of-the-instances-own-files)
+   is on. Take `docker-compose.prod.yml` of the version the old server ran, or of a newer one.
+3. Restore the dump there, as the same section says.
+4. Send your domain to the new server. Everybody stays signed in, and nobody has to do anything.
 
-1. Copy the instance's data directory to the new server (for Compose: into the
-   `instance-data` volume).
-2. Start the stack and run **Update database** on the panel's Catalogue tab. That loads the
-   catalogue's own data, which the instance's recipes are made of.
-3. On the panel's Catalogue tab, under "This instance's own files", choose **Restore
-   from these files**.
+That is all of it. The panel may say that an update of the catalogue is available: the file of
+the USDA import did not come along. The update keeps the foods the import brought, with their
+names; run the import again when you want them updated.
+
+To carry only what the instance added to its catalogue, without the old database and its
+accounts:
+
+1. On the old server, copy the instance's files out:
+
+   ```bash
+   docker run --rm -v diet-app_instance-data:/d alpine tar -C /d -cf - . > instance-data.tar
+   ```
+
+2. [Install](../INSTALL.md#production-deploy-pre-built-images) a new instance up to its last
+   step, and put the files into its volume before it starts:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml create
+   docker run --rm -i -v diet-app_instance-data:/d alpine tar -C /d -xf - < instance-data.tar
+   docker compose -f docker-compose.prod.yml up -d
+   ```
+
+3. On the panel's Catalogue tab, if the old instance had foods of a USDA import, run the
+   **USDA importer** with the same data sets: recipes and names of those foods need them.
+4. Run **Update database**. That loads the catalogue's own data, which the instance's recipes
+   are made of.
+5. Under "This instance's own files" choose **Restore from these files**.
 
 The restore reads the files of `recipes/` in the order of their names,
 `library.json` among them, `ingredient-overrides.json` and `products.json`. A
@@ -246,23 +280,25 @@ from its file and keeps its id. It can be run again at any time, also on the
 instance that wrote the files, for example after correcting a file by hand.
 After a restore the files are written again from the database.
 
-A restore refuses files that a newer version of the application wrote, as
-`manifest.json` says: update the application first. Files of the earlier
-layout, one `recipes/<batch>.json` for each ship, are read the same way. Once
-every recipe in one of them is in the library, the next write removes it.
-While one holds a recipe the library does not have, or cannot be read,
-nothing is written to the directory and the panel says so: restore from the
-files, or take away a file that cannot be restored.
-
 A file is trusted no more than a draft. A recipe that breaks a rule, uses an
 ingredient the catalogue does not have, or would take the place of another
 recipe is left out, and the panel lists it with its file and the reason. A
 slug that a recipe of the catalogue's own data now uses stays with that recipe.
+What is left out stays in the files: give it what it lacks (run the import, correct
+the file) and restore again.
+
+A restore refuses files that a newer version of the application wrote, as
+`manifest.json` says: update the application first. Files of the earlier
+layout, one `recipes/<batch>.json` for each ship, are read the same way; the
+next write puts what they hold into `library.json` and removes them. A file that
+cannot be read (a comma too many after a correction by hand) is never written over:
+nothing is written to the directory while there is one, and the panel names it.
 
 ## Ingredients the data no longer carries
 
 **Update database** deletes an ingredient the data no longer carries when nothing uses
-it. One that something still uses (a recipe, a pantry, the preferences of a profile, a
+it. The foods of a USDA import are the import's to drop: while the file it writes is not on the
+server (a new one, a volume that was emptied), they all stay as they are. An ingredient that something still uses (a recipe, a pantry, the preferences of a profile, a
 shopping list or a draft not shipped yet) is retired instead: it is hidden from search and
 from what a model may choose, and what uses it keeps working with its figures.
 
@@ -299,7 +335,7 @@ from what a model may choose, and what uses it keeps working with its figures.
   One case settles itself: when the data starts to use the slug of a recipe
   the instance added, the same recipe (made the same way) becomes the data's
   and keeps its id and its approved text; a different one keeps its place in
-  the library and gives the slug up.
+  the library under another slug (`tomato-rice` becomes `tomato-rice-2`).
 - **Nothing ships twice.** A shipped draft is closed, and a draft whose recipe
   the library already has is held back. The recipe a draft became is changed in
   the library, not through its draft.
