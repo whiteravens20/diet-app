@@ -2,7 +2,7 @@
 
 import type { Page } from '@playwright/test';
 import { signUp } from './accounts';
-import { expect, settled, signInHere, test } from './fixtures';
+import { expect, firstMealName, settled, signInHere, test } from './fixtures';
 
 const PASSWORD = 'Browser-Test-Passw0rd';
 
@@ -141,7 +141,7 @@ test.describe('a page shown in Polish leaves no word of one letter loose', () =>
 
     expect(await looseLetters(page), 'the open plan').toEqual([]);
 
-    await page.locator('li button.text-primary').first().click();
+    await firstMealName(page).click();
     const recipe = page.getByRole('dialog', { name: (messages.recipeModal as Texts).title! });
     await expect(recipe.getByRole('heading').first()).toBeVisible();
     await expect(recipe.getByRole('list').first()).toBeVisible();

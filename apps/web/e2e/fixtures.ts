@@ -252,6 +252,10 @@ export function legendOf(page: Page): Promise<{ left: number; top: number; right
   );
 }
 
+/** The name of the first meal of a plan's open days, which opens its recipe: the first button of the meal's card. */
+export const firstMealName = (page: Page): Locator =>
+  page.locator('li[id^="meal-"]').getByRole('button').first();
+
 /** The form for a new plan, unfolded: a profile that has a plan has it folded. */
 export async function theFormForAPlan(page: Page, messages: Messages): Promise<void> {
   const title = (messages.mealPlans as Record<string, string>).generateFor!.split('{')[0]!;

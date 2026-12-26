@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { accountOf } from './accounts';
 import {
   expect,
+  firstMealName,
   narrowScreen as narrow,
   navigation,
   settled,
@@ -440,7 +441,7 @@ test.describe('on the narrowest screens the application is used on', () => {
         ).toBeVisible();
         if ((await sideways(page)) > 0) wide[`the open plan at ${width}`] = await stickingOut(page);
 
-        await page.locator('li button.text-primary').first().click();
+        await firstMealName(page).click();
         const recipe = page.getByRole('dialog', { name: texts(messages, 'recipeModal').title! });
         await expect(recipe.getByRole('heading').first()).toBeVisible();
         const box = (await recipe.boundingBox())!;

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { expect, settled, test } from './fixtures';
+import { expect, firstMealName, settled, test } from './fixtures';
 
 test.describe('a window over the page', () => {
   test('takes the focus and keeps it, shuts the page behind it, closes on Esc and gives the focus back', async ({
@@ -12,7 +12,7 @@ test.describe('a window over the page', () => {
     await page.goto('/meal-plans');
     await settled(page);
     await page.getByRole('button', { name: plans.showPlan! }).first().click();
-    const opener = page.locator('li button.text-primary').first();
+    const opener = firstMealName(page);
     await expect(opener).toBeVisible();
 
     await opener.focus();

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { barriers, expect, loose, settled, test } from './fixtures';
+import { barriers, expect, firstMealName, loose, settled, test } from './fixtures';
 
 test.describe('a page anybody can open has nothing that keeps somebody from using it', () => {
   for (const path of [
@@ -80,7 +80,7 @@ test.describe('a page of a signed-in account has nothing that keeps somebody fro
     expect(await barriers(page), 'the window a plan is made again in').toEqual([]);
     await page.keyboard.press('Escape');
 
-    await page.locator('li button.text-primary').first().click();
+    await firstMealName(page).click();
     const recipe = page.getByRole('dialog', {
       name: (messages.recipeModal as Record<string, string>).title!,
     });
