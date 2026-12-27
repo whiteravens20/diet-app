@@ -12,15 +12,24 @@ import messages from '../../messages/en.json';
 import { TodayCard } from './today-card';
 import { plain, wholeLine } from '@/testing/spaces';
 
-// The diary's window is fetched on the press: a stand-in writes one meal of one's own when it is sent.
+// The diary's window is fetched on the press: a stand-in says what went wrong, writes one meal of one's own when it is
+// sent and can be closed.
 vi.mock('next/dynamic', async () => {
   const { createElement } = await import('react');
   return {
     default:
-      () => (props: { meal: string; onSubmit: (entry: object) => void; onClose: () => void }) =>
+      () =>
+      (props: {
+        meal: string;
+        error: string | null;
+        onSubmit: (entry: object) => void;
+        onClose: () => void;
+      }) =>
         createElement(
           'div',
           { role: 'dialog', 'aria-label': 'The diary window' },
+          props.error && createElement('p', { role: 'alert' }, props.error),
+          createElement('button', { type: 'button', onClick: props.onClose }, 'Close it'),
           createElement(
             'button',
             {
@@ -158,6 +167,21 @@ describe("today's card on the dashboard", () => {
     // Written, the window goes.
     expect(await screen.findByRole('button', { name: texts.addTitle })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens the window without what went wrong the time before', async () => {
+    shown(aDay());
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiClientError(0, 'NETWORK', 'Failed to fetch'));
+    const add = await screen.findByRole('button', { name: texts.addTitle });
+    await userEvent.click(add);
+    await userEvent.click(screen.getByRole('button', { name: 'Write it' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close it' }));
+    await userEvent.click(add);
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it("reads the bell again once an entry is written, the day's reminder read by the API", async () => {

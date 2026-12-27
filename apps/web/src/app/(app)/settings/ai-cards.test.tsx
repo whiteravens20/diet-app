@@ -333,6 +333,19 @@ describe('a saved AI provider, changed', () => {
     return { put, post };
   }
 
+  it('opens the form of another provider without what went wrong with removing one', async () => {
+    await changing(saved);
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(api, 'delete').mockRejectedValue(new ApiClientError(0, 'NETWORK', 'Failed to fetch'));
+    await userEvent.click(screen.getByRole('button', { name: s.aiDelete }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+
+    await userEvent.click(screen.getByRole('button', { name: s.aiAddProvider }));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('says no more of a save that failed once another went through', async () => {
     const { put } = await changing(saved);
     put.mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Nothing answered.'));

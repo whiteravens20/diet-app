@@ -80,6 +80,12 @@ function AcceptedProductsList({
     })();
   }, [read, readAgain]);
 
+  /** Another page is asked for: what was said of the one before is no word on it. */
+  const turnTo = (next: number): void => {
+    setError(null);
+    setPage(next);
+  };
+
   const withdraw = async (id: string): Promise<void> => {
     setBusy(true);
     setError(null);
@@ -194,7 +200,7 @@ function AcceptedProductsList({
             size="sm"
             variant="ghost"
             unavailable={page <= 1}
-            onClick={() => setPage(page - 1)}
+            onClick={() => turnTo(page - 1)}
           >
             {t('prev')}
           </Button>
@@ -204,7 +210,7 @@ function AcceptedProductsList({
             size="sm"
             variant="ghost"
             unavailable={page >= list.totalPages}
-            onClick={() => setPage(page + 1)}
+            onClick={() => turnTo(page + 1)}
           >
             {t('next')}
           </Button>

@@ -373,7 +373,10 @@ export function AiProvidersCard() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setEditing('new')}
+            onClick={() => {
+              setError(null);
+              setEditing('new');
+            }}
           >
             {t('aiAddProvider')}
           </Button>

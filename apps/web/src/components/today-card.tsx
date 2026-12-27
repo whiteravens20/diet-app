@@ -127,7 +127,11 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
             type="button"
             variant="tonal"
             aria-label={t('addTitle')}
-            onClick={() => setAdding(MEAL_SLOTS_BY_COUNT[5]![0]!)}
+            onClick={() => {
+              // What went wrong with the entry before is no word on this one.
+              setError(null);
+              setAdding(MEAL_SLOTS_BY_COUNT[5]![0]!);
+            }}
           >
             <Plus className="h-4 w-4" aria-hidden />
             {t('add')}

@@ -466,6 +466,27 @@ describe('the card of products in the panel', () => {
       expect(screen.queryByText(t.acceptedNone)).toBeNull();
     });
 
+    it('says no more why a page could not be read once another is read', async () => {
+      const list = vi.spyOn(adminApi, 'acceptedProducts').mockImplementation(async (page) => ({
+        items: [{ ...ACCEPTED, name: `Bread of page ${page}` }],
+        page,
+        totalPages: 2,
+        total: 2,
+      }));
+      shown(IMPORTED);
+      await unfold(t.acceptedTitle);
+      await screen.findByText('Bread of page 1');
+      list.mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Failed to fetch'));
+      await userEvent.click(screen.getByRole('button', { name: t.next }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(en.errors.NETWORK);
+
+      await userEvent.click(screen.getByRole('button', { name: t.prev }));
+
+      await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText('Bread of page 1')).toBeInTheDocument();
+    });
+
     it('goes through a long list a page at a time', async () => {
       const list = vi.spyOn(adminApi, 'acceptedProducts').mockImplementation(async (page) => ({
         items: [{ ...ACCEPTED, name: `Bread of page ${page}` }],
