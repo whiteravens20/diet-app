@@ -74,10 +74,26 @@ export default function FavoritesPage() {
   const [search, setSearch] = useState('');
   const [mealType, setMealType] = useState('');
   const [sentiment, setSentiment] = useState('');
-  const [tag, setTag] = useState('');
+  const [chosenTag, setTag] = useState('');
   const [sort, setSort] = useState<FavoriteSort>('newest');
   const [error, setError] = useState<string | null>(null);
   const [openRecipe, setOpenRecipe] = useState<string | null>(null);
+
+  // Every mark of the profile: the tags to choose from come from all of them, not from what a filter leaves.
+  const all = useQuery({
+    queryKey: ['favorites', profileId],
+    queryFn: () => api.get<MarkedRecipe[]>(`/favorites?profileId=${profileId}`),
+    enabled: Boolean(profileId),
+  });
+  const tags = useMemo(
+    () =>
+      [...new Set((all.data ?? []).flatMap((marked) => marked.tags))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [all.data],
+  );
+  // A tag the last recipe that had it has lost is no longer offered, and narrows nothing.
+  const tag = all.data && !tags.includes(chosenTag) ? '' : chosenTag;
 
   // The words are asked about once the typing rests.
   const sought = useSettled(search.trim(), SEARCH_PAUSE_MS);
@@ -92,24 +108,11 @@ export default function FavoritesPage() {
   }, [profileId, sought, mealType, sentiment, tag, sort]);
   const narrowed = Boolean(sought || mealType || sentiment || tag);
 
-  // Every mark of the profile: the tags to choose from come from all of them, not from what a filter leaves.
-  const all = useQuery({
-    queryKey: ['favorites', profileId],
-    queryFn: () => api.get<MarkedRecipe[]>(`/favorites?profileId=${profileId}`),
-    enabled: Boolean(profileId),
-  });
   const marks = useQuery({
     queryKey: ['favorites', profileId, query],
     queryFn: () => api.get<MarkedRecipe[]>(`/favorites?${query}`),
     enabled: Boolean(profileId),
   });
-  const tags = useMemo(
-    () =>
-      [...new Set((all.data ?? []).flatMap((marked) => marked.tags))].sort((a, b) =>
-        a.localeCompare(b),
-      ),
-    [all.data],
-  );
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['favorites', profileId] });
   // What is on its way to the API is shown from the moment it was chosen, and taken back when it is refused.
@@ -270,7 +273,8 @@ export default function FavoritesPage() {
       ) : unread(marks) ? (
         <LoadFailed error={marks.error} onRetry={() => void marks.refetch()} />
       ) : list.length === 0 ? (
-        narrowed ? (
+        // The filters are not shown to a profile that marked nothing: it is told so, whatever they were left at.
+        narrowed && all.data?.length !== 0 ? (
           <p className="text-sm text-muted-foreground">{t('noneFiltered')}</p>
         ) : (
           <EmptyState

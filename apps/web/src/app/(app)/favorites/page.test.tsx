@@ -240,6 +240,47 @@ describe('the recipes a profile marked, on a page of their own', () => {
     expect(screen.queryByLabelText(texts.search)).toBeNull();
   });
 
+  it('is narrowed no more by a tag its last recipe has lost', async () => {
+    let held = [stew, porridge];
+    const client = await renderPage([]);
+    const answers = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation((path: string) => {
+      if (!path.startsWith('/favorites?')) return answers(path);
+      const tag = new URLSearchParams(path.split('?')[1]).get('tag');
+      return Promise.resolve(held.filter((mark) => !tag || mark.tags.includes(tag)) as never);
+    });
+    vi.spyOn(api, 'post').mockImplementation(async () => {
+      held = [{ ...stew, tags: ['quick'] }, porridge];
+      return undefined as never;
+    });
+    await act(() => client.invalidateQueries());
+    await screen.findByText('2 recipes');
+    await userEvent.selectOptions(screen.getByLabelText(texts.tag), 'work');
+    await screen.findByText('1 recipe');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the tag work' }));
+
+    expect(await screen.findByText('2 recipes')).toBeInTheDocument();
+    expect(screen.getByLabelText(texts.tag)).toHaveValue('');
+  });
+
+  it('says where to mark a recipe to a profile that marked nothing, whatever the filters were left at', async () => {
+    const other = { id: '6f1c2b1e-7a52-4a3a-9d0e-0a1b2c3d4e60', name: 'Ewa' };
+    await renderPage([stew], [{ id: PROFILE, name: 'Me' }, other]);
+    const answers = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      path.startsWith('/favorites?') && path.includes(other.id)
+        ? Promise.resolve([] as never)
+        : answers(path),
+    );
+    await userEvent.selectOptions(await screen.findByLabelText(texts.mealType), 'lunch');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ewa' }));
+
+    expect(await screen.findByText(texts.emptyTitle)).toBeInTheDocument();
+    expect(screen.queryByText(texts.noneFiltered)).toBeNull();
+  });
+
   it('says that nothing matches while a filter finds nothing', async () => {
     await renderPage([aMark('Chickpea stew')]);
     const answers = vi.mocked(api.get).getMockImplementation()!;
