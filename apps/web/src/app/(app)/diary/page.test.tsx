@@ -617,6 +617,22 @@ describe('the diary', () => {
       });
     });
 
+    it('takes a recipe in the servings a plan sized it to, which are no quarters', async () => {
+      const { window, user } = await opened({
+        frequent: [],
+        recent: [{ ...often, servings: 1.72, calories: 550 }],
+      });
+      const posted = vi.spyOn(api, 'post').mockResolvedValue(anEntry() as never);
+
+      await user.click(await window.findByRole('button', { name: /^Oat porridge/ }));
+      await user.click(window.getByRole('button', { name: texts.submit }));
+
+      expect(posted).toHaveBeenCalledWith(
+        '/diary/entries',
+        expect.objectContaining({ recipeId: RECIPE, servings: 1.72 }),
+      );
+    });
+
     it("fills a meal of one's own with the figures it was given, an estimated one left empty", async () => {
       const { window, user } = await opened();
 

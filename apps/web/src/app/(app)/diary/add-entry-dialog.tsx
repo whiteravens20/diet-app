@@ -248,7 +248,8 @@ export function AddEntryDialog({
         required
         min={OWN_MEAL_LIMITS.servings.min}
         max={OWN_MEAL_LIMITS.servings.max}
-        step={0.25}
+        // The portion of a dish eaten lately is as its plan sized it: 1.72 servings.
+        step="any"
         value={servings}
         onChange={(e) => setServings(e.target.value)}
       />
