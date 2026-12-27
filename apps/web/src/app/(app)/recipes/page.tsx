@@ -556,7 +556,7 @@ function RecipesContent() {
       {recipes.isLoading ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-28" />
+            <Skeleton key={i} className="h-[7.1875rem]" />
           ))}
         </div>
       ) : unread(recipes) ? (
@@ -592,7 +592,7 @@ function RecipesContent() {
                   <Card className="flex h-full flex-wrap items-center gap-3 p-2.5 transition-shadow hover:shadow-md">
                     <div
                       className={cn(
-                        'relative h-[min(5rem,22vw)] flex-[1_0_6rem] rounded-md',
+                        'relative h-[min(4.75rem,22vw)] flex-[1_0_4.5rem] rounded-md',
                         toneOfRecipe(r.mealTypes).ground,
                       )}
                     >
@@ -602,7 +602,9 @@ function RecipesContent() {
                         className="absolute inset-2"
                       />
                     </div>
-                    <div className="min-w-0 flex-[999_1_9rem]">
+                    {/* As high as with a name of three lines, which next to none goes past: one card is as high as another,
+                        and what a shorter name leaves is above and under the words alike. */}
+                    <div className="flex min-h-[5.8125rem] min-w-0 flex-[999_1_9rem] flex-col justify-center">
                       <p
                         className={cn(
                           'text-xs font-semibold',
@@ -614,7 +616,9 @@ function RecipesContent() {
                           .map((meal, at) => (at === 0 ? tMeal(meal) : tToday('said', { meal })))
                           .join(', ')}
                       </p>
-                      <p className="font-medium leading-snug">{fmt.text(r.title)}</p>
+                      <p className="mt-0.5 text-sm font-semibold leading-[1.1875rem]">
+                        {fmt.text(r.title)}
+                      </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {heldRuns(
                           t('cardMeta', {

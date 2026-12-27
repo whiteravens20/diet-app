@@ -21,6 +21,38 @@ const listed = (page: Page, asked: (query: URLSearchParams) => boolean): Promise
   );
 
 test.describe('the recipe library', () => {
+  test('has one card as high as another, whatever their names take, and every name whole', async ({
+    session,
+  }) => {
+    const page = session.page;
+    await page.goto('/recipes');
+    await settled(page);
+
+    const cards = await page
+      .getByRole('main')
+      .locator('a[href^="/recipes/"]:not([href="/recipes/new"])')
+      .evaluateAll((all) =>
+        all.map((card) => {
+          const name = card.querySelectorAll('p')[1]!;
+          const line = parseFloat(getComputedStyle(name).lineHeight);
+          return {
+            name: name.textContent ?? '',
+            lines: Math.round(name.getBoundingClientRect().height / line),
+            whole: name.scrollHeight <= name.clientHeight + 1,
+            height: card.getBoundingClientRect().height,
+          };
+        }),
+      );
+
+    // Names of more lengths than one, or their cards say nothing of one another.
+    expect(new Set(cards.map((card) => card.lines)).size).toBeGreaterThan(1);
+    expect(cards.filter((card) => !card.whole)).toEqual([]);
+    // Next to no name is longer than three lines, which every card has room for.
+    const even = cards.filter((card) => card.lines <= 3).map((card) => card.height);
+    expect(even.length).toBeGreaterThan(cards.length / 2);
+    expect(Math.max(...even) - Math.min(...even)).toBeLessThanOrEqual(1);
+  });
+
   test('is narrowed by a meal, by energy and by a word of a title, each asked of the API, and widened again', async ({
     session,
     messages,
