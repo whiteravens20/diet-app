@@ -799,6 +799,24 @@ describe('the curation queue', () => {
       ]);
     });
 
+    it('rejects a recipe somebody wrote in one language alone, in the one it has', async () => {
+      const polish = await aRecipeDraft(t, {
+        source: 'AI_USER',
+        locales: ['pl'],
+        titles: { pl: 'Owsianka' },
+        descriptions: { pl: 'Płatki z bananem.' },
+        steps: { pl: ['Podgrzej napój.', 'Wmieszaj płatki i banana.'] },
+      });
+
+      const res = await reject({ ids: [polish.id], reviewedByLabel: 'Admin' }).expect(200);
+
+      expect(res.body).toEqual({ rejected: [polish.id], skipped: [] });
+      expect((await recipeRow(polish.id)).status).toBe('REJECTED');
+      expect(await reviewsOf(polish.id)).toEqual([
+        expect.objectContaining({ locale: 'pl', action: 'REJECT' }),
+      ]);
+    });
+
     it('wants between one and a hundred drafts, and a name for who rejects', async () => {
       const draft = await aRecipeDraft(t);
       const tooMany = Array.from(

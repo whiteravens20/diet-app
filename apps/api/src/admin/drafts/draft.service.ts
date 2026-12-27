@@ -376,17 +376,25 @@ export class DraftService {
    * The administrator rejects several recipe drafts at once, with one reason.
    * Each is rejected on its own, as a single rejection is, so one that has
    * shipped or is gone in the meantime is left out and named, and the others
-   * are rejected all the same.
+   * are rejected all the same. English is the administrator's to review; a
+   * draft of a recipe somebody wrote by hand may have another language alone,
+   * and is rejected in that one.
    */
   rejectRecipes(
     ids: readonly string[],
     reason: string | undefined,
     by: Actor,
   ): Promise<{ rejected: string[]; skipped: { id: string; error: string }[] }> {
-    // English is the language every recipe draft has, and the administrator's to review.
-    return this.rejectEach(ids, (id) =>
-      this.reviewRecipe(id, { locale: 'en', action: 'REJECT', reason }, by),
-    );
+    return this.rejectEach(ids, async (id) => {
+      const draft = await this.prisma.recipeDraft.findUnique({
+        where: { id },
+        select: { locales: true },
+      });
+      const locales = draft?.locales ?? [];
+      // A draft that is gone is refused as a rejection of it alone would be.
+      const locale = (locales.includes('en') ? 'en' : (locales[0] ?? 'en')) as Locale;
+      return this.reviewRecipe(id, { locale, action: 'REJECT', reason }, by);
+    });
   }
 
   /**
