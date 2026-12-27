@@ -69,6 +69,7 @@ async function substituting(preview: SwapPreview, locale: 'en' | 'pl' = 'en') {
       ),
     );
   const onApplied = vi.fn();
+  const onClose = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const readAgain = vi.spyOn(client, 'invalidateQueries');
   render(
@@ -78,7 +79,7 @@ async function substituting(preview: SwapPreview, locale: 'en' | 'pl' = 'en') {
           meal={meal}
           planId="55555555-5555-4555-8555-555555555555"
           mealName={(mealType) => mealType}
-          onClose={() => undefined}
+          onClose={onClose}
           onApplied={onApplied}
         />
       </QueryClientProvider>
@@ -91,6 +92,7 @@ async function substituting(preview: SwapPreview, locale: 'en' | 'pl' = 'en') {
   return {
     post,
     onApplied,
+    onClose,
     readAgain,
     delta,
     applyButton: () => screen.getByRole('button', { name: texts.swap.apply }),
@@ -111,6 +113,23 @@ describe('the substitution of an ingredient, before it is made', () => {
       ),
     ).toBeInTheDocument();
     expect(applyButton()).toBeEnabled();
+  });
+
+  it('closes once it is made, and once it was put away before that tells the page and closes no window opened after it', async () => {
+    const first = await substituting(aPreview());
+    await userEvent.click(first.applyButton());
+    await waitFor(() => expect(first.onClose).toHaveBeenCalledOnce());
+    cleanup();
+
+    const second = await substituting(aPreview());
+    let answer: (result: unknown) => void = () => undefined;
+    second.post.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+    await userEvent.click(second.applyButton());
+    cleanup();
+    await act(async () => answer({ plan: {}, rebalance: null, aiMeta: null }));
+
+    expect(second.onApplied).toHaveBeenCalledOnce();
+    expect(second.onClose).not.toHaveBeenCalled();
   });
 
   it('names the ingredient a substitute is looked for', async () => {

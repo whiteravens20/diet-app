@@ -358,6 +358,33 @@ describe('a saved AI provider, changed', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it.each([
+    ['saved', (settle: { give: () => void }) => settle.give()],
+    ['refused', (settle: { refuse: () => void }) => settle.refuse()],
+  ])(
+    'leaves a form opened meanwhile open, with the key typed in it and nothing said, once the one before is %s',
+    async (_how, answer) => {
+      const { put } = await changing(saved);
+      let give: () => void = () => undefined;
+      let refuse: () => void = () => undefined;
+      put.mockReturnValue(
+        new Promise((resolve, reject) => {
+          give = () => resolve(saved);
+          refuse = () => reject(new ApiClientError(0, 'NETWORK', 'Nothing answered.'));
+        }) as never,
+      );
+      await userEvent.click(screen.getByRole('button', { name: s.aiSave }));
+      await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+
+      await userEvent.click(screen.getByRole('button', { name: s.aiAddProvider }));
+      await userEvent.type(screen.getByLabelText(s.aiApiKey), 'sk-typed');
+      await act(async () => answer({ give, refuse }));
+
+      expect(screen.getByLabelText(s.aiApiKey)).toHaveValue('sk-typed');
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
   it('gives the focus back to what opened its form, a new one and one being changed, once it is put aside', async () => {
     await changing(saved);
     const putAside = () =>

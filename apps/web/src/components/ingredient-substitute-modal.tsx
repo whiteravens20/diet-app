@@ -196,7 +196,6 @@ export function IngredientSubstituteModal({
       qc.invalidateQueries({ queryKey: ['recipes'] });
       if (result.aiMeta) qc.invalidateQueries({ queryKey: ['ai-quota'] });
       onApplied(result);
-      onClose();
     },
     onError: (e) => setError(worded(e, t('applyFailed'))),
   });
@@ -504,7 +503,8 @@ export function IngredientSubstituteModal({
                 }
                 onClick={() => {
                   setError(null);
-                  apply.mutate();
+                  // Put away before the answer, the window closes no other opened after it.
+                  apply.mutate(undefined, { onSuccess: onClose });
                 }}
               >
                 {apply.isPending ? t('applying') : t('apply')}

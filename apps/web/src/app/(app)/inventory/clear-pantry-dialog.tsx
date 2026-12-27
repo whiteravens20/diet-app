@@ -49,7 +49,6 @@ export function ClearPantryDialog({
       ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['inventory', profileId] });
-      onClose();
     },
   });
   const packages = rows.filter((row) => row.frozen).length;
@@ -70,7 +69,8 @@ export function ClearPantryDialog({
         className="space-y-4 p-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!nothing && !busy) clear.mutate();
+          // Put away before the answer, the window closes no other opened after it.
+          if (!nothing && !busy) clear.mutate(undefined, { onSuccess: onClose });
         }}
       >
         <p className="text-sm">{heldRuns(t('clearFresh', { count: fresh }))}</p>

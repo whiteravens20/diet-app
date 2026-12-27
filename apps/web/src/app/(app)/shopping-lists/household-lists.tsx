@@ -152,14 +152,22 @@ export function HouseholdLists({
   };
 
   const make = useMutation({
-    mutationFn: (body: { planIds: string[]; fromDate: string; toDate: string }) =>
-      api.post<HouseholdList>('/household-lists', body),
+    // `again` is the list made again, which the new one replaces; none for a list of the form.
+    mutationFn: ({
+      planIds: ids,
+      fromDate,
+      toDate,
+    }: {
+      planIds: string[];
+      fromDate: string;
+      toDate: string;
+      again?: string;
+    }) => api.post<HouseholdList>('/household-lists', { planIds: ids, fromDate, toDate }),
     onMutate: () => setError(null),
-    onSuccess: (list) => {
+    onSuccess: (list, { again }) => {
       qc.setQueryData<HouseholdList[]>(['household-lists'], (was) => [
         list,
-        // The one it was made again from is replaced by it.
-        ...(was ?? []).filter((other) => other.id !== list.id && other.id !== opened),
+        ...(was ?? []).filter((other) => other.id !== list.id && other.id !== again),
       ]);
       void qc.invalidateQueries({ queryKey: ['household-lists'] });
       touched();
@@ -219,7 +227,8 @@ export function HouseholdLists({
         was?.filter((list) => list.id !== id),
       );
       touched();
-      onOpen(null);
+      // Another opened meanwhile stays open.
+      if (opened === id) onOpen(null);
     },
     onError: (err) => setError(errorText(err, t('errDelete'))),
   });
@@ -433,6 +442,7 @@ export function HouseholdLists({
               planIds: shown.parts.map((part) => part.planId),
               fromDate: shown.fromDate,
               toDate: shown.toDate,
+              again: shown.id,
             })
           }
         />

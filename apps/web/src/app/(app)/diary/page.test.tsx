@@ -1558,6 +1558,146 @@ describe('the diary', () => {
   });
 });
 
+describe('an answer the diary was not waited for on', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  const YESTERDAY = dayAfter(TODAY, -1);
+  /** A request answered when the test says so. */
+  function held(method: 'post' | 'patch') {
+    const answers: { give: (value: unknown) => void; refuse: (why: Error) => void }[] = [];
+    vi.spyOn(api, method).mockImplementation(
+      () => new Promise((give, refuse) => answers.push({ give, refuse })) as never,
+    );
+    return answers;
+  }
+  const goToYesterday = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: texts.previousDay }));
+    await waitFor(() => expect(askedDays).toContain(YESTERDAY));
+    await screen.findByRole('region', { name: 'Dinner' });
+  };
+  /** Once the answer was taken, the day on the page is read again. */
+  const dayReadAgain = async (before: number) =>
+    waitFor(() => expect(askedDays.length).toBeGreaterThan(before));
+  /** The window that adds an entry, with a meal of one's own of `name` typed in it. */
+  const typeAMeal = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(screen.getByRole('button', { name: texts.addTitle }));
+    const window = within(screen.getByRole('dialog', { name: texts.addTitle }));
+    await user.click(window.getByRole('radio', { name: texts.kindMeal }));
+    await user.type(window.getByRole('textbox', { name: texts.mealName }), name);
+    await user.type(window.getByRole('spinbutton', { name: texts.calories }), '350');
+    return window;
+  };
+
+  it('says how a meal marked eaten sized its day on that day alone, and not over the day gone to meanwhile', async () => {
+    await renderPage();
+    const answers = held('patch');
+    const user = userEvent.setup();
+    const figures = { calories: 2000, protein: 125, fat: 67, carbs: 225 };
+
+    await user.click(
+      within(screen.getByRole('region', { name: 'Dinner' })).getByRole('checkbox', {
+        name: texts.eatenToggle,
+      }),
+    );
+    await goToYesterday(user);
+    const before = askedDays.length;
+    act(() =>
+      answers[0]!.give({
+        plan: { id: PLAN, revision: 2, days: [] },
+        rebalance: {
+          scope: 'day',
+          feasibility: 'in-window',
+          changes: [{ mealId: OATS, before: 1, after: 1.1 }],
+          macrosBefore: figures,
+          macrosAfter: figures,
+          unabsorbedKcal: 0,
+        },
+        effects: null,
+      }),
+    );
+
+    await dayReadAgain(before);
+    expect(screen.queryByText(messages.mealPlans.rebalanceTitle)).toBeNull();
+  });
+
+  it('says what was copied under the day it was copied into alone', async () => {
+    await renderPage();
+    const answers = held('post');
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: texts.copyTitle }));
+    await user.click(screen.getByRole('button', { name: /^Copy into/ }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: texts.copyTitle })).getByRole('button', {
+        name: messages.common.close,
+      }),
+    );
+    await goToYesterday(user);
+    const before = askedDays.length;
+    act(() => answers[0]!.give({ copied: 2, day: aDay(), planChange: null }));
+
+    await dayReadAgain(before);
+    expect(screen.queryByText('2 entries copied.')).toBeNull();
+  });
+
+  it('says on the page why a day was not copied once its window was put away', async () => {
+    await renderPage();
+    const answers = held('post');
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: texts.copyTitle }));
+    await user.click(screen.getByRole('button', { name: /^Copy into/ }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: texts.copyTitle })).getByRole('button', {
+        name: messages.common.close,
+      }),
+    );
+    await act(async () =>
+      answers[0]!.refuse(new ApiClientError(409, 'DIARY_DAY_FULL', 'the text of the API')),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      plain(messages.errors.DIARY_DAY_FULL),
+    );
+  });
+
+  it('leaves the window opened anew open, with what is typed in it, once the entry before is written', async () => {
+    await renderPage();
+    const answers = held('post');
+    const user = userEvent.setup();
+
+    const first = await typeAMeal(user, 'Soup');
+    await user.click(first.getByRole('button', { name: texts.submit }));
+    await user.click(first.getByRole('button', { name: messages.common.close }));
+    const second = await typeAMeal(user, 'Cake');
+    const before = askedDays.length;
+    act(() => answers[0]!.give({ ...anEntry(), planChange: null }));
+
+    await dayReadAgain(before);
+    expect(second.getByRole('textbox', { name: texts.mealName })).toHaveValue('Cake');
+  });
+
+  it('says on the page why an entry was not written once its window was put away, and not in the next one', async () => {
+    await renderPage();
+    const answers = held('post');
+    const user = userEvent.setup();
+
+    const first = await typeAMeal(user, 'Soup');
+    await user.click(first.getByRole('button', { name: texts.submit }));
+    await user.click(first.getByRole('button', { name: messages.common.close }));
+    const second = await typeAMeal(user, 'Cake');
+    await act(async () =>
+      answers[0]!.refuse(new ApiClientError(409, 'DIARY_DAY_FULL', 'the text of the API')),
+    );
+
+    expect(second.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(plain(messages.errors.DIARY_DAY_FULL));
+  });
+});
+
 describe('"Ustawienia dnia" of a day no plan holds', () => {
   afterEach(() => {
     vi.restoreAllMocks();

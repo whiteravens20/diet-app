@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -142,6 +142,20 @@ describe('the window that carries what is left of a meal to the next day', () =>
       { planId: PLAN, date: '2026-01-07' },
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('tells the page of a leftover carried once the window was put away, and closes no window opened after it', async () => {
+    const { dialog, post, onDone, onClose } = await opened(aMeal(), anOffer());
+    let answer: (result: unknown) => void = () => undefined;
+    post.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+    await userEvent.click(place(dialog, 'Lunch: instead of “Bean soup”, 600 kcal'));
+    await userEvent.click(submit(dialog));
+
+    cleanup();
+    await act(async () => answer({ plan: PLAN_OF_TWO, rebalance: null }));
+
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('carries the part left of a meal eaten in part, chosen or weighed, and says what stays eaten', async () => {
@@ -285,10 +299,11 @@ describe('the window that carries a leftover back', () => {
       .spyOn(api, 'delete')
       .mockResolvedValue({ plan: PLAN_OF_TWO, rebalance: null });
     const onDone = vi.fn();
+    const onClose = vi.fn();
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
         <QueryClientProvider client={new QueryClient()}>
-          <LeftoverUndoDialog planId={PLAN} meal={meal} onClose={vi.fn()} onDone={onDone} />
+          <LeftoverUndoDialog planId={PLAN} meal={meal} onClose={onClose} onDone={onDone} />
         </QueryClientProvider>
       </NextIntlClientProvider>,
     );
@@ -296,8 +311,27 @@ describe('the window that carries a leftover back', () => {
       dialog: within(screen.getByRole('dialog', { name: texts.undoTitle })),
       remove,
       onDone,
+      onClose,
     };
   };
+
+  it('closes once it is undone, and once it was put away before that closes no window opened after it', async () => {
+    const leftover = { date: '2026-01-06', mealType: 'dinner', undoable: true } as const;
+    const first = undone(aMeal({ leftover }));
+    await userEvent.click(first.dialog.getByRole('button', { name: texts.undo }));
+    await vi.waitFor(() => expect(first.onClose).toHaveBeenCalledOnce());
+    cleanup();
+
+    const second = undone(aMeal({ leftover }));
+    let answer: (result: unknown) => void = () => undefined;
+    second.remove.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+    await userEvent.click(second.dialog.getByRole('button', { name: texts.undo }));
+    cleanup();
+    await act(async () => answer({ plan: PLAN_OF_TWO, rebalance: null }));
+
+    expect(second.onDone).toHaveBeenCalledOnce();
+    expect(second.onClose).not.toHaveBeenCalled();
+  });
 
   it('undoes it for this person', async () => {
     const { dialog, remove, onDone } = undone(

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -166,6 +166,31 @@ describe('what eating takes off the pantry, asked once a meal is eaten or an ent
     expect(post).toHaveBeenCalledWith(`${PATH}/pantry-take`);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
+
+  it.each([
+    ['put away while it was on its way', true],
+    ['still open as the next one came', false],
+  ])(
+    'leaves the next question to be answered by itself once what the one before asked for is done, %s',
+    async (_how, putAway) => {
+      const { get, post, remove } = opened(OFFER);
+      let done: (pantry: unknown) => void = () => undefined;
+      post.mockReturnValue(new Promise((resolve) => (done = resolve)) as never);
+      await press('eaten');
+      const first = await theWindow(texts.takeTitle);
+      await userEvent.click(first.getByRole('button', { name: texts.take }));
+      if (putAway) await userEvent.click(first.getByRole('button', { name: texts.notNow }));
+
+      get.mockResolvedValue(TAKEN as never);
+      await press('remove');
+      await theWindow(texts.removeTitle);
+      await act(async () => done(TAKEN));
+
+      // The entry waits for its own answer, with its food not given back yet.
+      expect(screen.getByRole('dialog', { name: texts.removeTitle })).toBeInTheDocument();
+      expect(remove).not.toHaveBeenCalled();
+    },
+  );
 
   it('takes nothing when it is not wanted now', async () => {
     const { post } = opened(OFFER);

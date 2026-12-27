@@ -253,32 +253,37 @@ export function AiProvidersCard() {
     queryKey: ['ai-providers'],
     queryFn: () => api.get<AiProviderConfig[]>('/ai/providers'),
   });
-  /** The form open: for a provider to add, or for a saved one to change. */
-  const [editing, setEditing] = useState<AiProviderConfig | 'new' | null>(null);
+  /** The form open: for a provider to add, or for a saved one to change. Each opening is one of its own. */
+  const [editing, setEditing] = useState<{ of: AiProviderConfig | 'new' } | null>(null);
   const land = useLanding();
   /** The buttons that open the form, where the focus goes back once it closes. */
-  const opener = (of: AiProviderConfig | 'new' | null): string =>
-    of && of !== 'new' ? `change-provider-${of.id}` : 'add-provider';
+  const opener = (of: AiProviderConfig | 'new'): string =>
+    of === 'new' ? 'add-provider' : `change-provider-${of.id}`;
   const closeForm = (): void => {
-    land(opener(editing));
+    if (editing) land(opener(editing.of));
     setEditing(null);
   };
   const [error, setError] = useState<string | null>(null);
 
-  // What an earlier try said goes as the next begins.
-  const onMutate = (): void => setError(null);
   const save = useMutation({
     mutationFn: (dto: AiProviderConfigInput) => api.put<AiProviderConfig>('/ai/providers', dto),
-    onMutate,
-    onSuccess: () => {
-      closeForm();
+    // What an earlier try said goes as the next begins, which remembers the form it is of.
+    onMutate: () => {
+      setError(null);
+      return editing;
+    },
+    onSuccess: (_saved, _dto, form) => {
+      // Another form opened meanwhile stays, with the key typed in it.
+      if (form === editing) closeForm();
       qc.invalidateQueries({ queryKey: ['ai-providers'] });
     },
-    onError: (err) => setError(errorText(err, t('aiFailed'))),
+    onError: (err, _dto, form) => {
+      if (!editing || form === editing) setError(errorText(err, t('aiFailed')));
+    },
   });
   const remove = useMutation({
     mutationFn: (id: string) => api.delete<void>(`/ai/providers/${id}`),
-    onMutate,
+    onMutate: () => setError(null),
     // Backend auto-flips aiMode byok → admin when the last provider goes;
     // refetch the session so the radio reflects the new mode immediately.
     onSuccess: () => {
@@ -330,7 +335,7 @@ export function AiProvidersCard() {
                     variant="ghost"
                     onClick={() => {
                       setError(null);
-                      setEditing(p);
+                      setEditing({ of: p });
                     }}
                   >
                     {t('aiChange')}
@@ -356,9 +361,9 @@ export function AiProvidersCard() {
         {editing ? (
           <ProviderForm
             // A form of its own for each entry: one opened for another starts from that one's choices.
-            key={editing === 'new' ? 'new' : editing.id}
+            key={editing.of === 'new' ? 'new' : editing.of.id}
             saved={list}
-            entry={editing === 'new' ? undefined : editing}
+            entry={editing.of === 'new' ? undefined : editing.of}
             onCancel={() => {
               closeForm();
               setError(null);
@@ -375,7 +380,7 @@ export function AiProvidersCard() {
             size="sm"
             onClick={() => {
               setError(null);
-              setEditing('new');
+              setEditing({ of: 'new' });
             }}
           >
             {t('aiAddProvider')}

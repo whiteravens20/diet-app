@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -460,6 +460,33 @@ describe('the plan page, a plan being made', () => {
     });
     expect(card).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(card).toHaveFocus());
+  });
+});
+
+describe('the plan page, on a plan made for a profile no longer shown', () => {
+  afterEach(() => {
+    otherProfiles = [];
+    vi.restoreAllMocks();
+  });
+
+  it('leaves the form of the profile picked meanwhile open, with what is typed in it', async () => {
+    otherProfiles = [{ ...profile, id: '6f1c2b1e-7a52-4a3a-9d0e-0a1b2c3d4e60', name: 'Ewa' }];
+    const generate = await renderPage();
+    let made: (plan: MealPlan) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(
+      new Promise<MealPlan>((resolve) => (made = resolve)) as never,
+    );
+    await userEvent.click(generate);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ewa' }));
+    const days = await screen.findByRole('spinbutton', { name: messages.mealPlans.durationDays });
+    fireEvent.change(days, { target: { value: '5' } });
+    await act(async () => made(aPlan()));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: messages.mealPlans.generateButton })).toBeVisible(),
+    );
+    expect(days).toHaveValue(5);
   });
 });
 
@@ -1762,6 +1789,27 @@ describe('the plan page, when another recipe is asked for in the place of a meal
 
     expect(screen.queryByRole('group', { name: messages.mealPlans.offerTitle })).toBeNull();
     expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not bring back an offer put away while the next one is on its way, and waits for it no longer', async () => {
+    let next: (offer: MealSwapPreview) => void = () => undefined;
+    await open();
+    vi.spyOn(api, 'post')
+      .mockResolvedValueOnce(scramble as never)
+      .mockReturnValueOnce(new Promise<MealSwapPreview>((resolve) => (next = resolve)) as never);
+
+    await unfoldMeal();
+    await userEvent.click(screen.getByRole('button', { name: ofAMeal(messages.mealPlans.swap) }));
+    await theOffer();
+    await userEvent.click(screen.getByRole('button', { name: messages.mealPlans.offerAnother }));
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+
+    expect(screen.queryByRole('group', { name: messages.mealPlans.offerTitle })).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: ofAMeal(messages.mealPlans.swap) })).toBeEnabled(),
+    );
+    await act(async () => next(toast));
+    expect(screen.queryByRole('group', { name: messages.mealPlans.offerTitle })).toBeNull();
   });
 
   it('drops the offer and says so when the plan changed before it was taken', async () => {

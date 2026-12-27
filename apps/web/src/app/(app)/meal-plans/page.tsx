@@ -407,6 +407,8 @@ function MealPlansContent() {
   const generate = useMutation({
     mutationFn: (body: GenerateBody) => api.post<MealPlan>('/meal-plans/generate', body),
     onSuccess: (plan) => {
+      // Of a profile no longer the one shown, the plan waits in that one's list: this one's form and plans stay as they are.
+      if (plan.profileId !== activeId) return;
       setInTheWay(null);
       setFormAsked(false);
       invalidate();
@@ -572,6 +574,8 @@ function MealPlansContent() {
   // A recipe that was offered in the place of a meal, with what the swap
   // would do: nothing is written until the user takes it.
   const [offer, setOffer] = useState<SwapOffer | null>(null);
+  // The offer put away last: another recipe asked for from it does not bring it back.
+  const putAway = useRef<SwapOffer | null>(null);
   const offerSwap = useMutation({
     mutationFn: (v: SwapAsk & { seen: string[] }) =>
       v.strategy === 'ai'
@@ -592,15 +596,17 @@ function MealPlansContent() {
             skip: v.seen,
             ...(v.forAll ? { forAll: true } : {}),
           }),
-    onSuccess: (preview, { seen, ...asked }) => {
+    onMutate: () => offer,
+    onSuccess: (preview, { seen, ...asked }, from) => {
+      // A model was asked: that counts against the allowance whoever picked in the end.
+      if (preview.aiMeta) qc.invalidateQueries({ queryKey: ['ai-quota'] });
+      if (from && from === putAway.current) return;
       setOffer({ asked, preview, seen: [...seen, preview.recipe.id] });
-      if (preview.aiMeta) {
-        // A model was asked: that counts against the allowance whoever picked in the end.
-        qc.invalidateQueries({ queryKey: ['ai-quota'] });
+      if (preview.aiMeta)
         setNotice(preview.aiMeta.fallbackReason ? tFallback(preview.aiMeta.fallbackReason) : null);
-      }
     },
-    onError: (e: unknown, v) => {
+    onError: (e: unknown, v, from) => {
+      if (from && from === putAway.current) return;
       setOffer(null);
       fail(t(v.strategy === 'ai' ? 'errAiSwap' : 'errSwap'))(e);
     },
@@ -1282,7 +1288,12 @@ function MealPlansContent() {
               }
               onTakeOffer={(together) => offer && takeOffer.mutate({ ...offer, together })}
               onAnotherOffer={() => offer && askFor(offer.asked, offer.seen)}
-              onCancelOffer={() => setOffer(null)}
+              onCancelOffer={() => {
+                putAway.current = offer;
+                setOffer(null);
+                // Another on its way is not waited for.
+                offerSwap.reset();
+              }}
               onToggleEaten={(mealId, eaten, forAll) => {
                 setError(null);
                 toggleEaten.mutate({ planId: plan.id, mealId, eaten, forAll });

@@ -183,7 +183,6 @@ export function DaySettingsDialog({
       }),
     onSuccess: (changed) => {
       onSaved(changed, 'day-settings');
-      onClose();
     },
     onError: (e: unknown, { settings }) => {
       const needed =
@@ -204,6 +203,9 @@ export function DaySettingsDialog({
     },
   });
 
+  // The window closes once its change is made; put away before that, it closes no window opened after it.
+  const done = { onSuccess: onClose };
+
   // The week evened out on its own, with nothing of the day changed.
   const even = useMutation({
     mutationFn: () =>
@@ -213,7 +215,6 @@ export function DaySettingsDialog({
       }),
     onSuccess: (changed) => {
       onSaved(changed, 'week-evened');
-      onClose();
     },
     onError: (e: unknown) => {
       if (e instanceof ApiClientError && e.code === 'PLAN_CHANGED') {
@@ -256,7 +257,7 @@ export function DaySettingsDialog({
           setError(null);
           if (current && shown?.unchanged === false) {
             setEvenWeek(false);
-            save.mutate({ settings: settled, even: false });
+            save.mutate({ settings: settled, even: false }, done);
           }
         }}
       >
@@ -443,11 +444,14 @@ export function DaySettingsDialog({
               variant="outline"
               disabled={busy || !current}
               onClick={() =>
-                save.mutate({
-                  settings: settled!,
-                  allowRelaxations: inTheWay.needs,
-                  even: evenWeek,
-                })
+                save.mutate(
+                  {
+                    settings: settled!,
+                    allowRelaxations: inTheWay.needs,
+                    even: evenWeek,
+                  },
+                  done,
+                )
               }
             >
               {tPlans('letGiveWay', { count: inTheWay.needs.length })}
@@ -476,7 +480,7 @@ export function DaySettingsDialog({
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => even.mutate()}
+              onClick={() => even.mutate(undefined, done)}
             >
               {t('evenWeek')}
             </Button>
@@ -490,7 +494,7 @@ export function DaySettingsDialog({
               onClick={() => {
                 setError(null);
                 setEvenWeek(true);
-                save.mutate({ settings: settled!, even: true });
+                save.mutate({ settings: settled!, even: true }, done);
               }}
             >
               {t('saveAndEven')}

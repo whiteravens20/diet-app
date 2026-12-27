@@ -51,7 +51,8 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
     queryKey: ['diary', profile.id, today],
     queryFn: () => api.get<DiaryDay>(`/diary/day?profileId=${profile.id}&date=${today}`),
   });
-  const [adding, setAdding] = useState<MealType | null>(null);
+  // The window that adds an entry, on the meal it opens at: each opening is one of its own.
+  const [adding, setAdding] = useState<{ slot: MealType } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // An entry of today sizes the day of its plan again: said here in a word, the plan shows how.
   const [resized, setResized] = useState(false);
@@ -61,9 +62,10 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
     onMutate: () => {
       setError(null);
       setResized(false);
+      return adding;
     },
-    onSuccess: async (written) => {
-      setAdding(null);
+    onSuccess: async (written, _body, window) => {
+      if (window === adding) setAdding(null);
       setResized((written.planChange?.rebalance?.changes.length ?? 0) > 0);
       // The API read the day's reminder to write it down, still unread: the bell says so at once.
       void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
@@ -130,7 +132,7 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
             onClick={() => {
               // What went wrong with the entry before is no word on this one.
               setError(null);
-              setAdding(MEAL_SLOTS_BY_COUNT[5]![0]!);
+              setAdding({ slot: MEAL_SLOTS_BY_COUNT[5]![0]! });
             }}
           >
             <Plus className="h-4 w-4" aria-hidden />
@@ -147,7 +149,7 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
       {adding && (
         <AddEntryDialog
           profileId={profile.id}
-          meal={adding}
+          meal={adding.slot}
           date={today}
           busy={add.isPending}
           error={error}

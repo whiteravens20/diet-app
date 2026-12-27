@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -232,6 +232,22 @@ describe('the window that offers other ways to fill a day', () => {
     await vi.waitFor(() => expect(post).toHaveBeenCalledWith(`${PATH}/take`, { offer: 'offer-2' }));
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(onChanged).toHaveBeenCalledExactlyOnceWith(TAKEN);
+  });
+
+  it('tells the page of a way taken once the window was put away, and closes no window opened after it', async () => {
+    const { dialog, post, onClose, onChanged } = await opened(
+      theWays([aWay('offer-1', 'Lentil soup')]),
+    );
+    await dialog.findByText('Way 1');
+    let answer: (plan: unknown) => void = () => undefined;
+    post.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+    await userEvent.click(within(ways(dialog)[0]!).getByRole('button', { name: texts.take }));
+
+    cleanup();
+    await act(async () => answer(TAKEN));
+
+    expect(onChanged).toHaveBeenCalledExactlyOnceWith(TAKEN);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('says so where the catalogue leaves no other way, and offers no model to weigh nothing', async () => {

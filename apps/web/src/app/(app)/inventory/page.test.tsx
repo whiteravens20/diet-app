@@ -1120,6 +1120,24 @@ describe('the pantry cleared', () => {
     });
   });
 
+  it('leaves the window opened anew open once the clearing asked for before it is through', async () => {
+    await open([], [aRow(dumplings, 12, null)]);
+    let through: (value: unknown) => void = () => undefined;
+    vi.spyOn(api, 'request').mockReturnValue(
+      new Promise((resolve) => (through = resolve)) as never,
+    );
+    await userEvent.click(clearButton());
+    const first = within(await clearWindow());
+    await userEvent.click(first.getByRole('button', { name: texts.clearConfirm }));
+    await userEvent.click(first.getByRole('button', { name: messages.common.cancel }));
+
+    await userEvent.click(clearButton());
+    await clearWindow();
+    await act(async () => through(undefined));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('says in the window why the pantry was not cleared, and stays open', async () => {
     await open([], [aRow(dumplings, 12, null)]);
     // The connection broke: the window has no word of the API's to give, and says its own.
@@ -1180,6 +1198,28 @@ describe('fresh stock past its best-before day in the pantry', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: texts.stillGoodTitle })).toBeNull(),
     );
+  });
+
+  it('leaves the window of another row open while the answer to the one before comes', async () => {
+    const { post } = await open(
+      [],
+      [aRow(dumplings, 12, yesterday()), aRow(bottled, 2, yesterday())],
+    );
+    let kept: (row: unknown) => void = () => undefined;
+    post.mockReturnValue(new Promise((resolve) => (kept = resolve)) as never);
+    const stillGood = async (name: string) => {
+      await userEvent.click(screen.getByRole('button', { name: `Still good: ${name}` }));
+      return within(await screen.findByRole('dialog', { name: texts.stillGoodTitle }));
+    };
+
+    const first = await stillGood(dumplings.name);
+    await userEvent.click(first.getByRole('button', { name: texts.stillGood }));
+    await userEvent.click(first.getByRole('button', { name: messages.common.cancel }));
+    await stillGood(bottled.name);
+    await act(async () => kept({}));
+
+    const second = screen.getByRole('dialog', { name: texts.stillGoodTitle });
+    expect(second).toHaveTextContent(bottled.name);
   });
 
   it('takes a new day of today or later, and none before today', async () => {

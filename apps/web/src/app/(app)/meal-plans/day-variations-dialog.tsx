@@ -83,7 +83,6 @@ export function DayVariationsDialog({
       }),
     onSuccess: (changed) => {
       onChanged(changed);
-      onClose();
     },
     onError: (e: unknown) => {
       // The offer was for the plan as it was: where the plan changed, the page reads it anew.
@@ -150,7 +149,8 @@ export function DayVariationsDialog({
                         type="button"
                         size="sm"
                         disabled={busy}
-                        onClick={() => take.mutate(way.offer)}
+                        // Put away before the answer, the window closes no other opened after it.
+                        onClick={() => take.mutate(way.offer, { onSuccess: onClose })}
                       >
                         {t('take')}
                       </Button>

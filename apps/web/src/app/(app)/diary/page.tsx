@@ -157,7 +157,8 @@ function DiaryContent() {
   // Whether the window that copies another day into this one is open.
   const [copying, setCopying] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
-  const [adding, setAdding] = useState<MealType | null>(null);
+  // The window that adds an entry, on the meal it opens at: each opening is one of its own.
+  const [adding, setAdding] = useState<{ slot: MealType } | null>(null);
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
   const [toast, setToast] = useState<PlanWord | null>(null);
   /** What a change of a plan's meal came to, where it resized the day or did something to the lists or the freezer. */
@@ -187,11 +188,17 @@ function DiaryContent() {
       qc.invalidateQueries({ queryKey: ['plan-overview'] }),
     ]);
 
-  /** What was said of the step before goes when the next one starts. */
+  /** The day on the page, whose it is, and the window open over it: an answer is said where it was asked for, and nowhere gone to since. */
+  const here = { day: `${active?.id} ${date}`, window: adding ?? editing };
+  /** What was said of the step before goes when the next one starts, which remembers where it was made. */
   const nextStep = () => {
     setError(null);
     setNotice(null);
+    return here;
   };
+  /** Why an entry was not written: in the window it was written in, and on the page once that is put away. */
+  const notWritten = (e: unknown, fallback: string, asked: typeof here | undefined) =>
+    (asked?.window === here.window ? setDialogError : setError)(errorText(e, fallback));
 
   /** An entry of today sizes the day of its plan again, as a meal of one's own does there: said with the plan's note. */
   const planChanged = (written: { planChange: RebalanceResult | null }) => {
@@ -201,9 +208,9 @@ function DiaryContent() {
     mutationFn: (body: CreateDiaryEntryRequest) =>
       api.post<WrittenDiaryEntry>('/diary/entries', body),
     onMutate: nextStep,
-    onSuccess: async (written) => {
-      setAdding(null);
-      planChanged(written);
+    onSuccess: async (written, _body, asked) => {
+      if (asked.window === here.window) setAdding(null);
+      if (asked.day === here.day) planChanged(written);
       // The API read the day's reminder to write it down, still unread: the bell says so at once.
       void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await refresh();
@@ -211,18 +218,18 @@ function DiaryContent() {
       if (written.kind === 'ingredient' || written.kind === 'recipe')
         eatenPantry.ask(`/diary/entries/${written.id}`, 'take');
     },
-    onError: (e) => setDialogError(errorText(e, t('errAdd'))),
+    onError: (e, _body, asked) => notWritten(e, t('errAdd'), asked),
   });
   const update = useMutation({
     mutationFn: ({ id, change }: { id: string; change: UpdateDiaryEntryRequest }) =>
       api.patch<WrittenDiaryEntry>(`/diary/entries/${id}`, change),
     onMutate: nextStep,
-    onSuccess: async (written) => {
-      setEditing(null);
-      planChanged(written);
+    onSuccess: async (written, _change, asked) => {
+      if (asked.window === here.window) setEditing(null);
+      if (asked.day === here.day) planChanged(written);
       await refresh();
     },
-    onError: (e) => setDialogError(errorText(e, t('errUpdate'))),
+    onError: (e, _change, asked) => notWritten(e, t('errUpdate'), asked),
   });
   const remove = useMutation({
     // Sent so that it outlives the page: a removal still held goes when the page is closed as well.
@@ -245,8 +252,8 @@ function DiaryContent() {
         eaten: !meal.eaten,
       }),
     onMutate: nextStep,
-    onSuccess: async (result, { planId, meal }) => {
-      setToast(wordOf(planId, result));
+    onSuccess: async (result, { planId, meal }, asked) => {
+      if (asked.day === here.day) setToast(wordOf(planId, result));
       // A meal eaten writes the day, and its reminder still unread is read: the bell says so at once.
       if (!meal.eaten) void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await refresh();
@@ -259,19 +266,21 @@ function DiaryContent() {
     mutationFn: ({ planId, body }: { planId: string; body: RebalanceRequest }) =>
       api.post<RebalanceResult>(`/meal-plans/${planId}/rebalance`, body),
     onMutate: nextStep,
-    onSuccess: async (result, { planId, body }) => {
-      // An undo puts the portions back and has nothing more to say.
-      setToast(body.restore ? null : wordOf(planId, result));
-      // A press that changes nothing says so, or it looks as if it had not been heard.
-      if (!body.restore && result.rebalance?.changes.length === 0) {
-        const left = result.rebalance.unabsorbedKcal;
-        setNotice(
-          left === 0
-            ? tPlans('resizeNothing')
-            : tPlans(left > 0 ? 'rebalanceLeftOver' : 'rebalanceLeftUnder', {
-                kcal: Math.abs(left),
-              }),
-        );
+    onSuccess: async (result, { planId, body }, asked) => {
+      if (asked.day === here.day) {
+        // An undo puts the portions back and has nothing more to say.
+        setToast(body.restore ? null : wordOf(planId, result));
+        // A press that changes nothing says so, or it looks as if it had not been heard.
+        if (!body.restore && result.rebalance?.changes.length === 0) {
+          const left = result.rebalance.unabsorbedKcal;
+          setNotice(
+            left === 0
+              ? tPlans('resizeNothing')
+              : tPlans(left > 0 ? 'rebalanceLeftOver' : 'rebalanceLeftUnder', {
+                  kcal: Math.abs(left),
+                }),
+          );
+        }
       }
       await refresh();
     },
@@ -280,15 +289,20 @@ function DiaryContent() {
   const copy = useMutation({
     mutationFn: (from: string) =>
       api.post<WrittenDiaryCopy>('/diary/copy', { profileId: active!.id, from, to: date }),
-    onSuccess: async (result) => {
-      setCopying(false);
-      setNotice(t('copied', { count: result.copied }));
-      planChanged(result);
+    onMutate: () => here,
+    onSuccess: async (result, _from, asked) => {
+      if (asked.day === here.day) {
+        setCopying(false);
+        setNotice(t('copied', { count: result.copied }));
+        planChanged(result);
+      }
       // Entries copied write the day, and its reminder still unread is read: the bell says so at once.
       if (result.copied > 0) void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await refresh();
     },
-    onError: (e) => setDialogError(errorText(e, t('errCopy'))),
+    // In the window it was asked for in, and on the page once that is put away.
+    onError: (e, _from, asked) =>
+      (copying && asked?.day === here.day ? setDialogError : setError)(errorText(e, t('errCopy'))),
   });
 
   /** Another day, or another profile: what was said of the one before goes. */
@@ -296,7 +310,6 @@ function DiaryContent() {
     setError(null);
     setNotice(null);
     setToast(null);
-    copy.reset();
   };
   /** Another day, or another profile: the window that copies into the day before closes with it. */
   const leaveDay = () => {
@@ -431,7 +444,7 @@ function DiaryContent() {
                   type="button"
                   onClick={() => {
                     setDialogError(null);
-                    setAdding(meals[0] ?? EATING_ORDER[0]!);
+                    setAdding({ slot: meals[0] ?? EATING_ORDER[0]! });
                   }}
                 >
                   <Plus className="h-4 w-4" />
@@ -457,7 +470,7 @@ function DiaryContent() {
                 busy={busy}
                 onAdd={() => {
                   setDialogError(null);
-                  setAdding(slot);
+                  setAdding({ slot });
                 }}
                 onEat={(meal, planId) => eat.mutate({ planId: planId ?? shown.plan!.id, meal })}
                 onEdit={(entry) => {
@@ -509,7 +522,7 @@ function DiaryContent() {
       {adding && (
         <AddEntryDialog
           profileId={active.id}
-          meal={adding}
+          meal={adding.slot}
           date={date}
           busy={add.isPending}
           error={dialogError}

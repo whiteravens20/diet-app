@@ -337,6 +337,44 @@ describe('the shopping lists of an account with several plans', () => {
     expect(screen.getByRole('button', { name: texts.generateButton })).toBeEnabled();
   });
 
+  it('keep the one picked on the page while another is being deleted', async () => {
+    const day = {
+      ...aList,
+      id: '55555555-5555-4555-8555-55555555555b',
+      fromDate: '2026-01-06',
+      toDate: '2026-01-06',
+    };
+    // Its rows tell it from the other two: it has the grains alone.
+    const third = {
+      ...day,
+      id: '55555555-5555-4555-8555-55555555555c',
+      fromDate: '2026-01-07',
+      toDate: '2026-01-07',
+      groups: aList.groups.slice(0, 1),
+    };
+    let kept = [aList, day, third];
+    renderPlans((planId) => Promise.resolve(planId === PLAN ? kept : []));
+    let gone: () => void = () => undefined;
+    vi.spyOn(api, 'delete').mockReturnValue(
+      new Promise<void>((resolve) => (gone = resolve)) as never,
+    );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const lists = () => screen.getAllByRole('button', { name: /^Jan\s[567].*2026$/ });
+    const broccoli = () => screen.queryByRole('checkbox', { name: 'Broccoli' });
+    await screen.findByRole('checkbox', { name: 'Broccoli' });
+
+    await userEvent.click(lists()[1]!);
+    await userEvent.click(screen.getByRole('button', { name: texts.listOptions }));
+    await userEvent.click(screen.getByRole('button', { name: messages.common.delete }));
+    await userEvent.click(lists()[2]!);
+    expect(broccoli()).toBeNull();
+    kept = [aList, third];
+    await act(async () => gone());
+
+    await waitFor(() => expect(lists()).toHaveLength(2));
+    expect(broccoli()).toBeNull();
+  });
+
   it('keep the answer to a tick with the plan it was made in, when another is shown by then', async () => {
     const ofFebruary = new Promise<ShoppingList[]>(() => undefined);
     renderPlans((planId) => (planId === PLAN ? Promise.resolve([aList]) : ofFebruary));

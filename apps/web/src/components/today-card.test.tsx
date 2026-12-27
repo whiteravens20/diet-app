@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -182,6 +182,21 @@ describe("today's card on the dashboard", () => {
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('leaves the window opened anew open once the entry before is written', async () => {
+    shown(aDay());
+    let written: (entry: unknown) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (written = resolve)) as never);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: texts.addTitle }));
+    await user.click(screen.getByRole('button', { name: 'Write it' }));
+    await user.click(screen.getByRole('button', { name: 'Close it' }));
+    await user.click(screen.getByRole('button', { name: texts.addTitle }));
+    await act(async () => written({ kind: 'meal', planChange: null }));
+
+    expect(screen.getByRole('dialog', { name: 'The diary window' })).toBeInTheDocument();
   });
 
   it("reads the bell again once an entry is written, the day's reminder read by the API", async () => {

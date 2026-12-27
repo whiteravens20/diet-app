@@ -65,6 +65,13 @@ export function useEatenPantry(): {
     );
   return {
     ask,
-    dialog: asked && <EatenPantryDialog {...asked} onClose={() => setAsked(null)} />,
+    dialog: asked && (
+      <EatenPantryDialog
+        // Each question is a window of its own: what comes of one is no answer to the next, and closes no other.
+        key={`${asked.ask} ${asked.path}`}
+        {...asked}
+        onClose={() => setAsked((now) => (now === asked ? null : now))}
+      />
+    ),
   };
 }

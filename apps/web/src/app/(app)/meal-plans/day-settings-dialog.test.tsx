@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -484,6 +484,21 @@ describe('the window in which the settings of a day are changed', () => {
     );
     expect(onSaved).toHaveBeenCalledWith(CHANGED, 'day-settings');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('tells the page of a change answered once the window was put away, and closes no window opened after it', async () => {
+    const { dialog, put, onSaved, onClose } = await opened(() => aPreview());
+    let answer: (plan: unknown) => void = () => undefined;
+    put.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+    await userEvent.selectOptions(kindField(dialog), texts.kinds.training);
+    await vi.waitFor(() => expect(save(dialog)).toBeEnabled());
+    await userEvent.click(save(dialog));
+
+    cleanup();
+    await act(async () => answer(CHANGED));
+
+    expect(onSaved).toHaveBeenCalledWith(CHANGED, 'day-settings');
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("says how the change moves the week's average and its pace, and offers to even the week out with it", async () => {

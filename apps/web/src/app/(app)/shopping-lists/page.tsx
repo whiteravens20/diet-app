@@ -284,9 +284,10 @@ function ShoppingListsContent() {
   const remove = useMutation({
     onMutate: () => setError(null),
     mutationFn: (listId: string) => api.delete<void>(`/shopping-lists/${listId}`),
-    onSuccess: () => {
-      setPickedList(null);
-      qc.invalidateQueries({ queryKey: ['shopping-lists', activePlanId] });
+    onSuccess: (_answer, listId) => {
+      // Another picked meanwhile stays on the page.
+      setPickedList((now) => (now === listId ? null : now));
+      qc.invalidateQueries({ queryKey: ['shopping-lists'] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
       qc.invalidateQueries({ queryKey: ['household-lists'] });
     },

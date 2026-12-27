@@ -138,7 +138,6 @@ export function LeftoverDialog({
         planId: said!.planId,
         date: said!.date,
       });
-      onClose();
     },
     onError: (e: unknown) => setError(errorText(e, t('errPut'))),
   });
@@ -162,7 +161,8 @@ export function LeftoverDialog({
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
-          if (ready) put.mutate();
+          // Put away before the answer, the window closes no other opened after it.
+          if (ready) put.mutate(undefined, { onSuccess: onClose });
         }}
       >
         <p className="text-muted-foreground">
@@ -414,10 +414,7 @@ export function LeftoverUndoDialog({
       api.delete<RebalanceResult>(
         `/meal-plans/${planId}/meals/${meal.id}/leftover${forAll ? '?forAll=true' : ''}`,
       ),
-    onSuccess: (result) => {
-      onDone(result);
-      onClose();
-    },
+    onSuccess: (result) => onDone(result),
     onError: (e: unknown) => setError(errorText(e, t('errUndo'))),
   });
   return (
@@ -438,7 +435,7 @@ export function LeftoverUndoDialog({
             type="button"
             size="sm"
             variant={both ? 'outline' : 'primary'}
-            onClick={() => undo.mutate(false)}
+            onClick={() => undo.mutate(false, { onSuccess: onClose })}
             disabled={undo.isPending}
           >
             {t(both ? 'undoForMe' : 'undo')}
@@ -447,7 +444,7 @@ export function LeftoverUndoDialog({
             <Button
               type="button"
               size="sm"
-              onClick={() => undo.mutate(true)}
+              onClick={() => undo.mutate(true, { onSuccess: onClose })}
               disabled={undo.isPending}
             >
               {t('undoForAll')}

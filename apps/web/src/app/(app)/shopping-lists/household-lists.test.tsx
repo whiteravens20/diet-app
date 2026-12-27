@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
@@ -240,6 +240,87 @@ describe('the household lists of an account', () => {
     await userEvent.click(screen.getByRole('button', { name: messages.common.delete }));
     expect(confirm).toHaveBeenCalledWith(texts.deleteConfirm);
     expect(remove).toHaveBeenCalledWith(`/household-lists/${HOUSEHOLD}`);
+  });
+});
+
+describe('the household lists of an account with two of them', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const NEXT = '99999999-9999-4999-8999-999999999999';
+  const next = (over: Partial<HouseholdList> = {}) =>
+    aHousehold({ id: NEXT, fromDate: '2026-01-13', toDate: '2026-01-14', ...over });
+  /** The buttons that open the lists, by the days in their names. */
+  const lists = () => screen.getAllByRole('button', { name: /Adam and Ewa/ });
+  /** The lists are read once: what an answer leaves of them is seen before they are read again. */
+  const readOnce = () => {
+    const read = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      path === '/household-lists' ? new Promise<never>(() => undefined) : read(path),
+    );
+  };
+
+  it('keep the other one opened while the one before is being deleted', async () => {
+    let gone: () => void = () => undefined;
+    vi.spyOn(api, 'delete').mockReturnValue(
+      new Promise<void>((resolve) => (gone = resolve)) as never,
+    );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    show([aHousehold(), next()]);
+    await screen.findAllByRole('button', { name: /Adam and Ewa/ });
+    await userEvent.click(lists()[0]!);
+    await userEvent.click(screen.getByRole('button', { name: messages.shoppingLists.listOptions }));
+    await userEvent.click(screen.getByRole('button', { name: messages.common.delete }));
+
+    await userEvent.click(lists()[1]!);
+    readOnce();
+    await act(async () => gone());
+
+    await waitFor(() => expect(lists()).toHaveLength(1));
+    expect(lists()[0]).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keep the other one while the one before is made again, which takes the place of that one alone', async () => {
+    let made: (list: HouseholdList) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(
+      new Promise<HouseholdList>((resolve) => (made = resolve)) as never,
+    );
+    show([aHousehold({ stale: true }), next()]);
+    await screen.findAllByRole('button', { name: /Adam and Ewa/ });
+    await userEvent.click(lists()[0]!);
+    await userEvent.click(screen.getByRole('button', { name: messages.shoppingLists.staleUpdate }));
+
+    await userEvent.click(lists()[1]!);
+    readOnce();
+    await act(async () => made(aHousehold({ id: '99999999-9999-4999-8999-99999999999a' })));
+
+    // The list made again, opened, and the other one, of the days after: the one it replaced is gone.
+    await waitFor(() => expect(lists()[0]).toHaveAttribute('aria-pressed', 'true'));
+    expect(lists()).toHaveLength(2);
+    expect(lists()[1]!.textContent).toMatch(/13.*14/);
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/household-lists', {
+      planIds: [PLAN_ADAM, PLAN_EWA],
+      fromDate: '2026-01-06',
+      toDate: '2026-01-07',
+    });
+  });
+
+  it('keep the one opened when a new one is made with the form beside it', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue(
+      aHousehold({ id: '99999999-9999-4999-8999-99999999999a' }) as never,
+    );
+    show([next()]);
+    await userEvent.click(await screen.findByRole('button', { name: /Adam and Ewa/ }));
+    await userEvent.click(screen.getByRole('button', { name: texts.open }));
+    fireEvent.change(screen.getByLabelText(messages.shoppingLists.fromDate), {
+      target: { value: '2026-01-06' },
+    });
+    fireEvent.change(screen.getByLabelText(messages.shoppingLists.toDate), {
+      target: { value: '2026-01-07' },
+    });
+    await screen.findByRole('combobox', { name: "Adam's plan" });
+    readOnce();
+    await userEvent.click(screen.getByRole('button', { name: texts.make }));
+
+    await waitFor(() => expect(lists()).toHaveLength(2));
   });
 });
 

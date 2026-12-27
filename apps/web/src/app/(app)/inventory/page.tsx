@@ -136,8 +136,9 @@ export default function InventoryPage() {
   const keep = useMutation({
     mutationFn: (v: { id: string; bestBefore: string | null }) =>
       api.post<InventoryItem>(`/inventory/${v.id}/still-good`, { bestBefore: v.bestBefore }),
-    onSuccess: () => {
-      setStillGood(null);
+    onSuccess: (_row, { id }) => {
+      // The window of another row opened meanwhile stays open.
+      setStillGood((now) => (now?.id === id ? null : now));
       void qc.invalidateQueries({ queryKey: ['inventory', activeProfileId] });
     },
   });
@@ -148,7 +149,7 @@ export default function InventoryPage() {
       api.post<InventoryItem[]>(`/inventory/${v.id}/freeze`, { portions: v.portions }),
     onSuccess: (rows, v) => {
       qc.setQueryData(['inventory', v.profileId], rows);
-      setFreezing(null);
+      setFreezing((now) => (now?.id === v.id ? null : now));
     },
   });
 
