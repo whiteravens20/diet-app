@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -500,5 +500,67 @@ describe('a search for a substitute, when it cannot be read', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
     expect(screen.queryByText(messages.pickers.noMatches)).toBeNull();
+  });
+});
+
+describe('a substitute a model is asked for', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is of the ingredient it was asked for, and is let go where another is picked meanwhile', async () => {
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      Promise.resolve((path === '/users/me' ? { aiMode: 'admin' } : []) as never),
+    );
+    const answers: ((said: unknown) => void)[] = [];
+    const post = vi.spyOn(api, 'post').mockImplementation((path: string) =>
+      path.endsWith('/ai-suggest')
+        ? new Promise((resolve) => {
+            answers.push(resolve as (said: unknown) => void);
+          })
+        : Promise.resolve(aPreview() as never),
+    );
+    const chicken = taken('66666666-6666-4666-8666-666666666666', 'Chicken breast', 150);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <IngredientSubstituteModal
+            meal={{ ...meal, ingredients: [chicken, rice] }}
+            planId="55555555-5555-4555-8555-555555555555"
+            mealName={(mealType) => mealType}
+            onClose={() => undefined}
+            onApplied={() => undefined}
+          />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+    const suggest = () => screen.getByRole('button', { name: messages.swap.aiSuggest });
+    /** What the exchanges worked out so far are of. */
+    const workedOut = () =>
+      post.mock.calls
+        .filter(([path]) => String(path).endsWith('/preview'))
+        .map(([, body]) => (body as { fromIngredientId: string }).fromIngredientId);
+    const says = (name: string, reason: string) => ({
+      toIngredient: { id: '77777777-7777-4777-8777-777777777777', name },
+      aiMeta: { fallbackReason: null, reason },
+      pick: 'signed',
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Chicken breast/ }));
+    await waitFor(() => expect(suggest()).toBeEnabled());
+    await userEvent.click(suggest());
+    await userEvent.click(screen.getByRole('button', { name: /White rice/ }));
+    // The rice can be asked about at once.
+    await userEvent.click(suggest());
+    await act(async () => answers[0]!(says('Turkey breast', 'Lean poultry, like the chicken.')));
+
+    expect(workedOut()).toEqual([]);
+    expect(screen.queryByText(/Lean poultry/)).not.toBeInTheDocument();
+
+    await act(async () => answers[1]!(says('Bulgur', 'Cooks like the rice.')));
+    expect(await screen.findByText(/Cooks like the rice/)).toBeInTheDocument();
+    await waitFor(() => expect(workedOut()).toEqual([rice.ingredientId]));
   });
 });

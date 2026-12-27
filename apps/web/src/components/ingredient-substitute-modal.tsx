@@ -134,23 +134,28 @@ export function IngredientSubstituteModal({
   ];
 
   const aiSuggest = useMutation({
-    mutationFn: () =>
+    mutationFn: (from: string) =>
       api.post<AiSuggestIngredientResponse>('/meal-plans/swap-ingredient/ai-suggest', {
         planId,
         plannedMealId: meal.id,
-        fromIngredientId: fromId!,
+        fromIngredientId: from,
       }),
-    onSuccess: (res) => {
-      setAiPick(res.toIngredient);
-      setAiNote(res.pick ? { from: fromId!, to: res.toIngredient.id, note: res.pick } : null);
-      setToId(res.toIngredient.id);
-      qc.invalidateQueries({ queryKey: ['ai-quota'] });
-      const reason = res.aiMeta.fallbackReason;
-      setNotice(reason ? tFallback(reason) : null);
-      setAiReason(res.aiMeta.reason);
-    },
-    onError: (e) => setError(worded(e, t('aiSuggestFailed'))),
+    // A model was asked, whatever is picked meanwhile.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ai-quota'] }),
   });
+  /** Asks a model for the ingredient picked. What it says is told with the question: picking another lets it go (`reset`). */
+  const suggestFor = (from: string): void =>
+    aiSuggest.mutate(from, {
+      onSuccess: (res) => {
+        setAiPick(res.toIngredient);
+        setAiNote(res.pick ? { from, to: res.toIngredient.id, note: res.pick } : null);
+        setToId(res.toIngredient.id);
+        const reason = res.aiMeta.fallbackReason;
+        setNotice(reason ? tFallback(reason) : null);
+        setAiReason(res.aiMeta.reason);
+      },
+      onError: (e) => setError(worded(e, t('aiSuggestFailed'))),
+    });
 
   // Delta preview — run when the user has both ends picked, and again as the other meals of its cooking are left out or
   // taken in: the figures are those of the substitution as it would be made. What was said stays meanwhile.
@@ -234,6 +239,7 @@ export function IngredientSubstituteModal({
                       setNotice(null);
                       setAiReason(null);
                       setAiPick(null);
+                      aiSuggest.reset();
                     }}
                   >
                     <span>{fmt.text(i.name)}</span>
@@ -275,7 +281,7 @@ export function IngredientSubstituteModal({
                   setError(null);
                   setNotice(null);
                   setAiReason(null);
-                  aiSuggest.mutate();
+                  suggestFor(fromLine.ingredientId);
                 }}
                 disabled={!aiEnabled || aiSuggest.isPending}
                 aria-describedby={aiOff ? aiOffNote : undefined}
