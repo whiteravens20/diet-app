@@ -442,6 +442,25 @@ function TargetsWayChoice({
   );
 }
 
+/** The most whole grams come to under what they were rounded from, in kcal: half a gram of each of the three. */
+const ROUNDED_AWAY = 9;
+
+/**
+ * `grams` as a form proposes them: whole, and no less than `target` for their rounding, carbohydrate taking what that
+ * took away. At the least target a body may be given, grams a few kcal under it would be refused.
+ */
+export function proposedGrams(grams: Macros, target: number | null): Macros {
+  const protein = Math.round(grams.protein);
+  const fat = Math.round(grams.fat);
+  const carbs = Math.round(grams.carbs);
+  const short = (target ?? 0) - (protein * 4 + fat * 9 + carbs * 4);
+  return {
+    protein,
+    fat,
+    carbs: short > 0 && short < ROUNDED_AWAY ? carbs + Math.ceil(short / 4) : carbs,
+  };
+}
+
 /**
  * Protein, fat and carbohydrate in grams that stand, whole grams inside what any day may hold (`MacroGrams`); the
  * body's own bounds are the API's to say, which the form words under the fields (`gramsRefusalOf`), as the part
@@ -476,7 +495,7 @@ function StandingGramsFields({
               min={min}
               max={max}
               step={1}
-              defaultValue={first ? Math.round(first[part]) : ''}
+              defaultValue={first?.[part] ?? ''}
             />
           </Field>
         ))}
@@ -572,7 +591,7 @@ export function DietFields({
           defaultValue={firstDiet}
           aria-describedby={aims || caution || switchesOn ? aboutId : undefined}
           onChange={(e) => {
-            if (gramsNow) setBefore(gramsNow);
+            if (gramsNow) setBefore(proposedGrams(gramsNow, target));
             setDiet(e.target.value as DietType);
             onDietChange?.(e.target.value as DietType);
           }}
@@ -622,7 +641,7 @@ export function DietFields({
       <TargetsWayChoice diet={diet} way={way} onChange={setWay} />
       {way === 'grams' && (
         <StandingGramsFields
-          first={firstGrams ?? gramsNow ?? before}
+          first={firstGrams ?? (gramsNow ? proposedGrams(gramsNow, target) : before)}
           band={CARB_CEILING_DIETS.has(diet)}
           errorOf={errorOf}
         />

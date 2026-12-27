@@ -16,6 +16,7 @@ import {
   OwnTargetField,
   PaceChoice,
   paceDecidedBy,
+  proposedGrams,
   RiskNote,
   type PaceDecidedBy,
 } from './profile-fields';
@@ -281,6 +282,24 @@ describe('the choice of a diet', () => {
         ),
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('the grams a form proposes for a target', () => {
+  it('come to the target or a few kcal over it, never under it for their rounding', () => {
+    // 28, 31 and 41 % of 1200 kcal: 84 g, 41.3 g and 123 g, which rounded each by itself come to 1197.
+    const proposed = proposedGrams({ protein: 84, fat: 41.3, carbs: 123 }, 1200);
+    expect(proposed).toEqual({ protein: 84, fat: 41, carbs: 124 });
+    expect(proposed.protein * 4 + proposed.fat * 9 + proposed.carbs * 4).toBeGreaterThanOrEqual(
+      1200,
+    );
+  });
+
+  it('are the grams as they are where they come to it, are far from it, or no target is known', () => {
+    const grams = { protein: 75, fat: 40, carbs: 135 };
+    expect(proposedGrams(grams, 1200)).toEqual(grams);
+    expect(proposedGrams(grams, 2000)).toEqual(grams);
+    expect(proposedGrams(grams, null)).toEqual(grams);
   });
 });
 
