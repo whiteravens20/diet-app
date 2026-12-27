@@ -21,6 +21,32 @@ export function passwordProblem(password: string): string | null {
   return null;
 }
 
+/** A part of an address with its codes read; as it stands where a "%" of it begins no code. */
+function codesRead(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
+/**
+ * The name and the password an address of the database signs in with, or null where it is no address. Compose puts
+ * both into the address as they are written, so a "/", "?" or "#" in the password ends the address there, and it
+ * reads as none or as one without a password: they are then what stands before the last "@". What is wrong with such
+ * a password is `passwordProblem`'s to say, by the setting it comes from.
+ */
+export function signInOf(address: string): { username: string; password: string } | null {
+  const read = URL.canParse(address) ? new URL(address) : null;
+  if (read?.username)
+    return { username: codesRead(read.username), password: codesRead(read.password) };
+  const from = address.indexOf('://') + '://'.length;
+  const to = address.lastIndexOf('@');
+  if (from < '://'.length || to < from) return read && { username: '', password: '' };
+  const [username = '', ...password] = address.slice(from, to).split(':');
+  return { username, password: password.join(':') };
+}
+
 /**
  * Give the API and the worker a role of their own on the database: it may
  * read, add, change and remove the rows of the application's tables, make

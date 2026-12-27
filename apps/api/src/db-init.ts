@@ -18,6 +18,7 @@ import {
   APPLICATION_ROLE,
   grantTheApplicationRole,
   passwordProblem,
+  signInOf,
 } from './prisma/application-role.js';
 
 const HOW =
@@ -32,14 +33,18 @@ async function main(): Promise<void> {
   // eslint-disable-next-line no-restricted-syntax -- runs before the application and its validated configuration, and reads these two alone.
   const { DATABASE_URL: address, POSTGRES_APP_PASSWORD: appPassword = '' } = process.env;
   if (!address) fail('DATABASE_URL is not set.');
-  const owner = new URL(address);
+  const owner = signInOf(address);
+  if (!owner)
+    fail(
+      'DATABASE_URL is no address of a database: postgresql://name:password@host:5432/database.',
+    );
 
   const problems: string[] = [];
-  const ownerProblem = passwordProblem(decodeURIComponent(owner.password));
+  const ownerProblem = passwordProblem(owner.password);
   if (ownerProblem) problems.push(`  POSTGRES_PASSWORD, the database owner's: ${ownerProblem}.`);
   const appProblem = passwordProblem(appPassword);
   if (appProblem) problems.push(`  POSTGRES_APP_PASSWORD, the application's: ${appProblem}.`);
-  if (decodeURIComponent(owner.username) === APPLICATION_ROLE)
+  if (owner.username === APPLICATION_ROLE)
     problems.push(
       `  POSTGRES_USER: "${APPLICATION_ROLE}" is the application's role; the owner needs another name.`,
     );
