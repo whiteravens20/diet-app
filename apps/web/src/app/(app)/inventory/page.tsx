@@ -353,7 +353,10 @@ export default function InventoryPage() {
                         <div className="flex flex-wrap items-end gap-1 sm:items-center">
                           <label className="mr-2 flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
                             {t('bestBeforeLabel')}
+                            {/* Begun anew with another day of the row, as the amount is with another amount: what was
+                              typed before would stay in the field, and be sent over the new day once it is left. */}
                             <Input
+                              key={`${item.id}-${item.bestBefore ?? ''}`}
                               type="date"
                               defaultValue={item.bestBefore ?? ''}
                               className="w-36 sm:w-40"

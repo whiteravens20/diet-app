@@ -1177,6 +1177,44 @@ describe('fresh stock past its best-before day in the pantry', () => {
     expect(post).toHaveBeenCalledWith(`/inventory/${row.id}/still-good`, { bestBefore: later });
   });
 
+  it('shows its new day in the field another was typed into before, and does not send that one over it', async () => {
+    const today = localDate();
+    const later = dayAfter(today, 3);
+    let row = aRow(dumplings, 12, today);
+    const rows = [row];
+    const { post } = await open([], rows);
+    // Each change of the row is what its next read answers with.
+    const change = (_path: string, body?: unknown) => {
+      row = { ...row, ...(body as Partial<InventoryItem>) };
+      rows[0] = row;
+      return Promise.resolve(row as never);
+    };
+    const patch = vi.spyOn(api, 'patch').mockImplementation(change);
+    post.mockImplementation(change);
+    const field = () => screen.getByLabelText(texts.bestBeforeOf.replace('{name}', dumplings.name));
+
+    // A day that has passed, typed by mistake.
+    await userEvent.click(field());
+    fireEvent.change(field(), { target: { value: yesterday() } });
+    await userEvent.tab();
+    expect(patch).toHaveBeenCalledExactlyOnceWith(`/inventory/${row.id}`, {
+      bestBefore: yesterday(),
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: `Still good: ${dumplings.name}` }),
+    );
+    const dialog = within(await screen.findByRole('dialog', { name: texts.stillGoodTitle }));
+    fireEvent.change(dialog.getByLabelText(texts.stillGoodDate), { target: { value: later } });
+    await userEvent.click(dialog.getByRole('button', { name: texts.stillGood }));
+    await waitFor(() => expect(screen.queryByText(texts.pastDate)).toBeNull());
+
+    expect(field()).toHaveValue(later);
+    await userEvent.click(field());
+    await userEvent.tab();
+    expect(patch).toHaveBeenCalledOnce();
+    expect(row.bestBefore).toBe(later);
+  });
+
   it('said to be still good, is marked so, with nothing more to do; a package of the freezer keeps its own rule', async () => {
     const kept = InventoryItem.parse({ ...aRow(dumplings, 12, yesterday()), keptPastDate: true });
     const frozen = InventoryItem.parse({
