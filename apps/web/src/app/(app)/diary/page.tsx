@@ -177,10 +177,11 @@ function DiaryContent() {
   // "Ustawienia dnia" of a day no plan holds.
   const [settingOpen, setSettingOpen] = useState(false);
 
-  /** What a change of the diary or of a plan's day touches: the day, and every view of a plan, which counts the diary. */
+  /** What a change of the diary or of a plan's day touches: the day, the week it is of, and every view of a plan, which counts the diary. */
   const refresh = () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: ['diary'] }),
+      qc.invalidateQueries({ queryKey: ['week-summary'] }),
       qc.invalidateQueries({ queryKey: ['meal-plans'] }),
       qc.invalidateQueries({ queryKey: ['meal-plan'] }),
       qc.invalidateQueries({ queryKey: ['plan-overview'] }),

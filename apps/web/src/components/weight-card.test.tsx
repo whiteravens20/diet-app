@@ -37,7 +37,7 @@ const aProfile = (over: Partial<Profile> = {}): Profile =>
     ...over,
   }) as Profile;
 
-/** What the pages beside the card show of the profile, each counting how often it was read. */
+/** What the page of the card and those beside it show of the profile, each counting how often it was read. */
 function Beside({ profileId, reads }: { profileId: string; reads: Record<string, number> }) {
   const counted = (what: string) => () => {
     reads[what] = (reads[what] ?? 0) + 1;
@@ -46,8 +46,18 @@ function Beside({ profileId, reads }: { profileId: string; reads: Record<string,
   useQuery({ queryKey: ['profiles'], queryFn: counted('profiles') });
   useQuery({ queryKey: ['calories', profileId], queryFn: counted('calories') });
   useQuery({ queryKey: ['diary', profileId, '2026-11-06'], queryFn: counted('diary') });
+  useQuery({ queryKey: ['week-summary', profileId, '2026-11-05'], queryFn: counted('week') });
+  useQuery({ queryKey: ['expenditure', profileId], queryFn: counted('expenditure') });
   return null;
 }
+
+const eachRead = (times: number) => ({
+  profiles: times,
+  calories: times,
+  diary: times,
+  week: times,
+  expenditure: times,
+});
 
 /**
  * The card of `profile` for an account that weighs in `unit` (null leaves it to where the reader
@@ -86,7 +96,7 @@ async function shown(
   const field = await screen.findByLabelText(
     texts.weightCard.formLabel.replace('{unit}', unit ?? 'kg'),
   );
-  await waitFor(() => expect(reads).toEqual({ profiles: 1, calories: 1, diary: 1 }));
+  await waitFor(() => expect(reads).toEqual(eachRead(1)));
   return {
     post,
     field,
@@ -173,13 +183,13 @@ describe('the weights a profile logs', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("have the profile, its calorie target and its diary read again once one is logged: the newest weight is the profile's", async () => {
+  it("have the profile, its targets, its diary and its week read again once one is logged: the newest weight is the profile's", async () => {
     const { field, log, reads } = await shown(aProfile(), 'kg');
 
     await userEvent.type(field, '79.4');
     await log();
 
-    await waitFor(() => expect(reads).toEqual({ profiles: 2, calories: 2, diary: 2 }));
+    await waitFor(() => expect(reads).toEqual(eachRead(2)));
   });
 
   it('tell a screen reader the entry just logged, and the one a removal leaves the last, not the one the card came with', async () => {
@@ -227,7 +237,7 @@ describe('the weights a profile logs', () => {
     await userEvent.click(button);
 
     expect(remove).toHaveBeenCalledWith(`/weights/${entry.id}`);
-    await waitFor(() => expect(reads).toEqual({ profiles: 2, calories: 2, diary: 2 }));
+    await waitFor(() => expect(reads).toEqual(eachRead(2)));
   });
 
   it('are drawn with a line at the weight the profile works towards', async () => {

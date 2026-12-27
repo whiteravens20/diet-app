@@ -71,12 +71,15 @@ export function WeightCard({ profile }: { profile: Profile }) {
   });
 
   // The newest weight logged is the profile's: its calorie target, and the target of a diary day
-  // that no plan holds, are worked out from it, so they are read again with the weights.
+  // that no plan holds, are worked out from it, so they are read again with the weights. So are where
+  // the weights lead, which the week in sum says, and the target they and the diary propose.
   function readAgain(): void {
     qc.invalidateQueries({ queryKey: ['weights', profile.id] });
     qc.invalidateQueries({ queryKey: ['profiles'] });
     qc.invalidateQueries({ queryKey: ['calories', profile.id] });
     qc.invalidateQueries({ queryKey: ['diary', profile.id] });
+    qc.invalidateQueries({ queryKey: ['week-summary', profile.id] });
+    qc.invalidateQueries({ queryKey: ['expenditure', profile.id] });
   }
 
   const log = useMutation({

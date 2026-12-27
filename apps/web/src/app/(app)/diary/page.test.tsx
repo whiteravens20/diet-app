@@ -771,6 +771,23 @@ describe('the diary', () => {
     });
   });
 
+  it('reads the week in sum under the day again once a meal is marked as eaten: the day may be one of it', async () => {
+    await renderPage();
+    const weeks = () =>
+      vi.mocked(api.get).mock.calls.filter(([path]) => path.startsWith('/diary/week?')).length;
+    await waitFor(() => expect(weeks()).toBe(1));
+    vi.spyOn(api, 'patch').mockResolvedValue({
+      plan: { id: PLAN, revision: 2, days: [] },
+      rebalance: null,
+      effects: null,
+    } as never);
+
+    const dinner = within(screen.getByRole('region', { name: 'Dinner' }));
+    await userEvent.click(dinner.getByRole('checkbox', { name: texts.eatenToggle }));
+
+    await waitFor(() => expect(weeks()).toBe(2));
+  });
+
   it('leaves the card of a second change its whole time, whatever is left of the first', async () => {
     await renderPage();
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] });
