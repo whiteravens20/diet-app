@@ -51,10 +51,8 @@ import {
   carbFloor,
   countedMacros,
   countedShares,
-  distanceOnDiet,
-  kindsDistanceOnDiet,
+  dayDistance,
   KINDS_PULL,
-  splitDistance,
   energyShares,
 } from './nutrition.js';
 import {
@@ -1181,7 +1179,7 @@ interface PickContext {
   proteinAim: number;
   proteinKcal: number;
   macroSplit?: Macros;
-  /** The plan's diet, by which a day is near its split or not (`distanceOnDiet`). */
+  /** The plan's diet, by which a day is near its split or not (`dayDistance`). */
   dietType: DietType;
   /** Whether the diet's band of carbohydrate holds (`OptimizerInput.banded`). */
   banded: boolean;
@@ -1372,11 +1370,12 @@ function macroFit(
   if (!shares) return 0;
   // Grams that stand are aimed at as they are; a diet's band lets carbohydrate under its ceiling be; a kind lets its
   // own direction be.
-  const distance = ctx.kinds
-    ? kindsDistanceOnDiet(shares, ctx.macroSplit, ctx.dietType, ctx.kinds, ctx.banded, KINDS_PULL)
-    : ctx.banded
-      ? distanceOnDiet(shares, ctx.macroSplit, ctx.dietType)
-      : splitDistance(shares, ctx.macroSplit);
+  const distance = dayDistance(
+    shares,
+    ctx.macroSplit,
+    { diet: ctx.dietType, kinds: ctx.kinds, banded: ctx.banded },
+    KINDS_PULL,
+  );
   return 1 - Math.min(1, distance / MACRO_REACH);
 }
 

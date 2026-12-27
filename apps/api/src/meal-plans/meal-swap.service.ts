@@ -17,6 +17,7 @@ import {
   type LabelLimits,
   type LabelNutrient,
   type Locale,
+  type MacroKinds,
   type Macros,
   type MealSwapFigures,
   type MealSwapPreview,
@@ -37,7 +38,7 @@ import {
   carbFloor,
   countedMacros,
   countedShares,
-  distanceOnDiet,
+  dayDistance,
   energyShares,
   fitServings,
   MACROS_OFF,
@@ -74,6 +75,7 @@ import {
 } from './meal-plans.service.js';
 import { daysOf, holdsOf, type DayRead } from './day-holds.js';
 import {
+  judgeOfDay,
   sizingOfDay,
   hundredths,
   isoDate,
@@ -328,6 +330,7 @@ export class MealSwapService {
       currentKcal: Math.round(slot.current.caloriesPerServing),
       dayWithoutIt: slot.rest,
       dayAim: slot.aim,
+      kinds: slot.kinds,
       dietType: meal.day.plan.dietType,
       restLabel: {
         fiber: slot.nutrients.fiber.grams,
@@ -620,10 +623,13 @@ export class MealSwapService {
 
   /**
    * The toppings that pass beside each candidate on this person's plate at this meal, for a candidate that, at
-   * the meal's budget, would leave their day off its split: none for one that would not.
+   * the meal's budget, would leave their day off its split as the day is judged: none for one that would not.
    */
   private async toppingsBeside(
-    day: { date: Date; plan: { id: string; profileId: string; dietType: string } },
+    day: Parameters<typeof judgeOfDay>[0] & {
+      date: Date;
+      plan: Parameters<typeof judgeOfDay>[1] & { id: string; profileId: string };
+    },
     meal: MealType,
     budget: number,
     rest: Macros & { fiber: number },
@@ -635,6 +641,7 @@ export class MealSwapService {
     const ask = await toppingAskOfDay(
       this.prisma,
       day.plan,
+      judgeOfDay(day, day.plan),
       day.date,
       pool.map((candidate) => candidate.id),
     );
@@ -653,8 +660,7 @@ export class MealSwapService {
           rest.fiber + knownFiber(candidate.labelPerServing) * factor,
         ),
       );
-      if (!dish || shares === null || distanceOnDiet(shares, aimed, ask.eater.diet) <= MACROS_OFF)
-        continue;
+      if (!dish || shares === null || dayDistance(shares, aimed, ask.eater) <= MACROS_OFF) continue;
       const passing = ask.options
         .filter(
           (option) => toppingRefusal(option.topping, option.food, dish, meal, ask.eater) === null,
@@ -1476,6 +1482,8 @@ function buildSwapPrompt(input: {
   currentKcal: number;
   dayWithoutIt: Macros & { fiber: number };
   dayAim: Macros;
+  /** How the day's macros are held to its aim; null for aims alone. */
+  kinds: MacroKinds | null;
   dietType: string;
   /** What the rest of the day holds of the four figures of a label, as far as its foods say them, in grams. */
   restLabel: Record<LabelNutrient, number>;
@@ -1523,6 +1531,15 @@ function buildSwapPrompt(input: {
     return `- id=${c.id} | ${c.title} | ${Math.round(c.caloriesPerServing)} kcal · ${Math.round(c.proteinPerServing)}P/${Math.round(c.fatPerServing)}F/${carbs}C${figures} | ${mains}${toppings}`;
   });
   const withToppings = input.candidates.some((c) => c.toppings.length > 0);
+  // What the day aims at, a kind that sets a least or a most named as one: past it that way is no miss.
+  const aimOf = (macro: keyof Macros) => Math.round(input.dayAim[macro]);
+  const held = (macro: keyof Macros, letter: string) => {
+    const kind = input.kinds?.[macro];
+    return `${kind === 'least' ? 'at least' : kind === 'most' ? 'at most' : 'about'} ${aimOf(macro)}${letter}`;
+  };
+  const wholeDay = input.kinds
+    ? `is to hold ${held('protein', 'P')}, ${held('fat', 'F')} and ${held('carbs', 'C')}`
+    : `aims at ${aimOf('protein')}P/${aimOf('fat')}F/${aimOf('carbs')}C`;
 
   const system =
     'You rank meal-swap candidates for a deterministic meal-planning app. ' +
@@ -1539,7 +1556,7 @@ function buildSwapPrompt(input: {
     `Slot: ${input.slot}`,
     `Slot calorie budget: ~${Math.round(input.budget)} kcal`,
     `Currently planned: ${input.currentTitle} (${input.currentKcal} kcal per serving)`,
-    `The rest of the day holds ${Math.round(input.dayWithoutIt.protein)}P/${Math.round(input.dayWithoutIt.fat)}F/${carbsOf(input.dayWithoutIt, input.dayWithoutIt.fiber)}C; the whole day aims at ${Math.round(input.dayAim.protein)}P/${Math.round(input.dayAim.fat)}F/${Math.round(input.dayAim.carbs)}C.`,
+    `The rest of the day holds ${Math.round(input.dayWithoutIt.protein)}P/${Math.round(input.dayWithoutIt.fat)}F/${carbsOf(input.dayWithoutIt, input.dayWithoutIt.fiber)}C; the whole day ${wholeDay}.`,
     ...(carbFloor(input.dietType) === null
       ? []
       : [

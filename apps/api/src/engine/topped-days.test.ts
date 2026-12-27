@@ -36,6 +36,8 @@ import {
 
 const anyone: ToppingEater = {
   diet: 'balanced',
+  kinds: null,
+  banded: true,
   allergens: [],
   excluded: new Set(),
   disliked: new Set(),
@@ -181,6 +183,44 @@ describe('a day topped and sized', () => {
         anyone,
       ).toppings,
     ).toEqual([]);
+  });
+});
+
+describe('a day of kinds topped and sized', () => {
+  const limits: ToppingEater = {
+    ...anyone,
+    kinds: { protein: 'least', fat: 'most', carbs: 'most' },
+  };
+  const places = [{ mealId: 'lunch', meal: 'lunch' as const, dish: PLATE }];
+  /** 2,000 kcal of a balanced day: 125 g of protein, 67 g of fat, 225 g of carbohydrate. */
+  const BALANCED: Macros = { protein: 125, fat: 67, carbs: 225 };
+  // A dish of protein beside one of the split itself: 232 g of protein in the day, 107 over what it aims at.
+  const meat = meal('lunch', 1000, { protein: 170, fat: 20, carbs: 35 });
+  const plain = meal('dinner', 1000, { protein: 62, fat: 33.5, carbs: 112.5 });
+  // The bread of the list brings such a day nearer its split.
+  const bread = [OPTIONS[1]!];
+
+  it('is given nothing where it is within them, and its portions are those its kinds size', () => {
+    const byAims = topAndSizeDay([meat, plain], 2000, BALANCED, places, bread, anyone);
+    expect(byAims.toppings).toEqual([expect.objectContaining({ key: 'rye_bread' })]);
+
+    const byKinds = topAndSizeDay([meat, plain], 2000, BALANCED, places, bread, limits);
+    expect(byKinds.toppings).toEqual([]);
+    expect(byKinds.scales).toEqual(
+      sizeDay([meat, plain], 2000, BALANCED, limits.diet, limits.kinds).scales,
+    );
+  });
+
+  it('is given what it lacks where it is not within them', () => {
+    const { toppings } = topAndSizeDay(
+      [LUNCH, DINNER],
+      2000,
+      HIGH_PROTEIN,
+      places,
+      OPTIONS,
+      limits,
+    );
+    expect(toppings).toEqual([{ mealId: 'lunch', key: 'turkey', amount: 150 }]);
   });
 });
 
@@ -760,7 +800,6 @@ describe('a low-carb day under the floor of its band', () => {
         sized,
         energyShares(AIM)!,
         diet,
-        null,
         () => PLATE,
         CARBS,
         () => ({ ...lowCarb, diet }),

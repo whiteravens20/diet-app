@@ -27,7 +27,6 @@ import {
   type RerollPreview,
   type GeneratePlanRequest,
   type Locale,
-  type MacroKinds,
   type Macros,
   KCAL_PER_GRAM,
   type ChangedPlan,
@@ -80,6 +79,7 @@ import {
   bandTopAssignments,
   banded,
   type BandLimits,
+  type DayJudge,
   type Held,
   type Pack,
   type ToppedAssignment,
@@ -2071,12 +2071,14 @@ export class PlanGenerationService {
       opts.maxRepeatsPerRecipe ??
       this.config.get('DEFAULT_MAX_REPEATS_PER_RECIPE', { infer: true });
     const disliked = new Set(profile.preferences?.dislikedIngredientIds ?? []);
-    // The portions of each day are sized by the kinds its macros are held to, as the meals are picked by them.
-    const kindsOfSizing = sizingKinds(
-      storedMacroKinds(profile.macroKinds),
-      opts.dietType,
-      standing === null,
-    );
+    // What each day is judged by, as its meals are picked: its portions are sized, its packs closed and its plates and
+    // toppings chosen by the kinds its macros are held to. Grams that stand are aimed at as they are, not inside the
+    // diet's band.
+    const judge: DayJudge = {
+      diet: opts.dietType,
+      kinds: sizingKinds(storedMacroKinds(profile.macroKinds), opts.dietType, standing === null),
+      banded: standing === null,
+    };
     try {
       const draw = (coverage: typeof inventoryCoverage) =>
         optimisePlan(
@@ -2085,8 +2087,7 @@ export class PlanGenerationService {
             days,
             macroSplit: split,
             dietType: opts.dietType,
-            // Grams that stand are aimed at as they are, not inside the diet's band.
-            banded: standing === null,
+            banded: judge.banded,
             // The kinds the profile judges its macros by are held as the plan is made.
             kinds: storedMacroKinds(profile.macroKinds),
             mealPrepFriendly: opts.mealPrepFriendly,
@@ -2120,7 +2121,7 @@ export class PlanGenerationService {
         result.assignments,
         split,
         opts.dietType,
-        kindsOfSizing,
+        judge.kinds,
       );
       let pantryStock = pantry.stock;
       // A package of the freezer the days drawn would not take out, neither eaten whole nor dated soon, draws no dish:
@@ -2153,7 +2154,7 @@ export class PlanGenerationService {
           result.assignments,
           split,
           opts.dietType,
-          kindsOfSizing,
+          judge.kinds,
         );
       }
       const topped = opts.topped;
@@ -2173,6 +2174,7 @@ export class PlanGenerationService {
           assignments: sized,
           split,
           dietType: opts.dietType,
+          judge,
           breakfasts,
           mealPrepFriendly: opts.mealPrepFriendly,
           limits: {
@@ -2203,7 +2205,7 @@ export class PlanGenerationService {
                   {
                     slots: topped.slots === 'shared' ? [...sharedSlots] : topped.slots,
                     options: topped.options,
-                    diet: opts.dietType,
+                    judge,
                     preferences: profile.preferences,
                     perKind,
                     respectExclusions: opts.respectExclusions !== false,
@@ -2219,8 +2221,7 @@ export class PlanGenerationService {
                     split,
                     {
                       options: bandOptions,
-                      diet: opts.dietType,
-                      kinds: kindsOfSizing,
+                      judge,
                       preferences: profile.preferences,
                       perKind,
                       respectExclusions: opts.respectExclusions !== false,
@@ -2351,7 +2352,7 @@ export class PlanGenerationService {
     ask: {
       slots: readonly MealType[];
       options: readonly ToppingOption[];
-      diet: string;
+      judge: DayJudge;
       preferences: {
         allergens: string[];
         excludedIngredientIds: string[];
@@ -2384,7 +2385,7 @@ export class PlanGenerationService {
       ask.options,
       (dayIndex) =>
         eaterOf(
-          ask.diet,
+          ask.judge,
           ask.preferences,
           fullKindsOn(dayIndex, sized, (recipeId) => kindsOf.get(recipeId) ?? [], ask.perKind),
           ask.respectExclusions,
@@ -2413,8 +2414,7 @@ export class PlanGenerationService {
     split: Macros,
     ask: {
       options: readonly ToppingOption[];
-      diet: string;
-      kinds: MacroKinds | null;
+      judge: DayJudge;
       preferences: {
         allergens: string[];
         excludedIngredientIds: string[];
@@ -2437,13 +2437,12 @@ export class PlanGenerationService {
       recipes,
       sized,
       split,
-      ask.diet,
-      ask.kinds,
+      ask.judge.diet,
       (meal) => traits.get(meal.recipeId) ?? null,
       ask.options,
       (dayIndex) =>
         eaterOf(
-          ask.diet,
+          ask.judge,
           ask.preferences,
           fullKindsOn(dayIndex, sized, (recipeId) => kindsOf.get(recipeId) ?? [], ask.perKind),
           ask.respectExclusions,

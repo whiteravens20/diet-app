@@ -2375,7 +2375,7 @@
     "macrosOffHint": "Proporcje makroskładników tego dnia są daleko od celu. Zamiana posiłku pokaże, jak zmieni je nowy przepis.",
     "proteinShort": "Za mało białka: {protein, number, ::group-off}\u00a0z\u00a0{target, number, ::group-off}\u00a0g, ponad jedną piątą mniej, niż zakłada dzień.",
     "macrosOffWhy": {
-      "lean": "Za dużo {over}, za mało {under}.",
+      "lean": "{missed, select, over {Za dużo {over}.} under {Za mało {under}.} other {Za dużo {over}, za mało {under}.}}",
       "macroOf": {
         "protein": "białka",
         "fat": "tłuszczu",

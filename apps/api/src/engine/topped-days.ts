@@ -19,13 +19,13 @@
  *
  * Pure: the same day gives the same toppings and portions.
  */
-import type { MacroKinds, Macros, MealType } from '@diet-app/shared';
+import type { Macros, MealType } from '@diet-app/shared';
 import type { PackKitchen } from './close-packs.js';
 import {
   carbFloor,
   countedMacros,
   countedShares,
-  distanceOnDiet,
+  dayDistance,
   energyShares,
   MACROS_OFF,
 } from './nutrition.js';
@@ -118,6 +118,8 @@ function figuresOf(meals: readonly RebalanceMeal[], scales: ReadonlyMap<string, 
 /**
  * The day's meals sized, with the toppings put on its `places`: the portions
  * of its meals by id, toppings left out, and the toppings in the order given.
+ * The day is sized and judged by what the `eater`'s day is judged by, so that a
+ * topping is put on a day off its split alone, never on one within its kinds.
  */
 export function topAndSizeDay(
   meals: readonly RebalanceMeal[],
@@ -136,7 +138,8 @@ export function topAndSizeDay(
 ): { scales: Map<string, number>; toppings: ToppingChoice[] } {
   const optionOf = new Map(options.map((option) => [option.topping.key, option]));
   const rows = [...meals];
-  let { scales } = sizeDay(rows, target, aim, eater.diet);
+  const size = (of: RebalanceMeal[]) => sizeDay(of, target, aim, eater.diet, eater.kinds);
+  let { scales } = size(rows);
   const toppings: ToppingChoice[] = [];
   // What the person had in the days around it, and what this day is given as it goes.
   const had = new Map(used);
@@ -158,7 +161,7 @@ export function topAndSizeDay(
     toppings.push(choice);
     had.set(choice.key, (had.get(choice.key) ?? 0) + 1);
     open = open.filter((place) => place.mealId !== choice.mealId);
-    ({ scales } = sizeDay(rows, target, aim, eater.diet));
+    ({ scales } = size(rows));
   }
   if (band) {
     const carb = bandTopAndSize(
@@ -169,7 +172,7 @@ export function topAndSizeDay(
       options,
       eater,
       band.limits,
-      (of) => sizeDay(of, target, aim, eater.diet),
+      size,
       had,
       band.now,
     );
@@ -231,7 +234,7 @@ export function bandTopAndSize<R extends { scales: Map<string, number> }>(
   const before = sharesOf(day);
   if (before === null || before.carbs >= floor) return { sized: first, topping: null };
   const offOf = (calories: number) => Math.abs(calories - target) / target;
-  const splitAt = Math.max(MACROS_OFF, distanceOnDiet(before, aimed, eater.diet));
+  const splitAt = Math.max(MACROS_OFF, dayDistance(before, aimed, eater));
   const targetAt = Math.max(REBALANCE_TOLERANCE, offOf(day.calories));
   const held = labelOf(meals, first.scales);
   const room: LabelRoom = {
@@ -253,7 +256,7 @@ export function bandTopAndSize<R extends { scales: Map<string, number> }>(
     if (
       shares === null ||
       shares.carbs <= before.carbs ||
-      distanceOnDiet(shares, aimed, eater.diet) > splitAt ||
+      dayDistance(shares, aimed, eater) > splitAt ||
       offOf(after.calories) > targetAt ||
       !keepsLimit(limits.sugars, label.sugars, held.sugars) ||
       !keepsLimit(limits.salt, label.salt, held.salt)
@@ -354,10 +357,10 @@ export function topAssignments(
       plating.length > 0
         ? plateDay(
             rows,
-            sizeDay(rows, day.dailyCalorieTarget, aim, eater.diet).scales,
+            sizeDay(rows, day.dailyCalorieTarget, aim, eater.diet, eater.kinds).scales,
             plating,
             aim,
-            eater.diet,
+            eater,
           )
         : new Map<string, Plate>();
     const platingOf = new Map(plating.map((place) => [place.mealId, place]));
@@ -422,9 +425,9 @@ export function topAssignments(
 /**
  * The meals a run of the planner placed and sized for a plan of one (`sizeAssignments`), each day of a diet whose
  * carbohydrate is a band with a floor above nothing given its topping of carbohydrate where it stays under that floor
- * (`bandTopAndSize`): on a meal `dishOf` names the traits of, sized as `sizeAssignments` sizes the day, with `kinds`,
- * within `limits`; `eaterOn` is the person as the check reads them on that day. The toppings of the six days before a
- * day count as what the person had of late. In a plan that wastes less, a topping is taken from the packs of `kitchen`.
+ * (`bandTopAndSize`): on a meal `dishOf` names the traits of, sized as `sizeAssignments` sizes the day, within
+ * `limits`; `eaterOn` is the person as the check reads them on that day. The toppings of the six days before a day
+ * count as what the person had of late. In a plan that wastes less, a topping is taken from the packs of `kitchen`.
  * A plan of any other diet comes back as it was given.
  */
 export function bandTopAssignments(
@@ -433,7 +436,6 @@ export function bandTopAssignments(
   sized: readonly SizedAssignment[],
   split: Macros,
   diet: string,
-  kinds: MacroKinds | null,
   dishOf: (meal: SizedAssignment) => ToppingDish | null,
   options: readonly ToppingOption[],
   eaterOn: (dayIndex: number) => ToppingEater,
@@ -457,15 +459,16 @@ export function bandTopAssignments(
     });
     if (places.length === 0) return;
     const aim = aimOfPlanned(day, split);
+    const eater = eaterOn(dayIndex);
     const { sized: daySized, topping } = bandTopAndSize(
       assignedDayMeals(day, placed, recipeOf),
       day.dailyCalorieTarget,
       aim,
       places,
       options,
-      eaterOn(dayIndex),
+      eater,
       limits,
-      (rows) => sizeDay(rows, day.dailyCalorieTarget, aim, diet, kinds),
+      (rows) => sizeDay(rows, day.dailyCalorieTarget, aim, eater.diet, eater.kinds),
       given
         .filter((one) => one.dayIndex >= dayIndex - 6)
         .reduce(

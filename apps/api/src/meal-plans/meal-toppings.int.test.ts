@@ -7,6 +7,7 @@ import {
   SwapIngredientRequest,
   SwapMealRequest,
   type DaySettingsPreview,
+  type MacroKinds,
   type MealPlan,
   type MealPlanDay,
   type PlanCalendar,
@@ -120,6 +121,8 @@ describe('a topping on one plate of a joint plan', () => {
           meal.mealType,
           {
             diet: 'high_protein',
+            kinds: null,
+            banded: true,
             allergens: [],
             excluded: new Set(),
             disliked: new Set(),
@@ -149,10 +152,16 @@ describe('a topping on one plate of a joint plan', () => {
     const [{ day }] = topped;
     const plan = await t.prisma.mealPlan.findUniqueOrThrow({
       where: { id: adams.id },
-      select: { id: true, profileId: true, dietType: true },
+      select: { id: true, profileId: true },
     });
 
-    const { used } = await toppingAskOfDay(t.prisma, plan, new Date(`${day!.date}T00:00:00Z`), []);
+    const { used } = await toppingAskOfDay(
+      t.prisma,
+      plan,
+      { diet: 'high_protein', kinds: null, banded: true },
+      new Date(`${day!.date}T00:00:00Z`),
+      [],
+    );
 
     const others = new Map<string, number>();
     for (const one of topped) {
@@ -995,6 +1004,58 @@ describe('a topping on one plate of a joint plan', () => {
       expect(history.events.map((event) => event.cause)).toContain('preferences');
     },
   );
+
+  describe('beside 110 g of protein drunk that day', () => {
+    /** Today: the diary takes a client's date only near its own. */
+    const today = new Date().toISOString().slice(0, 10);
+    /** The first day of Adam's plan made with Ewa's, both balanced, sized again around the drink. */
+    const dayWithTheDrink = async (macroKinds: MacroKinds | null): Promise<MealPlanDay> => {
+      await t.prisma.profile.update({
+        where: { id: adam.id },
+        data: { dietType: 'balanced', macroKinds: macroKinds ?? Prisma.DbNull },
+      });
+      const { id } = await t.app.get(PlanGenerationService).generate(
+        user.id,
+        'en',
+        GeneratePlanRequest.parse({
+          profileId: adam.id,
+          withProfileId: ewa.id,
+          startDate: today,
+          durationDays: 3,
+        }),
+      );
+      expect(toppingsOf(await read(id))).toEqual([]);
+      await t
+        .http()
+        .post('/api/diary/entries')
+        .set(as(user))
+        .set('X-Client-Date', today)
+        .send({
+          profileId: adam.id,
+          date: today,
+          mealType: 'snack',
+          kind: 'meal',
+          name: 'Protein drink',
+          nutrition: { calories: 491, protein: 110, fat: 3, carbs: 6 },
+        })
+        .expect(201);
+      const day = (await read(id)).days[0]!;
+      expect(day.dayNutrition.protein).toBeGreaterThan(day.targetMacros.protein + 50);
+      return day;
+    };
+    const keysOf = (day: MealPlanDay) =>
+      day.meals.flatMap(({ topping }) => (topping ? [topping.key] : []));
+
+    it('goes on a plate where every macro is an aim: so much protein leaves the day off its split', async () => {
+      expect(keysOf(await dayWithTheDrink(null))).toEqual(['olive_oil']);
+    });
+
+    it('goes on none where protein is a least: the day is within what its profile sets', async () => {
+      const day = await dayWithTheDrink({ protein: 'least', fat: 'most', carbs: 'most' });
+      expect(keysOf(day)).toEqual([]);
+      expect(day.macrosOff).toBe(false);
+    });
+  });
 
   it('is put on no plate of two people the shared dishes suit', async () => {
     await t.prisma.profile.update({ where: { id: adam.id }, data: { dietType: 'balanced' } });

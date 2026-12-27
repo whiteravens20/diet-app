@@ -70,6 +70,7 @@ const plan = (more: Partial<ClosingPlan> = {}): ClosingPlan => ({
   assignments: [placed(0, 'lunch', 'chicken-rice'), placed(0, 'dinner', 'lentil-soup')],
   split: SPLIT,
   dietType: 'balanced',
+  judge: { kinds: null, banded: true },
   mealPrepFriendly: false,
   limits: { consecutive: 7, perWeek: 7 },
   ...more,
@@ -406,6 +407,26 @@ describe('closing the packs of a plan', () => {
       'chicken-rice',
       'chicken-salad',
     ]);
+  });
+
+  it('takes a day as far as its kinds let it, and no further the other way', () => {
+    const kinds: ClosingPlan['judge']['kinds'] = { protein: 'least', fat: 'most', carbs: 'most' };
+    const dinnerOf = (shares: { protein: number; fat: number; carbs: number }, held: boolean) => {
+      const dish = recipe('chicken-salad', ['dinner'], 500, { chicken: 250 }, { shares });
+      const drawn = plan({
+        recipes: [chickenRice, lentilSoup, dish],
+        judge: { kinds: held ? kinds : null, banded: true },
+      });
+      return recipesOf(closePacks({ plans: [drawn], packs: PACKS })[0]!)[1];
+    };
+    // A dinner of more protein for less carbohydrate, 0.025 off the split: half as far where the kinds allow both.
+    const richer = { protein: 0.3, fat: 0.3, carbs: 0.4 };
+    expect(dinnerOf(richer, false)).toBe('lentil-soup');
+    expect(dinnerOf(richer, true)).toBe('chicken-salad');
+    // As far with more fat for less protein, which neither kind allows.
+    const fatter = { protein: 0.2, fat: 0.35, carbs: 0.45 };
+    expect(dinnerOf(fatter, false)).toBe('lentil-soup');
+    expect(dinnerOf(fatter, true)).toBe('lentil-soup');
   });
 
   it('swaps a dish cooked ahead at every meal it feeds, and cooks ahead as before', () => {

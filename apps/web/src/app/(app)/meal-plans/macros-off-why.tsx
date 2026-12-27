@@ -6,8 +6,8 @@ import { useTranslations } from 'next-intl';
 import type { MacroName, MacrosOffCause, MacrosOffWhy as Why, MealType } from '@diet-app/shared';
 
 /**
- * Why a day's macros are off, as the server worked it out: what the day holds too much and too little of, and each
- * cause with what helps.
+ * Why a day's macros are off, as the server worked it out: what the day holds too much and too little of, or the one of
+ * the two its profile's limits hold against it, and each cause with what helps.
  */
 export function MacrosOffWhy({
   why,
@@ -23,7 +23,7 @@ export function MacrosOffWhy({
   const t = useTranslations('mealPlans.macrosOffWhy');
   const macro = (name: MacroName) =>
     t(`macroOf.${name === 'carbs' && carbsLessFibre ? 'carbsLessFibre' : name}`);
-  const lean = t('lean', { over: macro(why.over), under: macro(why.under) });
+  const lean = t('lean', { missed: why.missed, over: macro(why.over), under: macro(why.under) });
   const said = (cause: MacrosOffCause): string => {
     switch (cause.kind) {
       case 'fixed':

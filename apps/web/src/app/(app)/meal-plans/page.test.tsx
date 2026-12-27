@@ -5263,6 +5263,7 @@ describe('the plan page, on a dish cooked for two days and on what a change come
           macrosOffWhy: {
             over: 'fat',
             under: 'protein',
+            missed: 'both',
             causes: [
               { kind: 'cookTime', minutes: 15 },
               { kind: 'byHand', count: 2 },

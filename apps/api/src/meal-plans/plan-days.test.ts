@@ -1,11 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import type { Macros } from '@diet-app/shared';
+import type { MacroKinds, Macros } from '@diet-app/shared';
 import { aimOnDiet, countedMacros, countedShares } from '../engine/nutrition.js';
 import {
   aimOfDay,
   dayMealCount,
+  judgeOn,
   macrosOff as macrosOffOf,
   mealLabel,
   planMealCount,
@@ -24,10 +25,13 @@ const macrosOff = (
   held: Macros,
   plan: Parameters<typeof macrosOffOf>[1],
   aim?: Parameters<typeof macrosOffOf>[2],
-) => macrosOffOf(countedMacros(plan.dietType, held, 0), plan, aim);
+  kinds?: MacroKinds,
+) => macrosOffOf(countedMacros(plan.dietType, held, 0), plan, aim, kinds ?? null);
 type WhyDay = Parameters<typeof whyMacrosOffOf>[0];
 const whyMacrosOff = (
-  day: Omit<WhyDay, 'held' | 'meals' | 'besides'> & {
+  day: Omit<WhyDay, 'held' | 'meals' | 'besides' | 'judge'> & {
+    dietType: string;
+    kinds?: MacroKinds;
     held: Omit<WhyDay['held'], 'fiber'> & { fiber?: number };
     meals: readonly MealOfDay[];
     besides: (Omit<NonNullable<WhyDay['besides']>, 'fiber'> & { fiber?: number }) | null;
@@ -35,6 +39,7 @@ const whyMacrosOff = (
 ) =>
   whyMacrosOffOf({
     ...day,
+    judge: judgeOn({ dietType: day.dietType, macroSplit: null }, day.kinds ?? null),
     held: { fiber: 0, ...day.held },
     besides: day.besides && { fiber: 0, ...day.besides },
   });
@@ -146,6 +151,7 @@ describe("what makes a day's macros off", () => {
     expect(day({ overrides: { cookTimeBudgetMinutes: 15 } })).toEqual({
       over: 'fat',
       under: 'protein',
+      missed: 'both',
       causes: [{ kind: 'cookTime', minutes: 15 }],
     });
   });
@@ -271,6 +277,48 @@ describe("what makes a day's macros off", () => {
     it('names carbohydrate on keto only over its ceiling', () => {
       expect(lean('keto', 60, 190, 10)).toEqual({ over: 'fat', under: 'protein' });
       expect(lean('keto', 100, 120, 100)).toEqual({ over: 'carbs', under: 'fat' });
+    });
+
+    it('names first what the kinds of its macros hold against the day, and says which of the two is off', () => {
+      const kinds: MacroKinds = { protein: 'least', fat: 'most', carbs: 'most' };
+      const held = (of: Macros, by?: MacroKinds) => {
+        const meal = planned(
+          of.protein * 4 + of.fat * 9 + of.carbs * 4,
+          of.protein,
+          of.fat,
+          of.carbs,
+        );
+        expect(
+          macrosOff(meal.nutrition, { dietType: 'balanced', macroSplit: null }, undefined, by),
+        ).toBe(true);
+        const { over, under, missed } = whyMacrosOff({
+          held: meal.nutrition,
+          aim: SPLITS.balanced,
+          dietType: 'balanced',
+          ...(by ? { kinds: by } : {}),
+          meals: [meal],
+          besides: null,
+          overrides: null,
+          usualMeals: 1,
+          single: [],
+        });
+        return { over, under, missed };
+      };
+      // 38 % from protein, 43 % from fat, 19 % from carbohydrate: the most over by aims is protein and fat alike, over
+      // a least and over a most, and only carbohydrate is under, as a most allows.
+      const meatAndCheese = { protein: 190, fat: 95, carbs: 95 };
+      expect(held(meatAndCheese)).toEqual({ over: 'protein', under: 'carbs', missed: 'both' });
+      expect(held(meatAndCheese, kinds)).toEqual({ over: 'fat', under: 'carbs', missed: 'over' });
+      // 10 % from protein: short of a least, and over what a most allows.
+      const pasta = { protein: 50, fat: 40, carbs: 360 };
+      expect(held(pasta, kinds)).toEqual({ over: 'carbs', under: 'protein', missed: 'both' });
+      // 42 % from protein over a least, fat under an aim.
+      const lean = { protein: 210, fat: 25, carbs: 215 };
+      expect(held(lean, { protein: 'least', fat: 'aim', carbs: 'most' })).toEqual({
+        over: 'protein',
+        under: 'fat',
+        missed: 'under',
+      });
     });
 
     it('names of every day off its split one it holds too much of and one it holds too little of', () => {

@@ -778,6 +778,11 @@ export type MacrosOffCause = z.infer<typeof MacrosOffCause>;
 export const MacrosOffWhy = z.object({
   over: MacroName,
   under: MacroName,
+  /**
+   * Which of the two is off, where the kinds of the profile's macros let the other be (`MacroKinds`): under a most and
+   * over a least is no miss. Both where every macro is an aim.
+   */
+  missed: z.enum(['both', 'over', 'under']).default('both'),
   causes: z.array(MacrosOffCause).min(1),
 });
 export type MacrosOffWhy = z.infer<typeof MacrosOffWhy>;

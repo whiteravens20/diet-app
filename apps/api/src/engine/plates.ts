@@ -16,7 +16,13 @@
  */
 import type { Macros, ProteinKind } from '@diet-app/shared';
 import { starchKindOf, type TraitsIngredient } from './dish-traits.js';
-import { countedMacros, countedShares, distanceOnDiet, energyShares } from './nutrition.js';
+import {
+  countedMacros,
+  countedShares,
+  dayDistance,
+  energyShares,
+  type DayJudge,
+} from './nutrition.js';
 import type { RebalanceMeal } from './rebalance.js';
 
 /** The part of a dish an ingredient line is. */
@@ -79,9 +85,9 @@ export interface PlateInput {
   parts: Record<PlatePart, PartHeld>;
   /** What the rest of the person's day holds: every other meal of it, with the fibre its diet may take off. */
   day: Macros & { fiber: number };
-  /** The split the person's day aims at, and their diet, whose ceilings of carbohydrate the distance knows. */
+  /** The split the person's day aims at, and what the day is judged by: one within its kinds needs no other plate. */
   aim: Macros;
-  dietType: string;
+  judge: DayJudge;
   /** The plate the portion has now, which it keeps unless another brings the day nearer by enough. */
   now?: Plate | null;
 }
@@ -118,10 +124,10 @@ export function plateOf(input: PlateInput): Plate {
       held.carbs += input.parts[part].carbs * by;
       held.fiber += input.parts[part].fiber * by;
     }
-    const shares = countedShares(countedMacros(input.dietType, held, held.fiber));
+    const shares = countedShares(countedMacros(input.judge.diet, held, held.fiber));
     if (!shares) return Number.POSITIVE_INFINITY;
     const away = MOVING_PARTS.reduce((sum, part) => sum + Math.abs(plate[part] - 1), 0) / STEP;
-    return distanceOnDiet(shares, input.aim, input.dietType) + NEAR_THE_RECIPE * away;
+    return dayDistance(shares, input.aim, input.judge) + NEAR_THE_RECIPE * away;
   };
 
   // The part with the most energy takes what the others leave: it moves least for it.
@@ -213,15 +219,16 @@ export interface PlatePlace {
  * each the one that brings the person's day nearest its split (`plateOf`), the
  * meals before it on the plates chosen for them and the others as they are.
  * `meals` are the day's rows, those of the places as their recipes have them,
- * at the portions of `scales`; `aim` is what the day aims at, in grams. A
- * place whose plate is the recipe's own is left out.
+ * at the portions of `scales`; `aim` is what the day aims at, in grams, and
+ * `judge` what it is judged by. A place whose plate is the recipe's own is left
+ * out.
  */
 export function plateDay(
   meals: readonly RebalanceMeal[],
   scales: ReadonlyMap<string, number>,
   places: readonly PlatePlace[],
   aim: Macros,
-  dietType: string,
+  judge: DayJudge,
 ): Map<string, Plate> {
   const plates = new Map<string, Plate>();
   const shares = energyShares(aim);
@@ -261,7 +268,7 @@ export function plateDay(
         ];
       }),
     ) as Record<PlatePart, PartHeld>;
-    const plate = plateOf({ parts, day, aim: shares, dietType, now: place.now ?? null });
+    const plate = plateOf({ parts, day, aim: shares, judge, now: place.now ?? null });
     if (!isWholePlate(plate)) plates.set(place.mealId, plate);
   }
   return plates;

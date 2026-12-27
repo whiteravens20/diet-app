@@ -528,6 +528,31 @@ export function kindsDistance(
   return Math.max(over, under);
 }
 
+/** What a day's macros are judged by (`dayDistance`), beside what they aim at. */
+export interface DayJudge {
+  diet: string;
+  /** How its macros are held to what they aim at, as its portions are sized (`sizingKinds`); null for aims alone. */
+  kinds: MacroKinds | null;
+  /** The diet's band rules its carbohydrate: not on a day of grams that stand, which are aimed at as they are. */
+  banded: boolean;
+}
+
+/**
+ * How far a day's shares are from the split it aims at, by what it is judged by: its diet's band of carbohydrate where
+ * that rules it, and the kinds its macros are held to where it has some. The one measure of a day: a plan is made by it,
+ * its plates, toppings and packs are chosen by it, and its page says by it whether the day is off.
+ */
+export function dayDistance(
+  shares: CountedShares,
+  aim: Macros,
+  { diet, kinds, banded }: DayJudge,
+  /** As of `kindsDistance`: what a share past its aim counts in the direction its kind allows, none to a judge. */
+  pull = 0,
+): number {
+  if (kinds) return kindsDistanceOnDiet(shares, aim, diet, kinds, banded, pull);
+  return banded ? distanceOnDiet(shares, aim, diet) : splitDistance(shares, aim);
+}
+
 /**
  * `kindsDistance` on a day's diet: where the diet holds carbohydrate in a band (`CARB_FLOOR`), the band rules it
  * (`aimOnDiet`) and the other two keep their kinds; grams that stand (`banded` false) keep every kind.

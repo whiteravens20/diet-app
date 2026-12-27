@@ -38,7 +38,14 @@ import {
   type ProteinKind,
 } from '@diet-app/shared';
 import { cookAhead } from './cook-ahead.js';
-import { countedMacros, countedShares, distanceOnDiet, energyShares } from './nutrition.js';
+import {
+  countedMacros,
+  countedShares,
+  dayDistance,
+  energyShares,
+  KINDS_PULL,
+  type DayJudge,
+} from './nutrition.js';
 import {
   fitServings,
   kindMealsAround,
@@ -89,6 +96,8 @@ export interface ClosingPlan {
   /** The split the plan aims at, where a day has no aim of its own. */
   split: Macros;
   dietType: DietType;
+  /** What its days are judged by beside its diet, as the planner picked their dishes (`OptimizerInput`). */
+  judge: Pick<DayJudge, 'kinds' | 'banded'>;
   /** What its breakfasts are held to, as the planner held them (`OptimizerInput.breakfasts`). */
   breakfasts?: BreakfastRule;
   mealPrepFriendly: boolean;
@@ -378,9 +387,10 @@ export function closePacks(input: ClosingInput): SizedAssignment[][] {
   const aims = plans.map((plan) =>
     plan.days.map((day) => energyShares(aimOfPlanned(day, plan.split)) ?? plan.split),
   );
+  const judges = plans.map((plan): DayJudge => ({ diet: plan.dietType, ...plan.judge }));
   const distanceOn = (p: number, day: number, held: DayHeld): number => {
     const shares = countedShares(countedMacros(plans[p]!.dietType, held, held.fiber));
-    return shares ? distanceOnDiet(shares, aims[p]![day]!, plans[p]!.dietType) : 0;
+    return shares ? dayDistance(shares, aims[p]![day]!, judges[p]!, KINDS_PULL) : 0;
   };
   const bounds = plans.map((plan, p) =>
     plan.days.map(

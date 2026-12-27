@@ -1,7 +1,8 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import type { Macros } from '@diet-app/shared';
+import type { MacroKinds, Macros } from '@diet-app/shared';
+import type { DayJudge } from './nutrition.js';
 import type { RebalanceMeal } from './rebalance.js';
 import {
   PLATE_RANGE,
@@ -24,10 +25,12 @@ const plateOf = (input: {
   day: Macros;
   aim: Macros;
   dietType: string;
+  kinds?: MacroKinds;
   now?: Plate | null;
 }) =>
   plateOfHeld({
     ...input,
+    judge: { diet: input.dietType, kinds: input.kinds ?? null, banded: true },
     parts: Object.fromEntries(
       Object.entries(input.parts).map(([part, figures]) => [part, { ...figures, fiber: 0 }]),
     ) as Record<PlatePart, PartFigures & { fiber: number }>,
@@ -150,6 +153,20 @@ describe('a person’s plate of a shared dish', () => {
     expect(plate.protein).toBeLessThan(1);
   });
 
+  it('stays the recipe’s where the day’s kinds allow what it holds more of, and is changed for what they do not', () => {
+    const kinds: MacroKinds = { protein: 'least', fat: 'most', carbs: 'most' };
+    const aim = { protein: 0.25, fat: 0.3, carbs: 0.45 };
+    // Rich in protein, which a least allows: by aims alone it would be taken off the plate for starch.
+    const rich = { parts: dish(), day: { protein: 120, fat: 40, carbs: 80 }, aim };
+    expect(plateOf({ ...rich, dietType: 'balanced' }).protein).toBeLessThan(1);
+    expect(plateOf({ ...rich, dietType: 'balanced', kinds })).toEqual(WHOLE_PLATE);
+    // Short of protein and over its most of carbohydrate: changed as by aims.
+    const short = { parts: dish(), day: { protein: 40, fat: 40, carbs: 260 }, aim };
+    const plate = plateOf({ ...short, dietType: 'balanced', kinds });
+    expect(plate.protein).toBeGreaterThan(1);
+    expect(plate.starch).toBeLessThan(1);
+  });
+
   it('stays the recipe’s where the day is on its split, or a plate brings it no nearer worth the name', () => {
     // A day of 2400 kcal that, with the dish as it is, sits on its split: 150 g of protein, 80 of fat, 270 of carbohydrate.
     const parts = dish();
@@ -213,8 +230,9 @@ const row = (id: string, calories: number, macros: RebalanceMeal['macros']): Reb
 const LUNCH = row('lunch', 681, { protein: 61, fat: 13, carbs: 80 });
 /** A breakfast of porridge, heavy on carbohydrate. */
 const BREAKFAST = row('breakfast', 900, { protein: 25, fat: 20, carbs: 155 });
-/** A high-protein day of 2,000 kcal, in grams. */
+/** A high-protein day of 2,000 kcal, in grams, and what it is judged by. */
 const HIGH_PROTEIN = { protein: 175, fat: 67, carbs: 175 };
+const BY_AIMS: DayJudge = { diet: 'high_protein', kinds: null, banded: true };
 
 describe('what a plate changes of a serving', () => {
   it('is each part moved by its share, its energy kept and the rest as it is', () => {
@@ -239,7 +257,7 @@ describe('the plates of a day', () => {
       new Map(),
       [{ mealId: 'lunch', dish: DISH }],
       HIGH_PROTEIN,
-      'high_protein',
+      BY_AIMS,
     );
     const plate = plates.get('lunch')!;
 
@@ -258,14 +276,14 @@ describe('the plates of a day', () => {
       new Map([['lunch', 0.5]]),
       [{ mealId: 'lunch', dish: DISH }],
       HIGH_PROTEIN,
-      'high_protein',
+      BY_AIMS,
     ).get('lunch')!;
     const whole = plateDay(
       [BREAKFAST, LUNCH],
       new Map(),
       [{ mealId: 'lunch', dish: DISH }],
       HIGH_PROTEIN,
-      'high_protein',
+      BY_AIMS,
     ).get('lunch')!;
     // Half a portion moves the day less, so it is moved further.
     expect(half.protein).toBeGreaterThanOrEqual(whole.protein);
@@ -280,7 +298,7 @@ describe('the plates of a day', () => {
         { mealId: 'dinner', dish: DISH },
       ],
       { protein: 205, fat: 78, carbs: 205 },
-      'high_protein',
+      BY_AIMS,
     );
     expect(two.get('lunch')!.protein).toBeGreaterThan(1);
     expect(two.get('dinner')?.protein ?? 1).toBeLessThanOrEqual(two.get('lunch')!.protein);
@@ -295,7 +313,7 @@ describe('the plates of a day', () => {
         new Map(),
         [{ mealId: 'lunch', dish: DISH }],
         HIGH_PROTEIN,
-        'high_protein',
+        BY_AIMS,
       ).size,
     ).toBe(0);
 
@@ -310,7 +328,7 @@ describe('the plates of a day', () => {
         new Map(),
         lunch.map((place) => ({ ...place, now: now ?? null })),
         HIGH_PROTEIN,
-        'high_protein',
+        BY_AIMS,
       ).get('lunch');
     const now = plateOn(100)!;
     expect(plateOn(102)).not.toEqual(now);

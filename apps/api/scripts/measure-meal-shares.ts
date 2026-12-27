@@ -138,6 +138,7 @@ for (const { label, level } of LEVELS) {
                     assignments: sized,
                     split,
                     dietType: diet,
+                    judge: { kinds: null, banded: true },
                     mealPrepFriendly: false,
                     limits: { consecutive, perWeek, twiceADay },
                   },

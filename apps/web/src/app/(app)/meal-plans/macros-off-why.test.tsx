@@ -22,6 +22,7 @@ describe("why a day's macros are off", () => {
     shown({
       over: 'carbs',
       under: 'protein',
+      missed: 'both',
       causes: [{ kind: 'noWaste' }, { kind: 'repeats', count: 1 }, { kind: 'proteinKinds' }],
     });
 
@@ -35,8 +36,20 @@ describe("why a day's macros are off", () => {
   });
 
   it('names carbohydrate as the line of the day does where its diet holds it less its fibre to its band', () => {
-    shown({ over: 'carbs', under: 'fat', causes: [{ kind: 'diet' }] }, true);
+    shown({ over: 'carbs', under: 'fat', missed: 'both', causes: [{ kind: 'diet' }] }, true);
 
     expect(screen.getByText('Too much carbohydrate less fibre, too little fat.')).toBeVisible();
   });
+
+  it.each([
+    ['over', 'Too much fat.'],
+    ['under', 'Too little carbohydrate.'],
+  ] as const)(
+    "says the one of the two the profile's limits hold against the day (%s)",
+    (missed, said) => {
+      shown({ over: 'fat', under: 'carbs', missed, causes: [{ kind: 'diet' }] });
+
+      expect(screen.getByText(said)).toBeVisible();
+    },
+  );
 });

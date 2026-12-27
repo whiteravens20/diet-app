@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { MealPlan, MealSwapPreview, PlannedMeal, Profile } from '@diet-app/shared';
+import type { MacroKinds, MealPlan, MealSwapPreview, PlannedMeal, Profile } from '@diet-app/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -265,21 +265,39 @@ describe('what a swap offers', () => {
       expect(offered.dayAfter.protein).toBeGreaterThan(0);
     });
 
-    it('tells a model what the day lacks, with the nearest first', async () => {
+    /** What a model is told as it is asked for a lunch in the place of the plan's. */
+    const told = async (plan: MealPlan): Promise<string> => {
       await t.prisma.user.update({ where: { id: user.id }, data: { aiMode: 'admin' } });
-      const plan = await aPlan(t, user, profile, { durationDays: 1 });
       t.model.reply({ text: 'no answer to read' });
-
       await t
         .http()
         .post('/api/meal-plans/ai-swap-meal/preview')
         .set(as(user))
         .send({ planId: plan.id, plannedMealId: lunchOf(plan).id })
         .expect(201);
+      return t.model.requests.at(-1)!.prompt;
+    };
 
-      const prompt = t.model.requests.at(-1)!.prompt;
-      expect(prompt).toContain('the whole day aims at');
+    it('tells a model what the day lacks, with the nearest first', async () => {
+      const plan = await aPlan(t, user, profile, { durationDays: 1 });
+
+      const prompt = await told(plan);
+
+      const { protein, fat, carbs } = plan.days[0]!.targetMacros;
+      expect(prompt).toContain(`the whole day aims at ${protein}P/${fat}F/${carbs}C.`);
       expect(prompt).toContain('brings the day nearest what it aims at');
+    });
+
+    it('tells a model which of the macros of a profile are limits', async () => {
+      const macroKinds: MacroKinds = { protein: 'least', fat: 'aim', carbs: 'most' };
+      const plan = await aPlan(t, user, await aProfile(t, user, { macroKinds }), {
+        durationDays: 1,
+      });
+
+      const { protein, fat, carbs } = plan.days[0]!.targetMacros;
+      expect(await told(plan)).toContain(
+        `the whole day is to hold at least ${protein}P, about ${fat}F and at most ${carbs}C.`,
+      );
     });
   });
 

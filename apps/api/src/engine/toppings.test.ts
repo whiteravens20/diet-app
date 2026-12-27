@@ -76,6 +76,8 @@ const food = (key: string): ToppingFood => option(key).food;
 
 const anyone: ToppingEater = {
   diet: 'balanced',
+  kinds: null,
+  banded: true,
   allergens: [],
   excluded: new Set(),
   disliked: new Set(),
@@ -494,6 +496,21 @@ describe('the topping a day is given', () => {
       ),
     ).toBeNull();
     expect(bestTopping(shortOfCarbs, 1900, balanced, [], ALL, anyone)).toBeNull();
+  });
+
+  it('gives nothing to a day its kinds let be, and what it lacks to one they do not', () => {
+    const limits: ToppingEater = {
+      ...anyone,
+      kinds: { protein: 'least', fat: 'most', carbs: 'most' },
+    };
+    const place: ToppingPlace[] = [{ mealId: 'lunch', meal: 'lunch', dish: PLATE }];
+    // 60 g over its protein, the energy off its carbohydrate: off its split by aims, within a least and two mosts.
+    const rich: Figures = { calories: 1900, protein: 155, fat: 63, carbs: 178, fiber: 0 };
+    expect(bestTopping(rich, 1900, balanced, place, ALL, anyone)).not.toBeNull();
+    expect(bestTopping(rich, 1900, balanced, place, ALL, limits)).toBeNull();
+    // Short of its protein, which a least holds against it: given protein as by aims.
+    const picked = bestTopping(shortOfProtein, 2800, highProtein, place, ALL, limits)!;
+    expect(picked).toEqual(bestTopping(shortOfProtein, 2800, highProtein, place, ALL, anyone));
   });
 
   it('brings a day short of its calories nearer them without leaving its split', () => {

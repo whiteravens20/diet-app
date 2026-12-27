@@ -29,9 +29,10 @@ import {
   carbFloor,
   countedMacros,
   countedShares,
-  distanceOnDiet,
+  dayDistance,
   energyShares,
   MACROS_OFF,
+  type DayJudge,
 } from './nutrition.js';
 import type { Pack } from './packs.js';
 import { REBALANCE_TOLERANCE } from './rebalance.js';
@@ -253,9 +254,8 @@ const MEAT_STAND_IN = /(^|-)(tofu|tempeh|seitan)($|-)/;
 export const holdsAMeatStandIn = (slugs: readonly (string | null)[]): boolean =>
   slugs.some((slug) => slug !== null && MEAT_STAND_IN.test(slug));
 
-/** The person whose plate a topping would be on, as the check reads them. */
-export interface ToppingEater {
-  diet: string;
+/** The person whose plate a topping would be on, as the check reads them, and what their day is judged by. */
+export interface ToppingEater extends DayJudge {
   allergens: readonly string[];
   /** Ingredients they rule out. */
   excluded: ReadonlySet<string>;
@@ -390,7 +390,7 @@ export function bestTopping(
   if (aimed === null || target <= 0) return null;
   const distance = (held: Macros & { fiber: number }): number => {
     const shares = countedShares(countedMacros(eater.diet, held, held.fiber));
-    return shares === null ? Number.POSITIVE_INFINITY : distanceOnDiet(shares, aimed, eater.diet);
+    return shares === null ? Number.POSITIVE_INFINITY : dayDistance(shares, aimed, eater);
   };
   const off = distance(day) > MACROS_OFF;
   const under = day.calories < target * (1 - REBALANCE_TOLERANCE);
@@ -551,7 +551,7 @@ export function bestCarbTopping(
   const before = sharesOf(day);
   if (before === null || before.carbs >= floor) return null;
   // Never off the split where the day is on it, nor further off where it is off.
-  const offAt = Math.max(MACROS_OFF, distanceOnDiet(before, aimed, eater.diet));
+  const offAt = Math.max(MACROS_OFF, dayDistance(before, aimed, eater));
 
   let best: {
     choice: ToppingChoice;
@@ -576,7 +576,7 @@ export function bestCarbTopping(
           fiber: day.fiber * rest + added.fiber,
         });
         if (after === null || after.carbs <= before.carbs) continue;
-        const score = distanceOnDiet(after, aimed, eater.diet);
+        const score = dayDistance(after, aimed, eater);
         if (score > offAt) continue;
         const reaches = after.carbs >= floor;
         const early = DAY_ORDER.indexOf(place.meal);

@@ -185,6 +185,7 @@ for (const diet of DietType.options.filter((option) => option !== 'custom')) {
                   assignments: sized,
                   split,
                   dietType: diet,
+                  judge: { kinds: null, banded: true },
                   mealPrepFriendly: false,
                   limits: { consecutive, perWeek, twiceADay },
                 },

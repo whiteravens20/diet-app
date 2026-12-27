@@ -8,6 +8,7 @@ import type { Prisma } from '@prisma/client';
 import type { LabelTotals, Unit } from '@diet-app/shared';
 import { proposeTraits, traitsOf } from '../engine/dish-traits.js';
 import { labelOfAmount } from '../engine/label-totals.js';
+import type { DayJudge } from '../engine/nutrition.js';
 import { keepDaysOf } from '../engine/packs.js';
 import { proteinKindsOf } from '../engine/optimizer.js';
 import { fullKindsOn } from '../engine/topped-days.js';
@@ -135,9 +136,12 @@ export async function dishTraitsOf(
   );
 }
 
-/** A profile as the check of a topping reads it, the kinds of protein it has no more meals of given. */
+/**
+ * A profile as the check of a topping reads it, with what its day is judged by and the kinds of protein it has no more
+ * meals of.
+ */
 export function eaterOf(
-  diet: string,
+  { diet, kinds, banded }: DayJudge,
   preferences: {
     allergens: string[];
     excludedIngredientIds: string[];
@@ -148,6 +152,8 @@ export function eaterOf(
 ): ToppingEater {
   return {
     diet,
+    kinds,
+    banded,
     allergens: preferences?.allergens ?? [],
     excluded: new Set(respectExclusions ? (preferences?.excludedIngredientIds ?? []) : []),
     disliked: new Set(preferences?.dislikedIngredientIds ?? []),
@@ -198,15 +204,17 @@ const DAY_MS = 86_400_000;
 
 /**
  * What the toppings of a day are decided from: the foods of the list, the
- * traits of the dishes at its places, the person, held to the kinds of protein
- * the day, and the seven days it is one of, have no more meals of, the
- * toppings the person has on the other days of those weeks (`used`), and on
- * the six days before it alone (`usedBefore`), as a run of the planner counts
- * them for a topping of carbohydrate.
+ * traits of the dishes at its places, the person, their day judged by `judge`
+ * (`judgeOfDay`) and held to the kinds of protein the day, and the seven days
+ * it is one of, have no more meals of, the toppings the person has on the
+ * other days of those weeks (`used`), and on the six days before it alone
+ * (`usedBefore`), as a run of the planner counts them for a topping of
+ * carbohydrate.
  */
 export async function toppingAskOfDay(
   db: Pick<Prisma.TransactionClient, 'ingredient' | 'recipe' | 'profile' | 'plannedMeal'>,
-  plan: { id: string; profileId: string; dietType: string },
+  plan: { id: string; profileId: string },
+  judge: DayJudge,
   date: Date,
   placeRecipeIds: readonly string[],
 ): Promise<{
@@ -301,7 +309,7 @@ export async function toppingAskOfDay(
   return {
     options,
     traits,
-    eater: eaterOf(plan.dietType, profile?.preferences ?? null, fullKinds),
+    eater: eaterOf(judge, profile?.preferences ?? null, fullKinds),
     used,
     usedBefore,
   };

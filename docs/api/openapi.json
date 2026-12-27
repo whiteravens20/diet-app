@@ -22813,6 +22813,15 @@
           "under": {
             "$ref": "#/components/schemas/MacroName"
           },
+          "missed": {
+            "default": "both",
+            "type": "string",
+            "enum": [
+              "both",
+              "over",
+              "under"
+            ]
+          },
           "causes": {
             "minItems": 1,
             "type": "array",
@@ -22824,6 +22833,7 @@
         "required": [
           "over",
           "under",
+          "missed",
           "causes"
         ],
         "additionalProperties": false

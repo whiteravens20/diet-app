@@ -28,13 +28,13 @@ import {
   aimOnDiet,
   countedMacros,
   countedShares,
+  dayDistance,
   dayMacros,
-  distanceOnDiet,
-  kindsDistanceOnDiet,
   energyShares,
   gramsOnDay,
   type CountedMacros,
   type CountedShares,
+  type DayJudge,
   keptProteinSplit,
   MACROS_OFF,
   macrosOfShares,
@@ -42,7 +42,6 @@ import {
   sharesOf,
   shownTarget,
   sizingKinds,
-  splitDistance,
 } from '../engine/nutrition.js';
 import {
   labelOfAmount,
@@ -485,21 +484,6 @@ const KeptAim = z.object({
 type PlanAim = { dietType: string; macroSplit: unknown; calorieTarget: number };
 
 /**
- * The kinds a day of a plan is sized by (`sizeDay`): those of its profile, stored as `macroKinds`, carbohydrate an aim
- * where the band of the day's diet rules it, and none for a day of grams that stand without kinds.
- */
-function kindsOfSizing(
-  macroKinds: unknown,
-  dayPlan: { dietType: string; macroSplit: unknown },
-): MacroKinds | null {
-  return sizingKinds(
-    storedMacroKinds(macroKinds),
-    dayPlan.dietType,
-    storedPlanGrams(dayPlan.macroSplit) === null,
-  );
-}
-
-/**
  * The plan as a day of it aims: as the plan is, or for a day before a change of the plan's diet, split or base target
  * from a later day, as the plan was then (`MealPlanDay.aim`, kept by `keepDayAims`).
  */
@@ -564,19 +548,34 @@ export const aimOfDay = (
 
 /**
  * What a day of a plan is sized against (`sizeDay`, `rebalanceDays`, the ranking of a swap): its aim, its diet, and the
- * kinds its profile judges its macros by (`kindsOfSizing`). Every sizing of a plan's day takes them from here, so that
+ * kinds its profile judges its macros by (`judgeOfDay`). Every sizing of a plan's day takes them from here, so that
  * none of them sizes a day of kinds as one of aims.
  */
 export function sizingOfDay(
   day: { calorieTarget: number; overrides: unknown; aim: unknown },
   plan: PlanAim & { profile?: { macroKinds: unknown } | null },
 ): { aim: Macros; dietType: string; kinds: MacroKinds | null } {
-  const aimed = planOfDay(day, plan);
-  return {
-    aim: aimOfDay(day, plan),
-    dietType: aimed.dietType,
-    kinds: kindsOfSizing(plan.profile?.macroKinds, aimed),
-  };
+  const { diet, kinds } = judgeOfDay(day, plan);
+  return { aim: aimOfDay(day, plan), dietType: diet, kinds };
+}
+
+/** What a day of a plan is judged by (`dayDistance`), by the kinds of its profile now. */
+export const judgeOfDay = (
+  day: { aim: unknown },
+  plan: Omit<PlanAim, 'calorieTarget'> & { profile?: { macroKinds: unknown } | null },
+): DayJudge => judgeOn(planOfDay(day, plan), storedMacroKinds(plan.profile?.macroKinds));
+
+/**
+ * What a day of a plan of this diet and split is judged by, its macros held to `kinds`: carbohydrate an aim where the
+ * diet's band rules it, and by aims alone where no kind is left. A plan made for grams that stand is held to them as
+ * they are, not inside its diet's band.
+ */
+export function judgeOn(
+  { dietType, macroSplit }: Omit<PlanAim, 'calorieTarget'>,
+  kinds: MacroKinds | null,
+): DayJudge {
+  const banded = storedPlanGrams(macroSplit) === null;
+  return { diet: dietType, kinds: sizingKinds(kinds, dietType, banded), banded };
 }
 
 /**
@@ -746,7 +745,7 @@ export function standingOf(
 /**
  * What a day of a plan holds of protein, fat and carbohydrate is far from what
  * it aims at: `aim`, the grams of a day (`aimOfDay`), or else the plan's split,
- * as the plan's diet measures it (`distanceOnDiet`).
+ * by what the day is judged by (`dayDistance`).
  */
 export function macrosOff(
   held: CountedMacros,
@@ -758,15 +757,7 @@ export function macrosOff(
   const shares = countedShares(held);
   // Without a target, a plan of protein per kilogram is measured against its split as it was made.
   const split = (aim && energyShares(aim)) ?? sharesOfPlanDay(plan, plan.calorieTarget ?? 0);
-  if (shares === null) return false;
-  // A plan made for grams that stand is held to them as they are, not inside its diet's band.
-  const grams = storedPlanGrams(plan.macroSplit) !== null;
-  const distance = kinds
-    ? kindsDistanceOnDiet(shares, split, plan.dietType, kinds, !grams)
-    : grams
-      ? splitDistance(shares, split)
-      : distanceOnDiet(shares, split, plan.dietType);
-  return distance > MACROS_OFF;
+  return shares !== null && dayDistance(shares, split, judgeOn(plan, kinds)) > MACROS_OFF;
 }
 
 /**
@@ -843,17 +834,18 @@ const FIXED_SHARE = 0.25;
 
 /**
  * Why the macros of a day off its split (`macrosOff`) are off (`MacrosOffWhy`): what it holds the most too much and
- * the most too little of against the split as its diet measures it (`aimOnDiet`), and what makes it so: what the
- * plan does not change, where it holds a quarter of the day or more and is far from the split itself; the day's
- * settings; meals chosen by hand; times of day a single dish fit when the plan was made; and, where nothing of
- * these, the diet's dishes themselves.
+ * the most too little of against the split as its diet measures it (`aimOnDiet`), first of what its kinds hold against
+ * it, and which of the two that is; and what makes it so: what the plan does not change, where it holds a quarter of
+ * the day or more and is far from the split itself; the day's settings; meals chosen by hand; times of day a single
+ * dish fit when the plan was made; and, where nothing of these, the diet's dishes themselves.
  */
 export function whyMacrosOff(day: {
   /** What the day holds, its diary and other plans' eaten meals included, with the fibre its diet takes off. */
   held: Amounts & { fiber: number };
   /** The shares of energy the day aims at. */
   aim: Macros;
-  dietType: string;
+  /** What the day is judged by, as it was found to be off (`macrosOff`). */
+  judge: DayJudge;
   meals: readonly MealOfDay[];
   /** What the diary holds of the day and other plans' meals eaten on it, with the fibre its diet takes off. */
   besides: (Amounts & { fiber: number }) | null;
@@ -868,15 +860,25 @@ export function whyMacrosOff(day: {
    */
   settings?: PlanSettingsOff;
 }): MacrosOffWhy {
+  const { diet, kinds, banded } = day.judge;
   const shares =
-    countedShares(countedMacros(day.dietType, day.held, day.held.fiber)) ??
-    (day.aim as CountedShares);
-  const against = aimOnDiet(shares, day.aim, day.dietType);
-  const leans = (['protein', 'fat', 'carbs'] as const).map(
-    (part) => [part, shares[part] - against[part]] as const,
-  );
-  const most = leans.reduce((a, b) => (b[1] > a[1] ? b : a));
-  const least = leans.reduce((a, b) => (b[1] < a[1] ? b : a));
+    countedShares(countedMacros(diet, day.held, day.held.fiber)) ?? (day.aim as CountedShares);
+  const against = banded ? aimOnDiet(shares, day.aim, diet) : day.aim;
+  const leans = (['protein', 'fat', 'carbs'] as const).map((part) => ({
+    part,
+    by: shares[part] - against[part],
+  }));
+  /** The macro furthest off one way, first of those it counts against: over a least and under a most is allowed. */
+  const furthest = (way: 1 | -1) => {
+    const counts = ({ part, by }: (typeof leans)[number]) =>
+      way * by > 0 && kinds?.[part] !== (way > 0 ? 'least' : 'most');
+    const lean = [...leans].sort(
+      (a, b) => Number(counts(b)) - Number(counts(a)) || way * (b.by - a.by),
+    )[0]!;
+    return { part: lean.part, counts: counts(lean) };
+  };
+  const over = furthest(1);
+  const under = furthest(-1);
   const causes: MacrosOffCause[] = [];
   const fixedMeals = day.meals.filter((meal) => meal.fixed);
   const fixed = sumNutrition([
@@ -890,11 +892,11 @@ export function whyMacrosOff(day: {
     of.fat * KCAL_PER_GRAM.fat +
     of.carbs * KCAL_PER_GRAM.carbs;
   const share = energy(day.held) > 0 ? energy(fixed) / energy(day.held) : 0;
-  const fixedShares = countedShares(countedMacros(day.dietType, fixed, fixedFiber));
+  const fixedShares = countedShares(countedMacros(diet, fixed, fixedFiber));
   if (
     share >= FIXED_SHARE &&
     fixedShares &&
-    distanceOnDiet(fixedShares, day.aim, day.dietType) > MACROS_OFF
+    dayDistance(fixedShares, day.aim, day.judge) > MACROS_OFF
   )
     causes.push({ kind: 'fixed', share: Math.min(100, Math.round(share * 100)) });
   const own = day.overrides;
@@ -910,7 +912,12 @@ export function whyMacrosOff(day: {
   if (day.settings?.repeats) causes.push({ kind: 'repeats', count: day.settings.repeats });
   if (day.settings?.proteinKinds) causes.push({ kind: 'proteinKinds' });
   if (causes.length === 0) causes.push({ kind: 'diet' });
-  return { over: most[0], under: least[0], causes };
+  return {
+    over: over.part,
+    under: under.part,
+    missed: over.counts === under.counts ? 'both' : over.counts ? 'over' : 'under',
+    causes,
+  };
 }
 
 /**

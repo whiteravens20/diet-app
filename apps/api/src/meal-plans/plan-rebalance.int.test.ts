@@ -267,6 +267,7 @@ describe('a plan with skipped days, and the rebalance of the rest of a plan', ()
       expect(plan.days[0]!.macrosOffWhy).toEqual({
         over: 'fat',
         under: 'carbs',
+        missed: 'both',
         causes: [{ kind: 'cookTime', minutes: 15 }],
       });
     });

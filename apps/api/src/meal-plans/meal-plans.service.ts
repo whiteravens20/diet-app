@@ -146,6 +146,8 @@ import { countedCarbsOf, countedMacros, energyShares } from '../engine/nutrition
 import { ingredientEaten, productEaten } from '../diary/chosen-food.js';
 import {
   aimOfDay,
+  judgeOfDay,
+  judgeOn,
   sizingOfDay,
   keepsOnTarget,
   averageDay,
@@ -2072,7 +2074,7 @@ export class MealPlansService {
         m.toppingKey !== null &&
         BAND_CARB_TOPPINGS.has(m.toppingKey),
     );
-    return { day, pots, rows, diary, counted, dayPlan, band, standingCarbs };
+    return { day, pots, rows, diary, counted, band, standingCarbs };
   }
 
   /** The sizing of a day `rebalanceDayInternal` makes, made and written. */
@@ -2085,7 +2087,7 @@ export class MealPlansService {
   ): Promise<RebalanceSummary | null> {
     const start = await this.dayToSize(dayId, tx, today, least);
     if (!start) return null;
-    const { day, pots, rows, counted, dayPlan, band, standingCarbs } = start;
+    const { day, pots, rows, counted, band, standingCarbs } = start;
     // A meal eaten from a pot cooked already is held to what the pot holds for it, which it keeps before it moves.
     await keepPots(tx, day.meals, pots);
     if (day.plan.jointPlanId === null && band) {
@@ -2105,7 +2107,8 @@ export class MealPlansService {
         .sort((a, b) => mealRank(a.mealType) - mealRank(b.mealType));
       const ask = await toppingAskOfDay(
         tx,
-        { id: day.planId, profileId: day.plan.profileId, dietType: dayPlan.dietType },
+        { id: day.planId, profileId: day.plan.profileId },
+        judgeOfDay(day, day.plan),
         day.date,
         open.map((m) => m.recipeId!),
       );
@@ -2345,11 +2348,8 @@ export class MealPlansService {
       .sort((a, b) => mealRank(a.mealType) - mealRank(b.mealType));
     const ask = await toppingAskOfDay(
       tx,
-      {
-        id: day.planId,
-        profileId: day.plan.profileId,
-        dietType: planOfDay(day, day.plan).dietType,
-      },
+      { id: day.planId, profileId: day.plan.profileId },
+      judgeOfDay(day, day.plan),
       day.date,
       places.map((m) => m.recipeId!),
     );
@@ -2409,7 +2409,7 @@ export class MealPlansService {
       return { kept: true as const, macrosBefore };
     const aim = aimOfDay(day, day.plan);
     const bare = [...rowsWith(new Map()), ...stays].map(toEngineMeal);
-    const plates = plateDay(bare, new Map(), plating, aim, planOfDay(day, day.plan).dietType);
+    const plates = plateDay(bare, new Map(), plating, aim, ask.eater);
     const platingOf = new Map(plating.map((place) => [place.mealId, place]));
     const storedPlates = new Map(
       [...plates].map(([mealId, plate]) => [
@@ -3645,7 +3645,7 @@ export class MealPlansService {
           ? whyMacrosOff({
               held: { ...dayNutrition, fiber: dayFiber },
               aim: energyShares(aimOfDay(day, plan)) ?? sharesOfPlanDay(aimed, aimed.calorieTarget),
-              dietType: aimed.dietType,
+              judge: judgeOn(aimed, dayKinds),
               meals: meals.map((meal, at) => {
                 const row = orderedMeals[at]!;
                 return {
@@ -4548,7 +4548,6 @@ type DayToSize = {
   rows: RebalanceRow[];
   diary: Map<string, DiaryOnDay>;
   counted: RebalanceRow[];
-  dayPlan: SizingDay['plan'];
   band: BandLimits | null;
   standingCarbs: boolean;
 };
