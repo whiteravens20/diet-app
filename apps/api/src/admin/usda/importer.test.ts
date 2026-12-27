@@ -135,6 +135,29 @@ describe('importing foods', () => {
     expect(result.skipped).toBe(1);
   });
 
+  it('takes names that differ in their punctuation alone for one food, which the catalogue would know by one slug', async () => {
+    const [food] = foods;
+    const { rows, result } = await imported([
+      { ...food!, description: 'Beans, snap, green, raw' },
+      { ...food!, description: 'Beans, snap (green), raw' },
+    ]);
+
+    expect(rows.map((row) => row.slug)).toEqual(['beans-snap-green-raw']);
+    expect(result).toMatchObject({ kept: 1, skipped: 1 });
+  });
+
+  it('takes a whole record of a food another record of was left out', async () => {
+    const [food] = foods;
+    const { result, row } = await imported([
+      { ...food!, foodNutrients: [] },
+      food!,
+      { ...food!, foodNutrients: [] },
+    ]);
+
+    expect(row(food!.description)).toBeDefined();
+    expect(result).toMatchObject({ kept: 1, refused: 1, skipped: 1 });
+  });
+
   it('writes the same file for the same input, and leaves nothing else behind but its record', async () => {
     const first = await imported();
     const second = await imported([...foods].reverse());

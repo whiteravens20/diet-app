@@ -323,12 +323,12 @@ export async function runImport(opts: ImportOptions): Promise<ImportResult> {
       }
 
       const name = food.description.trim();
-      const key = name.toLowerCase();
-      if (seen.has(key)) {
+      // The catalogue knows a food by its slug: names that differ in a comma alone are one food.
+      const slug = slugify(name);
+      if (seen.has(slug)) {
         skipped++;
         continue;
       }
-      seen.add(key);
 
       const macros = macrosOf(food.foodNutrients);
       if ('refused' in macros) {
@@ -336,6 +336,7 @@ export async function runImport(opts: ImportOptions): Promise<ImportResult> {
         if (refusals.length < LISTED_REFUSALS) refusals.push({ name, reason: macros.refused });
         continue;
       }
+      seen.add(slug);
       const { allergens, diets } = classify(name, sourceCategory);
       const label = labelOf(food.foodNutrients, macros);
       // Meat and fish have no fibre: a blank there is a zero.
@@ -344,7 +345,7 @@ export async function runImport(opts: ImportOptions): Promise<ImportResult> {
       }
 
       ingredients.push({
-        slug: slugify(name),
+        slug,
         name: { en: name },
         category,
         canonicalUnit: 'g',
