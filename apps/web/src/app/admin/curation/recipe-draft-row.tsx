@@ -122,6 +122,7 @@ export function RecipeDraftRow({
   const onCancelEdit = () => {
     setEdit(editOf(draft));
     setPreview(null);
+    setError(null);
     setEditing(false);
   };
 

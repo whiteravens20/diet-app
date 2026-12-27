@@ -303,6 +303,10 @@ describe('the card of the instance’s own recipes', () => {
       ),
     ).toBeInTheDocument();
     expect(row.getByLabelText(titleOf)).toHaveValue('Rice bowl');
+
+    // Put aside, the edit takes its refusal with it.
+    await user.click(row.getByRole('button', { name: curation.cancel }));
+    expect(row.queryByText(new RegExp(en.errors.LIBRARY_RECIPE_REFUSED))).toBeNull();
   });
 
   it('says when the instance’s files could not be written after a change', async () => {

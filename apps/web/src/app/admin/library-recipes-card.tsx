@@ -297,6 +297,7 @@ function LibraryRecipeRow({
   const onCancel = () => {
     setEdit(editOf(current));
     setPreview(null);
+    setError(null);
     setEditing(false);
   };
   // The cuisine and the traits move no figure: each is saved as it is chosen.

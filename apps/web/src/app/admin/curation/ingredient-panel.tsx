@@ -435,6 +435,7 @@ function IngredientDraftRow({
 
   const onCancelEdit = () => {
     setDraftSuggestions(draft.suggestions);
+    setError(null);
     setEditing(false);
   };
 

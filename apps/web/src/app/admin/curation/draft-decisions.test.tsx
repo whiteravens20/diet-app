@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocaleReview } from '@diet-app/shared';
 import { adminApi, type IngredientNameDraft, type RecipeDraft } from '@/lib/admin-api';
+import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import polish from '../../../../messages/pl.json';
 import { IngredientPanel } from './ingredient-panel';
@@ -638,6 +639,32 @@ describe('the text of a recipe draft in the administrator’s editor', () => {
         screen.getByRole('textbox', { name: spaced(`${texts.descriptionLabel} · ${locale}`) }),
       ).toHaveValue(description);
     }
+  });
+});
+
+describe('an edit of a draft in the administrator’s panel that was refused', () => {
+  it.each([
+    [
+      'a recipe',
+      'patchRecipeDraft',
+      <RecipeDraftRow key="recipe" draft={aRecipeDraft()} onChanged={() => undefined} />,
+    ],
+    ['the name of an ingredient', 'patchIngredientNameDraft', null],
+  ] as const)('takes its refusal with it once it is put aside (%s)', async (_of, patch, row) => {
+    vi.spyOn(adminApi, patch).mockRejectedValue(
+      new ApiClientError(0, 'NETWORK', 'Nothing answered.'),
+    );
+    if (row) shown(row);
+    else panelOver([anIngredientNameDraft()]);
+    if (row)
+      await userEvent.click(screen.getByRole('button', { name: /Greek yogurt with almonds/ }));
+    await userEvent.click(await screen.findByRole('button', { name: texts.edit }));
+    await userEvent.click(screen.getByRole('button', { name: texts.save }));
+    expect(await screen.findByText(messages.errors.NETWORK)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: texts.cancel }));
+
+    expect(screen.queryByText(messages.errors.NETWORK)).toBeNull();
   });
 });
 
