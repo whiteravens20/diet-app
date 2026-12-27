@@ -245,6 +245,40 @@ describe('updating the curated database', () => {
     expect((await search()).body).toMatchObject([{ id: heirloom }]);
   });
 
+  it('retires an ingredient the data dropped that a profile names alone: as a favourite, ruled out or disliked', async () => {
+    const data = editableData();
+    const slugs = ['heirloom-tomato', 'cherry-tomato', 'yellow-tomato'];
+    data.edit<Row>('ingredients.json', (rows) => [
+      ...rows,
+      ...slugs.map((slug) => ({
+        ...rows.find((r) => r.slug === 'tomato')!,
+        slug,
+        name: { en: slug },
+      })),
+    ]);
+    await updateDatabase(t.prisma, data.dir, quiet);
+    const [favourite, ruledOut, disliked] = await Promise.all(slugs.map(idOf));
+    const named = {
+      favoriteIngredientIds: [favourite!],
+      excludedIngredientIds: [ruledOut!],
+      dislikedIngredientIds: [disliked!],
+    };
+    const profile = await aProfile(t, await aUser(t));
+    await t.prisma.profilePreference.update({ where: { profileId: profile.id }, data: named });
+
+    data.edit<Row>('ingredients.json', (rows) => rows.filter((r) => !slugs.includes(r.slug)));
+    const result = await updateDatabase(t.prisma, data.dir, quiet);
+
+    expect(result).toMatchObject({
+      retiredIngredients: 3,
+      deletedIngredients: 0,
+      repairedProfiles: 0,
+    });
+    expect(
+      await t.prisma.profilePreference.findUniqueOrThrow({ where: { profileId: profile.id } }),
+    ).toMatchObject(named);
+  });
+
   it('retires a recipe the data dropped while a plan still uses it, and deletes the others', async () => {
     const user = await aUser(t);
     const plan = await aPlan(t, user, await aProfile(t, user));
@@ -679,7 +713,11 @@ describe('updating the curated database', () => {
     const gone = '00000000-0000-4000-8000-000000000000';
     await t.prisma.profilePreference.update({
       where: { profileId: profile.id },
-      data: { excludedIngredientIds: [gone, tofu], favoriteIngredientIds: [gone] },
+      data: {
+        excludedIngredientIds: [gone, tofu],
+        favoriteIngredientIds: [gone],
+        dislikedIngredientIds: [tofu, gone],
+      },
     });
     await t.prisma.favoriteSet.create({
       data: { profileId: profile.id, label: 'Lost', slots: { lunch: gone } },
@@ -693,10 +731,11 @@ describe('updating the curated database', () => {
     });
     expect(preferences.excludedIngredientIds).toEqual([tofu]);
     expect(preferences.favoriteIngredientIds).toEqual([]);
+    expect(preferences.dislikedIngredientIds).toEqual([tofu]);
     expect(await t.prisma.favoriteSet.count({ where: { profileId: profile.id } })).toBe(0);
     expect(
       await t.prisma.notification.findMany({ where: { profileId: profile.id } }),
-    ).toMatchObject([{ type: 'preferences_review', payload: { ingredients: 2, recipes: 1 } }]);
+    ).toMatchObject([{ type: 'preferences_review', payload: { ingredients: 3, recipes: 1 } }]);
   });
 
   it('cannot delete an ingredient a pantry holds, whatever asks', async () => {

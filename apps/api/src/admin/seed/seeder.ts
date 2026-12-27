@@ -725,6 +725,13 @@ async function moveToSuccessors(
   return moved;
 }
 
+/** The lists of a profile that name ingredients by their ids alone, without a foreign key. */
+const NAMED_BY_A_PROFILE = {
+  favoriteIngredientIds: true,
+  excludedIngredientIds: true,
+  dislikedIngredientIds: true,
+} as const satisfies Prisma.ProfilePreferenceSelect;
+
 /**
  * Ingredients the data no longer carries. One that a recipe, a pantry row, a
  * preference, a shopping list or a draft still uses is retired; the rest are
@@ -761,12 +768,8 @@ async function retireIngredients(
   if (dropped.length === 0) return { deleted: [], retired: 0, keptImported: kept.length };
 
   const referenced = new Set<string>();
-  for (const pref of await db.profilePreference.findMany({
-    select: { favoriteIngredientIds: true, excludedIngredientIds: true },
-  })) {
-    for (const id of [...pref.favoriteIngredientIds, ...pref.excludedIngredientIds])
-      referenced.add(id);
-  }
+  for (const named of await db.profilePreference.findMany({ select: NAMED_BY_A_PROFILE }))
+    for (const id of Object.values(named).flat()) referenced.add(id);
   for (const item of await db.shoppingListItem.findMany({
     distinct: ['ingredientId'],
     select: { ingredientId: true },
@@ -984,22 +987,19 @@ async function repairDanglingReferences(db: Db): Promise<number> {
     lost.set(profileId, entry);
   };
 
-  for (const pref of await db.profilePreference.findMany({
-    select: { id: true, profileId: true, favoriteIngredientIds: true, excludedIngredientIds: true },
+  const there = (ids: readonly string[]) => ids.filter((id) => ingredientIds.has(id));
+  for (const { id, profileId, ...named } of await db.profilePreference.findMany({
+    select: { id: true, profileId: true, ...NAMED_BY_A_PROFILE },
   })) {
-    const favorite = pref.favoriteIngredientIds.filter((id) => ingredientIds.has(id));
-    const excluded = pref.excludedIngredientIds.filter((id) => ingredientIds.has(id));
-    const gone =
-      pref.favoriteIngredientIds.length -
-      favorite.length +
-      pref.excludedIngredientIds.length -
-      excluded.length;
+    const kept = {
+      favoriteIngredientIds: there(named.favoriteIngredientIds),
+      excludedIngredientIds: there(named.excludedIngredientIds),
+      dislikedIngredientIds: there(named.dislikedIngredientIds),
+    };
+    const gone = Object.values(named).flat().length - Object.values(kept).flat().length;
     if (gone === 0) continue;
-    await db.profilePreference.update({
-      where: { id: pref.id },
-      data: { favoriteIngredientIds: favorite, excludedIngredientIds: excluded },
-    });
-    note(pref.profileId, 'ingredients', gone);
+    await db.profilePreference.update({ where: { id }, data: kept });
+    note(profileId, 'ingredients', gone);
   }
 
   for (const set of await db.favoriteSet.findMany({
