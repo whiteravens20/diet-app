@@ -2327,5 +2327,471 @@
         "value": 122
       }
     ]
+  },
+  {
+    "fdcId": 2346405,
+    "description": "Celery, raw",
+    "dataType": "Foundation",
+    "foodCategory": "Vegetables and Vegetable Products",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 0.162
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 0.492
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 3.32
+      },
+      {
+        "nutrientNumber": "957",
+        "nutrientName": "Energy (Atwater General Factors)",
+        "unitName": "KCAL",
+        "value": 16.7
+      },
+      {
+        "nutrientNumber": "958",
+        "nutrientName": "Energy (Atwater Specific Factors)",
+        "unitName": "KCAL",
+        "value": 14.8
+      }
+    ]
+  },
+  {
+    "fdcId": 326698,
+    "description": "Mustard, prepared, yellow",
+    "dataType": "Foundation",
+    "foodCategory": "Spices and Herbs",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 4.25
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 3.38
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 5.3
+      },
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 61.0
+      },
+      {
+        "nutrientNumber": "205.2",
+        "nutrientName": "Carbohydrate, by summation",
+        "unitName": "G",
+        "value": 6.39
+      },
+      {
+        "nutrientNumber": "298",
+        "nutrientName": "Total fat (NLEA)",
+        "unitName": "G",
+        "value": 3.76
+      }
+    ]
+  },
+  {
+    "fdcId": 324653,
+    "description": "Pickles, cucumber, dill or kosher dill",
+    "dataType": "Foundation",
+    "foodCategory": "Vegetables and Vegetable Products",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 0.43
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 1.99
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 0.48
+      },
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 12.0
+      }
+    ]
+  },
+  {
+    "fdcId": 2758988,
+    "description": "Dressing, Ranch",
+    "dataType": "Foundation",
+    "foodCategory": "Fats and Oils",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 44.7
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 1.31
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 7.56
+      },
+      {
+        "nutrientNumber": "957",
+        "nutrientName": "Energy (Atwater General Factors)",
+        "unitName": "KCAL",
+        "value": 438
+      }
+    ]
+  },
+  {
+    "fdcId": 747693,
+    "description": "Ketchup, restaurant",
+    "dataType": "Foundation",
+    "foodCategory": "Vegetables and Vegetable Products",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 0.55
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 1.11
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 26.8
+      },
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 117
+      }
+    ]
+  },
+  {
+    "fdcId": 170400,
+    "description": "Celeriac, raw",
+    "dataType": "SR Legacy",
+    "foodCategory": "Vegetables and Vegetable Products",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 42.0
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 1.5
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 0.3
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 9.2
+      }
+    ]
+  },
+  {
+    "fdcId": 170063,
+    "description": "Vegetable juice cocktail, canned",
+    "dataType": "SR Legacy",
+    "foodCategory": "Vegetables and Vegetable Products",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 22.0
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 0.93
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 0.31
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 3.87
+      }
+    ]
+  },
+  {
+    "fdcId": 171161,
+    "description": "Soup, vegetarian vegetable, canned, condensed",
+    "dataType": "SR Legacy",
+    "foodCategory": "Soups, Sauces, and Gravies",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 59.0
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 1.72
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 1.58
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 9.78
+      }
+    ]
+  },
+  {
+    "fdcId": 169256,
+    "description": "Mustard greens, raw",
+    "dataType": "SR Legacy",
+    "foodCategory": "Vegetables and Vegetable Products",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 27.0
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 2.86
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 0.42
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 4.67
+      }
+    ]
+  },
+  {
+    "fdcId": 170924,
+    "description": "Spices, curry powder",
+    "dataType": "SR Legacy",
+    "foodCategory": "Spices and Herbs",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 325
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 14.3
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 14.0
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 55.8
+      }
+    ]
+  },
+  {
+    "fdcId": 169055,
+    "description": "Salad dressing, caesar dressing, regular",
+    "dataType": "SR Legacy",
+    "foodCategory": "Fats and Oils",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 542
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 2.17
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 57.8
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 3.3
+      }
+    ]
+  },
+  {
+    "fdcId": 169056,
+    "description": "Salad dressing, coleslaw",
+    "dataType": "SR Legacy",
+    "foodCategory": "Fats and Oils",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 404
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 0.85
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 34.5
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 22.4
+      }
+    ]
+  },
+  {
+    "fdcId": 171826,
+    "description": "Sauce, tartar, ready-to-serve",
+    "dataType": "SR Legacy",
+    "foodCategory": "Soups, Sauces, and Gravies",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 211
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 1.0
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 16.7
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 13.3
+      }
+    ]
+  },
+  {
+    "fdcId": 175041,
+    "description": "Leavening agents, cream of tartar",
+    "dataType": "SR Legacy",
+    "foodCategory": "Baked Products",
+    "foodNutrients": [
+      {
+        "nutrientNumber": "208",
+        "nutrientName": "Energy",
+        "unitName": "KCAL",
+        "value": 258
+      },
+      {
+        "nutrientNumber": "203",
+        "nutrientName": "Protein",
+        "unitName": "G",
+        "value": 0.0
+      },
+      {
+        "nutrientNumber": "204",
+        "nutrientName": "Total lipid (fat)",
+        "unitName": "G",
+        "value": 0.0
+      },
+      {
+        "nutrientNumber": "205",
+        "nutrientName": "Carbohydrate, by difference",
+        "unitName": "G",
+        "value": 61.5
+      }
+    ]
   }
 ]

@@ -32,6 +32,7 @@ import { proposeTraits, traitsOf, type TraitsLine } from '../../engine/dish-trai
 import { recipeFacts, type FactsLine } from '../../engine/recipe-facts.js';
 import { computeFingerprint } from '../drafts/fingerprint.js';
 import { IngredientOverrideFile } from '../drafts/ship/ingredient-overrides.writer.js';
+import { withThoseOfTheName } from '../usda/classify.js';
 import { hashSeedInputs, readSeedInputs, resolveDataDir, type DataState } from './data-hash.js';
 
 /** A human-readable field: a plain string, or one string per locale with `en` present. */
@@ -270,7 +271,7 @@ export function readCatalogue(dir: string = resolveDataDir()): {
     'ingredients.generated.json',
     parse('ingredients.generated.json', inputs.files.get('ingredients.generated.json'), true),
     IngredientSeed,
-  );
+  ).map((row) => ({ ...row, allergens: withThoseOfTheName(row.allergens, en(row.name)) }));
   withinFile('ingredients.json', curated);
   withinFile('ingredients.generated.json', generated);
   // An ingredient can only be counted in pieces when a piece has a weight, and only a pack can be one that does not keep.

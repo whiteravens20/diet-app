@@ -1042,6 +1042,30 @@ describe('updating the curated database', () => {
       );
     });
 
+    it('are flagged with an allergen their name gives away, and so are the recipes made with them', async () => {
+      const { data, file } = await imported();
+      rmSync(file);
+      const celery = await idOf('kale-raw');
+      await t.prisma.ingredient.update({
+        where: { id: celery },
+        data: { slug: 'celery-raw', name: 'Celery, raw', allergens: [] },
+      });
+      const recipe = await aPrivateRecipe(t, await aUser(t));
+      await t.prisma.recipeIngredient.updateMany({
+        where: { recipeId: recipe.id },
+        data: { ingredientId: celery },
+      });
+
+      await updateDatabase(t.prisma, data.dir, quiet);
+
+      expect(await t.prisma.ingredient.findUniqueOrThrow({ where: { id: celery } })).toMatchObject({
+        allergens: ['celery'],
+      });
+      expect(
+        (await t.prisma.recipe.findUniqueOrThrow({ where: { id: recipe.id } })).allergens,
+      ).toContain('celery');
+    });
+
     it('go again as the data says once a file is there', async () => {
       const { data, file, foods } = await imported();
       rmSync(file);

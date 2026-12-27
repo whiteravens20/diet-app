@@ -346,6 +346,25 @@ The foods of a USDA import have them from the import, which reads them from vers
 importer on. Foods an older importer wrote are loaded without them, and the administrator's panel
 offers the import again.
 
+## Allergens
+
+`allergens` names what an ingredient holds, and what most of its kind is made
+with: mayonnaise has mustard in it beside eggs, the blends sold as curry powder
+celery or mustard, and dark chocolate the lecithin of soy. A false alarm hides a
+food from somebody who could have eaten it; a miss puts it on the plate of
+somebody who cannot.
+
+The names are those of `Allergen` in `packages/shared`. They stand for twelve of
+the fourteen groups a label in the European Union has to name, crustaceans and
+molluscs being one of them here (`shellfish`). Lupin and sulphites are left out:
+no food here holds lupin, and none of the sources says which hold sulphites, so
+that a warning would be missing where it matters.
+
+A food of a USDA import has its allergens from its name
+([`classify.ts`](../apps/api/src/admin/usda/classify.ts)), read again at every
+update of the catalogue: one that came to be known after the import is there all
+the same.
+
 ## Ingredients that are counted, not weighed
 
 Nobody cooks with "110 g of egg". An ingredient with a `displayUnit` is shown,

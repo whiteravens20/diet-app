@@ -52,6 +52,15 @@ const RULES: Record<Allergen, Rule> = {
     not: /\b(king )?oyster mushrooms?\b|\bmushrooms?, (king )?oyster\b/g,
   },
   sesame: { has: /sesame|tahini|hummus/ },
+  // Beside the vegetable, what is commonly seasoned with it: stocks, soups, ketchup and the blends called curry powder.
+  celery: {
+    has: /\bcelery\b|celeriac|\b(broth|bouillon|stock)\b|\bsoups?\b|\b(ketchup|catsup)\b|\bcurry powder\b|\bvegetable juice\b/,
+  },
+  // The seeds, the leaves and what is made with them: mayonnaise, dressings, pickles in brine, curry powder.
+  mustard: {
+    has: /mustard|mayonnaise|\bdressing\b|vinaigrette|\bcoleslaw\b|\btartar\b|\bpickles?\b|\bpickled\b|\bcurry powder\b/,
+    not: /\bcream of tartar\b/g,
+  },
 };
 
 /** The source's own categories of whole plant foods. */
@@ -89,6 +98,14 @@ const FROM_AN_ANIMAL =
 const HONEY = /\bhoney\b/;
 /** Made with things the name does not list: nothing can be claimed for it. */
 const PREPARED = /\b(breaded|battered|fried|refried)\b/;
+
+/**
+ * The allergens an import gave a food, with those its name gives away today. An import knows the allergens of its day: a
+ * food it brought before the application came to know another is flagged with it all the same, with no other import.
+ */
+export const withThoseOfTheName = (given: readonly Allergen[], description: string): Allergen[] => [
+  ...new Set([...given, ...classify(description, '').allergens]),
+];
 
 export interface Classified {
   allergens: Allergen[];

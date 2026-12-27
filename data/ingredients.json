@@ -2457,7 +2457,7 @@
     "saltPer100": 0.13,
     "saturatedFatPer100": 1.6,
     "perTeaspoon": 2,
-    "allergens": [],
+    "allergens": ["celery", "mustard"],
     "dietCompatibility": [
       "balanced",
       "high_protein",
@@ -2510,7 +2510,7 @@
     "sugarsPer100": 0.6,
     "saltPer100": 1.59,
     "saturatedFatPer100": 11.7,
-    "allergens": ["eggs"],
+    "allergens": ["eggs", "mustard"],
     "dietCompatibility": ["balanced", "low_carb", "keto", "vegetarian"],
     "tags": [],
     "packSize": 300
@@ -2802,7 +2802,7 @@
     "sugarsPer100": 1.6,
     "saltPer100": 0.25,
     "saturatedFatPer100": 0.1,
-    "allergens": [],
+    "allergens": ["celery"],
     "dietCompatibility": ["balanced", "low_carb", "vegetarian", "vegan", "mediterranean"],
     "tags": [],
     "packSize": 500,

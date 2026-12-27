@@ -98,6 +98,8 @@ export const ALLERGENS = [
   'fish',
   'shellfish',
   'sesame',
+  'celery',
+  'mustard',
 ] as const;
 
 /** The cuisines a recipe may be tagged with, a profile may prefer and a draft may be asked for (`Cuisine`). */

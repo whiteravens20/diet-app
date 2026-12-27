@@ -238,6 +238,19 @@ describe('a food of an import that a curated ingredient is', () => {
     ingredients.find((ingredient) => ingredient.slug === slug)!.importedAs = importedAs;
   };
 
+  it('is flagged with an allergen its name gives away, though the import that wrote it knew of none', () => {
+    const { catalogue, problems } = withImport(
+      [imported('celery-raw', 'Celery, raw', 14), imported('plantains-raw', 'Plantains, raw', 136)],
+      () => undefined,
+    );
+    const allergens = (slug: string) =>
+      catalogue!.ingredients.find((ingredient) => ingredient.slug === slug)!.allergens;
+
+    expect(problems).toEqual([]);
+    expect(allergens('celery-raw')).toEqual(['celery']);
+    expect(allergens('plantains-raw')).toEqual([]);
+  });
+
   it('is left out, and the other foods of the import are taken', () => {
     const rows = [
       imported('bananas-ripe-raw', 'Bananas, ripe, raw', 97),

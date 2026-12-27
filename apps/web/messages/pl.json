@@ -3575,7 +3575,9 @@
       "soy": "Soja",
       "fish": "Ryby",
       "shellfish": "Skorupiaki",
-      "sesame": "Sezam"
+      "sesame": "Sezam",
+      "celery": "Seler",
+      "mustard": "Gorczyca"
     },
     "category": {
       "vegetables": "Warzywa",

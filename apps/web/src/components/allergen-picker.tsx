@@ -10,10 +10,11 @@ import { ALLERGENS } from '@diet-app/shared/constants';
 /**
  * A dropdown-with-checkboxes picker for the profile allergen list. The list is
  * the fixed `Allergen` enum (not searched from the DB like ingredients), so a
- * compact closed control that opens a checkbox panel keeps all nine flags one
- * click away. Selected flags also render as chips under the control so the
- * profile's allergens stay readable at a glance without opening the dropdown.
- * The parent owns the array; the picker only reads/writes it.
+ * compact closed control that opens a checkbox panel keeps every flag one
+ * click away, all of them in sight at once at the usual size of text. Selected
+ * flags also render as chips under the control so the profile's allergens stay
+ * readable at a glance without opening the dropdown. The parent owns the
+ * array; the picker only reads/writes it.
  */
 export function AllergenPicker({
   label,
@@ -86,7 +87,7 @@ export function AllergenPicker({
           <ul
             role="listbox"
             aria-label={label}
-            className="absolute z-10 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-border bg-background p-1 shadow-md"
+            className="absolute z-10 mt-1 max-h-96 w-full overflow-y-auto rounded-md border border-border bg-background p-1 shadow-md"
           >
             {ALLERGENS.map((a) => (
               <li key={a}>

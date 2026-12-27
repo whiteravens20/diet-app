@@ -3575,7 +3575,9 @@
       "soy": "Soy",
       "fish": "Fish",
       "shellfish": "Shellfish",
-      "sesame": "Sesame"
+      "sesame": "Sesame",
+      "celery": "Celery",
+      "mustard": "Mustard"
     },
     "category": {
       "vegetables": "Vegetables",

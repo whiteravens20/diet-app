@@ -2,7 +2,7 @@
 
 import * as z from './zod.js';
 import { AiDataPolicy, OperatorAiAccess } from './ai.js';
-import { Cuisine, DietType, MealType } from './enums.js';
+import { Allergen, Cuisine, DietType, MealType } from './enums.js';
 import { MAX_PLAN_DAYS, PlanRelaxation } from './meal-plan.js';
 import { MacroKinds } from './nutrition.js';
 import { MOST_PROFILES_PER_ACCOUNT } from './profile.js';
@@ -239,6 +239,8 @@ export const PublicConfig = z.object({
     }),
     /** The cuisines a profile may like and a recipe may be of (`Cuisine`). */
     cuisines: z.array(Cuisine),
+    /** The allergens a profile may rule out and a recipe is flagged with (`Allergen`). */
+    allergens: z.array(Allergen),
     /** A profile may keep a kind for each day of its week (`Profile.weekKinds`). */
     weekKinds: z.boolean(),
     /** A profile may be reminded in the evening of a day with nothing in its diary (`Profile.diaryReminders`). */

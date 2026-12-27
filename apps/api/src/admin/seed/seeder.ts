@@ -28,12 +28,19 @@
  * recipes never carry hand-authored values.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { RECIPE_DIET_TAGS, RECIPE_LIMITS, type LabelTotals, type Unit } from '@diet-app/shared';
+import {
+  RECIPE_DIET_TAGS,
+  RECIPE_LIMITS,
+  type Allergen,
+  type LabelTotals,
+  type Unit,
+} from '@diet-app/shared';
 import { sameTotals, storedTotals } from '../../engine/label-totals.js';
 import { allergensOf, recipeFacts, servingColumns } from '../../engine/recipe-facts.js';
 import { UnitConversionError } from '../../engine/units.js';
 import { computeFingerprint } from '../drafts/fingerprint.js';
 import { sameName } from '../drafts/ship/ingredient-overrides.writer.js';
+import { withThoseOfTheName } from '../usda/classify.js';
 import { asLocaleMap, en, loadCatalogue, slugify, type Catalogue } from './catalogue.js';
 import { fillEntryLabels } from './entry-labels.js';
 import { resolveDataDir } from './data-hash.js';
@@ -258,13 +265,18 @@ async function applyCatalogue(
   onProgress: ProgressCallback,
 ): Promise<SeedCounts> {
   const ingredientIds = await applyIngredients(db, catalogue, log, onProgress);
-  // A food that stays without the file of its import takes the names of the data as before.
+  // A food that stays without the file of its import takes the names of the data as before, and the allergens of its name.
   const staying = importFileThere(catalogue)
     ? []
     : await db.ingredient.findMany({
         where: { tags: { has: IMPORTED_TAG }, slug: { notIn: [...ingredientIds.keys()] } },
-        select: { id: true, slug: true },
+        select: { id: true, slug: true, name: true, allergens: true },
       });
+  for (const row of staying) {
+    const allergens = withThoseOfTheName(row.allergens as Allergen[], row.name);
+    if (allergens.length > row.allergens.length)
+      await db.ingredient.update({ where: { id: row.id }, data: { allergens } });
+  }
   await applyNameOverrides(
     db,
     catalogue,

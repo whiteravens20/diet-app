@@ -4,6 +4,7 @@ import { productsOffered } from '../products/offered.js';
 import { Controller, Get } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  ALLERGENS,
   CUISINES,
   MacroKinds,
   MEAL_SLOTS_BY_COUNT,
@@ -119,6 +120,7 @@ export class AppConfigController {
           carbs: [...MacroKinds.shape.carbs.options],
         },
         cuisines: [...CUISINES],
+        allergens: [...ALLERGENS],
         weekKinds: true,
         diaryReminders: true,
         goalDate: true,

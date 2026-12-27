@@ -10563,7 +10563,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "maxLength": 180
+              "maxLength": 220
             }
           },
           {
@@ -14995,7 +14995,9 @@
           "soy",
           "fish",
           "shellfish",
-          "sesame"
+          "sesame",
+          "celery",
+          "mustard"
         ]
       },
       "ApiError": {
@@ -27682,7 +27684,7 @@
           },
           "allergens": {
             "default": [],
-            "maxItems": 9,
+            "maxItems": 11,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Allergen"
@@ -27816,7 +27818,7 @@
           },
           "allergens": {
             "default": [],
-            "maxItems": 9,
+            "maxItems": 11,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Allergen"
@@ -27930,7 +27932,7 @@
             }
           },
           "allergens": {
-            "maxItems": 9,
+            "maxItems": 11,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Allergen"
@@ -28258,7 +28260,7 @@
                 }
               },
               "allergens": {
-                "maxItems": 9,
+                "maxItems": 11,
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Allergen"
@@ -28805,6 +28807,12 @@
                   "$ref": "#/components/schemas/Cuisine"
                 }
               },
+              "allergens": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Allergen"
+                }
+              },
               "weekKinds": {
                 "type": "boolean"
               },
@@ -28823,6 +28831,7 @@
               "macroGrams",
               "macroKinds",
               "cuisines",
+              "allergens",
               "weekKinds",
               "diaryReminders",
               "goalDate",

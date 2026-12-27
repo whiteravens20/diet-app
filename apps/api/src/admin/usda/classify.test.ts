@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { classify } from './classify.js';
+import { classify, withThoseOfTheName } from './classify.js';
 
 /** Real records of the source, cut down to what the importer reads. */
 const foods = JSON.parse(readFileSync(join(__dirname, 'fixtures/fdc-foods.json'), 'utf8')) as {
@@ -33,7 +33,7 @@ describe('what an imported food is taken to contain', () => {
     ['Yogurt, Greek, plain, nonfat', ['dairy']],
     ['Egg, whole, raw, frozen, pasteurized', ['eggs']],
     ['Eggs, Grade A, Large, egg whole', ['eggs']],
-    ['Mayonnaise, Regular', ['eggs']],
+    ['Mayonnaise, Regular', ['eggs', 'mustard']],
     ['Cookies, oatmeal, soft, with raisins', ['gluten']],
     ['Flour, 00', ['gluten']],
     ['Flour, pastry, unenriched, unbleached', ['gluten']],
@@ -53,6 +53,20 @@ describe('what an imported food is taken to contain', () => {
     ['Flour, soy, full-fat', ['soy']],
     ['Edamame, frozen, prepared', ['soy']],
     ['Hummus, commercial', ['sesame']],
+    ['Celery, raw', ['celery']],
+    ['Celeriac, raw', ['celery']],
+    ['Soup, chicken broth, canned, condensed', ['celery']],
+    ['Soup, vegetarian vegetable, canned, condensed', ['celery']],
+    ['Vegetable juice cocktail, canned', ['celery']],
+    ['Ketchup, restaurant', ['celery']],
+    ['Mustard, prepared, yellow', ['mustard']],
+    ['Mustard greens, raw', ['mustard']],
+    ['Dressing, Ranch', ['mustard']],
+    ['Salad dressing, caesar dressing, regular', ['mustard']],
+    ['Salad dressing, coleslaw', ['mustard']],
+    ['Sauce, tartar, ready-to-serve', ['mustard']],
+    ['Pickles, cucumber, dill or kosher dill', ['mustard']],
+    ['Spices, curry powder', ['celery', 'mustard']],
   ])('finds the allergen in "%s"', (description, allergens) => {
     expect(of(description).allergens).toEqual(allergens);
   });
@@ -74,6 +88,8 @@ describe('what an imported food is taken to contain', () => {
     ['Sorghum flour, white, pearled, unenriched, dry, raw', []],
     ['Sauce, pasta, spaghetti/marinara, ready-to-serve', []],
     ['Squash, spaghetti, peeled, seeded, raw', []],
+    // for its category alone
+    ['Leavening agents, cream of tartar', ['gluten']],
   ])('is not misled by the name of "%s"', (description, allergens) => {
     expect(of(description).allergens).toEqual(allergens);
   });
@@ -82,6 +98,12 @@ describe('what an imported food is taken to contain', () => {
     // A corn tortilla among baked goods: flagged, because nothing in the name rules wheat out.
     expect(of('Tortilla, corn, shelf stable').allergens).toEqual(['gluten']);
     expect(classify('Bread, gluten-free, white', 'Baked Products').allergens).toEqual([]);
+  });
+
+  it('adds what a name gives away to what an import said, and takes nothing of it back', () => {
+    expect(withThoseOfTheName([], 'Celery, raw')).toEqual(['celery']);
+    expect(withThoseOfTheName(['eggs'], 'Mayonnaise, Regular')).toEqual(['eggs', 'mustard']);
+    expect(withThoseOfTheName(['gluten'], 'Tortilla, corn, shelf stable')).toEqual(['gluten']);
   });
 });
 
