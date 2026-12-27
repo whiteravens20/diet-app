@@ -112,6 +112,25 @@ describe('a run of recipe drafts started from the panel', () => {
     expect(section.querySelector('details')).toHaveAttribute('open');
   });
 
+  it('lists the drafts of the state chosen while it went on once it is over, not of the one it began with', async () => {
+    const running = { ...RUN_IDLE, status: 'running', total: 5 } as const;
+    vi.spyOn(adminApi, 'startRecipeGenerator').mockResolvedValue(running);
+    const { generate } = await shown();
+    vi.mocked(adminApi.recipeGeneratorStatus).mockResolvedValue(running);
+    await userEvent.click(generate);
+    const list = vi.mocked(adminApi.listRecipeDrafts);
+    await userEvent.click(screen.getByRole('button', { name: text.statusApproved }));
+    await vi.waitFor(() => expect(list.mock.lastCall![0]).toMatchObject({ status: 'APPROVED' }));
+    const before = list.mock.calls.length;
+
+    vi.mocked(adminApi.recipeGeneratorStatus).mockResolvedValue({ ...RUN_IDLE, status: 'done' });
+
+    await vi.waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(before), {
+      timeout: 5000,
+    });
+    expect(list.mock.lastCall![0]).toMatchObject({ status: 'APPROVED' });
+  });
+
   it('writes for the diets, meals, cuisine and way of cooking the administrator chose', async () => {
     const start = vi.spyOn(adminApi, 'startRecipeGenerator').mockResolvedValue(RUN_IDLE);
     const { generate, diets, meals } = await shown();

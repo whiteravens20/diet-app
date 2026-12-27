@@ -66,6 +66,8 @@ export function RecipePanel({
   const [data, setData] = useState<PagedDrafts<RecipeDraft> | null>(null);
   // How many times the drafts were read: the ship bar reads its counts again with them.
   const [listRead, setListRead] = useState(0);
+  // How many runs ended with the panel open: the list is read again with each, narrowed as it is by then.
+  const [runsOver, setRunsOver] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [genCount, setGenCount] = useState(5);
   const [scope, setScope] = useState<'curated' | 'all'>('curated');
@@ -114,10 +116,10 @@ export function RecipePanel({
           clearInterval(pollRef.current);
           pollRef.current = null;
         }
-        void loadDrafts();
+        setRunsOver((runs) => runs + 1);
       }
     }, POLL_INTERVAL_MS);
-  }, [loadDrafts, loadRunner]);
+  }, [loadRunner]);
 
   // A run may be going when the panel opens, started here before a reload or in another browser.
   useEffect(() => {
@@ -130,7 +132,7 @@ export function RecipePanel({
     void (async () => {
       await loadDrafts();
     })();
-  }, [loadDrafts]);
+  }, [loadDrafts, runsOver]);
 
   useEffect(() => {
     return () => {

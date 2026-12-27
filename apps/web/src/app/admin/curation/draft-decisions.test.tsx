@@ -501,6 +501,28 @@ describe('writing names again in the administrator’s panel', () => {
     expect(screen.queryByRole('button', { name: texts.deleteAction })).toBeNull();
   });
 
+  it('lists the names of the state chosen while a run went on once it is over, not of the one it began with', async () => {
+    const status = vi.spyOn(adminApi, 'ingredientNamerStatus').mockResolvedValue(running);
+    vi.spyOn(adminApi, 'shipConfig').mockRejectedValue(new Error('not asked about here'));
+    const list = vi.spyOn(adminApi, 'listIngredientNameDrafts').mockResolvedValue({
+      items: [waiting()],
+      page: 1,
+      pageSize: 20,
+      total: 1,
+      totalPages: 1,
+    } as never);
+    shown(<IngredientPanel queue={QUEUE} />);
+    await screen.findByRole('button', { name: texts.regenerate });
+    await userEvent.click(screen.getByRole('button', { name: texts.statusApproved }));
+    await waitFor(() => expect(list.mock.lastCall![0]).toMatchObject({ status: 'APPROVED' }));
+    const before = list.mock.calls.length;
+
+    status.mockResolvedValue(idleRunner);
+
+    await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
+    expect(list.mock.lastCall![0]).toMatchObject({ status: 'APPROVED' });
+  });
+
   it('offers no new run while one is going, and follows one that was going when it opened', async () => {
     const status = vi
       .spyOn(adminApi, 'ingredientNamerStatus')

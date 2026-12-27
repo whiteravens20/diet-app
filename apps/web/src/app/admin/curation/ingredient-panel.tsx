@@ -45,6 +45,8 @@ export function IngredientPanel({
   const [data, setData] = useState<PagedDrafts<IngredientNameDraft> | null>(null);
   // How many times the drafts were read: the ship bar reads its counts again with them.
   const [listRead, setListRead] = useState(0);
+  // How many runs ended with the panel open: the list is read again with each, narrowed as it is by then.
+  const [runsOver, setRunsOver] = useState(0);
   const [rejected, setRejected] = useState<{ rejected: number; skipped: number } | null>(null);
   const [bulkReason, setBulkReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -86,10 +88,10 @@ export function IngredientPanel({
           clearInterval(pollRef.current);
           pollRef.current = null;
         }
-        void loadDrafts();
+        setRunsOver((runs) => runs + 1);
       }
     }, POLL_INTERVAL_MS);
-  }, [loadDrafts, loadRunner]);
+  }, [loadRunner]);
 
   // A run may be going when the panel opens, started here before a reload or in another browser.
   useEffect(() => {
@@ -103,7 +105,7 @@ export function IngredientPanel({
     void (async () => {
       await loadDrafts();
     })();
-  }, [loadDrafts]);
+  }, [loadDrafts, runsOver]);
 
   useEffect(() => {
     return () => {
