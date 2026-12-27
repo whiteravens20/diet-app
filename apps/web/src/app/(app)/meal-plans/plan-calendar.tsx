@@ -63,6 +63,8 @@ export function PlanCalendar({
   // A read that failed is said under the grid, which keeps its size, so that the page under it stays where it is.
   // A read again keeps the days the calendar holds of this month; with none of this month, the days are drawn
   // without what they hold and cannot be chosen, since a day that could not be read is not a day without a plan.
+  // Nor is one still being read: until it is, a day the month before does not hold says its date alone and begins
+  // nothing.
   const kept = calendar.data !== undefined && !calendar.isPlaceholderData;
   const unread = calendar.isError && !kept;
   const held = new Map((unread ? [] : (calendar.data?.days ?? [])).map((day) => [day.date, day]));
@@ -114,7 +116,7 @@ export function PlanCalendar({
   /** What a day says to somebody who does not see its cell. */
   const spoken = (date: string, day: PlanCalendarDay | undefined): string => {
     const name = fmt.day(date);
-    if (!day) return t('dayFree', { day: name });
+    if (!day) return kept ? t('dayFree', { day: name }) : name;
     if (day.skipped) return t('daySkipped', { day: name, more: day.plans - 1 });
     return t('dayPlanned', {
       day: name,
@@ -212,7 +214,7 @@ export function PlanCalendar({
                       onClick={() => {
                         setAt(date);
                         if (day) onOpen(day.planId, date);
-                        else onStart(date);
+                        else if (kept) onStart(date);
                       }}
                       onKeyDown={onKey(date, weekday)}
                       className={cn(

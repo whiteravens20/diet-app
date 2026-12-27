@@ -126,6 +126,32 @@ describe("the calendar of a profile's plans", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it('says the date alone of a day of a month still being read, and begins nothing on it', async () => {
+    const { onStart } = await open();
+    let answer: (read: { days: PlanCalendarDay[] }) => void = () => undefined;
+    vi.mocked(api.get).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }) as never,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: texts.next }));
+    const tenth = () => cell(/^Tue, Feb 10/);
+    expect(tenth()).toHaveAccessibleName(spaced('Tue, Feb 10'));
+    await userEvent.click(tenth());
+    expect(onStart).not.toHaveBeenCalled();
+
+    // Read, and in no plan: a plan can begin on it.
+    answer({ days: [] });
+    await vi.waitFor(() =>
+      expect(tenth()).toHaveAccessibleName(
+        spaced('Tue, Feb 10: no plan. Choose it to begin a plan on this day.'),
+      ),
+    );
+    await userEvent.click(tenth());
+    expect(onStart).toHaveBeenCalledWith('2026-02-10');
+  });
+
   it('says of a day that it is off its target, that the plan skips it, and that more plans hold it', async () => {
     await open([
       aDay('2026-01-12', { calories: 2900, offTarget: 'over' }),
