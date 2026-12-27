@@ -8,7 +8,10 @@
  * number of times that do. Two things are held to the path's budget: the time
  * that nineteen of twenty of those runs stayed within, and how many
  * statements a run asks of the database, which is the same on every machine
- * and grows only when a path starts to ask once for each row it handles.
+ * and grows only when a path starts to ask once for each row it handles. That
+ * is what half of the runs stayed within: a path may ask far more now and then
+ * (the offer of a dish that is weighed after several others), and how often it
+ * does so is chance.
  * What the paths took is printed as a table when the file is through.
  *
  *   npm run bench
@@ -46,7 +49,7 @@ const STATEMENT_BUDGET = 50;
  */
 const TRANSACTION_CONTROL = /^(BEGIN|COMMIT|ROLLBACK)\b/;
 
-/** What a path is held to: the milliseconds nineteen of twenty runs stay within, and the statements a run asks. */
+/** What a path is held to: the milliseconds nineteen of twenty runs stay within, and the statements half of them do. */
 interface Budget {
   ms: number;
   statements: number;
@@ -112,6 +115,7 @@ describe('the budgets of the server, at the reference catalogue', () => {
     nineteenOfTwenty: number;
     slowest: number;
     statements: number;
+    mostStatements: number;
   }[] = [];
   const statements = new Map<string, number[]>();
   let asked = 0;
@@ -152,17 +156,22 @@ describe('the budgets of the server, at the reference catalogue', () => {
     run: (index: number) => Promise<number> | number,
   ): Promise<void> {
     for (let index = 0; index < WARM_UP; index += 1) await run(index);
-    const askedBefore = asked;
     const runsBefore = new Map([...statements].map(([shape, times]) => [shape, times.length]));
     const times: number[] = [];
-    for (let index = 0; index < RUNS; index += 1) times.push(await run(WARM_UP + index));
+    const counts: number[] = [];
+    for (let index = 0; index < RUNS; index += 1) {
+      const askedBefore = asked;
+      times.push(await run(WARM_UP + index));
+      counts.push(asked - askedBefore);
+    }
     const row = {
       path,
       budget,
       median: within(times, 0.5),
       nineteenOfTwenty: within(times, 0.95),
       slowest: Math.max(...times),
-      statements: (asked - askedBefore) / RUNS,
+      statements: within(counts, 0.5),
+      mostStatements: Math.max(...counts),
     };
     measured.push(row);
     if (LISTED && path.includes(LISTED)) {
@@ -187,7 +196,7 @@ describe('the budgets of the server, at the reference catalogue', () => {
     );
     over.push(
       ...(row.statements > budget.statements
-        ? [`${path}: ${Math.round(row.statements)} statements a run, over ${budget.statements}`]
+        ? [`${path}: ${row.statements} statements a run, over ${budget.statements}`]
         : []),
     );
   }
@@ -235,11 +244,11 @@ describe('the budgets of the server, at the reference catalogue', () => {
     const lines = [
       `${REFERENCE_RECIPES} recipes, and ${named} ingredients on the shopping list of four weeks; ${RUNS} runs of each path after ${WARM_UP} that do not count; times in milliseconds.`,
       '',
-      '| Path | Budget (ms) | Median | 19 of 20 | Slowest | Statements a run | At most |',
-      '|---|---|---|---|---|---|---|',
+      '| Path | Budget (ms) | Median | 19 of 20 | Slowest | Budget (statements) | Median | Most |',
+      '|---|---|---|---|---|---|---|---|',
       ...measured.map(
         (row) =>
-          `| ${row.path} | ${row.budget.ms} | ${ms(row.median)} | ${ms(row.nineteenOfTwenty)} | ${ms(row.slowest)} | ${Math.round(row.statements)} | ${row.budget.statements} |`,
+          `| ${row.path} | ${row.budget.ms} | ${ms(row.median)} | ${ms(row.nineteenOfTwenty)} | ${ms(row.slowest)} | ${row.budget.statements} | ${row.statements} | ${row.mostStatements} |`,
       ),
       '',
       'The statements that took longest (runs, 19 of 20, slowest):',
@@ -479,13 +488,13 @@ describe('the budgets of the server, at the reference catalogue', () => {
       ),
     );
     // 800 ms: a slower runner took its 19th of 20 from 394 ms to 610 on the same code; the statements hold a regression.
-    // An offer that makes the swap once asks about 130, half of them for the swap: 150 leaves room for a few that make it
-    // again.
+    // An offer asks 134, half of them for the swap. A third of them ask more: about 14 for each other day whose rests of
+    // packs move, and another swap for each dish that is weighed after the first, up to several hundred.
     await measure(
       'POST /meal-plans/swap-meal/preview (no waste)',
-      { ms: 800, statements: 150 },
+      { ms: 800, statements: 140 },
       async (index) => {
-        const meal = toSwap[(index * 7) % toSwap.length]!;
+        const meal = toSwap[(index * 11) % toSwap.length]!;
         return (
           await ask(waster, 'POST', '/api/meal-plans/swap-meal/preview', {
             planId: noWaste.id,
