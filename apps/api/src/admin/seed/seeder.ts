@@ -22,7 +22,8 @@
  * Otherwise it is retired: hidden from search and from every candidate pool,
  * still there for whatever uses it. Where the file of a food import is not
  * there at all (a new server, a database restored beside an empty volume), it
- * says nothing of the foods an import brought before: they stay as they are.
+ * says nothing of the foods an import brought before: they stay, but for the
+ * products under a brand, which an import takes no more.
  *
  * Nutrition and allergens are always recomputed from the ingredient table;
  * recipes never carry hand-authored values.
@@ -32,6 +33,7 @@ import {
   RECIPE_DIET_TAGS,
   RECIPE_LIMITS,
   type Allergen,
+  type DietType,
   type LabelTotals,
   type Unit,
 } from '@diet-app/shared';
@@ -40,7 +42,8 @@ import { allergensOf, recipeFacts, servingColumns } from '../../engine/recipe-fa
 import { UnitConversionError } from '../../engine/units.js';
 import { computeFingerprint } from '../drafts/fingerprint.js';
 import { sameName } from '../drafts/ship/ingredient-overrides.writer.js';
-import { withThoseOfTheName } from '../usda/classify.js';
+import { isBranded } from '../usda/brands.js';
+import { asNamedToday } from '../usda/classify.js';
 import { asLocaleMap, en, loadCatalogue, slugify, type Catalogue } from './catalogue.js';
 import { fillEntryLabels } from './entry-labels.js';
 import { resolveDataDir } from './data-hash.js';
@@ -77,7 +80,7 @@ export interface UpdateResult extends SeedCounts {
   retiredIngredients: number;
   /** Foods of an import whose uses moved to the curated ingredient that is that food. */
   movedToSuccessors: number;
-  /** Foods an import brought before that were left as they are, its file not being there. */
+  /** Foods an import brought before that were kept, its file not being there. */
   keptImported: number;
   /** The slugs of the ingredients that were deleted: whatever else is kept of them goes too. */
   deletedSlugs: string[];
@@ -205,7 +208,7 @@ export async function updateDatabase(
     );
     if (ingredients.keptImported > 0)
       log(
-        `There is no file of a food import: the ${ingredients.keptImported} food(s) an import brought before stay as they are.`,
+        `There is no file of a food import: the ${ingredients.keptImported} food(s) an import brought before stay.`,
       );
 
     onProgress({ stage: 'recompute' });
@@ -265,22 +268,16 @@ async function applyCatalogue(
   onProgress: ProgressCallback,
 ): Promise<SeedCounts> {
   const ingredientIds = await applyIngredients(db, catalogue, log, onProgress);
-  // A food that stays without the file of its import takes the names of the data as before, and the allergens of its name.
-  const staying = importFileThere(catalogue)
-    ? []
-    : await db.ingredient.findMany({
-        where: { tags: { has: IMPORTED_TAG }, slug: { notIn: [...ingredientIds.keys()] } },
-        select: { id: true, slug: true, name: true, allergens: true },
-      });
-  for (const row of staying) {
-    const allergens = withThoseOfTheName(row.allergens as Allergen[], row.name);
-    if (allergens.length > row.allergens.length)
-      await db.ingredient.update({ where: { id: row.id }, data: { allergens } });
-  }
+  const others = await readOtherImportedToday(db, ingredientIds);
+  // A food that stays without the file of its import takes the names of the data as before.
+  const staying = importFileThere(catalogue) ? [] : others;
   await applyNameOverrides(
     db,
     catalogue,
-    new Map([...ingredientIds, ...staying.map((row) => [row.slug!, row.id] as const)]),
+    new Map([
+      ...staying.flatMap((row) => (row.slug ? [[row.slug, row.id] as const] : [])),
+      ...ingredientIds,
+    ]),
     log,
   );
   await applyRecipes(db, catalogue, ingredientIds, log, onProgress);
@@ -315,6 +312,39 @@ const IMPORTED_TAG = 'usda-imported';
 /** Whether the file a food import writes is there, and so says which foods it brings. */
 const importFileThere = (catalogue: Catalogue): boolean =>
   catalogue.state.files.some((file) => file.name === 'ingredients.generated.json' && file.present);
+
+/**
+ * The foods of an import that this run did not write, staying without its file or retired while recipes still use them:
+ * they too get the allergens and lose the diets their names decide (`usda/classify.ts`), so that what is worked out of a
+ * recipe made with one is right.
+ */
+async function readOtherImportedToday(
+  db: Db,
+  written: ReadonlyMap<string, string>,
+): Promise<{ id: string; slug: string | null }[]> {
+  const others = await db.ingredient.findMany({
+    where: { tags: { has: IMPORTED_TAG }, id: { notIn: [...written.values()] } },
+    select: { id: true, slug: true, name: true, allergens: true, dietCompatibility: true },
+  });
+  for (const row of others) {
+    const { allergens, dietCompatibility } = asNamedToday(
+      {
+        allergens: row.allergens as Allergen[],
+        dietCompatibility: row.dietCompatibility as DietType[],
+      },
+      row.name,
+    );
+    if (
+      allergens.length !== row.allergens.length ||
+      dietCompatibility.length !== row.dietCompatibility.length
+    )
+      await db.ingredient.update({
+        where: { id: row.id },
+        data: { allergens, dietCompatibility },
+      });
+  }
+  return others;
+}
 
 /** Create or update every ingredient of the data. Returns their ids by slug. */
 async function applyIngredients(
@@ -740,7 +770,7 @@ const NAMED_BY_A_PROFILE = {
  * Without the file of a food import the data does not say that the foods an
  * import brought are gone, only that nobody ran one here: they are kept. One
  * that a curated ingredient is (its `importedAs`) goes all the same, its uses
- * having moved.
+ * having moved, and so does a product under a brand.
  */
 async function retireIngredients(
   db: Db,
@@ -751,6 +781,7 @@ async function retireIngredients(
     select: {
       id: true,
       slug: true,
+      name: true,
       tags: true,
       _count: { select: { recipeIngredients: true, inventoryItems: true } },
     },
@@ -762,7 +793,8 @@ async function retireIngredients(
       !saysOfImported &&
       row.slug !== null &&
       row.tags.includes(IMPORTED_TAG) &&
-      !catalogue.successors.has(row.slug),
+      !catalogue.successors.has(row.slug) &&
+      !isBranded(row.name),
   );
   const dropped = gone.filter((row) => !kept.includes(row));
   if (dropped.length === 0) return { deleted: [], retired: 0, keptImported: kept.length };

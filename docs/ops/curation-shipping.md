@@ -298,7 +298,8 @@ nothing is written to the directory while there is one, and the panel names it.
 
 **Update database** deletes an ingredient the data no longer carries when nothing uses
 it. The foods of a USDA import are the import's to drop: while the file it writes is not on the
-server (a new one, a volume that was emptied), they all stay as they are. An ingredient that something still uses (a recipe, a pantry, the preferences of a profile, a
+server (a new one, a volume that was emptied), they all stay, but for products under a brand,
+which an import takes no more. An ingredient that something still uses (a recipe, a pantry, the preferences of a profile, a
 shopping list or a draft not shipped yet) is retired instead: it is hidden from search and
 from what a model may choose, and what uses it keeps working with its figures.
 

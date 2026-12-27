@@ -166,7 +166,9 @@ describe('the food import card', () => {
 
     expect(
       await screen.findByText(
-        wholeText('Done. Wrote 310 ingredients · 4 listed twice · excluded 21 by category.'),
+        wholeText(
+          'Done. Wrote 310 ingredients · 4 listed twice · excluded 21 by category or brand.',
+        ),
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText(/^3 foods were left out/));

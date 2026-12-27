@@ -5,10 +5,11 @@
  * command-line script.
  *
  * It pages through the source, keeps the foods of the categories that are
- * ingredients, and writes them as catalogue rows. What a food contains and
- * which diets it suits is decided in `classify.ts`, its energy and
- * macronutrients in `nutrients.ts`. A food whose record is incomplete is left
- * out and reported: a row with a made-up zero is worse than no row.
+ * ingredients, products under a brand aside (`brands.ts`), and writes them as
+ * catalogue rows. What a food contains and which diets it suits is decided in
+ * `classify.ts`, its energy and macronutrients in `nutrients.ts`. A food whose
+ * record is incomplete is left out and reported: a row with a made-up zero is
+ * worse than no row.
  *
  * The output is the same file for the same input (rows are sorted by slug),
  * and it replaces the old one in one step.
@@ -24,6 +25,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { FdcDataTypes } from '@diet-app/shared';
+import { isBranded } from './brands.js';
 import { classify } from './classify.js';
 import { labelOf, macrosOf, type SourceNutrient } from './nutrients.js';
 
@@ -132,7 +134,7 @@ export interface ImportResult {
   kept: number;
   /** Foods the source lists twice under one description. */
   skipped: number;
-  /** Foods of categories that are dishes or products, not ingredients. */
+  /** Foods that are no ingredients: of categories of dishes, or named by a brand. */
   excluded: number;
   /** Foods left out because their record is incomplete or contradicts itself. */
   refused: number;
@@ -317,12 +319,12 @@ export async function runImport(opts: ImportOptions): Promise<ImportResult> {
     for (const food of foods) {
       const sourceCategory = food.foodCategory ?? '';
       const category = CATEGORY_MAP[sourceCategory];
-      if (!category) {
+      const name = food.description.trim();
+      if (!category || isBranded(name)) {
         excluded++;
         continue;
       }
 
-      const name = food.description.trim();
       // The catalogue knows a food by its slug: names that differ in a comma alone are one food.
       const slug = slugify(name);
       if (seen.has(slug)) {

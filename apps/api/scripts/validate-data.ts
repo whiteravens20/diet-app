@@ -116,6 +116,7 @@ console.log(
     `  substitutions:  ${catalogue.substitutions.length}\n` +
     `  name overrides: ${Object.keys(catalogue.overrides).length}\n` +
     `  imported foods left out as curated ones: ${catalogue.importedLeftOut}\n` +
+    `  imported products left out for their brand: ${catalogue.brandedLeftOut}\n` +
     `  import aliases: ${Object.keys(aliases).length}`,
 );
 // How many recipes each diet can draw on for each meal. The diets are worked

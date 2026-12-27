@@ -131,7 +131,7 @@ is something an administrator does, in the panel:
    public demonstration key allows a few requests an hour, enough for Foundation
    at most; a free key of your own goes in `FDC_API_KEY` in `.env`. See
    [data/README.md](../data/README.md#choosing-fdc_data_types) before adding
-   `SR Legacy`: it adds ~7 k entries, but most are brand names or cuts of one
+   `SR Legacy`: it adds ~6 k entries, but more than a third are cuts of one
    animal; they crowd the search, each needs a name in your language, and the
    catalogue update takes minutes where it took seconds.
 4. Click **Update database**.

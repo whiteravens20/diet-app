@@ -32,7 +32,8 @@ import { proposeTraits, traitsOf, type TraitsLine } from '../../engine/dish-trai
 import { recipeFacts, type FactsLine } from '../../engine/recipe-facts.js';
 import { computeFingerprint } from '../drafts/fingerprint.js';
 import { IngredientOverrideFile } from '../drafts/ship/ingredient-overrides.writer.js';
-import { withThoseOfTheName } from '../usda/classify.js';
+import { isBranded } from '../usda/brands.js';
+import { asNamedToday } from '../usda/classify.js';
 import { hashSeedInputs, readSeedInputs, resolveDataDir, type DataState } from './data-hash.js';
 
 /** A human-readable field: a plain string, or one string per locale with `en` present. */
@@ -159,6 +160,8 @@ export interface Catalogue {
   substitutions: { from: string; to: string }[];
   /** How many foods of an import were left out because a curated ingredient is that food. */
   importedLeftOut: number;
+  /** How many foods of an import were left out as products under a brand. */
+  brandedLeftOut: number;
   /** The curated ingredient that is a food of an import (its `importedAs`), by the food's slug. */
   successors: ReadonlyMap<string, string>;
   /** Friendly ingredient names by slug, applied on top of the curated names. */
@@ -271,7 +274,7 @@ export function readCatalogue(dir: string = resolveDataDir()): {
     'ingredients.generated.json',
     parse('ingredients.generated.json', inputs.files.get('ingredients.generated.json'), true),
     IngredientSeed,
-  ).map((row) => ({ ...row, allergens: withThoseOfTheName(row.allergens, en(row.name)) }));
+  ).map((row) => ({ ...row, ...asNamedToday(row, en(row.name)) }));
   withinFile('ingredients.json', curated);
   withinFile('ingredients.generated.json', generated);
   // An ingredient can only be counted in pieces when a piece has a weight, and only a pack can be one that does not keep.
@@ -389,6 +392,9 @@ export function readCatalogue(dir: string = resolveDataDir()): {
 
   const bySlug = new Map<string, CatalogueIngredient>();
   const byName = new Map<string, CatalogueIngredient>();
+  // An import takes no products under a brand; those of an earlier one are left out, by both of their names.
+  const branded = new Map<string, CatalogueIngredient>();
+  const ofAnImport = new Set<IngredientSeed>(generated);
   let importedLeftOut = 0;
   for (const row of [...curated, ...generated]) {
     const slug = identity(row);
@@ -402,11 +408,24 @@ export function readCatalogue(dir: string = resolveDataDir()): {
       continue;
     }
     const ingredient = { ...row, slug, enName: en(row.name) };
+    if (ofAnImport.has(row) && isBranded(ingredient.enName)) {
+      branded.set(slug, ingredient).set(ingredient.enName.toLowerCase(), ingredient);
+      continue;
+    }
     bySlug.set(slug, ingredient);
     byName.set(ingredient.enName.toLowerCase(), ingredient);
   }
+  // One that the data itself names stays an ingredient: a recipe made with it would stop the whole update otherwise.
+  const brandedInUse = (ref: string) => {
+    const product = branded.get(ref) ?? branded.get(ref.toLowerCase());
+    if (product) bySlug.set(product.slug, product);
+    return product;
+  };
   const find = (ref: string) =>
-    bySlug.get(ref) ?? bySlug.get(standsFor.get(ref) ?? '') ?? byName.get(ref.toLowerCase());
+    bySlug.get(ref) ??
+    bySlug.get(standsFor.get(ref) ?? '') ??
+    byName.get(ref.toLowerCase()) ??
+    brandedInUse(ref);
 
   // ── recipes: the anchor file, then every shipped batch in filename order ────
   const recipeFiles: { file: string; seeds: RecipeSeed[] }[] = [
@@ -589,6 +608,7 @@ export function readCatalogue(dir: string = resolveDataDir()): {
       anchorRecipes: recipeFiles[0]!.seeds.length,
       substitutions,
       importedLeftOut,
+      brandedLeftOut: [...new Set(branded.values())].filter(({ slug }) => !bySlug.has(slug)).length,
       successors: standsFor,
       overrides,
       state: hashSeedInputs(inputs),

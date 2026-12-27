@@ -39,6 +39,42 @@ function ingredientsWith(change: (ingredients: Record<string, unknown>[]) => voi
   return readCatalogue(dir);
 }
 
+/** An imported row, as the importer writes one. */
+const imported = (slug: string, name: string, kcal = 36) => ({
+  slug,
+  name: { en: name },
+  category: 'fruits',
+  canonicalUnit: 'g',
+  caloriesPer100: kcal,
+  proteinPer100: 0.6,
+  fatPer100: 0.2,
+  carbsPer100: 8,
+  allergens: [],
+  dietCompatibility: ['balanced'],
+  tags: ['usda-imported'],
+});
+/** The test catalogue with an import beside it, after `change` has been at the curated ingredients and the recipes. */
+function withImport(
+  rows: unknown[],
+  change: (ingredients: Record<string, unknown>[], recipes: RecipeRow[]) => void,
+) {
+  const dir = mkdtempSync(join(tmpdir(), 'diet-app-catalogue-check-'));
+  cpSync(catalogueDirectory(), dir, { recursive: true });
+  const ingredients = JSON.parse(readFileSync(join(dir, 'ingredients.json'), 'utf8')) as Record<
+    string,
+    unknown
+  >[];
+  const recipes = JSON.parse(readFileSync(join(dir, 'recipes.json'), 'utf8')) as RecipeRow[];
+  change(ingredients, recipes);
+  writeFileSync(join(dir, 'ingredients.json'), JSON.stringify(ingredients));
+  writeFileSync(join(dir, 'recipes.json'), JSON.stringify(recipes));
+  writeFileSync(join(dir, 'ingredients.generated.json'), JSON.stringify(rows));
+  return readCatalogue(dir);
+}
+const named = (ingredients: Record<string, unknown>[], slug: string, importedAs: string[]) => {
+  ingredients.find((ingredient) => ingredient.slug === slug)!.importedAs = importedAs;
+};
+
 /** `recipe` under another name: what a second author of the same dish would hand in. */
 const renamed = (recipe: RecipeRow, slug: string): RecipeRow => ({
   ...recipe,
@@ -202,42 +238,6 @@ describe('the pack of an ingredient in the curated data', () => {
 });
 
 describe('a food of an import that a curated ingredient is', () => {
-  /** An imported row, as the importer writes one. */
-  const imported = (slug: string, name: string, kcal = 36) => ({
-    slug,
-    name: { en: name },
-    category: 'fruits',
-    canonicalUnit: 'g',
-    caloriesPer100: kcal,
-    proteinPer100: 0.6,
-    fatPer100: 0.2,
-    carbsPer100: 8,
-    allergens: [],
-    dietCompatibility: ['balanced'],
-    tags: ['usda-imported'],
-  });
-  /** The test catalogue with an import beside it, after `change` has been at the curated ingredients and the recipes. */
-  function withImport(
-    rows: unknown[],
-    change: (ingredients: Record<string, unknown>[], recipes: RecipeRow[]) => void,
-  ) {
-    const dir = mkdtempSync(join(tmpdir(), 'diet-app-catalogue-check-'));
-    cpSync(catalogueDirectory(), dir, { recursive: true });
-    const ingredients = JSON.parse(readFileSync(join(dir, 'ingredients.json'), 'utf8')) as Record<
-      string,
-      unknown
-    >[];
-    const recipes = JSON.parse(readFileSync(join(dir, 'recipes.json'), 'utf8')) as RecipeRow[];
-    change(ingredients, recipes);
-    writeFileSync(join(dir, 'ingredients.json'), JSON.stringify(ingredients));
-    writeFileSync(join(dir, 'recipes.json'), JSON.stringify(recipes));
-    writeFileSync(join(dir, 'ingredients.generated.json'), JSON.stringify(rows));
-    return readCatalogue(dir);
-  }
-  const named = (ingredients: Record<string, unknown>[], slug: string, importedAs: string[]) => {
-    ingredients.find((ingredient) => ingredient.slug === slug)!.importedAs = importedAs;
-  };
-
   it('is flagged with an allergen its name gives away, though the import that wrote it knew of none', () => {
     const { catalogue, problems } = withImport(
       [imported('celery-raw', 'Celery, raw', 14), imported('plantains-raw', 'Plantains, raw', 136)],
@@ -249,6 +249,22 @@ describe('a food of an import that a curated ingredient is', () => {
     expect(problems).toEqual([]);
     expect(allergens('celery-raw')).toEqual(['celery']);
     expect(allergens('plantains-raw')).toEqual([]);
+  });
+
+  it('is no plant alone where its name says so, though the import that wrote it took it for one', () => {
+    const plant = { dietCompatibility: ['balanced', 'vegetarian', 'vegan', 'mediterranean'] };
+    const { catalogue } = withImport(
+      [
+        { ...imported('chili-with-beans-canned', 'Chili with beans, canned', 112), ...plant },
+        { ...imported('plantains-raw', 'Plantains, raw', 136), ...plant },
+      ],
+      () => undefined,
+    );
+    const diets = (slug: string) =>
+      catalogue!.ingredients.find((ingredient) => ingredient.slug === slug)!.dietCompatibility;
+
+    expect(diets('chili-with-beans-canned')).toEqual(['balanced']);
+    expect(diets('plantains-raw')).toEqual(plant.dietCompatibility);
   });
 
   it('is left out, and the other foods of the import are taken', () => {
@@ -354,6 +370,72 @@ describe('a food of an import that a curated ingredient is', () => {
         message: '"bananas-ripe-raw" is named by "banana" as well',
       },
     ]);
+  });
+});
+
+describe('a product under a brand that an earlier import brought', () => {
+  const bar = imported(
+    'candies-mars-snackfood-us-snickers-bar',
+    'Candies, MARS SNACKFOOD US, SNICKERS Bar',
+    491,
+  );
+  const plantain = imported('plantains-raw', 'Plantains, raw', 136);
+  const madeWithTheBar = (slug: string, line: { slug: string } | { name: string }) =>
+    ({
+      slug,
+      title: { en: `Bar cut up, ${slug}` },
+      description: { en: 'A bar on a plate.' },
+      servings: 1,
+      mealTypes: ['snack'],
+      prepMinutes: 1,
+      cookMinutes: 0,
+      difficulty: 'easy',
+      ingredients: [{ ...line, quantity: slug.length, unit: 'g' }],
+      steps: { en: ['Cut it up.'] },
+    }) as unknown as RecipeRow;
+  const slugs = (of: ReturnType<typeof withImport>) =>
+    of.catalogue!.ingredients.map((ingredient) => ingredient.slug);
+
+  it('is left out, and is counted', () => {
+    const read = withImport([bar, plantain], () => undefined);
+
+    expect(read.problems).toEqual([]);
+    expect(slugs(read)).toContain('plantains-raw');
+    expect(slugs(read)).not.toContain(bar.slug);
+    expect(read.catalogue).toMatchObject({ brandedLeftOut: 1, importedLeftOut: 0 });
+  });
+
+  it('stays where a recipe of the data is made with it, which would stop every update otherwise', () => {
+    const read = withImport([bar, plantain], (_ingredients, recipes) => {
+      recipes.push(
+        madeWithTheBar('by-its-slug', { slug: bar.slug }),
+        madeWithTheBar('by-its-other-name', { name: bar.name.en }),
+      );
+    });
+
+    expect(read.problems).toEqual([]);
+    expect(slugs(read).filter((slug) => slug === bar.slug)).toHaveLength(1);
+    expect(read.catalogue!.brandedLeftOut).toBe(0);
+    for (const slug of ['by-its-slug', 'by-its-other-name']) {
+      const recipe = read.catalogue!.recipes.find((row) => row.slug === slug)!;
+      expect(recipe.lines.map((line) => line.slug)).toEqual([bar.slug]);
+      // Nothing tells what is in it, so it is taken to hold what it may.
+      expect(recipe.allergens).toEqual(expect.arrayContaining(['dairy', 'nuts', 'peanuts']));
+    }
+  });
+
+  it('means the curated ingredient where one says that it is that food', () => {
+    const read = withImport([bar], (ingredients, recipes) => {
+      named(ingredients, 'banana', [bar.slug]);
+      recipes.push(madeWithTheBar('by-its-other-name', { name: bar.name.en }));
+    });
+
+    expect(read.problems).toEqual([]);
+    expect(slugs(read)).not.toContain(bar.slug);
+    expect(read.catalogue).toMatchObject({ brandedLeftOut: 0, importedLeftOut: 1 });
+    expect(
+      read.catalogue!.recipes.find((row) => row.slug === 'by-its-other-name')!.lines,
+    ).toMatchObject([{ slug: 'banana' }]);
   });
 });
 

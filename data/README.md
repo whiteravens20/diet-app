@@ -367,7 +367,12 @@ Such a food is not flagged, and the application tells people to read labels.
 A food of a USDA import has its allergens from its name
 ([`classify.ts`](../apps/api/src/admin/usda/classify.ts)), read again at every
 update of the catalogue: one that came to be known after the import is there all
-the same.
+the same. The kind of product a name tells of counts with what such a product is
+made with ([`made-with.ts`](../apps/api/src/admin/usda/made-with.ts)): the flour
+of macaroni, the eggs of a cake, the milk of a pudding. These were read against
+what the source measured in the foods: added folic acid stands for enriched
+flour, lactose for milk, and cholesterol in a food of plants for milk, eggs or
+meat.
 
 ## Ingredients that are counted, not weighed
 
@@ -582,15 +587,15 @@ The importer defaults to `Foundation` because that's the only FDC dataset
 that's a good fit for a generic, worldwide meal planner. The other dataTypes
 are documented here mostly so the choice doesn't get re-litigated:
 
-| dataType                   | Size   | What you get                                                                                                                                                                                                                                                                                              | Use it?                           |
-| -------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| **`Foundation`** (default) | ~330   | Clean generic names — `Beef, ground, raw`, `Spinach, raw`. USDA's modern curated subset.                                                                                                                                                                                                                  | **Yes.**                          |
-| `SR Legacy`                | ~7 000 | The retired (2019) Standard Reference release. Dominated by brand SKUs (`HERSHEY'S POT OF GOLD Almond Bar`, `Cereals ready-to-eat, POST, Shredded Wheat`) and hyper-specific cuts (`Beef, New Zealand, imported, brisket point end, separable lean and fat, trimmed to 0" fat, choice, cooked, grilled`). | **No, unless you have a reason.** |
-| `Branded`                  | ~1.5 M | Entirely brand-name packaged products.                                                                                                                                                                                                                                                                    | No — not a whole-food source.     |
-| `Survey (FNDDS)`           | ~7 000 | Composed meals / mixed dishes for dietary recall surveys, not ingredients.                                                                                                                                                                                                                                | No.                               |
+| dataType                   | Size   | What you get                                                                                                                                                                                       | Use it?                           |
+| -------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| **`Foundation`** (default) | ~330   | Clean generic names — `Beef, ground, raw`, `Spinach, raw`. USDA's modern curated subset.                                                                                                           | **Yes.**                          |
+| `SR Legacy`                | ~7 000 | The retired (2019) Standard Reference release. Full of hyper-specific cuts (`Beef, New Zealand, imported, brisket point end, separable lean and fat, trimmed to 0" fat, choice, cooked, grilled`). | **No, unless you have a reason.** |
+| `Branded`                  | ~1.5 M | Entirely brand-name packaged products.                                                                                                                                                             | No — not a whole-food source.     |
+| `Survey (FNDDS)`           | ~7 000 | Composed meals / mixed dishes for dietary recall surveys, not ingredients.                                                                                                                         | No.                               |
 
-The reason `SR Legacy` is the trap to avoid: every brand SKU and hyper-specific
-cut becomes an ingredient a user searches past and the naming run has to name.
+The reason `SR Legacy` is the trap to avoid: every hyper-specific cut becomes an
+ingredient a user searches past and the naming run has to name.
 The recipes a model writes are drawn from the curated catalogue alone, whatever
 an import brings, unless a run of the panel is asked for the whole catalogue.
 The number of ingredients also drives seed time — Foundation seeds in seconds,
@@ -606,6 +611,12 @@ water, and fruit, vegetables, juices, mayonnaise and salt without their fat or
 carbohydrate. Those of them that a kitchen here knows (leek, napa cabbage, spring
 onion, shallot, mayonnaise, prunes and a few more) are in `ingredients.json`,
 with the figures of SR Legacy.
+
+A product named by its brand (`Candies, MARS SNACKFOOD US, SNICKERS Bar`, some 640
+of the SR Legacy set) is left out as well ([`brands.ts`](../apps/api/src/admin/usda/brands.ts)):
+its name does not tell what is in it, its allergens least of all. A catalogue update
+takes away those an earlier import brought. One that a recipe or a pantry still uses
+is retired instead, and flagged with every allergen its name leaves unsaid.
 
 A fat is taken all the same. The set reports an oil's fat and nothing else, and
 butter's fat and water, because there is next to nothing else in them; what is

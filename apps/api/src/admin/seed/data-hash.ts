@@ -5,9 +5,9 @@
  *
  * The hash is sha256 over the byte contents of every file in `SEED_FILES`, in
  * deterministic order, with each file's name prefixed and a marker substituted
- * when a file is absent. Same files → same hash → the admin panel can flag
- * "update available" by comparing this against `SeedMeta.hash` from the last
- * successful run.
+ * when a file is absent, and over the way they are read. Same files, read the
+ * same way → same hash → the admin panel can flag "update available" by
+ * comparing this against `SeedMeta.hash` from the last successful run.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -20,6 +20,13 @@ const SEED_FILES = [
   'recipes.json',
   'substitutions.json',
 ] as const;
+
+/**
+ * How the files are read into a catalogue. Raised when the same files come to
+ * mean something else (an allergen found in the name of an imported food), so
+ * that the panel offers the update that brings it to the database.
+ */
+const READ_AS = 2;
 
 /** Subdirectory globbed for per-batch recipe files shipped by the curation
  *  queue. Every `<batchId>.json` inside is folded into the seed
@@ -103,7 +110,7 @@ export function readSeedInputs(dir = resolveDataDir()): SeedInputs {
 }
 
 export function hashSeedInputs(inputs: SeedInputs): DataState {
-  const hash = createHash('sha256');
+  const hash = createHash('sha256').update(`read as ${READ_AS}:`);
   const files: SeedFileSnapshot[] = [];
   for (const name of SEED_FILES) {
     const buf = inputs.files.get(name) ?? null;

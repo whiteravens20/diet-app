@@ -135,6 +135,23 @@ describe('importing foods', () => {
     expect(result.skipped).toBe(1);
   });
 
+  it('leaves out a product under a brand, whose name does not tell what is in it', async () => {
+    const almonds = foods.find((food) => food.description === 'Nuts, almonds, whole, raw')!;
+    const { result, row, rows } = await imported([
+      almonds,
+      {
+        ...almonds,
+        fdcId: 1,
+        description: 'Candies, MARS SNACKFOOD US, SNICKERS Bar',
+        foodCategory: 'Sweets',
+      },
+    ]);
+
+    expect(rows).toHaveLength(1);
+    expect(row('Nuts, almonds, whole, raw')).toBeDefined();
+    expect(result).toMatchObject({ kept: 1, excluded: 1, refused: 0 });
+  });
+
   it('takes names that differ in their punctuation alone for one food, which the catalogue would know by one slug', async () => {
     const [food] = foods;
     const { rows, result } = await imported([

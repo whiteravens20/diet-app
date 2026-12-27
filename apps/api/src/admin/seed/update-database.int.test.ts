@@ -1077,7 +1077,7 @@ describe('updating the curated database', () => {
       // The names of the data reach them as before.
       expect(await named('kale-raw', 'pl')).toBe('Jarmuż');
       expect(said).toContain(
-        'There is no file of a food import: the 2 food(s) an import brought before stay as they are.',
+        'There is no file of a food import: the 2 food(s) an import brought before stay.',
       );
     });
 
@@ -1122,6 +1122,108 @@ describe('updating the curated database', () => {
         1,
       );
     });
+  });
+
+  describe('a food an earlier import brought without what its name gives away', () => {
+    const MACARONI = 'macaroni-vegetable-enriched-dry';
+    const BAR = 'candies-mars-snackfood-us-snickers-bar';
+    const CEREAL = 'cereals-ready-to-eat-kashi-golean';
+
+    /** The fixture data with an import beside it, and the database as the version that took it in left it. */
+    async function takenInBefore() {
+      const data = editableData();
+      const rows = JSON.parse(readFileSync(join(data.dir, 'ingredients.json'), 'utf8')) as Row[];
+      const like = rows.find((row) => row.slug === 'tomato')!;
+      const given = { allergens: [], dietCompatibility: ['balanced', 'vegetarian', 'vegan'] };
+      const foods = [
+        [MACARONI, 'Macaroni, vegetable, enriched, dry'],
+        [BAR, 'Candies, MARS SNACKFOOD US, SNICKERS Bar'],
+        [CEREAL, 'Cereals ready-to-eat, KASHI GOLEAN'],
+      ].map(([slug, name]) => ({
+        ...like,
+        ...given,
+        slug,
+        name: { en: name },
+        tags: ['usda-imported'],
+      }));
+      const file = join(data.dir, 'ingredients.generated.json');
+      writeFileSync(file, JSON.stringify(foods));
+      for (const { slug, name } of foods) {
+        const row = await t.prisma.ingredient.findUniqueOrThrow({ where: { slug: 'tomato' } });
+        await t.prisma.ingredient.create({
+          data: {
+            ...given,
+            slug,
+            name: name.en!,
+            tags: ['usda-imported'],
+            category: row.category,
+            canonicalUnit: row.canonicalUnit,
+            caloriesPer100: row.caloriesPer100,
+            proteinPer100: row.proteinPer100,
+            fatPer100: row.fatPer100,
+            carbsPer100: row.carbsPer100,
+          },
+        });
+      }
+      return { data, file };
+    }
+    const recipeOf = async (slug: string) => {
+      const recipe = await aPrivateRecipe(t, await aUser(t));
+      await t.prisma.recipeIngredient.updateMany({
+        where: { recipeId: recipe.id },
+        data: { ingredientId: await idOf(slug) },
+      });
+      return recipe.id;
+    };
+    const recipe = (id: string) => t.prisma.recipe.findUniqueOrThrow({ where: { id } });
+
+    it('is flagged with it at the next update, and so is a recipe somebody made with it', async () => {
+      const { data } = await takenInBefore();
+      const id = await recipeOf(MACARONI);
+
+      await updateDatabase(t.prisma, data.dir, quiet);
+
+      expect(
+        await t.prisma.ingredient.findUniqueOrThrow({ where: { slug: MACARONI } }),
+      ).toMatchObject({ allergens: ['gluten'], retiredAt: null });
+      expect((await recipe(id)).allergens).toEqual(['gluten']);
+    });
+
+    it.each([
+      ['with the file of its import', true],
+      ['without the file of its import', false],
+    ])(
+      'goes where it is a product under a brand, or is retired and flagged while a recipe is made with it, %s',
+      async (_with, fileThere) => {
+        const { data, file } = await takenInBefore();
+        const id = await recipeOf(CEREAL);
+        if (!fileThere) rmSync(file);
+
+        const result = await updateDatabase(t.prisma, data.dir, quiet);
+
+        expect(result).toMatchObject({
+          deletedIngredients: 1,
+          deletedSlugs: [BAR],
+          retiredIngredients: 1,
+          keptImported: fileThere ? 0 : 1,
+        });
+        const cereal = await t.prisma.ingredient.findUniqueOrThrow({ where: { slug: CEREAL } });
+        expect(cereal.retiredAt).not.toBeNull();
+        expect(cereal.allergens).toEqual(expect.arrayContaining(['dairy', 'gluten', 'nuts']));
+        expect(cereal.dietCompatibility).toEqual(['balanced']);
+        // The recipe goes on, with the warning, and is offered to nobody who eats no milk or no meat.
+        const mine = await recipe(id);
+        expect([...mine.allergens].sort()).toEqual([...cereal.allergens].sort());
+        expect(mine.dietTags).not.toContain('vegan');
+        expect(mine.dietTags).not.toContain('vegetarian');
+
+        // Another update finds nothing left to do.
+        expect(await updateDatabase(t.prisma, data.dir, quiet)).toMatchObject({
+          deletedIngredients: 0,
+          retiredIngredients: 1,
+        });
+      },
+    );
   });
 
   describe('the fibre, sugars, salt and saturated fat of a diary entry written before the catalogue held them', () => {

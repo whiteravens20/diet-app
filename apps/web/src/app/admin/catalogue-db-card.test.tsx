@@ -85,11 +85,11 @@ describe("the catalogue's data in the panel", () => {
     expect(screen.queryByText(/Foods an import brought before/)).toBeNull();
   });
 
-  it('says after an update how many imported foods stayed as they were', async () => {
+  it('says after an update how many imported foods stayed without their file', async () => {
     await updated(done(254));
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'the foods it brought before stayed as they are (254).',
+      'the foods it brought before stayed in the database (254).',
     );
   });
 
