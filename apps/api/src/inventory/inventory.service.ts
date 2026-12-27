@@ -278,8 +278,9 @@ export class InventoryService {
   /**
    * "Zamroź": a fresh row goes into the freezer, split into `portions` packages of their own as evenly as its unit
    * allows (`splitIntoPortions`), each dated `FROZEN_KEEPS_DAYS` from the client's day (the server's where it names
-   * none); none adds to a package there is. Answered with the profile's pantry as it is then; a row already frozen
-   * leaves it as it is. Sent again with the same `Idempotency-Key`, it is answered with the pantry as it is now.
+   * none); none adds to a package there is. The lists count on no more than what they may still take, as when a row is
+   * lowered (`forgetStock`). Answered with the profile's pantry as it is then; a row already frozen leaves it as it is.
+   * Sent again with the same `Idempotency-Key`, it is answered with the pantry as it is now.
    */
   freeze(
     userId: string,
@@ -300,6 +301,7 @@ export class InventoryService {
           dayAfter(clientToday ?? new Date().toISOString().slice(0, 10), FROZEN_KEEPS_DAYS),
         );
         await this.prisma.$transaction(async (tx) => {
+          await lockStockRows(tx, row.profileId, [row.ingredientId]);
           await lockPantry(tx, row.profileId, row.ingredientId);
           // A shopping row may have used the last of it, or another request frozen it, since it was read.
           const fresh = await tx.inventoryItem.findUnique({ where: { id: row.id } });
@@ -327,6 +329,7 @@ export class InventoryService {
                 parcel: parcels[at]!,
               },
             });
+          await forgetStock(tx, fresh.profileId, fresh.ingredientId, null);
         });
         return this.list(userId, locale, row.profileId);
       },

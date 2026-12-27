@@ -1049,6 +1049,28 @@ describe('shopping lists and the pantry', () => {
       });
     });
 
+    it('is counted on by no row once it is put in the freezer by hand, where the plan leaves it', async () => {
+      await stock('chicken-breast', 100, 'g');
+      const list = await listFor(0);
+      // 150 g of chicken, 100 g of them at home: too little to tick the row, so nothing is taken.
+      expect(rowOf(list, 'Chicken breast')).toMatchObject({
+        alreadyHaveQuantity: 100,
+        toBuyQuantity: 50,
+        checked: false,
+      });
+      const [row] = await rowsOf('chicken-breast');
+
+      await inventory.freeze(user.id, 'en', row!.id, { portions: 1 }, date(0));
+
+      expect(await pantry('chicken-breast')).toEqual(['100 g frozen']);
+      expect(rowOf(await again(list), 'Chicken breast')).toMatchObject({
+        alreadyHaveQuantity: 0,
+        toBuyQuantity: 150,
+        frozenKept: 100,
+        checked: false,
+      });
+    });
+
     it('takes from a row of a list what it took from the row that is gone, and the rest goes back where it was taken from', async () => {
       await stock('firm-tofu', 100, 'g');
       await stock('firm-tofu', 300, 'g', null, true);
