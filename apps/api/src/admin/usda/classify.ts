@@ -33,11 +33,16 @@ const RULES: Record<Allergen, Rule> = {
     has: /wheat|barley|\brye\b|bulgur|spelt|farro|kamut|khorasan|einkorn|emmer|freekeh|semolina|durum|triticale|seitan|bread|^pasta\b|noodle|couscous|cracker|cookie|\bcakes?\b|muffin|pastry|biscuit|bagel|pretzel|croissant|pancake|waffle|pie crust|pizza|\bmalt|\boats?\b|oatmeal|^flour, (00|bread|cake|all-purpose)\b/,
     not: /\bbuckwheat\b|\brice cakes?\b/g,
   },
+  // Beside the names of it, the dressings made with buttermilk and with cheese.
   dairy: {
-    has: /milk|cheese|yogurt|yoghurt|butter|cream|whey|casein|kefir|ghee|custard|lactose/,
+    has: /milk|cheese|yogurt|yoghurt|butter|cream|whey|casein|kefir|ghee|custard|lactose|\branch\b|\bcaesar\b/,
     not: /\b(peanut|almond|cashew|hazelnut|walnut|pecan|pistachio|nut|seed|sunflower|sesame|cocoa|shea|apple|pumpkin) butter\b|\bbutter(nut|head|cup|bur)\w*|\bbutter ?beans?\b|\b(coconut|almond|soy|soya|oat|rice|cashew|hemp|pea|hazelnut) ?milk\b|\bmilk(fish|weed)\b|\bcream of tartar\b|\bcream(y|ed| style)\b/g,
   },
-  eggs: { has: /\beggs?\b|eggnog|mayonnaise|meringue/ },
+  // Beside the names of them, mayonnaise and what is made with it.
+  eggs: {
+    has: /\beggs?\b|eggnog|meringue|mayonnaise|\b(ranch|caesar|thousand island)\b|\bcoleslaw\b|\btartar\b/,
+    not: /\bcream of tartar\b/g,
+  },
   nuts: {
     has: /almond|cashew|hazelnut|filbert|pecan|pistachio|walnut|brazil ?nut|macadamia|pine ?nut|pinon|chestnut|praline|marzipan|nougat/,
     not: /\bwater ?chestnuts?\b/g,
@@ -45,7 +50,7 @@ const RULES: Record<Allergen, Rule> = {
   peanuts: { has: /peanut/ },
   soy: { has: /\bsoy|tofu|edamame|tempeh|\bmiso\b|natto|tamari/ },
   fish: {
-    has: /\bfish\b|salmon|\btuna\b|\bcod\b|haddock|trout|halibut|sardine|mackerel|herring|anchov|tilapia|catfish|pollock|caviar|\broe\b/,
+    has: /\bfish\b|salmon|\btuna\b|\bcod\b|haddock|trout|halibut|sardine|mackerel|herring|anchov|tilapia|catfish|pollock|caviar|\broe\b|\bcaesar\b/,
   },
   shellfish: {
     has: /shrimp|prawn|\bcrab|lobster|\bclams?\b|mussel|oyster|scallop|squid|octopus|crayfish|crawfish|krill|mollusk|crustacean|abalone|cuttlefish/,
