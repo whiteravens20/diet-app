@@ -51,6 +51,10 @@ export interface AdvancedValue {
 
 const KINDS: NonNullable<DayDraft['dayKind']>[] = ['normal', 'rest', 'training', 'skip'];
 
+/** The meal locked by hand on a day that has `meals`: none while the plan was given fewer since, and the same again once it has it back. */
+const lockOf = (d: DayDraft, meals: readonly MealType[]): MealType | undefined =>
+  d.lockSlot && meals.includes(d.lockSlot) ? d.lockSlot : undefined;
+
 /**
  * The recipes a day is given before the plan is made: those of its favourite
  * set for the meals the day has, and the meal locked by hand, which goes
@@ -68,7 +72,8 @@ function locksOf(
     const recipeId = set?.slots[meal];
     if (recipeId) locked.set(meal, recipeId);
   }
-  if (d.lockSlot && d.lockRecipeId) locked.set(d.lockSlot, d.lockRecipeId);
+  const lock = lockOf(d, meals);
+  if (lock && d.lockRecipeId) locked.set(lock, d.lockRecipeId);
   return [...locked].map(([mealType, recipeId]) => ({ mealType, recipeId }));
 }
 
@@ -286,8 +291,9 @@ export function AdvancedOptions({
                 const mealCount = d.mealCount ?? defaultMealCount;
                 const slots = MEAL_SLOTS_BY_COUNT[mealCount] ?? MEAL_SLOTS_BY_COUNT[3]!;
                 const skipped = d.dayKind === 'skip';
-                const lockFavorites = d.lockSlot
-                  ? favorites.filter((f) => f.mealTypes.includes(d.lockSlot!))
+                const lockSlot = lockOf(d, slots);
+                const lockFavorites = lockSlot
+                  ? favorites.filter((f) => f.mealTypes.includes(lockSlot))
                   : [];
                 return (
                   <div
@@ -400,7 +406,7 @@ export function AdvancedOptions({
                         <select
                           aria-label={t('lockSlot')}
                           className={inputCls}
-                          value={d.lockSlot ?? ''}
+                          value={lockSlot ?? ''}
                           onChange={(e) =>
                             patchDay(date, {
                               lockSlot: (e.target.value || undefined) as MealType | undefined,
@@ -416,7 +422,7 @@ export function AdvancedOptions({
                           ))}
                         </select>
 
-                        {d.lockSlot &&
+                        {lockSlot &&
                           (lockFavorites.length > 0 ? (
                             <select
                               aria-label={t('lockRecipe')}

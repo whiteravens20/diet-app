@@ -54,6 +54,28 @@ describe("the plan form's advanced options", () => {
     expect(screen.queryByText(messages.mealPlans.advanced.noFavoritesForLock)).toBeNull();
   });
 
+  it('show a meal pinned to a day while the day has it, and pinned again once the plan has it back', () => {
+    const salad = { id: 'salad', title: 'Salad', mealTypes: ['snack'] };
+    const value = {
+      days: { '2026-01-05': { lockSlot: 'snack' as const, lockRecipeId: salad.id } },
+    };
+    const four = options({ defaultMealCount: 4, favorites: [salad], value });
+    const { rerender } = render(four);
+    const texts = messages.mealPlans.advanced;
+    const pinned = () => screen.getAllByLabelText(texts.lockSlot)[0]!;
+    expect(pinned()).toHaveValue('snack');
+    expect(screen.getByLabelText(texts.lockRecipe)).toHaveValue(salad.id);
+
+    rerender(options({ defaultMealCount: 3, favorites: [salad], value }));
+
+    expect(pinned()).toHaveValue('');
+    expect(screen.queryByLabelText(texts.lockRecipe)).toBeNull();
+
+    rerender(four);
+    expect(pinned()).toHaveValue('snack');
+    expect(screen.getByLabelText(texts.lockRecipe)).toHaveValue(salad.id);
+  });
+
   it("hold each day's own target to the least this body may type, as the plan's own target is", () => {
     render(options({ leastTarget: 1123 }));
 

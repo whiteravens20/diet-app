@@ -72,6 +72,19 @@ describe('what the plan form says of single days', () => {
     expect(asSent(value).success).toBe(true);
   });
 
+  it('leaves a lock out while the plan has fewer meals than when it was picked: the API would refuse the two together', () => {
+    const lockedIn = (mealsADay: number, day: AdvancedValue['days'][string]) =>
+      buildAdvancedRequest({ days: { '2026-03-03': day } }, dates, [], mealsADay).dayOverrides?.[0]
+        ?.lockedSlots;
+    const snack = { lockSlot: 'snack', lockRecipeId: RECIPE } as const;
+    const kept = [{ mealType: 'snack', recipeId: RECIPE }];
+
+    // Four meals a day have a snack to lock, three have none; the day's own number goes before the plan's.
+    expect(lockedIn(4, snack)).toEqual(kept);
+    expect(lockedIn(3, snack)).toBeUndefined();
+    expect(lockedIn(3, { ...snack, mealCount: 5 })).toEqual(kept);
+  });
+
   it('says nothing of a day that is no longer a day of the plan', () => {
     const value: AdvancedValue = {
       days: { '2026-03-09': { mealCount: 2 }, '2026-03-04': { mealCount: 4 } },
