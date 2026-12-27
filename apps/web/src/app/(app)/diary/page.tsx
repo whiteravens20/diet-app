@@ -287,7 +287,7 @@ function DiaryContent() {
       if (result.copied > 0) void qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       await refresh();
     },
-    onError: (e) => setError(errorText(e, t('errCopy'))),
+    onError: (e) => setDialogError(errorText(e, t('errCopy'))),
   });
 
   /** Another day, or another profile: what was said of the one before goes. */
@@ -366,7 +366,15 @@ function DiaryContent() {
       >
         {/* Copying another day here is a thing done to this day: beside its date. */}
         {!ahead && !tooOld && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setCopying(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDialogError(null);
+              setCopying(true);
+            }}
+          >
             <Copy className="h-4 w-4" aria-hidden />
             {t('copyTitle')}
           </Button>
@@ -487,9 +495,11 @@ function DiaryContent() {
           date={date}
           today={today}
           busy={copy.isPending}
+          error={dialogError}
           onClose={() => setCopying(false)}
           onCopy={(from) => {
             leave();
+            setDialogError(null);
             copy.mutate(from);
           }}
         />
@@ -1163,12 +1173,15 @@ function CopyDay({
   date,
   today,
   busy,
+  error,
   onClose,
   onCopy,
 }: {
   date: string;
   today: string;
   busy: boolean;
+  /** Why the copy was refused. */
+  error: string | null;
   onClose: () => void;
   onCopy: (from: string) => void;
 }) {
@@ -1215,6 +1228,11 @@ function CopyDay({
         {itself && (
           <p id={`${id}-itself`} className="text-xs text-muted-foreground">
             {t('copySameDay')}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
           </p>
         )}
         <div className="flex justify-end">

@@ -1420,6 +1420,26 @@ describe('the diary', () => {
     });
   });
 
+  it('says in the window why a day was not copied, and no more once the window is opened again', async () => {
+    await renderPage();
+    vi.spyOn(api, 'post').mockRejectedValue(
+      new ApiClientError(409, 'DIARY_DAY_FULL', 'A day of the diary holds at most 40 entries.'),
+    );
+    const user = userEvent.setup();
+    const window = () => within(screen.getByRole('dialog', { name: texts.copyTitle }));
+
+    await user.click(screen.getByRole('button', { name: texts.copyTitle }));
+    await user.click(window().getByRole('button', { name: /^Copy into/ }));
+
+    expect(await window().findByRole('alert')).toHaveTextContent(
+      plain(messages.errors.DIARY_DAY_FULL),
+    );
+    await user.click(window().getByRole('button', { name: messages.common.close }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: texts.copyTitle }));
+    expect(window().queryByRole('alert')).toBeNull();
+  });
+
   it('says the alcohol of what was eaten under its calories, and how it counts', async () => {
     await renderPage(aDay({ eatenAlcohol: { grams: 19.7, calories: 138 } }));
 
