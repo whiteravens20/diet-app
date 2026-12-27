@@ -155,6 +155,23 @@ describe("what a profile's diary and weights come to", () => {
       expect(ahead).toBeLessThan(95);
     });
 
+    it('tells a target weight that is far off at this pace from one the weights lead away from', async () => {
+      // A tenth of a kilogram a week, down to 90.9 kg.
+      for (const days of [27, 20, 13, 6]) await weigh(days, 90.9 + (days - 6) / 70);
+      const at = async (targetWeightKg: number) => {
+        await t.prisma.profile.update({ where: { id: profile.id }, data: { targetWeightKg } });
+        return (await get<WeekSummary>(`/api/diary/week?profileId=${profile.id}`)).weight;
+      };
+
+      // Some 200 weeks to go, where a day is named for no more than two years.
+      expect(await at(70)).toMatchObject({ reachesTargetOn: null, targetOutOfSight: true });
+      expect(await at(95)).toMatchObject({ reachesTargetOn: null, targetOutOfSight: false });
+      expect(await at(88)).toMatchObject({
+        reachesTargetOn: expect.any(String),
+        targetOutOfSight: false,
+      });
+    });
+
     it('says how many weeks before or after the day of the target weight the line reaches it', async () => {
       await t.prisma.profile.update({ where: { id: profile.id }, data: { targetWeightKg: 85 } });
       for (const days of [27, 20, 13, 6]) await weigh(days, 91 + (days - 6) / 14 + 0.5);
@@ -214,6 +231,7 @@ describe("what a profile's diary and weights come to", () => {
         kgPerWeek: null,
         targetKg: 85,
         reachesTargetOn: null,
+        targetOutOfSight: false,
         targetBy: '2027-06-30',
         weeksBeforeTargetBy: null,
       });

@@ -431,21 +431,28 @@ export class DiarySummaryService {
         kgPerWeek: null,
         targetKg,
         reachesTargetOn: null,
+        targetOutOfSight: false,
         targetBy,
         weeksBeforeTargetBy: null,
       };
     const kgPerWeek = Math.round(line.perDay * 7 * 100) / 100;
-    let reachesTargetOn: string | null = null;
-    if (targetKg !== null && kgPerWeek !== 0) {
-      const ahead = (targetKg - line.at(dayNumber(end))) / line.perDay;
-      if (ahead > 0 && ahead <= FURTHEST_DAYS_AHEAD)
-        reachesTargetOn = dayAfter(end, Math.ceil(ahead));
-    }
+    // The days from the end of the week to the target weight: none or fewer than none where the line leads away.
+    const ahead =
+      targetKg !== null && kgPerWeek !== 0 ? (targetKg - line.at(dayNumber(end))) / line.perDay : 0;
+    const targetOutOfSight = ahead > FURTHEST_DAYS_AHEAD;
+    const reachesTargetOn = ahead > 0 && !targetOutOfSight ? dayAfter(end, Math.ceil(ahead)) : null;
     const weeksBeforeTargetBy =
       reachesTargetOn !== null && targetBy !== null
         ? Math.round((dayNumber(targetBy) - dayNumber(reachesTargetOn)) / 7)
         : null;
-    return { kgPerWeek, targetKg, reachesTargetOn, targetBy, weeksBeforeTargetBy };
+    return {
+      kgPerWeek,
+      targetKg,
+      reachesTargetOn,
+      targetOutOfSight,
+      targetBy,
+      weeksBeforeTargetBy,
+    };
   }
 
   /** The weights noted on the days from `from` to `end`, by their day. */

@@ -3012,6 +3012,7 @@
     "trendNone": "Trend wagi pojawi się po co najmniej 3\u00a0ważeniach w ciągu 14\u00a0dni.",
     "reaches": "Przy tym tempie waga dojdzie do {target} około {date}.",
     "leadsAway": "Przy tym tempie waga nie zbliża się do {target}.",
+    "outOfSight": "Przy tym tempie waga dojdzie do {target} dopiero za ponad dwa lata.",
     "goalAhead": "To {weeks, plural, one {tydzień} few {{weeks, number, ::group-off}\u00a0tygodnie} many {{weeks, number, ::group-off}\u00a0tygodni} other {{weeks, number, ::group-off}\u00a0tygodnia}} przed datą celu ({date}).",
     "goalBehind": "To {weeks, plural, one {tydzień} few {{weeks, number, ::group-off}\u00a0tygodnie} many {{weeks, number, ::group-off}\u00a0tygodni} other {{weeks, number, ::group-off}\u00a0tygodnia}} po dacie celu ({date}).",
     "goalOnTime": "To zgadza się z\u00a0datą celu ({date}).",

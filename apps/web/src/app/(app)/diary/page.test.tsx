@@ -173,6 +173,7 @@ async function renderPage(
           kgPerWeek: null,
           targetKg: null,
           reachesTargetOn: null,
+          targetOutOfSight: false,
           targetBy: null,
           weeksBeforeTargetBy: null,
         },

@@ -3012,6 +3012,7 @@
     "trendNone": "The weight's trend shows after at least 3\u00a0weighings within 14\u00a0days.",
     "reaches": "At this pace the weight reaches {target} around {date}.",
     "leadsAway": "At this pace the weight comes no nearer {target}.",
+    "outOfSight": "At this pace the weight reaches {target} in more than two years.",
     "goalAhead": "That is {weeks, plural, one {a week} other {{weeks, number, ::group-off}\u00a0weeks}} before the goal date ({date}).",
     "goalBehind": "That is {weeks, plural, one {a week} other {{weeks, number, ::group-off}\u00a0weeks}} after the goal date ({date}).",
     "goalOnTime": "That matches the goal date ({date}).",

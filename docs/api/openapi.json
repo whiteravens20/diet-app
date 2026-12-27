@@ -33672,6 +33672,9 @@
               }
             ]
           },
+          "targetOutOfSight": {
+            "type": "boolean"
+          },
           "targetBy": {
             "anyOf": [
               {
@@ -33697,6 +33700,7 @@
           "kgPerWeek",
           "targetKg",
           "reachesTargetOn",
+          "targetOutOfSight",
           "targetBy",
           "weeksBeforeTargetBy"
         ],

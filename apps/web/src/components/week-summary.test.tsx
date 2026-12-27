@@ -30,6 +30,7 @@ const aWeek = (over: Partial<WeekSummary> = {}): WeekSummary => ({
     kgPerWeek: -0.5,
     targetKg: 85,
     reachesTargetOn: '2027-02-01',
+    targetOutOfSight: false,
     targetBy: null,
     weeksBeforeTargetBy: null,
   },
@@ -140,6 +141,37 @@ describe("a profile's week in sum", () => {
     );
   });
 
+  it('says that a weight changing slowly gets to its target late, and that it comes no nearer only where it does not', async () => {
+    const says = async (weight: Partial<WeekSummary['weight']>, sentence: string) => {
+      shown(aWeek({ weight: { ...aWeek().weight, reachesTargetOn: null, ...weight } }));
+      await waitFor(() => expect(plain(screen.getByText(/^Weight:/).textContent)).toBe(sentence));
+      cleanup();
+    };
+
+    await says(
+      { kgPerWeek: -0.2, targetKg: 80, targetOutOfSight: true },
+      'Weight: −0.2 kg a week. At this pace the weight reaches 80 kg in more than two years.',
+    );
+    await says(
+      { kgPerWeek: 0.2, targetKg: 80 },
+      'Weight: +0.2 kg a week. At this pace the weight comes no nearer 80 kg.',
+    );
+    await says(
+      { kgPerWeek: 0, targetKg: 80 },
+      'Weight: 0 kg a week. At this pace the weight comes no nearer 80 kg.',
+    );
+  });
+
+  it('says a pace too slow for a tenth of a kilogram to a hundredth, not as no pace with a sign', async () => {
+    shown(aWeek({ weight: { ...aWeek().weight, kgPerWeek: -0.04 } }));
+
+    await waitFor(() =>
+      expect(plain(screen.getByText(/^Weight:/).textContent)).toMatch(
+        /^Weight: −0\.04 kg a week\./,
+      ),
+    );
+  });
+
   it('says how many weeks before or after the day of the target weight the weight reaches it', async () => {
     const reaches =
       'Weight: −0.5 kg a week. At this pace the weight reaches 85 kg around Feb 1, 2027.';
@@ -170,6 +202,7 @@ describe("a profile's week in sum", () => {
           kgPerWeek: null,
           targetKg: null,
           reachesTargetOn: null,
+          targetOutOfSight: false,
           targetBy: null,
           weeksBeforeTargetBy: null,
         },

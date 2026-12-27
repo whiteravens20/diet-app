@@ -207,23 +207,27 @@ function WeightLine({ summary }: { summary: WeekSummary }) {
   const t = useTranslations('weekSummary');
   const fmt = useFormat();
   const unit = useWeightUnit();
-  const { kgPerWeek, targetKg, reachesTargetOn, targetBy, weeksBeforeTargetBy } = summary.weight;
+  const { kgPerWeek, targetKg, reachesTargetOn, targetOutOfSight, targetBy, weeksBeforeTargetBy } =
+    summary.weight;
   if (kgPerWeek === null)
     return <p className="text-muted-foreground">{heldRuns(t('trendNone'))}</p>;
   // In the account's unit, as the weight card shows weights.
-  const kg = (value: number) =>
-    fmt.unit(shownWeight(value, unit), unit === 'lb' ? 'pound' : 'kilogram', 1);
+  const kg = (value: number, digits = 1) =>
+    fmt.unit(shownWeight(value, unit), unit === 'lb' ? 'pound' : 'kilogram', digits);
+  // A pace under half a tenth a week would read as none: it is said to a hundredth, as the API works it out.
+  const pace = Math.abs(kgPerWeek);
+  const paceDigits = shownWeight(pace, unit) < 0.05 ? 2 : 1;
   return (
     <p>
       {t('trend', {
-        pace: `${kgPerWeek > 0 ? '+' : kgPerWeek < 0 ? '−' : ''}${kg(Math.abs(kgPerWeek))}`,
+        pace: `${kgPerWeek > 0 ? '+' : kgPerWeek < 0 ? '−' : ''}${kg(pace, paceDigits)}`,
       })}
       {targetKg !== null && (
         <>
           {' '}
           {reachesTargetOn
             ? t('reaches', { target: kg(targetKg), date: fmt.date(reachesTargetOn) })
-            : t('leadsAway', { target: kg(targetKg) })}
+            : t(targetOutOfSight ? 'outOfSight' : 'leadsAway', { target: kg(targetKg) })}
           {/* How far that lands from the day the profile wants to weigh it by. */}
           {targetBy !== null && weeksBeforeTargetBy !== null && (
             <>

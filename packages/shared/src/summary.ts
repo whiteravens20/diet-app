@@ -73,8 +73,13 @@ export const WeightTrend = z.object({
   kgPerWeek: z.number().nullable(),
   /** The weight the profile works towards; null where it names none. */
   targetKg: z.number().nullable(),
-  /** The day the line reaches the target weight at this pace; null where the line is flat or leads away from it. */
+  /**
+   * The day the line reaches the target weight at this pace; null where the line is flat or leads away from it, and
+   * where it gets there too far ahead for a day to be named (`targetOutOfSight`).
+   */
   reachesTargetOn: CalendarDay.nullable(),
+  /** The line leads to the target weight, and takes longer than the two years a day is named within. */
+  targetOutOfSight: z.boolean(),
   /** The day the profile wants to weigh its target weight by (`Profile.targetWeightBy`); null where it names none. */
   targetBy: CalendarDay.nullable(),
   /**
