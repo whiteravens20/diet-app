@@ -453,11 +453,16 @@ export class ProfilesService {
     );
     // The kinds of the macros and the week change no figure of the base: each goes to its JSON column alone, whose null
     // is written as such.
-    const { customMacroSplit, macroKinds, weekKinds, targetWeightBy, ...parts } = patch;
+    const {
+      customMacroSplit,
+      macroGrams: namedGrams,
+      macroKinds,
+      weekKinds,
+      targetWeightBy,
+      ...parts
+    } = patch;
     // A client of before may still send its word about the risk of losing weight: it is no part of the profile.
     delete parts.acknowledgeRisk;
-    // Grams that stand are written as worked out above, with what the split named does to them.
-    delete parts.macroGrams;
     refuseTargetUnderLeast(
       {
         ...before,
@@ -500,8 +505,13 @@ export class ProfilesService {
           ...(customMacroSplit === undefined
             ? {}
             : { customMacroSplit: customMacroSplit ?? Prisma.JsonNull }),
-          customProteinPerKg,
-          macroGrams: macroGrams ?? Prisma.JsonNull,
+          // Named by themselves, or with the split alone, which they follow; else as they are now, not as they were read.
+          ...(patch.customProteinPerKg === undefined && customMacroSplit === undefined
+            ? {}
+            : { customProteinPerKg }),
+          ...(namedGrams === undefined && customMacroSplit === undefined
+            ? {}
+            : { macroGrams: macroGrams ?? Prisma.JsonNull }),
           ...(macroKinds === undefined ? {} : { macroKinds: macroKinds ?? Prisma.JsonNull }),
           ...(weekKinds === undefined ? {} : { weekKinds: weekKinds ?? Prisma.JsonNull }),
           // The day of the target weight is written as a day of the calendar.

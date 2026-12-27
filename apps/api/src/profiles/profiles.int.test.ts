@@ -5,11 +5,12 @@ import {
   type CalorieCalculation,
   type Profile,
 } from '@diet-app/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aProfile, aUser, as, race, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
+import { ProfilesService } from './profiles.service.js';
 
 describe('changing a profile', () => {
   let t: TestApp;
@@ -474,6 +475,33 @@ describe('changing a profile', () => {
       const now = await stored();
       expect(now.name).toBe('Anna B.');
       expect(now.preferences).toEqual({ ...profile.preferences, allergens: ['gluten'] });
+    });
+
+    it('takes back no target of its own another device set since the profile was read', async () => {
+      await change({ dietType: 'custom', customMacroSplit: OWN, customProteinPerKg: 1.6 }).expect(
+        200,
+      );
+      const grams = { protein: 120, fat: 70, carbs: 220 };
+      const profiles = t.app.get(ProfilesService) as unknown as {
+        load: (userId: string, id: string) => Promise<unknown>;
+      };
+      const read = profiles.load.bind(profiles);
+      const reading = vi.spyOn(profiles, 'load').mockImplementationOnce(async (userId, id) => {
+        const row = await read(userId, id);
+        await change({ macroGrams: grams, customProteinPerKg: 1.8 }).expect(200);
+        return row;
+      });
+      try {
+        await change({ name: 'Anna B.' }).expect(200);
+      } finally {
+        reading.mockRestore();
+      }
+
+      expect(await stored()).toMatchObject({
+        name: 'Anna B.',
+        macroGrams: grams,
+        customProteinPerKg: 1.8,
+      });
     });
 
     it('is refused for the custom diet without a split, and changes nothing', async () => {
