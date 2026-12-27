@@ -2036,6 +2036,7 @@
       "date": "Date",
       "meal": "Meal",
       "dish": "Dish",
+      "topping": "{plan, select, joint {A topping on your plate} other {On the side}}: {name}, {amount}",
       "servings": "Servings",
       "energy": "kcal",
       "protein": "Protein (g)",

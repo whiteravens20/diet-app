@@ -2036,6 +2036,7 @@
       "date": "Data",
       "meal": "Posiłek",
       "dish": "Danie",
+      "topping": "{plan, select, joint {Dodatek na Twój talerz} other {Dodatek}}: {name}, {amount}",
       "servings": "Porcje",
       "energy": "kcal",
       "protein": "Białko (g)",

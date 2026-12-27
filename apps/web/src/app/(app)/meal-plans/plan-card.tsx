@@ -557,6 +557,12 @@ export function PlanCard({
     ],
     meal: (type) => (tMeal.has(type) ? tMeal(type) : type),
     ownMeal: t('customMeal'),
+    topping: (topping) =>
+      tExport('topping', {
+        plan: plan?.joint ? 'joint' : 'own',
+        name: topping.ingredient.name,
+        amount: shownAmount(topping.ingredient.display),
+      }),
     yes: tCommon('yes'),
     no: tCommon('no'),
     skipped: t('daySkipped'),

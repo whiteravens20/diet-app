@@ -21,6 +21,7 @@ const words: PlanWords = {
   ],
   meal: (type) => type.toUpperCase(),
   ownMeal: 'A meal of my own',
+  topping: ({ ingredient }) => `On the side: ${ingredient.name}`,
   yes: 'Yes',
   no: 'No',
   skipped: 'Skipped',
@@ -64,6 +65,30 @@ describe('a plan as a table', () => {
       [...words.head],
       ['2026-01-05', 'BREAKFAST', 'Oat porridge', 1, 230, 8, 4, 40, 'No'],
       ['2026-01-05', 'DINNER', 'Tofu bowl', 1, 640, 31, 22, 70, 'No'],
+    ]);
+  });
+
+  it('has a row of its own for what is put beside a dish, so that the rows of a day come to what the day holds', () => {
+    const bread = {
+      key: 'rye_bread',
+      ingredient: { name: 'Rye bread', display: { quantity: 64, unit: 'g' } },
+      nutrition: { calories: 166, protein: 5, fat: 1, carbs: 31 },
+    } as unknown as Meal['topping'];
+
+    const [, ...rows] = planTable(
+      aPlan([
+        aDay('2026-01-05', [
+          aMeal({ topping: bread, eatenAt: '2026-01-05T08:00:00.000Z' }),
+          aMeal({ mealType: 'dinner', topping: null }),
+        ]),
+      ]),
+      words,
+    );
+
+    expect(rows).toEqual([
+      ['2026-01-05', 'BREAKFAST', 'Oat porridge', 1, 230, 8, 4, 40, 'Yes'],
+      ['2026-01-05', 'BREAKFAST', 'On the side: Rye bread', null, 166, 5, 1, 31, 'Yes'],
+      ['2026-01-05', 'DINNER', 'Oat porridge', 1, 230, 8, 4, 40, 'No'],
     ]);
   });
 

@@ -36,6 +36,7 @@ export function PlanPrintSheet({
 }) {
   const t = useTranslations('mealPlans.export');
   const tLine = useTranslations('recipeDetail');
+  const tPlan = useTranslations('mealPlans');
   const fmt = useFormat();
   const shownAmount = useShownAmount();
 
@@ -120,6 +121,19 @@ export function PlanPrintSheet({
                                 ? `${line.name} ${shownAmount(line.display)} (${tLine('restOfPack', { amount: shownAmount(line.rest.display) })})`
                                 : `${line.name} ${shownAmount(line.display)}`,
                             ),
+                          )}
+                        </span>
+                      )}
+                      {/* Beside the dish and in none of its figures, which the day counts with it: said with its own. */}
+                      {planned.topping && (
+                        <span className="block text-2xs leading-snug">
+                          {heldRuns(
+                            tPlan('toppingLine', {
+                              plan: plan.joint ? 'joint' : 'own',
+                              name: fmt.text(planned.topping.ingredient.name),
+                              amount: shownAmount(planned.topping.ingredient.display),
+                              kcal: planned.topping.nutrition.calories,
+                            }),
                           )}
                         </span>
                       )}
