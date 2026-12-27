@@ -5,7 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FavoriteSentiment, Recipe } from '@diet-app/shared';
+import type { FavoriteSentiment, ProfilePreferencesPatch, Recipe } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import { spaced } from '@/testing/spaces';
@@ -42,11 +42,14 @@ const recipe = {
  * The recipe as an account of two profiles sees it, each with its mark of it: null for none, undefined where its marks
  * cannot be read. The marks change with what is sent.
  */
-async function open(marks: Record<string, FavoriteSentiment | null | undefined>) {
+async function open(
+  marks: Record<string, FavoriteSentiment | null | undefined>,
+  { shown = recipe, preferences = noneOf }: { shown?: Recipe; preferences?: typeof noneOf } = {},
+) {
   vi.spyOn(api, 'get').mockImplementation((path: string) => {
     if (path === '/profiles')
       return Promise.resolve([
-        { id: ADAM, name: 'Adam', preferences: noneOf },
+        { id: ADAM, name: 'Adam', preferences },
         { id: EWA, name: 'Ewa', preferences: noneOf },
       ] as never);
     const profileId = new URLSearchParams(path.split('?')[1]).get('profileId')!;
@@ -62,14 +65,14 @@ async function open(marks: Record<string, FavoriteSentiment | null | undefined>)
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <QueryClientProvider client={client}>
-        <RecipeView recipe={recipe} />
+        <RecipeView recipe={shown} />
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );
   await screen.findByRole('button', { name: /^Adam/ });
   return client;
 }
-const noneOf = { favoriteIngredientIds: [], excludedIngredientIds: [] };
+const noneOf = { favoriteIngredientIds: [] as string[], excludedIngredientIds: [] as string[] };
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 describe("a recipe's marks, for each profile", () => {
@@ -128,6 +131,71 @@ describe("a recipe's marks, for each profile", () => {
     await waitFor(() => expect(button('Ewa')).toBeEnabled());
     await userEvent.click(button('Ewa'));
     await waitFor(() => expect(off).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe("the ingredients of a recipe, marked for the profile's plans", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const [OATS, LIKED, LEFT_OUT] = [1, 2, 3].map(
+    (n) => `${n}1111111-1111-4111-8111-111111111111`,
+  ) as [string, string, string];
+  const ofOats = {
+    ...recipe,
+    ingredients: [
+      {
+        ingredientId: OATS,
+        name: 'Oats',
+        quantity: 50,
+        unit: 'g',
+        grams: 50,
+        display: { quantity: 50, unit: 'g' },
+        notes: null,
+        optional: false,
+      },
+    ],
+  } as unknown as Recipe;
+  const own = messages.recipeDetail;
+  const like = own.markFavoriteOf.replace('{name}', 'Oats');
+  const leaveOut = own.markAvoidOf.replace('{name}', 'Oats');
+  const none = { [ADAM]: null, [EWA]: null };
+  /** The lists of a profile that likes and leaves out something else already, with oats on those named. */
+  const lists = ({ liked = false, leftOut = false } = {}) => ({
+    favoriteIngredientIds: [LIKED, ...(liked ? [OATS] : [])],
+    excludedIngredientIds: [LEFT_OUT, ...(leftOut ? [OATS] : [])],
+  });
+
+  it.each([
+    ['liked, when it is on no list', {}, like, { liked: true }],
+    ['liked no more, when it was', { liked: true }, like, {}],
+    ['liked instead of left out', { leftOut: true }, like, { liked: true }],
+    ['left out, when it is on no list', {}, leaveOut, { leftOut: true }],
+    ['left out no more, when it was', { leftOut: true }, leaveOut, {}],
+    ['left out instead of liked', { liked: true }, leaveOut, { leftOut: true }],
+  ])('is %s, and the rest of the lists stays', async (_as, before, press, after) => {
+    await open(none, { shown: ofOats, preferences: lists(before) });
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
+
+    await userEvent.click(button(press));
+
+    await waitFor(() => expect(patch).toHaveBeenCalledOnce());
+    expect(patch).toHaveBeenCalledWith(
+      `/profiles/${ADAM}/preferences`,
+      lists(after) satisfies ProfilePreferencesPatch,
+    );
+  });
+
+  it('say that a mark was not saved until the next one is tried', async () => {
+    await open(none, { shown: ofOats });
+    const patch = vi.spyOn(api, 'patch').mockRejectedValueOnce(new Error('no answer'));
+    await userEvent.click(button(like));
+    expect(await screen.findByRole('alert')).toHaveTextContent(own.prefsSaveFailed);
+
+    patch.mockResolvedValue({} as never);
+    await userEvent.click(button(like));
+
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

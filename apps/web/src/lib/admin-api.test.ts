@@ -184,6 +184,40 @@ describe("the administrator's requests", () => {
     ]);
   });
 
+  it('list the drafts of recipes narrowed by what is chosen, and by nothing left empty', async () => {
+    const { adminApi, fetchMock } = await aPage();
+    const page = { items: [], total: 0, page: 1, pageSize: 20 };
+    fetchMock.mockImplementation(() => Promise.resolve(answered(200, page)));
+    const asked = async (params?: Parameters<typeof adminApi.listRecipeDrafts>[0]) => {
+      expect(await adminApi.listRecipeDrafts(params)).toEqual(page);
+      return fetchMock.mock.lastCall![0] as string;
+    };
+
+    expect(await asked()).toBe('/api/admin/drafts/recipes');
+    for (const [name, value] of [
+      ['status', 'PENDING'],
+      ['batchId', 'batch-1'],
+      ['complexity', 'simple'],
+      ['source', 'AI_USER'],
+      ['page', 2],
+      ['pageSize', 25],
+    ])
+      expect(await asked({ [name!]: value })).toBe(`/api/admin/drafts/recipes?${name}=${value}`);
+    expect(
+      await asked({
+        status: 'APPROVED',
+        batchId: 'b',
+        complexity: 'complex',
+        source: 'AI',
+        page: 3,
+        pageSize: 50,
+      }),
+    ).toBe(
+      '/api/admin/drafts/recipes?status=APPROVED&batchId=b&complexity=complex&source=AI&page=3&pageSize=50',
+    );
+    expect(await asked({ status: '', source: '', page: 0 })).toBe('/api/admin/drafts/recipes');
+  });
+
   it('reject the drafts of names shown at once, with the reason where one is given', async () => {
     const { adminApi, fetchMock } = await aPage();
     fetchMock.mockImplementation(() =>
