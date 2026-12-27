@@ -56,7 +56,6 @@ function RecipeDetail() {
       setGone(true);
       queryClient.invalidateQueries({ queryKey: ['recipes'] });
       queryClient.removeQueries({ queryKey: ['recipe', params.id] });
-      router.push('/recipes?tab=mine');
     },
   });
 
@@ -102,7 +101,11 @@ function RecipeDetail() {
               size="sm"
               disabled={remove.isPending}
               onClick={() => {
-                if (window.confirm(tRecipes('deleteConfirm'))) remove.mutate();
+                // The page leaves with the recipe while it is shown: a reader who went elsewhere stays there.
+                if (window.confirm(tRecipes('deleteConfirm')))
+                  remove.mutate(undefined, {
+                    onSuccess: () => router.push('/recipes?tab=mine'),
+                  });
               }}
             >
               <Trash size={14} aria-hidden />

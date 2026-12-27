@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,13 @@ function ResetPasswordInner() {
   const [done, setDone] = useState(false);
   const [mismatch, setMismatch] = useState(false);
 
+  // Brief pause so the user sees the confirmation, then off to login, unless they went elsewhere by then.
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => router.push('/login'), 1500);
+    return () => clearTimeout(timer);
+  }, [done, router]);
+
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -46,8 +53,6 @@ function ResetPasswordInner() {
     try {
       await api.post('/auth/password-reset/confirm', { token, password });
       setDone(true);
-      // Brief pause so the user sees the confirmation, then off to login.
-      setTimeout(() => router.push('/login'), 1500);
     } catch (err) {
       setError(errorText(err, t('resetFailed')));
     } finally {

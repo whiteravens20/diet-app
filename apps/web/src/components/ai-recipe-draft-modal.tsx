@@ -95,12 +95,10 @@ export function AiRecipeDraftModal({
       };
       return api.post<AiDraftRecipeResponse>('/recipes/drafts/from-prompt', body);
     },
-    onSuccess: (res) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['recipes'] });
       qc.invalidateQueries({ queryKey: ['favorites'] });
       qc.invalidateQueries({ queryKey: ['ai-quota'] });
-      onCreated(res.recipe.id);
-      onClose();
     },
     onError: (e) => {
       // A failed attempt may still have used a request, or met the limit.
@@ -305,7 +303,13 @@ export function AiRecipeDraftModal({
             disabled={draft.isPending}
             onClick={() => {
               setError(null);
-              draft.mutate();
+              // The recipe is opened by the window while it is there: closed meanwhile, it takes nobody off their page.
+              draft.mutate(undefined, {
+                onSuccess: (res) => {
+                  onCreated(res.recipe.id);
+                  onClose();
+                },
+              });
             }}
           >
             <Sparkles size={14} aria-hidden />

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -70,7 +70,7 @@ function opened(
       (path: string) => (path === '/recipes/preview' ? Promise.resolve(serving) : saved()) as never,
     );
   const put = vi.spyOn(api, 'put').mockImplementation((() => saved()) as never);
-  render(
+  const { unmount } = render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -79,7 +79,7 @@ function opened(
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );
-  return { post, put };
+  return { post, put, leave: unmount };
 }
 
 /** The recipe of the tests as it stands in a form: one line of rice, one step. */
@@ -266,6 +266,18 @@ describe('the form a recipe of one’s own is written in', () => {
     expect(alert).toHaveTextContent(messages.errors.RECIPE_INVALID);
     expect(alert).toHaveTextContent(`${text.fieldTitle}: ${text.problemMarkup}`);
     expect(alert).toHaveTextContent(`White rice: ${text.problemTooMuch}`);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('takes nobody to the recipe who left the form before it was saved', async () => {
+    let saved: (recipe: unknown) => void = () => undefined;
+    const { leave } = opened(written, undefined, () => new Promise((resolve) => (saved = resolve)));
+    await screen.findByText(wholeText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g'));
+    await userEvent.click(screen.getByRole('button', { name: text.save }));
+
+    leave();
+    await act(async () => saved({ id: '99999999-9999-4999-8999-999999999999' }));
+
     expect(push).not.toHaveBeenCalled();
   });
 

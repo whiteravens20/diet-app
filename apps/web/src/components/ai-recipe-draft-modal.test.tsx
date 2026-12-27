@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,14 +28,14 @@ function opened(mode: AiMode) {
   const readAgain = vi.spyOn(client, 'invalidateQueries');
   const created = vi.fn();
   const closed = vi.fn();
-  render(
+  const { unmount } = render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <QueryClientProvider client={client}>
         <AiRecipeDraftModal profile={profile} onClose={closed} onCreated={created} />
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );
-  return { readAgain, created, closed };
+  return { readAgain, created, closed, gone: unmount };
 }
 
 afterEach(() => {
@@ -59,6 +59,19 @@ describe('the window that drafts a recipe with a model', () => {
     // Both the library and one's own recipes are under this key.
     expect(readAgain).toHaveBeenCalledWith({ queryKey: ['recipes'] });
     expect(closed).toHaveBeenCalled();
+  });
+
+  it('takes nobody to the recipe once it was closed while the model wrote, and has the lists show it', async () => {
+    let written: (answer: unknown) => void = () => undefined;
+    const { readAgain, created, gone } = opened('byok');
+    vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (written = resolve)) as never);
+    await userEvent.click(screen.getByRole('button', { name: messages.aiRecipeDraft.submit }));
+
+    gone();
+    await act(async () => written({ recipe: { id: 'c3c3c3c3' } }));
+
+    expect(readAgain).toHaveBeenCalledWith({ queryKey: ['recipes'] });
+    expect(created).not.toHaveBeenCalled();
   });
 
   it('says nothing of the curators to an account that uses its own key', () => {

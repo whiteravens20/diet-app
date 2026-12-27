@@ -222,11 +222,9 @@ export function OwnRecipeForm({
         ? api.put<Recipe>(`/recipes/${editing}`, body)
         : api.post<Recipe>('/recipes', body);
     },
-    onSuccess: (recipe) => {
+    onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['recipes'] });
       void qc.invalidateQueries({ queryKey: ['favorites'] });
-      // The version an edit replaced is gone: it is not asked for again.
-      router.push(`/recipes/${recipe.id}`);
     },
     onError: (e) => {
       const details = e instanceof ApiClientError ? e.details : undefined;
@@ -302,7 +300,8 @@ export function OwnRecipeForm({
         setError(null);
         setProblems([]);
         setYours(null);
-        save.mutate();
+        // The version an edit replaced is gone: the new one is opened, by a form that is still there.
+        save.mutate(undefined, { onSuccess: (recipe) => router.push(`/recipes/${recipe.id}`) });
       }}
     >
       <Field label={t('fieldTitle')}>

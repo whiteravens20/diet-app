@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -46,7 +46,7 @@ function opened(origin: Recipe['origin']) {
   vi.spyOn(api, 'get').mockImplementation((path: string) =>
     Promise.resolve((path === `/recipes/${ID}` ? recipe(origin) : []) as never),
   );
-  render(
+  return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -147,6 +147,21 @@ describe('deleting a recipe from its page', () => {
     expect(
       vi.mocked(api.get).mock.calls.filter(([path]) => path === `/recipes/${ID}`),
     ).toHaveLength(1);
+  });
+
+  it('takes nobody off the page they went to before the answer came', async () => {
+    let answered: () => void = () => undefined;
+    vi.spyOn(api, 'delete').mockReturnValue(
+      new Promise<void>((resolve) => (answered = resolve)) as never,
+    );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { unmount } = opened('manual');
+    await userEvent.click(await screen.findByRole('button', { name: messages.recipes.delete }));
+
+    unmount();
+    await act(async () => answered());
+
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('deletes nothing when the question is answered no', async () => {
