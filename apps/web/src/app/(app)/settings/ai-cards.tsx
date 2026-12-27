@@ -420,6 +420,7 @@ function ProviderForm({
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
   const fmt = useFormat();
+  const errorText = useErrorText();
   const [provider, setProvider] = useState<AiProvider>(entry?.provider ?? 'openai');
   const [apiKey, setApiKey] = useState('');
   const [baseUrl, setBaseUrl] = useState(entry?.baseUrl ?? '');
@@ -430,7 +431,6 @@ function ProviderForm({
   );
   // The key saved for the provider chosen, as long as it can be read.
   const keyKept = saved.some((p) => p.provider === provider && p.hasKey && !p.keyUnreadable);
-  const [testResult, setTestResult] = useState<AiTestConnectionResponse | null>(null);
 
   const test = useMutation({
     mutationFn: () =>
@@ -441,19 +441,11 @@ function ProviderForm({
         model: model.trim() || undefined,
         dataPolicy: provider === 'openrouter' ? dataPolicy : undefined,
       }),
-    onSuccess: (res) => setTestResult(res),
-    onError: () =>
-      setTestResult({
-        ok: false,
-        models: [],
-        error: t('aiTestFailed', { error: '?' }),
-        noRetentionProviders: null,
-      }),
   });
-
-  function reset() {
-    setTestResult(null);
-  }
+  // What the test came to, or why the API made none. A change of what is tested leaves a test on its way unheard: its
+  // answer would be about the provider, the key or the model of before.
+  const testResult = test.data ?? null;
+  const reset = test.reset;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -620,6 +612,11 @@ function ProviderForm({
         </Button>
         <p className="ml-auto text-xs text-muted-foreground">{t('aiPriorityHint')}</p>
       </div>
+      {test.isError && (
+        <p role="alert" className="text-xs text-destructive sm:col-span-2">
+          {errorText(test.error)}
+        </p>
+      )}
       {testResult && (
         <p
           role="status"
@@ -628,7 +625,7 @@ function ProviderForm({
             testResult.ok ? 'text-success' : 'text-destructive',
           )}
         >
-          {testResult.ok ? t('aiTestOk') : t('aiTestFailed', { error: testResult.error ?? '?' })}
+          {testResult.ok ? t('aiTestOk') : (testResult.error ?? errorText(null))}
         </p>
       )}
       {/* Under the choice of no retention: how many of the model's providers it leaves, as OpenRouter lists them. */}

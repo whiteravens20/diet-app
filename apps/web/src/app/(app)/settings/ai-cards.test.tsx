@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import type {
   AiMode,
   AiProviderConfig,
   AiQuotaStatus,
+  AiTestConnectionResponse,
   OperatorAiTerms,
   SessionUser,
 } from '@diet-app/shared';
@@ -423,6 +424,37 @@ describe('a saved AI provider, changed', () => {
       }),
     );
     expect(screen.queryByText(/keeps none of the data/)).not.toBeInTheDocument();
+  });
+
+  it('says why the API made no test, in the words of its refusal', async () => {
+    const { post } = await changing({ ...saved, provider: 'ollama', dataPolicy: null });
+    // The operator's own Ollama, for an account the operator has not approved.
+    post.mockRejectedValue(
+      new ApiClientError(403, 'AI_NOT_PERMITTED', 'Not open to this account.'),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: s.aiTestConnection }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.AI_NOT_PERMITTED);
+  });
+
+  it('says nothing of a test that comes through once what it tested was changed', async () => {
+    const { post } = await changing(saved);
+    let answer: (result: AiTestConnectionResponse) => void = () => undefined;
+    post.mockReturnValue(
+      new Promise<AiTestConnectionResponse>((resolve) => (answer = resolve)) as never,
+    );
+    await userEvent.click(screen.getByRole('button', { name: s.aiTestConnection }));
+
+    await userEvent.type(screen.getByLabelText(s.aiApiKey), 'sk-another');
+    // Another test can be made at once: the one on its way is about the key of before.
+    expect(screen.getByRole('button', { name: s.aiTestConnection })).toBeEnabled();
+    await act(async () =>
+      answer({ ok: true, models: ['of-the-key-before'], error: null, noRetentionProviders: null }),
+    );
+
+    expect(screen.queryByText(s.aiTestOk)).toBeNull();
+    expect(screen.queryByRole('option', { name: 'of-the-key-before' })).toBeNull();
   });
 
   it('asks for the key again where the saved one can no longer be read', async () => {

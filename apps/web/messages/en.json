@@ -2670,7 +2670,6 @@
     "aiTestConnection": "Test connection",
     "aiTesting": "Testing…",
     "aiTestOk": "Connected. Pick a model below.",
-    "aiTestFailed": "{error}",
     "aiPickModel": "Choose a model",
     "aiProviders": "AI providers",
     "aiSubhead": "Bring-your-own keys for OpenAI, Anthropic, OpenRouter or Ollama. Keys are encrypted at rest and never returned to the client.",
