@@ -41,6 +41,26 @@ describe('a document of schema.org recipes', () => {
     ]);
   });
 
+  it('is read without the entities a page wrote its text with', () => {
+    const [recipe] = read({
+      ...oats,
+      name: 'Mac &amp; cheese &#8211; Cr&egrave;me fra&#xEE;che',
+      description: 'Grandma&#039;s &quot;best&quot;, at&nbsp;180&deg;C.',
+      recipeIngredient: ['&frac12; cup milk', '1 &#189; tsp jalape&ntilde;o'],
+      recipeInstructions: 'Mix &unknown; and &#0; and &#xD800; as they stand.',
+      url: 'https://recipes.example/?a=1&amp;b=2',
+    });
+
+    expect(recipe).toMatchObject({
+      title: 'Mac & cheese – Crème fraîche',
+      description: `Grandma's "best", at 180°C.`,
+      ingredientLines: ['½ cup milk', '1 ½ tsp jalapeño'],
+      // What names no sign is left as it was written.
+      steps: ['Mix &unknown; and &#0; and &#xD800; as they stand.'],
+      url: 'https://recipes.example/?a=1&b=2',
+    });
+  });
+
   it('is one recipe, a list of them, or a graph that holds some among other things', () => {
     const page = {
       '@context': 'https://schema.org',

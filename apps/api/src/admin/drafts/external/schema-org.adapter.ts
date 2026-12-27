@@ -14,8 +14,59 @@ import type { ExternalRecipe, ExternalRecipeSource } from './external-recipe.js'
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The signs a page writes by a name, of those a recipe has; a letter with an accent is its letter and the accent's name. */
+const SIGNS: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  deg: '°',
+  frac12: '½',
+  frac14: '¼',
+  frac34: '¾',
+  times: '×',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  szlig: 'ß',
+};
+const ACCENTS: Readonly<Record<string, string>> = {
+  acute: '\u0301',
+  grave: '\u0300',
+  circ: '\u0302',
+  tilde: '\u0303',
+  uml: '\u0308',
+  ring: '\u030a',
+  caron: '\u030c',
+  cedil: '\u0327',
+};
+
+/** A text without the entities of HTML, which the JSON-LD of a page often keeps: "Mac &amp; cheese", "&#189; cup". */
+const withoutEntities = (text: string): string =>
+  text.replace(
+    /&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+\d*));/gi,
+    (written: string, decimal?: string, hex?: string, name?: string) => {
+      if (name === undefined) {
+        const code = decimal ? Number(decimal) : Number.parseInt(hex!, 16);
+        const sign = code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : written;
+        // Half of a pair is no sign, and one that steers a terminal no text.
+        return /[\p{Cs}\p{Cc}]/u.test(sign) && !/\s/.test(sign) ? written : sign;
+      }
+      const accent = ACCENTS[name.slice(1).toLowerCase()];
+      return accent
+        ? `${name[0]}${accent}`.normalize('NFC')
+        : (SIGNS[name.toLowerCase()] ?? written);
+    },
+  );
+
 const textOf = (value: unknown): string =>
-  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  typeof value === 'string' ? withoutEntities(value).replace(/\s+/g, ' ').trim() : '';
 
 /** One thing or several, as a list. */
 const listOf = (value: unknown): unknown[] =>
