@@ -10,6 +10,7 @@ import type { CookingMethod, Cuisine, DietType, MealType } from '@diet-app/share
 import { COOKING_METHODS, CUISINES, MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { adminApi, type PagedDrafts, type RecipeDraft } from '@/lib/admin-api';
 import { NAMED_DIETS } from '@/lib/catalogue';
 import { heldRuns } from '@/lib/held-runs';
@@ -258,13 +259,13 @@ export function RecipePanel({
           <label htmlFor={countId} className="text-xs text-muted-foreground">
             {t('recipeCount')}
           </label>
-          <Input
+          <NumberInput
             id={countId}
-            type="number"
             min={1}
             max={25}
             value={genCount}
-            onChange={(e) => setGenCount(Math.max(1, Math.min(25, Number(e.target.value) || 1)))}
+            empty={1}
+            onNumber={(count) => setGenCount(Math.max(1, Math.min(25, Math.trunc(count))))}
             className="w-20"
             disabled={running}
           />

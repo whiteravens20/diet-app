@@ -13,6 +13,7 @@ import { CUISINES, RECIPE_FORMS, RECIPE_TASTES, STARCH_BASES } from '@diet-app/s
 import { Button } from '@/components/ui/button';
 import { StepsField } from '@/components/steps-field';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import type { RecipeDraftIngredientLine } from '@/lib/admin-api';
 import { DOT } from '@/lib/figure-line';
 import { holdLetters } from '@/lib/held-letters';
@@ -169,29 +170,27 @@ export function RecipeEditor({
         <span className="text-muted-foreground">
           {heldRuns(t('servings', { count: edit.servings }))}
         </span>
-        <Input
-          type="number"
+        <NumberInput
           min={1}
           value={edit.servings}
-          onChange={(e) => onChange({ ...edit, servings: Number(e.target.value) || 1 })}
+          empty={1}
+          onNumber={(servings) => onChange({ ...edit, servings: servings || 1 })}
           className="w-16"
           disabled={lockStructural}
         />
         <span className="text-muted-foreground">{t('prepMinutesLabel')}</span>
-        <Input
-          type="number"
+        <NumberInput
           min={0}
           value={edit.prepMinutes}
-          onChange={(e) => onChange({ ...edit, prepMinutes: Number(e.target.value) || 0 })}
+          onNumber={(prepMinutes) => onChange({ ...edit, prepMinutes })}
           className="w-16"
           disabled={lockStructural}
         />
         <span className="text-muted-foreground">{t('cookMinutesLabel')}</span>
-        <Input
-          type="number"
+        <NumberInput
           min={0}
           value={edit.cookMinutes}
-          onChange={(e) => onChange({ ...edit, cookMinutes: Number(e.target.value) || 0 })}
+          onNumber={(cookMinutes) => onChange({ ...edit, cookMinutes })}
           className="w-16"
           disabled={lockStructural}
         />
@@ -203,12 +202,11 @@ export function RecipeEditor({
           {edit.ingredients.map((line, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2 text-xs">
               <code className="flex-1">{line.slug}</code>
-              <Input
-                type="number"
+              <NumberInput
                 min={0}
                 step="any"
                 value={line.quantity}
-                onChange={(e) => updateIngredient(i, { quantity: Number(e.target.value) || 0 })}
+                onNumber={(quantity) => updateIngredient(i, { quantity })}
                 className="w-20"
                 disabled={lockStructural}
               />

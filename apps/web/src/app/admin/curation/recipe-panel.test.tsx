@@ -137,6 +137,17 @@ describe('a run of recipe drafts started from the panel', () => {
     expect(list.mock.lastCall![0]).toMatchObject({ status: 'APPROVED' });
   });
 
+  it('writes as many as were typed, the number there before taken away first', async () => {
+    const start = vi.spyOn(adminApi, 'startRecipeGenerator').mockResolvedValue(RUN_IDLE);
+    const { generate } = await shown();
+    const count = screen.getByRole('spinbutton', { name: text.recipeCount });
+
+    await userEvent.type(count, '{Backspace}3');
+    await userEvent.click(generate);
+
+    expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ count: 3 }));
+  });
+
   it('is not said to lack a model while how things stand is not known', async () => {
     vi.mocked(adminApi.recipeGeneratorStatus).mockRejectedValue(
       new ApiClientError(0, 'NETWORK', 'Failed to fetch'),

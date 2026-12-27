@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { Field, Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { PasswordField } from '@/components/ui/password-field';
 import { DisclaimerNotice } from '@/components/disclaimer-notice';
 import { OperatorContact } from '@/components/operator-contact';
@@ -586,14 +587,7 @@ function ProviderForm({
         </fieldset>
       )}
       <Field label={t('aiPriority')} optional>
-        <Input
-          name="priority"
-          type="number"
-          min={0}
-          max={100}
-          value={priority}
-          onChange={(e) => setPriority(Number(e.target.value))}
-        />
+        <NumberInput name="priority" min={0} max={100} value={priority} onNumber={setPriority} />
       </Field>
       <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
         <Button type="submit" disabled={saving}>
