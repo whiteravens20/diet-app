@@ -770,6 +770,50 @@ describe('the diary', () => {
     });
   });
 
+  it('leaves the card of a second change its whole time, whatever is left of the first', async () => {
+    await renderPage();
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const figures = { calories: 2000, protein: 125, fat: 67, carbs: 225 };
+      let revision = 1;
+      // Each meal ticked sizes the other of its day, and the plan is one change further.
+      const ticked = vi.spyOn(api, 'patch').mockImplementation((path: string) =>
+        Promise.resolve({
+          plan: { id: PLAN, revision: (revision += 1), days: [] },
+          rebalance: {
+            scope: 'day',
+            feasibility: 'in-window',
+            changes: [{ mealId: path.includes(OATS) ? SOUP : OATS, before: 1, after: 1.1 }],
+            macrosBefore: figures,
+            macrosAfter: figures,
+            unabsorbedKcal: 0,
+          },
+          effects: null,
+        } as never),
+      );
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const tick = (meal: string) =>
+        user.click(
+          within(screen.getByRole('region', { name: meal })).getByRole('checkbox', {
+            name: texts.eatenToggle,
+          }),
+        );
+      const card = () => screen.queryByText(messages.mealPlans.rebalanceTitle);
+
+      await tick('Breakfast');
+      await waitFor(() => expect(card()).toBeInTheDocument());
+      // Twelve of its fifteen seconds later the dinner is ticked too, and six seconds go by.
+      await act(() => vi.advanceTimersByTimeAsync(12_000));
+      await tick('Dinner');
+      await waitFor(() => expect(ticked).toHaveBeenCalledTimes(2));
+      await act(() => vi.advanceTimersByTimeAsync(6_000));
+
+      expect(card()).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads the bell again once the day is written, the day's reminder read by the API, and not once a mark is taken back", async () => {
     const client = await renderPage();
     const invalidated = vi.spyOn(client, 'invalidateQueries');

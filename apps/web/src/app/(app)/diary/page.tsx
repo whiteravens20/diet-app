@@ -525,6 +525,8 @@ function DiaryContent() {
       {eatenPantry.dialog}
       {toast && (
         <RebalanceToast
+          // Each change's own card, which stands its whole time.
+          key={toast.revision}
           word={toast}
           busy={rebalance.isPending}
           onUndo={() =>
