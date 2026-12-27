@@ -4,8 +4,8 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useState } from 'react';
-import type { Allergen, Cuisine, DietType, DishTraits, Locale } from '@diet-app/shared';
-import { ALLERGENS, DIET_TYPES } from '@diet-app/shared/constants';
+import type { Cuisine, DietType, DishTraits, Locale } from '@diet-app/shared';
+import { DIET_TYPES } from '@diet-app/shared/constants';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,6 +15,7 @@ import {
   type LibraryRecipePatch,
   type LibraryRecipeSaved,
 } from '@/lib/admin-api';
+import { useAllergenName } from '@/lib/use-allergen-name';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { Pagination } from './curation/list-controls';
 import { RecipeEditor, RecipePreview, RecipeTagSelects, editOf } from './curation/recipe-editor';
@@ -171,7 +172,7 @@ function LibraryRecipeRow({
 }) {
   const t = useTranslations('admin.library');
   const tc = useTranslations('admin.curation');
-  const tAllergen = useTranslations('enums.allergen');
+  const allergenName = useAllergenName();
   const tDiet = useTranslations('enums.dietType');
   const locale = useLocale() as Locale;
   const errorText = useDraftErrorText();
@@ -203,8 +204,6 @@ function LibraryRecipeRow({
   });
 
   // A value this version has no name for is shown as the API wrote it.
-  const allergenName = (value: string): string =>
-    (ALLERGENS as readonly string[]).includes(value) ? tAllergen(value as Allergen) : value;
   const dietName = (value: string): string =>
     (DIET_TYPES as readonly string[]).includes(value) ? tDiet(value as DietType) : value;
   /** What a change moves of the recipe's figures, allergens and diets, each said once; empty when nothing moves. */

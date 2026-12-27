@@ -9,6 +9,7 @@ import type { Cuisine, DishTraits } from '@diet-app/shared';
 import { Button } from '@/components/ui/button';
 import { Input, OptionalFrame } from '@/components/ui/input';
 import { adminApi, type RecipeDraft, type RecipeDraftPatch } from '@/lib/admin-api';
+import { useAllergenName } from '@/lib/use-allergen-name';
 import { useDraftErrorText, useSkipReasonText } from '@/lib/use-draft-error';
 import { LocaleReviewMatrix } from './locale-review-matrix';
 import { RecipeEditor, RecipePreview, RecipeTagSelects, editOf } from './recipe-editor';
@@ -30,6 +31,7 @@ export function RecipeDraftRow({
   const errorText = useDraftErrorText();
   const tErrors = useTranslations('errors');
   const skipReason = useSkipReasonText();
+  const allergenName = useAllergenName();
   const signature = useReviewSignature();
   const reasonId = useId();
   const [reason, setReason] = useState('');
@@ -220,7 +222,7 @@ export function RecipeDraftRow({
           {heldRuns(t('timeStrip', { prep: draft.prepMinutes, cook: draft.cookMinutes }))}
         </span>
         {draft.allergens.length > 0 && (
-          <span>{t('allergensLabel', { list: draft.allergens.join(', ') })}</span>
+          <span>{t('allergensLabel', { list: draft.allergens.map(allergenName).join(', ') })}</span>
         )}
         <span className="font-mono">{t('slugStrip', { slug: draft.slug })}</span>
       </div>

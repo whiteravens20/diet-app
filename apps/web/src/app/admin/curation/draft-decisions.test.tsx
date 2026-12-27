@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocaleReview } from '@diet-app/shared';
 import { adminApi, type IngredientNameDraft, type RecipeDraft } from '@/lib/admin-api';
 import messages from '../../../../messages/en.json';
+import polish from '../../../../messages/pl.json';
 import { IngredientPanel } from './ingredient-panel';
 import { RecipeDraftRow } from './recipe-draft-row';
 import { ReviewSignature, SignatureField } from './review-signature';
@@ -524,6 +525,23 @@ describe('writing names again in the administrator’s panel', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: texts.regenerate })).toBeEnabled(),
     );
+  });
+});
+
+describe('the allergens of a recipe draft in the administrator’s panel', () => {
+  it('have their names in the language of the panel, and one it has no name for is shown as it came', () => {
+    render(
+      <NextIntlClientProvider locale="pl" messages={polish}>
+        <ReviewSignature>
+          <RecipeDraftRow
+            draft={{ ...aRecipeDraft(), allergens: ['eggs', 'mustard', 'lupin'] }}
+            onChanged={() => undefined}
+          />
+        </ReviewSignature>
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByText('Alergeny: Jaja, Gorczyca, lupin')).toBeInTheDocument();
   });
 });
 

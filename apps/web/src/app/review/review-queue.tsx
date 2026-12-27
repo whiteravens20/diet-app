@@ -6,18 +6,17 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Keyboard, LoaderCircle, X } from 'lucide-react';
 import type {
-  Allergen,
   IngredientNameReviewSlice,
   Locale,
   RecipeReviewSlice,
   ReviewAction,
 } from '@diet-app/shared';
-import { ALLERGENS } from '@diet-app/shared/constants';
 import { Button } from '@/components/ui/button';
 import { StepsField } from '@/components/steps-field';
 import { Card, CardContent } from '@/components/ui/card';
 import { heldRuns } from '@/lib/held-runs';
 import { reviewApi } from '@/lib/review-api';
+import { useAllergenName } from '@/lib/use-allergen-name';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
@@ -391,7 +390,7 @@ function RecipeReviewCard({
   onReviewed: () => void;
 }) {
   const t = useTranslations('review');
-  const tAllergen = useTranslations('enums.allergen');
+  const allergenName = useAllergenName();
   const fmt = useFormat();
   const errorText = useDraftErrorText();
   // What the server holds of the reviewer's text: the draft as it came, then what was last saved.
@@ -460,10 +459,7 @@ function RecipeReviewCard({
     }
   };
 
-  // A code this version has no name for is shown as it is.
-  const allergens = slice.allergens.map((code) =>
-    (ALLERGENS as readonly string[]).includes(code) ? tAllergen(code as Allergen) : code,
-  );
+  const allergens = slice.allergens.map(allergenName);
 
   return (
     <DraftRegion
