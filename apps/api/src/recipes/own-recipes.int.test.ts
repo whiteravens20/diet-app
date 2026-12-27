@@ -429,6 +429,29 @@ describe("an edit of a recipe of one's own", () => {
     expect(recipe.title).toBe('Lepsza nazwa');
   });
 
+  it('keeps a line of an ingredient the catalogue retired since, and takes no other retired one', async () => {
+    const old = (await write(await written()).expect(201)).body as Recipe;
+    const [tomato, broccoli] = await Promise.all(['tomato', 'broccoli'].map(ingredientId));
+    const retire = (retiredAt: Date | null) =>
+      t.prisma.ingredient.updateMany({
+        where: { id: { in: [tomato!, broccoli!] } },
+        data: { retiredAt },
+      });
+    await retire(new Date());
+    try {
+      const edited = (await edit(old.id, await written({ title: 'Lepsza nazwa' })).expect(200))
+        .body as Recipe;
+      expect(edited.title).toBe('Lepsza nazwa');
+      expect(edited.ingredients.map((line) => line.ingredientId)).toContain(tomato);
+
+      const body = await written();
+      (body.ingredients as { ingredientId: string }[])[2]!.ingredientId = broccoli!;
+      expect((await edit(edited.id, body).expect(404)).body.error).toBe('INGREDIENT_NOT_FOUND');
+    } finally {
+      await retire(null);
+    }
+  });
+
   it('of a recipe a model wrote is written by hand and keeps the mark of the model', async () => {
     const drafted = await personal.save({
       userId: user.id,

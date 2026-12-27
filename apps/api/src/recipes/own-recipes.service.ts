@@ -117,6 +117,7 @@ export class OwnRecipesService {
       origin: old.origin === 'swap' ? 'swap' : 'manual',
       edited: true,
       modelAssisted: old.modelAssisted || old.origin === 'ai',
+      keeps: old.ingredients.map((line) => line.ingredientId),
     });
     return this.recipes.get(userId, locale, await this.personal.saveOwn(recipe, id));
   }
@@ -177,14 +178,20 @@ export class OwnRecipesService {
     return this.recipes.get(userId, locale, id);
   }
 
-  /** The recipe to store: the input held to the rules of every recipe, with what the engine works out. */
+  /**
+   * The recipe to store: the input held to the rules of every recipe, with what the engine works out. `keeps` are the
+   * ingredients an edited recipe holds already, which it may go on naming once the catalogue retired them.
+   */
   private async recipeOf(
     userId: string,
     locale: Locale,
     input: OwnRecipeInput,
-    kind: Pick<PersonalRecipe, 'origin' | 'edited' | 'modelAssisted'>,
+    {
+      keeps = [],
+      ...kind
+    }: Pick<PersonalRecipe, 'origin' | 'edited' | 'modelAssisted'> & { keeps?: readonly string[] },
   ): Promise<PersonalRecipe> {
-    const ingredients = await this.ingredientsOf(input.ingredients);
+    const ingredients = await this.ingredientsOf(input.ingredients, keeps);
     const checked = checkRecipe(
       {
         titles: { [locale]: input.title },
@@ -242,13 +249,17 @@ export class OwnRecipesService {
 
   /**
    * The ingredient of each line, in the order of the lines: one of the
-   * catalogue that is not retired, and that a recipe can name.
+   * catalogue that a recipe can name, and that is not retired unless it is one
+   * of `keeps`.
    */
-  private async ingredientsOf(lines: readonly OwnRecipeLine[]): Promise<Ingredient[]> {
+  private async ingredientsOf(
+    lines: readonly OwnRecipeLine[],
+    keeps: readonly string[] = [],
+  ): Promise<Ingredient[]> {
     const rows = await this.prisma.ingredient.findMany({
       where: {
         id: { in: lines.map((line) => line.ingredientId) },
-        retiredAt: null,
+        OR: [{ retiredAt: null }, { id: { in: [...keeps] } }],
         slug: { not: null },
       },
     });
