@@ -19,6 +19,7 @@ import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aPlan, aProfile, as, aSwap, aUser, race, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { MealPlansService } from './meal-plans.service.js';
+import type { StoredRest } from './plan-days.js';
 import { PlanGenerationService } from './plan-generation.service.js';
 
 /** Monday the 5th is yesterday, Tuesday today, Wednesday tomorrow. */
@@ -310,6 +311,33 @@ describe('a leftover: what is left of a meal, eaten the next day', () => {
     expect(at(whole, TOMORROW, 'lunch')!.recipe!.id).toBe(lunch.recipe!.id);
 
     expect(await refusal(undo(lunch))).toBe('NOT_A_LEFTOVER');
+  });
+
+  it('gives the meal it was left of the whole rest of a pack back that it was eaten with, once undone', async () => {
+    const dinner = at(plan, YESTERDAY, 'dinner')!;
+    const { ingredientId } = await t.prisma.recipeIngredient.findFirstOrThrow({
+      where: { recipeId: dinner.recipe!.id, unit: 'g' },
+    });
+    const none = { grams: 0, atLeast: false };
+    const rest: StoredRest = {
+      ingredientId,
+      amount: 40,
+      unit: 'g',
+      figures: { calories: 66, protein: 12.4, fat: 1.4, carbs: 0 },
+      label: { fiber: none, sugars: none, salt: none, saturatedFat: none },
+    };
+    await t.prisma.plannedMeal.update({
+      where: { id: dinner.id },
+      data: { rests: [rest], eatenAt: new Date(`${YESTERDAY}T18:00:00Z`) },
+    });
+    const kept = () => t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: dinner.id } });
+
+    const moved = await carried(dinner, { mealType: 'lunch', left: 0.5 });
+    // Half of it goes with the half carried.
+    expect(await kept()).toMatchObject({ rests: [{ amount: 20 }] });
+
+    await undo(at(moved, TODAY, 'lunch')!).expect(200);
+    expect(await kept()).toMatchObject({ quantityScale: dinner.quantityScale, rests: [rest] });
   });
 
   it('is not undone once eaten, and leaves the meal it was left of away where its place holds a dish again', async () => {

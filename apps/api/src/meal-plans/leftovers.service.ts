@@ -703,11 +703,13 @@ export class LeftoversService {
       return restored.count === 1;
     }
     if (source.kept) {
-      // The meal it was left of says so while it is there.
+      // The meal it was left of says so while it is there. It has its whole portion again, and of the rests of packs it
+      // was cooked with all, not the share of the part eaten.
       const restored = await tx.plannedMeal.updateMany({
         where: { id: source.id, givenLeftoverId: leftover.id },
         data: {
           quantityScale: source.quantityScale,
+          rests: restsAsJson(restsOf(source.rests)),
           eatenAt: source.eatenAt ? new Date(source.eatenAt) : null,
           givenLeftoverId: null,
           carriedToMealType: null,
