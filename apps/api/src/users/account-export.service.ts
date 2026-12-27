@@ -344,6 +344,7 @@ export class AccountExportService {
               orderBy: { position: 'asc' },
               include: { ingredient: { select: { slug: true, name: true } } },
             },
+            translations: { orderBy: { locale: 'asc' } },
           },
           ...page,
         }),
@@ -357,6 +358,13 @@ export class AccountExportService {
         cuisine: recipe.cuisine,
         allergens: recipe.allergens,
         steps: recipe.steps,
+        // The recipe's own text is its English where it has one: what the account wrote in its language may be here alone.
+        texts: recipe.translations.map(({ locale, title, description, steps }) => ({
+          locale,
+          title,
+          description,
+          steps,
+        })),
         prepMinutes: recipe.prepMinutes,
         cookMinutes: recipe.cookMinutes,
         difficulty: recipe.difficulty,

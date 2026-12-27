@@ -737,6 +737,47 @@ describe('everything an account holds, as one file', () => {
     expect(file.complete).toBe(true);
   });
 
+  it("has a recipe of the account's own in every language it has a text in, the words written in the account's among them", async () => {
+    const recipe = await aPrivateRecipe(t, user, { title: 'Bowl (with chicken)' });
+    // As a swap of an ingredient leaves a recipe: a text in each language, its own row being the English.
+    await t.prisma.recipe.update({ where: { id: recipe.id }, data: { origin: 'swap' } });
+    const english = { locale: 'en', title: 'Bowl (with chicken)', description: 'A bowl.' };
+    await t.prisma.recipeTranslation.createMany({
+      data: [
+        { recipeId: recipe.id, ...english, steps: ['Cook the chicken.'] },
+        {
+          recipeId: recipe.id,
+          locale: 'pl',
+          title: 'Miska (z kurczakiem)',
+          description: 'Miska.',
+          steps: ['Ugotuj kurczaka.'],
+        },
+      ],
+    });
+    const words = {
+      title: 'Miska babci',
+      description: 'Na niedzielny obiad.',
+      steps: ['Usmaż kurczaka na maśle.'],
+    };
+    await t
+      .http()
+      .put(`/api/recipes/${recipe.id}/text`)
+      .set(as(user))
+      .set('accept-language', 'pl')
+      .send(words)
+      .expect(200);
+
+    const { file } = await fileOf();
+
+    expect(file.ownRecipes[0]).toMatchObject({
+      title: 'Bowl (with chicken)',
+      texts: [
+        { ...english, steps: ['Cook the chicken.'] },
+        { locale: 'pl', ...words },
+      ],
+    });
+  });
+
   it('leaves out a recipe the account deleted from its library', async () => {
     const kept = await aPrivateRecipe(t, user, { title: 'Kept' });
     const gone = await aPrivateRecipe(t, user, { title: 'Gone' });
