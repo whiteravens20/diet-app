@@ -3304,7 +3304,7 @@
     "preferencesTitle": "Preferencje składników",
     "preferencesSubhead": "Listy przypisane do profilu, które wpływają na układanie planów. Pozycje z listy „unikaj” są pomijane; ulubione i lubiane kuchnie są delikatnie preferowane, a to, czego wolisz nie jeść, trafia do planu tylko wtedy, gdy nic innego nie pasuje. Alergeny są zawsze respektowane — przy generowaniu, zamianach posiłków i zamiennikach składników.",
     "allergensLabel": "Alergeny",
-    "allergensHint": "Przepisy zawierające którykolwiek z nich nie będą planowane, proponowane przy zamianach ani sugerowane dla tego profilu.",
+    "allergensHint": "Przepisy zawierające którykolwiek z nich nie będą planowane, proponowane przy zamianach ani sugerowane dla tego profilu. W\u00a0gotowych produktach, na przykład wędlinach i\u00a0sosach, bywają też alergeny, których przepis nie wymienia: sprawdzaj etykiety.",
     "favouritesLabel": "Ulubione składniki",
     "favouritesHint": "Planer preferuje przepisy z tymi składnikami.",
     "cuisinesLabel": "Kuchnie, które lubię",

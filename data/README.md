@@ -360,6 +360,10 @@ molluscs being one of them here (`shellfish`). Lupin and sulphites are left out:
 no food here holds lupin, and none of the sources says which hold sulphites, so
 that a warning would be missing where it matters.
 
+A product of a shop can hold more than most of its kind: two in five hams on
+sale in Poland list celery or mustard among their ingredients or their traces.
+Such a food is not flagged, and the application tells people to read labels.
+
 A food of a USDA import has its allergens from its name
 ([`classify.ts`](../apps/api/src/admin/usda/classify.ts)), read again at every
 update of the catalogue: one that came to be known after the import is there all

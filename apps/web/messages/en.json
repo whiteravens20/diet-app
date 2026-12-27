@@ -3304,7 +3304,7 @@
     "preferencesTitle": "Ingredient preferences",
     "preferencesSubhead": "Per-profile lists that bias and constrain meal-plan generation. Avoid entries are skipped entirely; favourites and the cuisines you like are softly preferred, and what you would rather not eat is planned only where nothing else fits. Allergens are always honoured — across generation, swaps and substitutions.",
     "allergensLabel": "Allergens",
-    "allergensHint": "Recipes containing any of these are never planned, swapped or suggested for this profile.",
+    "allergensHint": "Recipes containing any of these are never planned, swapped or suggested for this profile. Bought products, such as cold meats and sauces, may hold allergens the recipe does not name: check their labels.",
     "favouritesLabel": "Favourite ingredients",
     "favouritesHint": "The planner leans toward recipes using these.",
     "cuisinesLabel": "Cuisines I like",
