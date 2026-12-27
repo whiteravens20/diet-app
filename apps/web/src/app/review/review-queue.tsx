@@ -42,66 +42,87 @@ interface DraftPlace {
   previous?: () => void;
 }
 
+/** A page of the queue: its drafts that wait, and which of them is on show. */
+interface Page {
+  drafts: readonly (RecipeReviewSlice | IngredientNameReviewSlice)[];
+  at: number;
+  /** The draft on show came up as the one before it was decided: it takes the focus that went with the button pressed there. */
+  cameUp: boolean;
+  /** Something of the page was decided: once nothing of it is left, the next page is read. */
+  begun: boolean;
+}
+
+/** A page as it is read; one that follows a page done begins with its first draft come up. */
+const pageOf = (drafts: Page['drafts'], before: Page | null = null): Page => ({
+  drafts,
+  at: 0,
+  cameUp: before?.begun ?? false,
+  begun: false,
+});
+
 /**
- * Renders the focused-review queue for one (locale, kind) pair. Pulls a page
- * of pending drafts on mount + locale/kind change, walks the operator through
- * one at a time, and refetches when the cursor hits the end. Approve / reject
- * remove the row from the in-memory queue; the reviewer never sees their own
- * approvals come back.
+ * The page once the draft `id` was decided. The answer may come after the
+ * reviewer went on to another draft, or decided another: whichever is on show
+ * stays on show, and only where it was the one decided does the next come up.
  */
-export function ReviewQueue({ locale, kind, onDecided }: QueueProps) {
+function without(page: Page, id: string): Page {
+  const place = page.drafts.findIndex((draft) => draft.id === id);
+  if (place < 0) return page;
+  const drafts = page.drafts.filter((draft) => draft.id !== id);
+  const at = place < page.at ? page.at - 1 : page.at;
+  return {
+    drafts,
+    at: Math.max(0, Math.min(at, drafts.length - 1)),
+    cameUp: place === page.at || page.cameUp,
+    begun: true,
+  };
+}
+
+/**
+ * The queue of one language and one kind: a page of the drafts that wait, one
+ * at a time, and the next page once every draft of it is decided. A draft
+ * approved or rejected leaves the page, so the reviewer never sees a decision
+ * of their own come back.
+ */
+export function ReviewQueue(props: QueueProps) {
+  // Another language or kind is a queue of its own: an answer still on its way for the one before is none of its drafts.
+  return <Queue key={`${props.locale} ${props.kind}`} {...props} />;
+}
+
+function Queue({ locale, kind, onDecided }: QueueProps) {
   const t = useTranslations('review');
   const errorText = useErrorText();
-  // `itemsKind` is the kind the current `items` were fetched for. If it
-  // doesn't match the prop, the data is stale (mid-switch) and we must treat
-  // the queue as still loading — otherwise we'd cast e.g. an ingredient-name
-  // slice to a recipe slice and crash on the missing `.steps` field.
-  const [items, setItems] = useState<RecipeReviewSlice[] | IngredientNameReviewSlice[] | null>(
-    null,
-  );
-  const [itemsKind, setItemsKind] = useState<QueueProps['kind'] | null>(null);
-  const [cursor, setCursor] = useState(0);
+  const [page, setPage] = useState<Page | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [keys, wantKeys] = useReviewKeysWanted();
-  // Whether the draft on show came up after a decision on the one before: it
-  // then takes the focus that went with the button pressed there.
-  const [decided, setDecided] = useState(false);
 
   const fetchPage = useCallback(async (): Promise<void> => {
     setError(null);
     try {
-      if (kind === 'recipe') {
-        const page = await reviewApi.listRecipeSlices(locale, { page: 1, pageSize: 25 });
-        setItems(page.items);
-        setTotal(page.total);
-      } else {
-        const page = await reviewApi.listIngredientNameSlices(locale, {
-          page: 1,
-          pageSize: 25,
-        });
-        setItems(page.items);
-        setTotal(page.total);
-      }
-      setItemsKind(kind);
-      setCursor(0);
+      const first = { page: 1, pageSize: 25 };
+      const read =
+        kind === 'recipe'
+          ? await reviewApi.listRecipeSlices(locale, first)
+          : await reviewApi.listIngredientNameSlices(locale, first);
+      setPage((before) => pageOf(read.items, before));
+      setTotal(read.total);
     } catch (err) {
       setError(errorText(err, t('queueFailed')));
-      setItems([]);
-      setItemsKind(kind);
+      setPage(pageOf([]));
     }
   }, [kind, locale, t, errorText]);
 
+  // Read as the queue opens, and again once every draft of a page is decided: nothing is said to be left over meanwhile.
+  const wanted = page === null || (page.begun && page.drafts.length === 0);
   useEffect(() => {
+    if (!wanted) return;
     void (async () => {
-      setItems(null);
-      setItemsKind(null);
-      setDecided(false);
       await fetchPage();
     })();
-  }, [fetchPage]);
+  }, [wanted, fetchPage]);
 
-  if (items === null || itemsKind !== kind) {
+  if (wanted) {
     return (
       <Card>
         <CardContent className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
@@ -116,19 +137,21 @@ export function ReviewQueue({ locale, kind, onDecided }: QueueProps) {
       <Card className="border-destructive/40 bg-destructive/5">
         <CardContent className="space-y-3 py-6 text-sm">
           <p>{error}</p>
-          <Button variant="outline" size="sm" onClick={() => void fetchPage()}>
+          <Button variant="outline" size="sm" onClick={() => setPage(null)}>
             {t('retry')}
           </Button>
         </CardContent>
       </Card>
     );
   }
-  if (items.length === 0) {
+  const { drafts, at } = page;
+  const current = drafts[at];
+  if (!current) {
     return (
       <Card>
         <CardContent className="space-y-3 py-6 text-sm text-muted-foreground">
           <p>{t('queueEmpty')}</p>
-          <Button variant="outline" size="sm" onClick={() => void fetchPage()}>
+          <Button variant="outline" size="sm" onClick={() => setPage(null)}>
             {t('refresh')}
           </Button>
         </CardContent>
@@ -136,34 +159,21 @@ export function ReviewQueue({ locale, kind, onDecided }: QueueProps) {
     );
   }
 
-  const safeCursor = Math.min(cursor, items.length - 1);
-  const current = items[safeCursor];
-  const advance = (): void => {
-    const next = items.filter((_, i) => i !== safeCursor);
+  const decided = (id: string): void => {
+    setPage((now) => now && without(now, id));
     setTotal((n) => Math.max(0, n - 1));
-    setDecided(true);
     void onDecided?.();
-    if (next.length === 0) {
-      // The page is done: the next one is read, and nothing is said to be left over meanwhile.
-      setItems(null);
-      void fetchPage();
-    } else {
-      setItems(next as typeof items);
-      setCursor((c) => Math.min(c, next.length - 1));
-    }
   };
   // A step with a button leaves the focus on the button, which stays there at either end; the keys keep it on the
   // draft.
-  const step = (by: 1 | -1): void => {
-    setDecided(false);
-    setCursor(safeCursor + by);
-  };
+  const step = (by: 1 | -1): void =>
+    setPage((now) => now && { ...now, at: at + by, cameUp: false });
   const place: DraftPlace = {
-    label: t('draftLabel', { current: safeCursor + 1, visible: items.length }),
+    label: t('draftLabel', { current: at + 1, visible: drafts.length }),
     keys,
-    takesFocus: keys || decided,
-    previous: safeCursor > 0 ? () => step(-1) : undefined,
-    next: safeCursor < items.length - 1 ? () => step(1) : undefined,
+    takesFocus: keys || page.cameUp,
+    previous: at > 0 ? () => step(-1) : undefined,
+    next: at < drafts.length - 1 ? () => step(1) : undefined,
   };
 
   return (
@@ -172,8 +182,8 @@ export function ReviewQueue({ locale, kind, onDecided }: QueueProps) {
         <span>
           {heldRuns(
             t('queueProgress', {
-              current: safeCursor + 1,
-              visible: items.length,
+              current: at + 1,
+              visible: drafts.length,
               total,
             }),
           )}
@@ -227,19 +237,19 @@ export function ReviewQueue({ locale, kind, onDecided }: QueueProps) {
 
       {kind === 'recipe' ? (
         <RecipeReviewCard
-          key={(current as RecipeReviewSlice).id}
+          key={current.id}
           slice={current as RecipeReviewSlice}
           locale={locale}
           place={place}
-          onReviewed={advance}
+          onReviewed={() => decided(current.id)}
         />
       ) : (
         <IngredientNameReviewCard
-          key={(current as IngredientNameReviewSlice).id}
+          key={current.id}
           slice={current as IngredientNameReviewSlice}
           locale={locale}
           place={place}
-          onReviewed={advance}
+          onReviewed={() => decided(current.id)}
         />
       )}
     </div>
@@ -420,8 +430,8 @@ function RecipeReviewCard({
         description: description !== saved.description ? description : undefined,
         steps: stepsChanged(steps, saved.steps) ? steps : undefined,
       });
-      // The steps as the draft kept them: one left empty is no step.
-      setSteps(kept.steps);
+      // The steps as the draft kept them, one left empty being no step, unless they were written on since they were sent.
+      setSteps((now) => (now === steps ? kept.steps : now));
       setSaved({ title, description, steps: kept.steps });
       return true;
     } catch (err) {

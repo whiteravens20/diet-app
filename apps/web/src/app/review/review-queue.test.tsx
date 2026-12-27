@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -381,6 +381,103 @@ describe("the reviewer's queue", () => {
     expect(screen.queryByText(text.queueEmpty)).not.toBeInTheDocument();
     answer({ items: [recipe(SECOND, 'Jajecznica')], total: 1, page: 1, pageSize: 25 });
     await focused('Draft 1 of 1');
+  });
+
+  it('shows no draft of the language that was left, whichever answer comes last', async () => {
+    const answers: Record<string, (items: RecipeReviewSlice[]) => Promise<void>> = {};
+    vi.spyOn(reviewApi, 'listRecipeSlices').mockImplementation(
+      (locale) =>
+        new Promise((resolve) => {
+          answers[locale] = (items) =>
+            act(async () => resolve({ items, total: items.length, page: 1, pageSize: 25 }));
+        }),
+    );
+    const approve = vi.spyOn(reviewApi, 'approveRecipe').mockReturnValue(new Promise(() => {}));
+    const queueOf = (locale: 'en' | 'pl') => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReviewQueue locale={locale} kind="recipe" />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(queueOf('pl'));
+    rerender(queueOf('en'));
+
+    await answers.en!([recipe(SECOND, 'Scrambled eggs')]);
+    await answers.pl!([recipe(FIRST, 'Owsianka')]);
+
+    // A press approves the text on show, in the language it is in.
+    expect(screen.getByRole('textbox', { name: text.fieldTitle })).toHaveValue('Scrambled eggs');
+    await userEvent.click(button(text.approve));
+    expect(approve).toHaveBeenCalledExactlyOnceWith('en', SECOND);
+  });
+
+  it('keeps the draft on show, and what is typed in it, when a decision on the one before comes through', async () => {
+    let approved: () => Promise<void> = async () => undefined;
+    vi.spyOn(reviewApi, 'approveRecipe').mockReturnValue(
+      new Promise((resolve) => (approved = () => act(async () => resolve(recipe(FIRST, ''))))),
+    );
+    await renderQueue([
+      recipe(FIRST, 'Owsianka'),
+      recipe(SECOND, 'Jajecznica'),
+      recipe(THIRD, 'Zupa'),
+    ]);
+    await userEvent.click(button(text.approve));
+    await userEvent.click(button(text.next));
+    const title = screen.getByRole('textbox', { name: text.fieldTitle });
+    await userEvent.type(title, ' ze szczypiorkiem');
+
+    await approved();
+
+    expect(draft(1, 2)).toBeInTheDocument();
+    expect(title).toBeInTheDocument();
+    expect(title).toHaveValue('Jajecznica ze szczypiorkiem');
+  });
+
+  it('brings no decided draft back when two decisions come through one after the other', async () => {
+    const through: Record<string, () => Promise<void>> = {};
+    vi.spyOn(reviewApi, 'approveRecipe').mockImplementation(
+      (_locale, id) =>
+        new Promise((resolve) => {
+          through[id] = () => act(async () => resolve(recipe(id, '')));
+        }),
+    );
+    await renderQueue([
+      recipe(FIRST, 'Owsianka'),
+      recipe(SECOND, 'Jajecznica'),
+      recipe(THIRD, 'Zupa'),
+    ]);
+    await userEvent.click(button(text.approve));
+    await userEvent.click(button(text.next));
+    await userEvent.click(button(text.approve));
+
+    await through[FIRST]!();
+    await through[SECOND]!();
+
+    expect(draft(1, 1)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: text.fieldTitle })).toHaveValue('Zupa');
+  });
+
+  it('keeps what is typed into a step while the text before it is being saved', async () => {
+    let saved: () => Promise<void> = async () => undefined;
+    vi.spyOn(reviewApi, 'patchRecipeSlice').mockReturnValue(
+      new Promise(
+        (resolve) =>
+          (saved = () =>
+            act(async () =>
+              resolve(recipe(FIRST, 'Owsianka', { steps: ['Ugotuj płatki.', 'Podaj.'] })),
+            )),
+      ),
+    );
+    await renderQueue([recipe(FIRST, 'Owsianka')]);
+    const step = screen.getByRole('textbox', { name: 'Step 1' });
+    await userEvent.clear(step);
+    await userEvent.type(step, 'Ugotuj płatki.');
+    await userEvent.click(button(text.save));
+    await userEvent.type(step, ' Na mleku.');
+
+    await saved();
+
+    expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Ugotuj płatki. Na mleku.');
+    expect(button(text.save)).toBeEnabled();
   });
 
   it('says nothing is left once the last page is done', async () => {
