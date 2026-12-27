@@ -4,22 +4,18 @@
 
 /** The drafts of recipes: the run that writes them, taking recipes in from elsewhere, filling a language, and the list. */
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { LoaderCircle, Sparkles, X } from 'lucide-react';
 import type { CookingMethod, Cuisine, DietType, MealType } from '@diet-app/shared';
 import { COOKING_METHODS, CUISINES, MEAL_SLOTS_BY_COUNT } from '@diet-app/shared/constants';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  adminApi,
-  type PagedDrafts,
-  type RecipeDraft,
-  type RecipeRunnerState,
-} from '@/lib/admin-api';
+import { adminApi, type PagedDrafts, type RecipeDraft } from '@/lib/admin-api';
 import { NAMED_DIETS } from '@/lib/catalogue';
 import { heldRuns } from '@/lib/held-runs';
 import { pageWithin, useLastAsked } from '@/lib/pages';
 import { useDraftErrorText } from '@/lib/use-draft-error';
+import { useRun } from '../use-run';
 import { MissingLanguage } from '../missing-language';
 import { RecipeImport } from '../recipe-import';
 import { FilterStrip, Pagination } from './list-controls';
@@ -58,7 +54,6 @@ export function RecipePanel({
   const cuisineId = useId();
   const methodId = useId();
   const errorText = useDraftErrorText();
-  const [runner, setRunner] = useState<RecipeRunnerState | null>(null);
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('PENDING');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('ALL');
@@ -78,7 +73,13 @@ export function RecipePanel({
   const [meals, setMeals] = useState<MealType[]>([]);
   const [cuisine, setCuisine] = useState<Cuisine | ''>('');
   const [method, setMethod] = useState<CookingMethod | ''>('');
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const {
+    run: runner,
+    unanswered,
+    show,
+  } = useRun(adminApi.recipeGeneratorStatus, POLL_INTERVAL_MS, () =>
+    setRunsOver((runs) => runs + 1),
+  );
 
   const ask = useLastAsked();
   const loadDrafts = useCallback(async () => {
@@ -103,49 +104,11 @@ export function RecipePanel({
     }
   }, [ask, page, statusFilter, sourceFilter, errorText, onQueueChanged]);
 
-  const loadRunner = useCallback(async () => {
-    try {
-      const state = await adminApi.recipeGeneratorStatus();
-      setRunner(state);
-      return state;
-    } catch (err) {
-      setError(errorText(err, String(err)));
-      return null;
-    }
-  }, [errorText]);
-
-  const startPolling = useCallback(() => {
-    if (pollRef.current) return;
-    pollRef.current = setInterval(async () => {
-      const state = await loadRunner();
-      if (state && state.status !== 'running') {
-        if (pollRef.current) {
-          clearInterval(pollRef.current);
-          pollRef.current = null;
-        }
-        setRunsOver((runs) => runs + 1);
-      }
-    }, POLL_INTERVAL_MS);
-  }, [loadRunner]);
-
-  // A run may be going when the panel opens, started here before a reload or in another browser.
-  useEffect(() => {
-    void (async () => {
-      const state = await loadRunner();
-      if (state?.status === 'running') startPolling();
-    })();
-  }, [loadRunner, startPolling]);
   useEffect(() => {
     void (async () => {
       await loadDrafts();
     })();
   }, [loadDrafts, runsOver]);
-
-  useEffect(() => {
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
-  }, []);
 
   const onGenerate = async () => {
     try {
@@ -159,8 +122,7 @@ export function RecipePanel({
         ...(cuisine ? { cuisine: cuisine.replace(/_/g, ' ') } : {}),
         ...(method ? { cookingMethod: method } : {}),
       });
-      setRunner(state);
-      if (state.status === 'running') startPolling();
+      show(state);
       void loadDrafts();
     } catch (err) {
       setError(errorText(err, String(err)));
@@ -190,8 +152,7 @@ export function RecipePanel({
 
   const onStop = async () => {
     try {
-      const state = await adminApi.stopRecipeGenerator();
-      setRunner(state);
+      show(await adminApi.stopRecipeGenerator());
     } catch (err) {
       setError(errorText(err, String(err)));
     }
@@ -202,7 +163,7 @@ export function RecipePanel({
 
   return (
     <>
-      {!configured && (
+      {runner && !configured && (
         <p className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs">
           {t('notConfigured')}
         </p>
@@ -393,9 +354,9 @@ export function RecipePanel({
 
       <MissingLanguage onWritten={loadDrafts} />
 
-      {error && (
+      {(error || unanswered !== null) && (
         <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
-          {error}
+          {error ?? errorText(unanswered, String(unanswered))}
         </p>
       )}
 

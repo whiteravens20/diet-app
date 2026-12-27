@@ -3,7 +3,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { CircleCheck, Database, RefreshCw, TriangleExclamationPoint } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +12,9 @@ import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { Explain } from './explain';
 import { heldRuns } from '@/lib/held-runs';
+import { useRun } from './use-run';
+
+const POLL_INTERVAL_MS = 1000;
 
 /** Maps a server stage string to its translation key under admin.stages. */
 const STAGE_KEY: Record<string, string> = {
@@ -37,84 +40,43 @@ export function CatalogueDbCard({
   const errorText = useErrorText();
   const fmt = useFormat();
   const [updateError, setUpdateError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<DbUpdateState | null>(null);
   const [lastUpdate, setLastUpdate] = useState<string | null>(null);
   const [keptImported, setKeptImported] = useState(0);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const stopPolling = useCallback((): void => {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
+  /** What an update came to that was started here or in another browser. */
+  const onEnd = (state: DbUpdateState): void => {
+    if (state.status === 'done' && state.result) {
+      const r = state.result;
+      setLastUpdate(
+        t('updatedSummary', {
+          when: fmt.moment(r.seededAt),
+          recipes: r.deletedRecipes,
+          ingredients: r.deletedIngredients,
+          retiredRecipes: r.retiredRecipes,
+          retiredIngredients: r.retiredIngredients,
+          moved: r.movedToSuccessors,
+          newIngredients: r.counts.ingredients,
+          newRecipes: r.counts.recipes,
+        }),
+      );
+      setKeptImported(r.keptImported);
+      void onUpdated();
+    } else if (state.status === 'error') {
+      setUpdateError(state.error ?? t('updateFailed'));
     }
-  }, []);
-
-  const handleProgress = useCallback(
-    async (state: DbUpdateState): Promise<void> => {
-      setProgress(state);
-      if (state.status === 'running') return;
-      stopPolling();
-      if (state.status === 'done' && state.result) {
-        const r = state.result;
-        setLastUpdate(
-          t('updatedSummary', {
-            when: fmt.moment(r.seededAt),
-            recipes: r.deletedRecipes,
-            ingredients: r.deletedIngredients,
-            retiredRecipes: r.retiredRecipes,
-            retiredIngredients: r.retiredIngredients,
-            moved: r.movedToSuccessors,
-            newIngredients: r.counts.ingredients,
-            newRecipes: r.counts.recipes,
-          }),
-        );
-        setKeptImported(r.keptImported);
-        await onUpdated();
-      } else if (state.status === 'error') {
-        setUpdateError(state.error ?? t('updateFailed'));
-      }
-    },
-    [onUpdated, stopPolling, t, fmt],
-  );
-
-  const startPolling = useCallback((): void => {
-    stopPolling();
-    pollRef.current = setInterval(() => {
-      void adminApi
-        .dbUpdateStatus()
-        .then(handleProgress)
-        .catch((err: unknown) => {
-          stopPolling();
-          setUpdateError(errorText(err, t('lostConnection')));
-        });
-    }, 1000);
-  }, [handleProgress, stopPolling, t, errorText]);
-
-  // Stale-job recovery: if the API was already running an update when this
-  // part opened (e.g. another browser triggered it), resume the progress
-  // display instead of letting the user kick off a second one.
-  useEffect(() => {
-    void adminApi.dbUpdateStatus().then(
-      (state) => {
-        if (state.status === 'running') {
-          setProgress(state);
-          startPolling();
-        }
-      },
-      // No answer says nothing of a running update, and pressing the button will.
-      () => undefined,
-    );
-    return stopPolling;
-  }, [startPolling, stopPolling]);
+  };
+  const {
+    run: progress,
+    unanswered,
+    show,
+  } = useRun(adminApi.dbUpdateStatus, POLL_INTERVAL_MS, onEnd);
 
   async function onUpdate(): Promise<void> {
     setUpdateError(null);
     setLastUpdate(null);
     setKeptImported(0);
     try {
-      const state = await adminApi.startDbUpdate();
-      setProgress(state);
-      startPolling();
+      show(await adminApi.startDbUpdate());
     } catch (err) {
       setUpdateError(errorText(err, t('updateFailed')));
     }
@@ -212,9 +174,9 @@ export function CatalogueDbCard({
               {keptImported > 0 && <p>{heldRuns(t('keptImported', { count: keptImported }))}</p>}
             </div>
           )}
-          {updateError && (
+          {(updateError || unanswered !== null) && (
             <p role="alert" className="text-xs text-destructive">
-              {updateError}
+              {updateError ?? errorText(unanswered, t('lostConnection'))}
             </p>
           )}
         </div>

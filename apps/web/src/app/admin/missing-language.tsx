@@ -4,13 +4,14 @@
 
 import { Languages, LoaderCircle, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { MOST_TRANSLATIONS_PER_RUN, NON_CANONICAL_LOCALES } from '@diet-app/shared/constants';
 import { Button } from '@/components/ui/button';
-import { adminApi, type DraftRunnerState } from '@/lib/admin-api';
+import { adminApi } from '@/lib/admin-api';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { ToolSection } from './curation/tool-section';
 import { heldRuns } from '@/lib/held-runs';
+import { useRun } from './use-run';
 
 const POLL_INTERVAL_MS = 1500;
 
@@ -30,55 +31,23 @@ export function MissingLanguage({ onWritten }: { onWritten: () => void | Promise
   const errorText = useDraftErrorText();
   const languageId = useId();
   const limitId = useId();
-  const [runner, setRunner] = useState<DraftRunnerState | null>(null);
+  // A run that ended wrote into the queue.
+  const {
+    run: runner,
+    unanswered,
+    show,
+  } = useRun(adminApi.translationsStatus, POLL_INTERVAL_MS, () => void onWritten());
   const [locale, setLocale] = useState<string>(FILLABLE[0]!);
   // As it is typed: a field that is being emptied to type another number is no number for a moment.
   const [limit, setLimit] = useState('25');
   const [error, setError] = useState<string | null>(null);
-  const poll = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const read = useCallback(async (): Promise<DraftRunnerState | null> => {
-    try {
-      const state = await adminApi.translationsStatus();
-      setRunner(state);
-      return state;
-    } catch (err) {
-      setError(errorText(err, String(err)));
-      return null;
-    }
-  }, [errorText]);
-
-  const watch = useCallback(() => {
-    if (poll.current) return;
-    poll.current = setInterval(async () => {
-      const state = await read();
-      if (state && state.status === 'running') return;
-      if (poll.current) clearInterval(poll.current);
-      poll.current = null;
-      // A run that could not be asked about is watched no longer; one that ended wrote into the queue.
-      if (state) void onWritten();
-    }, POLL_INTERVAL_MS);
-  }, [read, onWritten]);
-
-  useEffect(() => {
-    void (async () => {
-      // A run that somebody started before this page was opened is followed too.
-      if ((await read())?.status === 'running') watch();
-    })();
-    return () => {
-      if (poll.current) clearInterval(poll.current);
-      poll.current = null;
-    };
-  }, [read, watch]);
 
   const start = async (): Promise<void> => {
     setError(null);
     try {
       const most = Math.min(MOST_TRANSLATIONS_PER_RUN, Math.max(1, Math.trunc(Number(limit)) || 1));
       setLimit(String(most));
-      const state = await adminApi.startTranslations({ locale, limit: most });
-      setRunner(state);
-      if (state.status === 'running') watch();
+      show(await adminApi.startTranslations({ locale, limit: most }));
     } catch (err) {
       setError(errorText(err, String(err)));
     }
@@ -86,7 +55,7 @@ export function MissingLanguage({ onWritten }: { onWritten: () => void | Promise
 
   const stop = async (): Promise<void> => {
     try {
-      setRunner(await adminApi.stopTranslations());
+      show(await adminApi.stopTranslations());
     } catch (err) {
       setError(errorText(err, String(err)));
     }
@@ -178,9 +147,9 @@ export function MissingLanguage({ onWritten }: { onWritten: () => void | Promise
           </p>
         )}
       </div>
-      {error && (
+      {(error || unanswered !== null) && (
         <p role="alert" className="text-xs text-destructive">
-          {error}
+          {error ?? errorText(unanswered, String(unanswered))}
         </p>
       )}
     </ToolSection>

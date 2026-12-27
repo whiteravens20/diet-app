@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { adminApi, type AdminStats, type DbUpdateState } from '@/lib/admin-api';
+import { ApiClientError } from '@/lib/http';
 import en from '../../../messages/en.json';
 import { CatalogueDbCard } from './catalogue-db-card';
 
@@ -44,17 +45,23 @@ const seed = (importFile: boolean): AdminStats['seed'] => ({
   ],
 });
 
-/** The card, with an update started by its button and run to `state`. */
-async function updated(state: DbUpdateState) {
+/** The card, with an update started by its button, answered as going unless `answered` says otherwise, and run to `state`. */
+async function updated(
+  state: DbUpdateState,
+  answered: DbUpdateState = { ...IDLE, status: 'running' },
+) {
   vi.spyOn(adminApi, 'dbUpdateStatus').mockResolvedValueOnce(IDLE).mockResolvedValue(state);
-  vi.spyOn(adminApi, 'startDbUpdate').mockResolvedValue({ ...IDLE, status: 'running' });
+  vi.spyOn(adminApi, 'startDbUpdate').mockResolvedValue(answered);
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <CatalogueDbCard seed={seed(false)} onUpdated={async () => undefined} />
     </NextIntlClientProvider>,
   );
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  await pass(0);
   fireEvent.click(screen.getByRole('button', { name: en.admin.updateDb }));
-  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  await pass(0);
+  await pass(1_500);
 }
 
 beforeEach(() => {
@@ -98,6 +105,17 @@ describe("the catalogue's data in the panel", () => {
 
     expect(screen.getByRole('status')).toHaveTextContent(/^Updated/);
     expect(screen.getByRole('status')).not.toHaveTextContent(/USDA/);
+  });
+
+  it('says why an update stopped at once, which its start is answered with', async () => {
+    const stopped: DbUpdateState = {
+      ...IDLE,
+      status: 'error',
+      error: 'recipes.json: it is no JSON',
+    };
+    await updated(stopped, stopped);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('recipes.json: it is no JSON');
   });
 });
 
@@ -151,6 +169,25 @@ describe("an update of the catalogue's data that is going", () => {
     await ask();
 
     expect(screen.getByText('a-later-stage')).toBeInTheDocument();
+  });
+
+  it('goes on being followed when one question gets no answer, which it says until the next one does', async () => {
+    const { status, onUpdated, ask } = await following();
+    status
+      .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Failed to fetch'))
+      .mockResolvedValueOnce(RUNNING)
+      .mockResolvedValueOnce(done(0));
+
+    await ask();
+    expect(screen.getByRole('alert')).toHaveTextContent(en.errors.NETWORK);
+    await ask();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: en.admin.updating })).toBeDisabled();
+    await ask();
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^Updated/);
+    expect(onUpdated).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: en.admin.updateDb })).toBeEnabled();
   });
 
   it('is asked about until it ends, and then says what it did and has the panel read again', async () => {

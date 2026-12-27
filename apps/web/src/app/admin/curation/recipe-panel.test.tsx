@@ -11,6 +11,7 @@ import {
   type RecipeRunnerState,
   type ShipConfigDto,
 } from '@/lib/admin-api';
+import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { RecipePanel } from './recipe-panel';
 import { ReviewSignature, SignatureField } from './review-signature';
@@ -134,6 +135,23 @@ describe('a run of recipe drafts started from the panel', () => {
       timeout: 5000,
     });
     expect(list.mock.lastCall![0]).toMatchObject({ status: 'APPROVED' });
+  });
+
+  it('is not said to lack a model while how things stand is not known', async () => {
+    vi.mocked(adminApi.recipeGeneratorStatus).mockRejectedValue(
+      new ApiClientError(0, 'NETWORK', 'Failed to fetch'),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReviewSignature>
+          <RecipePanel />
+        </ReviewSignature>
+      </NextIntlClientProvider>,
+    );
+
+    expect(await screen.findByText(messages.errors.NETWORK)).toBeInTheDocument();
+    expect(screen.queryByText(text.notConfigured)).toBeNull();
+    expect(screen.getByRole('button', { name: text.generateRecipes })).toBeDisabled();
   });
 
   it('writes for the diets, meals, cuisine and way of cooking the administrator chose', async () => {

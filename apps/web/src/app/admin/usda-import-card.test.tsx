@@ -1,10 +1,11 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminApi, type UsdaImportRunnerState } from '@/lib/admin-api';
+import { ApiClientError } from '@/lib/http';
 import { wholeText } from '@/testing/spaces';
 import messages from '../../../messages/en.json';
 import { UsdaImportCard } from './usda-import-card';
@@ -47,6 +48,7 @@ const failed = (
 
 describe('the food import card', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -62,6 +64,38 @@ describe('the food import card', () => {
     document.body.innerHTML = '';
     await renderAfter({ file: { writtenAt: '2026-10-30T08:00:00.000Z', current: true } });
     expect(screen.queryByText(/older version of the importer/)).not.toBeInTheDocument();
+  });
+
+  it('goes on being followed when one question gets no answer, and offers the sets of the run', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const running = {
+      ...idle,
+      status: 'running',
+      page: 2,
+      totalPages: 9,
+      dataTypes: 'Foundation,SR Legacy',
+    } as const;
+    vi.spyOn(adminApi, 'usdaImportStatus')
+      .mockResolvedValueOnce(running)
+      .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Failed to fetch'))
+      .mockResolvedValue({ ...running, status: 'error', errorReason: 'key_refused' });
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <UsdaImportCard onFinished={() => Promise.resolve()} />
+      </NextIntlClientProvider>,
+    );
+    expect(await screen.findByRole('button', { name: messages.admin.usda.running })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: messages.admin.usda.dataSets })).toHaveValue(
+      'Foundation,SR Legacy',
+    );
+
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(screen.getByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(/^The food database refused the key\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.admin.usda.runImport })).toBeEnabled();
   });
 
   it('says when to try again once the key has had its requests, and what allows more', async () => {

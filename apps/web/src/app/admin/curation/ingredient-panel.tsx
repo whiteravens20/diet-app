@@ -4,7 +4,7 @@
 
 /** The drafts of ingredient names: the run that writes them, the list, and a draft with its approval for each language. */
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { LoaderCircle, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, OptionalFrame } from '@/components/ui/input';
@@ -19,6 +19,7 @@ import {
 import { heldRuns } from '@/lib/held-runs';
 import { pageWithin, useLastAsked } from '@/lib/pages';
 import { useDraftErrorText } from '@/lib/use-draft-error';
+import { useRun } from '../use-run';
 import { FilterStrip, Pagination } from './list-controls';
 import { LocaleReviewMatrix } from './locale-review-matrix';
 import { useReviewSignature } from './review-signature';
@@ -40,7 +41,6 @@ export function IngredientPanel({
   const errorText = useDraftErrorText();
   const signature = useReviewSignature();
   const bulkReasonId = useId();
-  const [runner, setRunner] = useState<DraftRunnerState | null>(null);
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('PENDING');
   const [data, setData] = useState<PagedDrafts<IngredientNameDraft> | null>(null);
@@ -51,7 +51,13 @@ export function IngredientPanel({
   const [rejected, setRejected] = useState<{ rejected: number; skipped: number } | null>(null);
   const [bulkReason, setBulkReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const {
+    run: runner,
+    unanswered,
+    show,
+  } = useRun(adminApi.ingredientNamerStatus, POLL_INTERVAL_MS, () =>
+    setRunsOver((runs) => runs + 1),
+  );
 
   const ask = useLastAsked();
   const loadDrafts = useCallback(async () => {
@@ -75,50 +81,11 @@ export function IngredientPanel({
     }
   }, [ask, page, statusFilter, errorText, onQueueChanged]);
 
-  const loadRunner = useCallback(async () => {
-    try {
-      const state = await adminApi.ingredientNamerStatus();
-      setRunner(state);
-      return state;
-    } catch (err) {
-      setError(errorText(err, String(err)));
-      return null;
-    }
-  }, [errorText]);
-
-  const startPolling = useCallback(() => {
-    if (pollRef.current) return;
-    pollRef.current = setInterval(async () => {
-      const state = await loadRunner();
-      if (state && state.status !== 'running') {
-        if (pollRef.current) {
-          clearInterval(pollRef.current);
-          pollRef.current = null;
-        }
-        setRunsOver((runs) => runs + 1);
-      }
-    }, POLL_INTERVAL_MS);
-  }, [loadRunner]);
-
-  // A run may be going when the panel opens, started here before a reload or in another browser.
-  useEffect(() => {
-    void (async () => {
-      const state = await loadRunner();
-      if (state?.status === 'running') startPolling();
-    })();
-  }, [loadRunner, startPolling]);
-
   useEffect(() => {
     void (async () => {
       await loadDrafts();
     })();
   }, [loadDrafts, runsOver]);
-
-  useEffect(() => {
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
-  }, []);
 
   /** The drafts on this page that can still be rejected. */
   const open = (data?.items ?? []).filter(
@@ -146,15 +113,14 @@ export function IngredientPanel({
     async (start: () => Promise<DraftRunnerState>) => {
       try {
         const state = await start();
-        setRunner(state);
+        show(state);
         setError(null);
-        if (state.status === 'running') startPolling();
         void loadDrafts();
       } catch (err) {
         setError(errorText(err, String(err)));
       }
     },
-    [errorText, loadDrafts, startPolling],
+    [errorText, loadDrafts, show],
   );
 
   const onGenerateMissing = () => {
@@ -182,8 +148,7 @@ export function IngredientPanel({
 
   const onStop = async () => {
     try {
-      const state = await adminApi.stopIngredientNamer();
-      setRunner(state);
+      show(await adminApi.stopIngredientNamer());
     } catch (err) {
       setError(errorText(err, String(err)));
     }
@@ -194,7 +159,7 @@ export function IngredientPanel({
 
   return (
     <>
-      {!configured && (
+      {runner && !configured && (
         <p className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs">
           {t('notConfigured')}
         </p>
@@ -276,9 +241,9 @@ export function IngredientPanel({
         )}
       </div>
 
-      {error && (
+      {(error || unanswered !== null) && (
         <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
-          {error}
+          {error ?? errorText(unanswered, String(unanswered))}
         </p>
       )}
 

@@ -4,7 +4,7 @@
 
 import { Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { adminApi, type UsdaImportRunnerState } from '@/lib/admin-api';
@@ -12,6 +12,9 @@ import { heldRuns } from '@/lib/held-runs';
 import { useFormat } from '@/lib/use-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { Explain } from './explain';
+import { useRun } from './use-run';
+
+const POLL_INTERVAL_MS = 1500;
 
 /**
  * Fetching foods from USDA FoodData Central into the instance's data
@@ -22,52 +25,18 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
   const t = useTranslations('admin.usda');
   const fmt = useFormat();
   const errorText = useErrorText();
-  const [run, setRun] = useState<UsdaImportRunnerState | null>(null);
+  const { run, unanswered, show } = useRun(adminApi.usdaImportStatus, POLL_INTERVAL_MS, (ended) => {
+    if (ended.status === 'done') void onFinished();
+  });
   const [error, setError] = useState<string | null>(null);
-  const [dataTypes, setDataTypes] = useState<string>('Foundation');
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    void adminApi
-      .usdaImportStatus()
-      .then((s) => {
-        setRun(s);
-        if (s.dataTypes) setDataTypes(s.dataTypes);
-        if (s.status === 'running') startPolling();
-      })
-      .catch(() => undefined);
-    return () => stopPolling();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run-once on mount; the polling helpers are stable and re-running would restart polling
-  }, []);
-
-  function stopPolling() {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-  }
-  function startPolling() {
-    stopPolling();
-    pollRef.current = setInterval(() => {
-      void adminApi
-        .usdaImportStatus()
-        .then((s) => {
-          setRun(s);
-          if (s.status !== 'running') {
-            stopPolling();
-            if (s.status === 'done') void onFinished();
-          }
-        })
-        .catch(() => stopPolling());
-    }, 1500);
-  }
+  // Those of the last run until another choice is made.
+  const [picked, setPicked] = useState<string | null>(null);
+  const dataTypes = picked ?? run?.dataTypes ?? 'Foundation';
 
   async function start() {
     setError(null);
     try {
-      const s = await adminApi.startUsdaImport(dataTypes);
-      setRun(s);
-      startPolling();
+      show(await adminApi.startUsdaImport(dataTypes));
     } catch (err) {
       setError(errorText(err));
     }
@@ -119,7 +88,7 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
           <select
             aria-label={t('dataSets')}
             value={dataTypes}
-            onChange={(e) => setDataTypes(e.target.value)}
+            onChange={(e) => setPicked(e.target.value)}
             disabled={running}
             className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
           >
@@ -196,9 +165,9 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
           </div>
         )}
 
-        {error && (
+        {(error || unanswered !== null) && (
           <p role="alert" className="text-xs text-destructive">
-            {error}
+            {error ?? errorText(unanswered)}
           </p>
         )}
       </CardContent>
