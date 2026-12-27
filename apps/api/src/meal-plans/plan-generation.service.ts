@@ -709,10 +709,12 @@ export class PlanGenerationService {
       keepDishes: true,
       takeProfileCount: true,
     };
+    // From today, or from the plan's first day where it has not begun yet.
+    const first = isoDate(plan.days[0]!.date);
     const prepared = await this.prepare(
       userId,
       planId,
-      { from: today, to: isoDate(plan.days.at(-1)!.date) },
+      { from: first > today ? first : today, to: isoDate(plan.days.at(-1)!.date) },
       options,
       clientToday,
     );

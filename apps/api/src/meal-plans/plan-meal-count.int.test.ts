@@ -120,6 +120,18 @@ describe("a running plan, once its profile's number of meals a day moved", () =>
     }
   });
 
+  it('takes the number in a plan that has not begun yet, on every day of it', async () => {
+    const plan = await made({ startDate: dayAfter(today, 1), durationDays: 3 });
+    await save(profile, { mealCount: 4 });
+    const told = await read(plan);
+    expect(told.mealCountMoved).toEqual({ profileCount: 4, planCount: 3 });
+
+    const taken = await take(told);
+
+    expect(taken.mealCountMoved).toBeNull();
+    expect(taken.days.map((day) => day.meals.length)).toEqual([4, 4, 4]);
+  });
+
   it('takes away the time of day the new number drops, a dish of it eaten staying', async () => {
     profile = await aProfile(t, user, {
       name: 'Four',
