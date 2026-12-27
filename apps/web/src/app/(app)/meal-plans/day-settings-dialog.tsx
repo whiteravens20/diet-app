@@ -132,17 +132,20 @@ export function DaySettingsDialog({
   const leastTarget = calories.data?.leastTypedTarget ?? MIN_CALORIE_TARGET;
   const targetFits = fits(target, leastTarget, MAX_CALORIE_TARGET);
   const cookTimeFits = fits(cookTime, 0, MAX_COOK_TIME_BUDGET);
-  // The settings as they are typed: none while a number is no number the API takes, which the field says itself.
+  const skip = kind === 'skip';
+  // The settings as they are typed: none while a number is no number the API takes, which the field says itself. A day
+  // that is skipped shows no field to correct: a number typed wrong before stays as the day has it.
   const asked = DaySettings.safeParse({
-    dayType: kind === 'skip' ? (day.overrides?.dayType ?? 'normal') : kind,
-    skip: kind === 'skip',
+    dayType: skip ? (day.overrides?.dayType ?? 'normal') : kind,
+    skip,
     mealCount,
-    calorieTarget: typed(target),
-    cookTimeBudgetMinutes: typed(cookTime),
+    calorieTarget: skip && !targetFits ? (day.overrides?.calorieTarget ?? null) : typed(target),
+    cookTimeBudgetMinutes:
+      skip && !cookTimeFits ? (day.overrides?.cookTimeBudgetMinutes ?? null) : typed(cookTime),
     useUpBy: useUp,
   });
   // Settings the API would take for this body: a target under its least is none, which the field says itself.
-  const fit = asked.success && targetFits ? asked.data : null;
+  const fit = asked.success && (skip || targetFits) ? asked.data : null;
   // Asked of the API once the typing has paused: every change of a field is a question of its own.
   const settled = useSettled(fit ? JSON.stringify(fit) : null, 300);
   const path = `/meal-plans/${planId}/days/${day.id}/settings`;
@@ -273,7 +276,7 @@ export function DaySettingsDialog({
             <p className="mt-1">{t('kindHint')}</p>
           </details>
         </div>
-        {kind !== 'skip' && (
+        {!skip && (
           <>
             <Field label={t('mealCount')}>
               <select
@@ -356,7 +359,7 @@ export function DaySettingsDialog({
             <div className={current ? undefined : 'opacity-60'}>
               <Outcome
                 preview={shown}
-                skip={kind === 'skip'}
+                skip={skip}
                 mealName={mealName}
                 weekOff={week?.uneven === true ? week : null}
                 spreading={spread && (shown.short?.spread.days ?? 0) > 0}

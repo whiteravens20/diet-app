@@ -619,6 +619,22 @@ describe('the window in which the settings of a day are changed', () => {
     );
   });
 
+  it('skips a day whose own target was typed wrong before, the number left as the day has it', async () => {
+    const { dialog, post, put } = await opened((asked) => aPreview({ unchanged: !asked.skip }));
+    await userEvent.type(dialog.getByLabelText(texts.ownTarget, { exact: false }), '800');
+    await dialog.findByText(texts.fixFields);
+
+    await userEvent.selectOptions(kindField(dialog), texts.kinds.skip);
+
+    await vi.waitFor(() =>
+      expect(post).toHaveBeenLastCalledWith(`${PATH}/preview`, { ...AS_IT_IS, skip: true }),
+    );
+    expect(dialog.queryByText(texts.fixFields)).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(save(dialog)).toBeEnabled());
+    await userEvent.click(save(dialog));
+    expect(put).toHaveBeenCalledWith(PATH, { ...AS_IT_IS, skip: true, revision: 7 });
+  });
+
   it('leaves out what a skipped day has no use for, and says what it keeps', async () => {
     const { dialog, post } = await opened((asked) =>
       asked.skip
