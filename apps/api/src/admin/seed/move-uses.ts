@@ -3,7 +3,8 @@
 /**
  * What uses one ingredient, moved over to another: the lines of recipes and of
  * the drafts not shipped yet, the pantry, the ingredients profiles like, avoid
- * or leave out, and the rows of shopping lists. A catalogue update moves what
+ * or leave out, the rows of shopping lists, the entries of diaries, and what
+ * plans and diaries keep by its id (`KEPT_BY_ID`). A catalogue update moves what
  * uses a food of an import to the curated ingredient that is that food; the
  * administrator moves what uses a retired ingredient to one still in the
  * catalogue.
@@ -13,7 +14,7 @@
  * (the grams of a piece, its density). Where even that cannot be done, nothing
  * is moved, and the units that stood in the way are said.
  */
-import type { Prisma, ProductCategory, Unit } from '@prisma/client';
+import { Prisma, type ProductCategory, type Unit } from '@prisma/client';
 import type { PantryMove } from '../../engine/pantry.js';
 import { convertUnit, toCanonical, type ConvertibleIngredient } from '../../engine/units.js';
 import { lockPantry, readBorrowed } from '../../inventory/pantry-store.js';
@@ -62,6 +63,24 @@ interface DraftLine {
   unit: Unit;
   note?: string | null;
 }
+
+/**
+ * What names an ingredient by its id with no foreign key to say so: what eating a meal or an entry took off the pantry,
+ * the rests of packs a meal finishes and what its pot kept whole of, what a plan put into the freezer and the pantry,
+ * what a thaw took out, and what undoing a leftover or a change of a day brings back. Without the id of the ingredient
+ * that is there now, none of it can be given back.
+ */
+const KEPT_BY_ID = [
+  ['PlannedMeal', 'pantryMoves'],
+  ['PlannedMeal', 'rests'],
+  ['PlannedMeal', 'keptPieces'],
+  ['PlannedMeal', 'leftoverUndo'],
+  ['DiaryEntry', 'pantryMoves'],
+  ['MealPlan', 'frozenKept'],
+  ['MealPlan', 'packsKept'],
+  ['ThawAnswer', 'taken'],
+  ['PlanDayEvent', 'undo'],
+] as const;
 
 /** The factor and unit an amount of `from` in `unit` is held in for `to`; null where there are none. */
 function restated(
@@ -292,6 +311,21 @@ export async function moveUses(
         })) as unknown as Prisma.InputJsonValue,
       },
     });
+  }
+
+  // Amounts kept beside an id are in the ingredient's own unit: they are those of the new one where it has the same.
+  if (from.canonicalUnit === to.canonicalUnit) {
+    await db.diaryEntry.updateMany({
+      where: { ingredientId: from.id },
+      data: { ingredientId: to.id },
+    });
+    for (const [table, column] of KEPT_BY_ID) {
+      const kept = Prisma.raw(`"${column}"`);
+      await db.$executeRaw`
+        UPDATE ${Prisma.raw(`"${table}"`)}
+        SET ${kept} = replace(${kept}::text, ${from.id}, ${to.id})::jsonb
+        WHERE ${kept}::text LIKE ${`%${from.id}%`}`;
+    }
   }
 
   return {

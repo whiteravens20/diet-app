@@ -859,6 +859,38 @@ describe('updating the curated database', () => {
         },
       });
 
+      // A dinner that was eaten and an entry written, each with what it took off the pantry, and what the plan froze.
+      const took = [{ ingredientId: food, moves: [{ unit: 'g', quantity: -50 }] }];
+      const { id: mealId } = await t.prisma.plannedMeal.findFirstOrThrow({
+        where: { day: { planId: plan.id } },
+      });
+      await t.prisma.plannedMeal.update({
+        where: { id: mealId },
+        data: { pantryMoves: took, keptPieces: { [food]: 0.5 } },
+      });
+      const entry = await t.prisma.diaryEntry.create({
+        data: {
+          profileId: profile.id,
+          date: day,
+          mealType: 'dinner',
+          kind: 'ingredient',
+          ingredientId: food,
+          name: 'Salmon',
+          quantity: 100,
+          unit: 'g',
+          calories: 180,
+          protein: 20,
+          fat: 10,
+          carbs: 0,
+          pantryMoves: took,
+        },
+      });
+      const kept = { date: plan.days[0]!.date, amount: 120 };
+      await t.prisma.mealPlan.update({
+        where: { id: plan.id },
+        data: { frozenKept: [{ ingredientId: food, ...kept }] },
+      });
+
       // The curated salmon now says it is that food.
       data.edit<Row>('ingredients.json', (rows) =>
         rows.map((row) => (row.slug === 'salmon' ? { ...row, importedAs: [IMPORTED] } : row)),
@@ -866,6 +898,25 @@ describe('updating the curated database', () => {
       const result = await updateDatabase(t.prisma, data.dir, quiet);
 
       expect(result).toMatchObject({ movedToSuccessors: 1, deletedIngredients: 1 });
+      const tookSalmon = [{ ingredientId: salmon.id, moves: [{ unit: 'g', quantity: -50 }] }];
+      expect(await t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: mealId } })).toMatchObject(
+        {
+          pantryMoves: tookSalmon,
+          keptPieces: { [salmon.id]: 0.5 },
+        },
+      );
+      // What was eaten stays as it was written, and is an entry of salmon from here on.
+      expect(
+        await t.prisma.diaryEntry.findUniqueOrThrow({ where: { id: entry.id } }),
+      ).toMatchObject({
+        ingredientId: salmon.id,
+        name: 'Salmon',
+        calories: 180,
+        pantryMoves: tookSalmon,
+      });
+      expect(
+        (await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } })).frozenKept,
+      ).toEqual([{ ingredientId: salmon.id, ...kept }]);
       expect(await t.prisma.ingredient.findUnique({ where: { slug: IMPORTED } })).toBeNull();
       expect(
         (await t.prisma.recipeIngredient.findMany({ where: { recipeId: own.id } })).map((line) => [
