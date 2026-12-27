@@ -474,8 +474,8 @@ async function otherAnswers(
 
 /**
  * What the `others` still hold of the row that `one`, which dated it `given`, is given back from: whether a package of
- * theirs is in it, and the last day of those that came to it after `one` did. Each of these is told what it would have
- * found there without `one`, so that it can be given back in its turn.
+ * theirs is in it, and the first of the last days of those that are. Each that found the row dated by `one` is told what
+ * it would have found there without it, so that it can be given back in its turn.
  */
 function othersInRow(
   others: readonly OtherAnswer[],
@@ -493,10 +493,10 @@ function othersInRow(
       )
         continue;
       any = true;
+      until = earlier(until, answer.until);
       if (!moved.fresh?.thawedOn || moved.fresh.bestBefore !== given) continue;
       moved.fresh = one.moved!.fresh;
       answer.rewritten = true;
-      until = earlier(until, answer.until);
     }
   return { any, until };
 }

@@ -368,6 +368,54 @@ describe('what a day takes out of the freezer, answered', () => {
     },
   );
 
+  it.each([
+    [1, 2, 3],
+    [1, 3, 2],
+    [2, 1, 3],
+    [2, 3, 1],
+    [3, 1, 2],
+    [3, 2, 1],
+  ])(
+    'of three packages taken out for three days, "Cofnij" of days %i, %i and %i leaves the row by the first of the last days of what is in it',
+    async (...order) => {
+      const { plan, chicken } = await chickenTomorrow(5);
+      const goodUntil = dayAfter(today, 9);
+      const row = { profileId: profile.id, ingredientId: chicken.id, unit: 'g' } as const;
+      await t.prisma.inventoryItem.createMany({
+        data: [
+          ...[1, 2].map((more) => ({
+            ...row,
+            quantity: 286,
+            frozen: true,
+            parcel: PARCEL + more,
+            bestBefore: null,
+          })),
+          { ...row, quantity: 100, bestBefore: new Date(goodUntil) },
+        ],
+      });
+      for (const on of [1, 2, 3])
+        await post({
+          answer: 'taken',
+          date: dayAfter(today, on),
+          taken: [{ ...taken(plan.id, chicken.id), parcel: PARCEL + on - 1 }],
+        }).expect(200);
+
+      const out = new Set([1, 2, 3]);
+      for (const on of order) {
+        await undo(dayAfter(today, on)).expect(204);
+        out.delete(on);
+
+        const fresh = (await pantry(chicken.id)).find((item) => !item.frozen)!;
+        const first = out.size > 0 ? dayAfter(today, Math.min(...out) + 1) : goodUntil;
+        expect([fresh.quantity, day(fresh.bestBefore), fresh.thawedOn !== null]).toEqual([
+          100 + 286 * out.size,
+          first,
+          out.size > 0,
+        ]);
+      }
+    },
+  );
+
   it('notes a package a shopping list took for the plan once, whichever day names it, and changes nothing in the pantry', async () => {
     const { plan, chicken, frozen } = await chickenTomorrow(5);
     // The list took the package when its row was ticked: gone from the pantry, the plan's.
