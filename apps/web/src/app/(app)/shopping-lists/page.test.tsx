@@ -1127,6 +1127,17 @@ describe('an amount of a row typed in pieces that have a weight', () => {
     expect(patch).toHaveBeenCalledWith(expect.any(String), { purchasedQuantity: 8.33 });
   });
 
+  it('sends a tick alone where the fields show in whole grams what the server has in pieces', async () => {
+    // 3.35 handfuls are 100.5 g, which the field shows as 101: read back, 3.37 handfuls.
+    const patch = await opened({ ...spinach, alreadyHaveQuantity: 3.35 });
+    await userEvent.click(switchTo('g'));
+    expect(atHome()).toHaveValue(101);
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Spinach' }));
+
+    expect(patch).toHaveBeenCalledExactlyOnceWith(expect.any(String), { checked: true });
+  });
+
   it('keeps grams chosen for the rows opened after, where what the server has shows in grams', async () => {
     await opened(spinach);
     await userEvent.click(switchTo('g'));

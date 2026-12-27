@@ -674,8 +674,10 @@ function ItemRow({
   const meant = useRef<{ home?: number; bought?: number }>({});
 
   // What is left to buy follows the fields while they are typed in.
-  const homeNow = piecesOf(home);
-  const boughtNow = piecesOf(bought);
+  // A field that shows what the API has holds just that, however it rounds it: 3.3 cloves stay so under "17" grams.
+  const homeNow =
+    home === shown(item.alreadyHaveQuantity) ? item.alreadyHaveQuantity : piecesOf(home);
+  const boughtNow = bought === shown(boughtBefore) ? boughtBefore : piecesOf(bought);
   const remainingToBuy = Math.max(0, item.totalQuantity - homeNow - boughtNow);
   const showOfTotal = homeNow > 0 || boughtNow > 0;
 
