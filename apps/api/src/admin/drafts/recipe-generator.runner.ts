@@ -335,8 +335,8 @@ export class RecipeGeneratorRunner {
    * One call of a run, with up to three attempts. A recipe of an answer that
    * passes is kept, and the next attempt asks only for those still missing,
    * with what was refused and why. Returns the recipes that were kept (none
-   * when every attempt was rejected), or the failure when the provider could
-   * not be reached at all.
+   * when every attempt was rejected), or, where there are none, the failure of
+   * a provider that did not answer the last attempt.
    */
   private async askForRecipes(opts: {
     adapter: AiProviderAdapter;
@@ -470,7 +470,9 @@ export class RecipeGeneratorRunner {
         lastRejectHead: head,
       };
     }
-    return { candidates: kept, failure };
+    // What an attempt brought is written, though the provider failed those after it: a provider that keeps failing
+    // fails the next call too, and ends the run there.
+    return { candidates: kept, failure: kept.length > 0 ? null : failure };
   }
 
   private async loadCatalogue(

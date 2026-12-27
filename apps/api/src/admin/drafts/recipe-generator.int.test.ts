@@ -585,6 +585,39 @@ describe('generating recipe drafts', () => {
     expect(t.model.requests).toHaveLength(4);
   });
 
+  it('writes what an answer brought when the provider fails the attempts after it, and goes on with the next call', async () => {
+    const model = author();
+    const perCall = recipesPerCall(1);
+    // Of the first answer one recipe is refused; the two attempts to have another in its place are not answered.
+    t.model.reply({
+      text: (request) => {
+        const answer = JSON.parse(model.answer()(request)) as {
+          recipes: { ingredients: { slug: string }[] }[];
+        };
+        answer.recipes[0]!.ingredients[0]!.slug = 'unicorn-steak';
+        return JSON.stringify(answer);
+      },
+    });
+    t.model.reply({ status: 500, text: 'out of memory', times: 2 });
+    t.model.reply({ text: model.answer() });
+
+    const state = await run({
+      count: perCall + 1,
+      targetLocales: ['en'],
+      complexityMix: ALL_SIMPLE,
+    });
+
+    expect(state).toMatchObject({
+      status: 'done',
+      error: null,
+      processed: perCall + 1,
+      written: perCall,
+      failed: 1,
+    });
+    expect(await t.prisma.recipeDraft.count()).toBe(perCall);
+    expect(t.model.requests).toHaveLength(4);
+  });
+
   it('stops with an error, without asking for the rest, when the provider keeps failing', async () => {
     t.model.reply({ status: 500, text: 'out of memory', times: 10 });
 
