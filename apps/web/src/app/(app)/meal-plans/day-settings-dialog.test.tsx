@@ -619,6 +619,28 @@ describe('the window in which the settings of a day are changed', () => {
     );
   });
 
+  it('offers it for the settings it was made for alone', async () => {
+    const { dialog, put } = await opened(() => aPreview());
+    put.mockRejectedValueOnce(
+      new ApiClientError(422, 'PLAN_NEEDS_RELAXATION', 'No.', undefined, undefined, {
+        needs: ['cook_time'],
+        meals: [{ date: DAY.date, slot: 'lunch', gaveWay: ['cook_time'] }],
+      }),
+    );
+    await userEvent.selectOptions(kindField(dialog), texts.kinds.training);
+    await vi.waitFor(() => expect(save(dialog)).toBeEnabled());
+    await userEvent.click(save(dialog));
+    const offer = () =>
+      dialog.queryByRole('button', { name: 'Make the plan and let this limit give way' });
+    await vi.waitFor(() => expect(offer()).toBeInTheDocument());
+
+    await userEvent.selectOptions(kindField(dialog), texts.kinds.rest);
+    await vi.waitFor(() => expect(offer()).toBeNull());
+
+    await userEvent.selectOptions(kindField(dialog), texts.kinds.training);
+    await vi.waitFor(() => expect(offer()).toBeInTheDocument());
+  });
+
   it('skips a day whose own target was typed wrong before, the number left as the day has it', async () => {
     const { dialog, post, put } = await opened((asked) => aPreview({ unchanged: !asked.skip }));
     await userEvent.type(dialog.getByLabelText(texts.ownTarget, { exact: false }), '800');

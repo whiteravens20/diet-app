@@ -120,8 +120,9 @@ export function DaySettingsDialog({
   const [cookTime, setCookTime] = useState(day.overrides?.cookTimeBudgetMinutes?.toString() ?? '');
   const [useUp, setUseUp] = useState(day.overrides?.useUpBy ?? false);
   const [error, setError] = useState<string | null>(null);
-  // The limits that stood in the way of a save, which the reader may let give way.
-  const [inTheWay, setInTheWay] = useState<RelaxationNeeded | null>(null);
+  // The limits that stood in the way of a save, which the reader may let give way, and the settings it was a save of:
+  // of other settings they say nothing.
+  const [refused, setRefused] = useState<{ of: string; needed: RelaxationNeeded } | null>(null);
   const [only, setOnly] = useState(false);
 
   // The least the profile's body may type, as the plan's page asks for it: the same answer serves both.
@@ -164,14 +165,16 @@ export function DaySettingsDialog({
   const [spread, setSpread] = useState(true);
   const save = useMutation({
     mutationFn: ({
+      settings,
       allowRelaxations,
       even,
     }: {
+      settings: string;
       allowRelaxations?: PlanRelaxation[];
       even: boolean;
     }) =>
       api.put<ChangedPlan>(path, {
-        ...(JSON.parse(settled!) as DaySettings),
+        ...(JSON.parse(settings) as DaySettings),
         revision: preview.data!.revision,
         ...(!only && preview.data!.cooking?.changes.length ? { together: true } : {}),
         ...(allowRelaxations ? { allowRelaxations } : {}),
@@ -182,14 +185,14 @@ export function DaySettingsDialog({
       onSaved(changed, 'day-settings');
       onClose();
     },
-    onError: (e: unknown) => {
+    onError: (e: unknown, { settings }) => {
       const needed =
         e instanceof ApiClientError && e.code === 'PLAN_NEEDS_RELAXATION'
           ? RelaxationNeeded.safeParse(e.details)
           : null;
       if (needed?.success) {
         setError(null);
-        setInTheWay(needed.data);
+        setRefused({ of: settings, needed: needed.data });
         return;
       }
       // The preview was for the plan as it was: where the plan changed, both are read anew.
@@ -229,6 +232,7 @@ export function DaySettingsDialog({
     fit !== null &&
     settled === JSON.stringify(fit);
   const busy = save.isPending || even.isPending;
+  const inTheWay = refused !== null && refused.of === settled ? refused.needed : null;
   // The change alone leaves the week off the plan's target: the week can be evened out with it.
   const twoWays = current && shown?.unchanged === false && shown.week?.unevenAlone === true;
   // Nothing of the day changes, and the week stands off its target: it can be evened out as it is.
@@ -252,7 +256,7 @@ export function DaySettingsDialog({
           setError(null);
           if (current && shown?.unchanged === false) {
             setEvenWeek(false);
-            save.mutate({ even: false });
+            save.mutate({ settings: settled, even: false });
           }
         }}
       >
@@ -438,7 +442,13 @@ export function DaySettingsDialog({
               size="sm"
               variant="outline"
               disabled={busy || !current}
-              onClick={() => save.mutate({ allowRelaxations: inTheWay.needs, even: evenWeek })}
+              onClick={() =>
+                save.mutate({
+                  settings: settled!,
+                  allowRelaxations: inTheWay.needs,
+                  even: evenWeek,
+                })
+              }
             >
               {tPlans('letGiveWay', { count: inTheWay.needs.length })}
             </Button>
@@ -480,7 +490,7 @@ export function DaySettingsDialog({
               onClick={() => {
                 setError(null);
                 setEvenWeek(true);
-                save.mutate({ even: true });
+                save.mutate({ settings: settled!, even: true });
               }}
             >
               {t('saveAndEven')}

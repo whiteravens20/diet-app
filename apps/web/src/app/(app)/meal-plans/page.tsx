@@ -412,7 +412,8 @@ function MealPlansContent() {
       land(planAnchor(plan.id));
     },
     onError: (e: unknown, body: GenerateBody) => {
-      const needed = relaxationNeeded(e);
+      // Of a profile no longer the one shown, the refusal is said without the offer, which would stand under another's name.
+      const needed = body.profileId === activeId ? relaxationNeeded(e) : null;
       setInTheWay(needed ? { needed, allowed: body.allowRelaxations ?? [], generate: body } : null);
       if (!needed) fail(t('errGenerate'))(e);
     },
@@ -853,6 +854,8 @@ function MealPlansContent() {
           setPage(1);
           setOpenPlan(null);
           setError(null);
+          setRefused(null);
+          setInTheWay(null);
           setFormAsked(null);
           // Another profile has its own diet, meals and sets: what was chosen for this one does not carry over.
           setDiet('');

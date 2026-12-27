@@ -821,6 +821,40 @@ describe('the plan page, where a plan does not fit inside its limits', () => {
     ]);
   });
 
+  it('takes the offer back as another profile is picked, and makes none of an answer that comes after', async () => {
+    otherProfiles = [{ ...profile, id: '6f1c2b1e-7a52-4a3a-9d0e-0a1b2c3d4e60', name: 'Ewa' }];
+    try {
+      const generate = await renderPage();
+      const post = vi.spyOn(api, 'post').mockRejectedValueOnce(refusal(oneBreakfast));
+      const offer = () =>
+        screen.queryByRole('button', { name: 'Make the plan and let this limit give way' });
+      await userEvent.click(generate);
+      await lettingGiveWay(1);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ewa' }));
+      expect(offer()).toBeNull();
+
+      // Asked for the first profile again, and the second picked before the answer comes.
+      let refuse: (why: unknown) => void = () => undefined;
+      post.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }) as never,
+      );
+      await userEvent.click(screen.getByRole('button', { name: profile.name }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: messages.mealPlans.generateButton }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Ewa' }));
+      refuse(refusal(oneBreakfast));
+
+      expect(await screen.findByText(messages.errors.PLAN_NEEDS_RELAXATION)).toBeInTheDocument();
+      expect(offer()).toBeNull();
+    } finally {
+      otherProfiles = [];
+    }
+  });
+
   it('falls back on the general text for a refusal without details', async () => {
     const generate = await renderPage();
     vi.spyOn(api, 'post').mockRejectedValue(refusal());
