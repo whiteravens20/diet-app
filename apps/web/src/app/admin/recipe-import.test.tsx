@@ -235,6 +235,20 @@ describe('taking recipes in from elsewhere, in the panel', () => {
     expect(screen.getByRole('button', { name: text.import })).toBeEnabled();
   });
 
+  it('reads a file put right on the disk again when the same one is chosen a second time', async () => {
+    await renderImport();
+    const field = screen.getByLabelText<HTMLInputElement>(text.fromFile);
+    const document = screen.getByRole('textbox', { name: text.document });
+
+    await userEvent.upload(field, new File(['{ "@type": '], 'recipes.json'));
+    await vi.waitFor(() => expect(document).toHaveValue('{ "@type": '));
+    // A browser tells of a choice only where it differs from the file its field holds: the field holds none.
+    expect(field.value).toBe('');
+    await userEvent.upload(field, new File([recipe], 'recipes.json'));
+
+    await vi.waitFor(() => expect(document).toHaveValue(recipe));
+  });
+
   it('says what the API refused the request for', async () => {
     vi.spyOn(adminApi, 'importRecipes').mockRejectedValue(
       new ApiClientError(413, 'PAYLOAD_TOO_LARGE', 'The request is too large.'),

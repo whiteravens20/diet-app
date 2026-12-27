@@ -173,7 +173,11 @@ export function RecipeImport({ onImported }: { onImported: () => void | Promise<
               type="file"
               accept="application/json,application/ld+json,.json,.jsonld"
               className="sr-only"
-              onChange={(e) => void fromFile(e.target.files?.[0])}
+              onChange={(e) => {
+                void fromFile(e.target.files?.[0]);
+                // The field lets go of the file: put right on the disk, the same one can be chosen again.
+                e.target.value = '';
+              }}
             />
           </label>
         </div>
