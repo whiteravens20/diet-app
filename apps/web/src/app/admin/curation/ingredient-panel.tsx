@@ -361,6 +361,13 @@ function IngredientDraftRow({
   const [draftSuggestions, setDraftSuggestions] = useState<IngredientNameSuggestionMap>(
     draft.suggestions,
   );
+  // The list read again brings the names as they are now, a reviewer's correction among them: the fields take them in,
+  // unless they are being typed in.
+  const [read, setRead] = useState(draft);
+  if (draft !== read && !editing) {
+    setRead(draft);
+    setDraftSuggestions(draft.suggestions);
+  }
 
   /** Run a change to the draft; true when it went through. */
   const handle = async (fn: () => Promise<unknown>): Promise<boolean> => {

@@ -40,6 +40,13 @@ export function RecipeDraftRow({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [edit, setEdit] = useState(() => editOf(draft));
+  // The list read again brings the draft as it is now, a reviewer's correction among it: the fields take it in, unless
+  // they are being typed in.
+  const [read, setRead] = useState(draft);
+  if (draft !== read && !editing) {
+    setRead(draft);
+    setEdit(editOf(draft));
+  }
   const [preview, setPreview] = useState<{
     caloriesPerServing: number;
     proteinPerServing: number;

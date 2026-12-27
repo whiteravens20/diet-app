@@ -669,6 +669,65 @@ describe('an edit of a draft in the administrator’s panel that was refused', (
   });
 });
 
+describe('a draft a reviewer corrected while the administrator’s list was open', () => {
+  /** A name nobody has decided on yet. */
+  const waiting = (polish = 'Migdały'): IngredientNameDraft => ({
+    ...anIngredientNameDraft(),
+    suggestions: { name: { en: 'Almonds', pl: polish } },
+    localeReviews: [],
+  });
+
+  it('is edited from the names its row shows, not from those the list was first read with', async () => {
+    const list = panelOver([waiting()]);
+    vi.spyOn(adminApi, 'approveIngredientNameDraft').mockResolvedValue(waiting());
+    const patch = vi.spyOn(adminApi, 'patchIngredientNameDraft').mockResolvedValue(waiting());
+    await signed();
+    await screen.findByText('Almonds');
+    // Another decision has the list read again, with the reviewer's word in it.
+    list.mockResolvedValue({
+      items: [waiting('Migdały całe')],
+      page: 1,
+      pageSize: 20,
+      total: 1,
+      totalPages: 1,
+    } as never);
+    await userEvent.click(decision(texts.approve, 'en'));
+    await screen.findByText('Migdały całe');
+
+    await userEvent.click(screen.getByRole('button', { name: texts.edit }));
+    await userEvent.click(screen.getByRole('button', { name: texts.save }));
+
+    expect(patch).toHaveBeenCalledExactlyOnceWith(waiting().id, {
+      name: { en: 'Almonds', pl: 'Migdały całe' },
+    });
+  });
+
+  it('is edited from the text of the recipe as it is now, and keeps what is being typed when it is read again', async () => {
+    const row = (draft: RecipeDraft) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReviewSignature>
+          <RecipeDraftRow draft={draft} onChanged={() => undefined} />
+        </ReviewSignature>
+      </NextIntlClientProvider>
+    );
+    const corrected = (title: string): RecipeDraft => ({
+      ...aRecipeDraft(),
+      titles: { ...aRecipeDraft().titles, pl: title },
+    });
+    const { rerender } = render(row(aRecipeDraft()));
+    await userEvent.click(screen.getByRole('button', { name: /Greek yogurt with almonds/ }));
+    rerender(row(corrected('Jogurt z prażonymi migdałami')));
+    await userEvent.click(screen.getByRole('button', { name: texts.edit }));
+    const title = screen.getByRole('textbox', { name: spaced(`${texts.titleLabel} · pl`) });
+    expect(title).toHaveValue('Jogurt z prażonymi migdałami');
+
+    await userEvent.type(title, ' i miodem');
+    rerender(row(corrected('Jogurt z migdałami')));
+
+    expect(title).toHaveValue('Jogurt z prażonymi migdałami i miodem');
+  });
+});
+
 describe('the steps of a recipe draft in the administrator’s editor', () => {
   it('change in one language alone, and open again as the draft kept them', async () => {
     const kept: RecipeDraft = {
