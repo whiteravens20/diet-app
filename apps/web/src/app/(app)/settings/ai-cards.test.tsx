@@ -332,6 +332,18 @@ describe('a saved AI provider, changed', () => {
     return { put, post };
   }
 
+  it('says no more of a save that failed once another went through', async () => {
+    const { put } = await changing(saved);
+    put.mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Nothing answered.'));
+    await userEvent.click(screen.getByRole('button', { name: s.aiSave }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: s.aiSave }));
+
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: s.aiSave })).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('gives the focus back to what opened its form, a new one and one being changed, once it is put aside', async () => {
     await changing(saved);
     const putAside = () =>

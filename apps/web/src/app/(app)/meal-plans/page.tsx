@@ -718,6 +718,7 @@ function MealPlansContent() {
   });
 
   const rebalance = useMutation({
+    onMutate: () => setError(null),
     mutationFn: (v: {
       planId: string;
       scope: 'day' | 'plan';

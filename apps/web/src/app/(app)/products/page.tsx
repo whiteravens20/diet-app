@@ -89,7 +89,10 @@ export default function ProductsPage() {
     onError: fail,
   });
   const file = useMutation({
-    mutationFn: () => api.get<ProductAdditions>('/products/additions'),
+    mutationFn: () => {
+      setError(null);
+      return api.get<ProductAdditions>('/products/additions');
+    },
     onSuccess: (additions) =>
       saveText(JSON.stringify(additions, null, 2), 'products-added.json', 'application/json'),
     onError: (e: unknown) => setError({ on: null, text: errorText(e) }),

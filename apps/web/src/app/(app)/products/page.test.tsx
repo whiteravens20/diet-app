@@ -229,6 +229,12 @@ describe('the page of the products of an account', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(saveText).not.toHaveBeenCalled();
+
+    // Asked for again and given: what was said of the one before goes.
+    vi.mocked(api.get).mockResolvedValue({ products: [] });
+    await userEvent.click(screen.getByRole('button', { name: t.file }));
+    await waitFor(() => expect(saveText).toHaveBeenCalled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('writes a new product in a window, which closes when it is saved', async () => {

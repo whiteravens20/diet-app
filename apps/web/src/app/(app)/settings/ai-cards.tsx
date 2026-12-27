@@ -264,8 +264,11 @@ export function AiProvidersCard() {
   };
   const [error, setError] = useState<string | null>(null);
 
+  // What an earlier try said goes as the next begins.
+  const onMutate = (): void => setError(null);
   const save = useMutation({
     mutationFn: (dto: AiProviderConfigInput) => api.put<AiProviderConfig>('/ai/providers', dto),
+    onMutate,
     onSuccess: () => {
       closeForm();
       qc.invalidateQueries({ queryKey: ['ai-providers'] });
@@ -274,6 +277,7 @@ export function AiProvidersCard() {
   });
   const remove = useMutation({
     mutationFn: (id: string) => api.delete<void>(`/ai/providers/${id}`),
+    onMutate,
     // Backend auto-flips aiMode byok → admin when the last provider goes;
     // refetch the session so the radio reflects the new mode immediately.
     onSuccess: () => {

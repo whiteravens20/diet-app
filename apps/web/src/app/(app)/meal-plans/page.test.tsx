@@ -7028,6 +7028,32 @@ describe('the plan page, on a meal marked eaten', () => {
     await waitFor(() => expect(bell(invalidated)).toHaveLength(1));
   });
 
+  it('says no more of an undo that failed once the next one goes through', async () => {
+    const { patch, post, plan } = await open({ offer: [], taken: [] });
+    const figures = { calories: 2000, protein: 125, fat: 67, carbs: 225 };
+    patch.mockResolvedValue({
+      plan,
+      rebalance: {
+        scope: 'day',
+        feasibility: 'in-window',
+        changes: [{ mealId: plan.days[0]!.meals[0]!.id, before: 1, after: 1.1 }],
+        macrosBefore: figures,
+        macrosAfter: figures,
+        unabsorbedKcal: 0,
+      },
+    } as never);
+    await userEvent.click(box());
+    const undo = await screen.findByRole('button', { name: messages.mealPlans.rebalanceUndo });
+    post.mockRejectedValueOnce(new ApiClientError(500, 'INTERNAL', 'x'));
+
+    await userEvent.click(undo);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await userEvent.click(undo);
+    await waitFor(() => expect(undo).not.toBeInTheDocument());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('reads no bell once a mark is taken back', async () => {
     const plain = aPlan();
     const eaten = {
