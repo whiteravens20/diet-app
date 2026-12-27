@@ -14,9 +14,9 @@
  *                                              # a few requests an hour: Foundation
  *                                              # at most.
  *
- * `FDC_DATA_TYPES` can include `SR Legacy` for about 7,000 more foods, but most
- * of them are brand names or cuts of one animal, and each is put before the
- * model that drafts recipes: see `data/README.md` before enabling it.
+ * `FDC_DATA_TYPES` can include `SR Legacy` for several thousand more foods, but
+ * most of them are cuts of one animal, and each is put before the model that
+ * drafts recipes: see `data/README.md` before enabling it.
  */
 import { join } from 'node:path';
 import { runImport, settingsFromEnvironment } from '../src/admin/usda/importer.js';
