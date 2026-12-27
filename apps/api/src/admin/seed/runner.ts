@@ -82,7 +82,7 @@ export class SeedRunner {
   async start(): Promise<boolean> {
     if (this.state.status === 'running') return false;
 
-    this.state = {
+    const begun = await this.job.begin({
       status: 'running',
       startedAt: new Date().toISOString(),
       finishedAt: null,
@@ -91,9 +91,8 @@ export class SeedRunner {
       total: null,
       result: null,
       error: null,
-    };
-
-    if (!(await this.job.begin())) return false;
+    });
+    if (!begun) return false;
     void this.job.during(() => this.run());
     return true;
   }

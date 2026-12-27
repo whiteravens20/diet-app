@@ -116,15 +116,15 @@ export class TranslationRunner {
       return true;
     }
     const batchId = `tr-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
-    this.state = {
+    const begun = await this.job.begin({
       ...TranslationRunner.idle(),
       status: 'running',
       startedAt: new Date().toISOString(),
       provider: this.model.provider,
       model: this.model.model,
       batchId,
-    };
-    if (!(await this.job.begin())) return false;
+    });
+    if (!begun) return false;
     void this.job.during(() => this.run(spec, batchId));
     return true;
   }

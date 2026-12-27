@@ -322,15 +322,15 @@ export class ProductImport {
   async run(now = new Date()): Promise<boolean> {
     const countries = this.countries;
     if (countries.length === 0) return false;
-    this.job.local = {
+    const previous = await this.job.read();
+    const begun = await this.job.begin({
       ...ProductImport.idle(),
       status: 'running',
       startedAt: now.toISOString(),
       countries,
       perCountry: Object.fromEntries(countries.map((country) => [country, 0])),
-    };
-    const previous = await this.job.read();
-    if (!(await this.job.begin())) return false;
+    });
+    if (!begun) return false;
     await this.prisma.jobState.deleteMany({ where: { name: ASKED } });
     await this.job.during(async () => {
       try {

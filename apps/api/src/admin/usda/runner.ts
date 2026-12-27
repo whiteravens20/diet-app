@@ -100,7 +100,7 @@ export class UsdaImportRunner {
       'Foundation'
     ).trim();
 
-    this.state = {
+    const begun = await this.job.begin({
       status: 'running',
       startedAt: new Date().toISOString(),
       finishedAt: null,
@@ -116,9 +116,8 @@ export class UsdaImportRunner {
       error: null,
       errorReason: null,
       retryAfterSeconds: null,
-    };
-
-    if (!(await this.job.begin())) return false;
+    });
+    if (!begun) return false;
     void this.job.during(() => this.run(apiKey, dataTypes));
     return true;
   }

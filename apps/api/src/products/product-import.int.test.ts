@@ -461,6 +461,20 @@ describe('the import of products', () => {
     });
   });
 
+  it('goes on as it began when another run is asked for in the same moment', async () => {
+    const begun = await Promise.all([products.run(NIGHT), products.run(NIGHT)]);
+
+    expect([...begun].sort()).toEqual([false, true]);
+    // It says at its end when it began and what it read, and is not due again a minute later.
+    expect(await state()).toMatchObject({
+      status: 'done',
+      startedAt: NIGHT.toISOString(),
+      countries: ['poland', 'germany'],
+      added: 3,
+    });
+    expect(await products.due(new Date(NIGHT.getTime() + 60_000))).toBe(false);
+  });
+
   describe('changes nothing, and says why,', () => {
     let before: { code: string; name: string }[];
 

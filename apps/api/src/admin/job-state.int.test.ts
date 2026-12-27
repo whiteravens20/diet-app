@@ -108,13 +108,10 @@ describe('where a background job stands, for an API of several processes', () =>
   });
 
   it('is begun by one process, and the other is told that it runs', async () => {
-    here.local = running();
-    there.local = running();
-
-    expect(await here.begin()).toBe(true);
+    expect(await here.begin(running())).toBe(true);
     const run = begunIn(here);
-    expect(await there.begin()).toBe(false);
-    // What the process that lost had set is nobody's.
+    expect(await there.begin(running())).toBe(false);
+    // The process that lost holds nothing of a run.
     expect(there.local).toEqual(idle());
     expect(await there.read()).toEqual(running());
 
@@ -122,19 +119,28 @@ describe('where a background job stands, for an API of several processes', () =>
     await run.over;
   });
 
-  it('is begun by one of two processes that begin together', async () => {
-    here.local = running();
-    there.local = running();
+  it('goes on untouched when the process that runs it is asked to begin it again', async () => {
+    await here.begin(running());
+    const run = begunIn(here);
+    here.local = { ...here.local, written: 2 };
 
-    const begun = await Promise.all([here.begin(), there.begin()]);
+    expect(await here.begin(running())).toBe(false);
+
+    expect(here.local).toMatchObject({ status: 'running', written: 2 });
+    run.release();
+    await run.over;
+    expect(await there.read()).toMatchObject({ status: 'done', written: 3 });
+  });
+
+  it('is begun by one of two processes that begin together', async () => {
+    const begun = await Promise.all([here.begin(running()), there.begin(running())]);
 
     expect([...begun].sort()).toEqual([false, true]);
     await ended(begun[0] ? here : there);
   });
 
   it('is read the same from every process once the job is over, and the job can run again', async () => {
-    here.local = running();
-    await here.begin();
+    await here.begin(running());
     const run = begunIn(here);
     run.release();
     await run.over;
@@ -145,16 +151,14 @@ describe('where a background job stands, for an API of several processes', () =>
       error: null,
       written: 3,
     });
-    there.local = running();
-    expect(await there.begin()).toBe(true);
+    expect(await there.begin(running())).toBe(true);
     await ended(there);
   });
 
   it('ends with the state its job ended with when a heartbeat was still on its way to the database', async () => {
     const late = lateFirstQuery(t.prisma);
     const slow = new JobState(late.prisma, 'a run', idle);
-    slow.local = running();
-    expect(await slow.begin()).toBe(true);
+    expect(await slow.begin(running())).toBe(true);
     const run = begunIn(slow);
     // A heartbeat is sent and has not reached the database when the job ends.
     await late.held;
@@ -171,8 +175,7 @@ describe('where a background job stands, for an API of several processes', () =>
   });
 
   it('is told to stop from another process than the one that runs it', async () => {
-    here.local = running();
-    await here.begin();
+    await here.begin(running());
     const run = begunIn(here);
     expect(here.stopRequested).toBe(false);
 
@@ -199,8 +202,7 @@ describe('where a background job stands, for an API of several processes', () =>
     });
     expect(seen.finishedAt).not.toBeNull();
 
-    there.local = running();
-    expect(await there.begin()).toBe(true);
+    expect(await there.begin(running())).toBe(true);
     await ended(there);
   });
 

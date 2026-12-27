@@ -75,21 +75,19 @@ export class JobState<T extends Standing> {
   }
 
   /**
-   * Begin the job here with the state this process has set, unless the job
-   * runs somewhere. False when it does: the state here is then nobody's, and
-   * goes back to idle.
+   * Begin the job here, standing at `state`, unless the job runs somewhere.
+   * False when it does, and nothing of the run that goes on is touched, one of
+   * this process among them.
    */
-  async begin(): Promise<boolean> {
+  async begin(state: T): Promise<boolean> {
     const silent = SILENT_AFTER_MS / 1000;
     const begun = await this.prisma.$executeRaw`
       INSERT INTO "JobState" ("name", "state", "heartbeatAt", "stopRequested")
-      VALUES (${this.name}, ${JSON.stringify(this.current)}::jsonb, NOW(), false)
+      VALUES (${this.name}, ${JSON.stringify(state)}::jsonb, NOW(), false)
       ON CONFLICT ("name") DO UPDATE SET "state" = EXCLUDED."state", "heartbeatAt" = NOW(), "stopRequested" = false
       WHERE "JobState"."state"->>'status' <> 'running' OR "JobState"."heartbeatAt" < NOW() - make_interval(secs => ${silent})`;
-    if (begun !== 1) {
-      this.current = this.idle();
-      return false;
-    }
+    if (begun !== 1) return false;
+    this.current = state;
     this.stop = false;
     this.writing = setInterval(() => void this.write().catch(() => undefined), WRITTEN_EVERY_MS);
     this.writing.unref();

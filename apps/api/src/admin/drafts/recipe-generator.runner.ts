@@ -162,7 +162,7 @@ export class RecipeGeneratorRunner {
     const provider = this.config.get('AI_DEFAULT_PROVIDER', { infer: true }) ?? null;
     const model = this.config.get('AI_DEFAULT_MODEL', { infer: true }) ?? null;
     const batchId = `rec-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
-    this.state = {
+    const begun = await this.job.begin({
       status: 'running',
       startedAt: new Date().toISOString(),
       finishedAt: null,
@@ -182,8 +182,8 @@ export class RecipeGeneratorRunner {
       lastRejectReason: null,
       lastRejectKey: null,
       lastRejectHead: null,
-    };
-    if (!(await this.job.begin())) return false;
+    });
+    if (!begun) return false;
     void this.job.during(() => this.run(spec, batchId));
     return true;
   }
