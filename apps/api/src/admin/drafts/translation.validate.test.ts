@@ -155,6 +155,28 @@ describe('the text of a recipe a model translated', () => {
     expect(halves.ok).toBe(true);
   });
 
+  it('may keep a description that is only the title, as a recipe taken in without one has', () => {
+    const source = {
+      title: 'Spaghetti aglio e olio',
+      description: 'Spaghetti aglio e olio',
+      steps: ['Boil 400 g of spaghetti.', 'Fry the garlic in the oil and toss the pasta in it.'],
+    };
+    const text = {
+      ...source,
+      steps: ['Ugotuj 400 g spaghetti.', 'Podsmaż czosnek na oliwie i wymieszaj z makaronem.'],
+    };
+    const translated = (answer: unknown) =>
+      validateRecipeTranslation({ source, locale: 'pl', rawOutput: JSON.stringify(answer) });
+
+    expect(translated(text)).toEqual({ ok: true, text });
+    // Its steps are sentences, and are held to be translated all the same.
+    expect(translated({ ...text, steps: source.steps })).toMatchObject({
+      ok: false,
+      reason: 'untranslated',
+      where: 'steps[0]',
+    });
+  });
+
   it('may keep a title that is the same in both languages', () => {
     const hummus = {
       title: 'Hummus',

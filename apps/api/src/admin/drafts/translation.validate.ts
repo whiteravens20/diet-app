@@ -127,9 +127,11 @@ export function validateRecipeTranslation(options: {
 
   // A number may move from one sentence of the recipe to another; it may not come from nowhere.
   const allowed = new Set(numbersOf([source.title, source.description, ...source.steps].join(' ')));
+  // A recipe taken in without a description has its title for one, and a title may be the same in another language.
+  const described = source.description.trim() !== source.title.trim();
   const fields: [where: string, translated: string, original: string, sentence: boolean][] = [
     ['title', title, source.title, false],
-    ['description', description, source.description, true],
+    ['description', description, source.description, described],
     ...(steps as string[]).map((step, index): [string, string, string, boolean] => [
       `steps[${index}]`,
       step,
