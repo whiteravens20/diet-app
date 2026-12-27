@@ -119,7 +119,7 @@ function figuresOf(meals: readonly RebalanceMeal[], scales: ReadonlyMap<string, 
  * The day's meals sized, with the toppings put on its `places`: the portions
  * of its meals by id, toppings left out, and the toppings in the order given.
  * The day is sized and judged by what the `eater`'s day is judged by, so that a
- * topping is put on a day off its split alone, never on one within its kinds.
+ * day within its kinds is given no topping.
  */
 export function topAndSizeDay(
   meals: readonly RebalanceMeal[],

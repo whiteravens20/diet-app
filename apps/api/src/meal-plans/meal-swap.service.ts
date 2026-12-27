@@ -41,10 +41,10 @@ import {
   dayDistance,
   energyShares,
   fitServings,
-  MACROS_OFF,
   recipeCoverage,
   requirementsPerServing,
   slotBudgets,
+  TOPPED_PAST,
   toppingRefusal,
 } from '../engine/index.js';
 import { knownFiber, labelFiber, storedTotals } from '../engine/label-totals.js';
@@ -623,7 +623,8 @@ export class MealSwapService {
 
   /**
    * The toppings that pass beside each candidate on this person's plate at this meal, for a candidate that, at
-   * the meal's budget, would leave their day off its split as the day is judged: none for one that would not.
+   * the meal's budget, would leave their day so far from its split, as the day is judged, that the planner gives it a
+   * topping (`TOPPED_PAST`): none for one that would not.
    */
   private async toppingsBeside(
     day: Parameters<typeof judgeOfDay>[0] & {
@@ -660,7 +661,8 @@ export class MealSwapService {
           rest.fiber + knownFiber(candidate.labelPerServing) * factor,
         ),
       );
-      if (!dish || shares === null || dayDistance(shares, aimed, ask.eater) <= MACROS_OFF) continue;
+      if (!dish || shares === null || dayDistance(shares, aimed, ask.eater) <= TOPPED_PAST)
+        continue;
       const passing = ask.options
         .filter(
           (option) => toppingRefusal(option.topping, option.food, dish, meal, ask.eater) === null,

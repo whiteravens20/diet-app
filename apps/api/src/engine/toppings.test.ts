@@ -17,6 +17,7 @@ import {
   bestTopping,
   holdsAMeatStandIn,
   LEAST_GAIN,
+  TOPPED_PAST,
   TOPPING_BY_KEY,
   TOPPINGS,
   toppingRefusal,
@@ -410,7 +411,7 @@ describe('the topping a day is given', () => {
 
   it('of those that bring the day back onto its split, takes the one the person had least of late, then the nearest', () => {
     // Just off its split: turkey, tofu and an egg each bring it back, turkey nearest, then tofu.
-    const nearly: Figures = { calories: 2800, protein: 158, fat: 98, carbs: 321.5, fiber: 0 };
+    const nearly: Figures = { calories: 2800, protein: 160.9, fat: 98, carbs: 318.6, fiber: 0 };
     expect(shares(nearly, highProtein)).toBeGreaterThan(MACROS_OFF);
     const place: ToppingPlace[] = [{ mealId: 'lunch', meal: 'lunch', dish: PLATE }];
     const pick = (used: [string, number][]) =>
@@ -440,12 +441,33 @@ describe('the topping a day is given', () => {
         ['tofu', 1],
       ],
     ] as [string, number][][]) {
-      expect(shares(after(nearly, 2800, pick(used)), highProtein)).toBeLessThanOrEqual(MACROS_OFF);
+      expect(shares(after(nearly, 2800, pick(used)), highProtein)).toBeLessThanOrEqual(TOPPED_PAST);
     }
   });
 
+  it('comes half a point before the day is said to be off, as the pot is rounded to whole pieces after it', () => {
+    const pick = (day: Figures) =>
+      bestTopping(
+        day,
+        2800,
+        highProtein,
+        [{ mealId: 'lunch', meal: 'lunch', dish: PLATE }],
+        ALL,
+        anyone,
+      );
+    // 11.7 % from its split: not said to be off, and so near it that whole eggs in the pot would make it so.
+    const near: Figures = { calories: 2800, protein: 163.2, fat: 98, carbs: 316.3, fiber: 0 };
+    expect(shares(near, highProtein)).toBeLessThan(MACROS_OFF);
+    expect(shares(near, highProtein)).toBeGreaterThan(TOPPED_PAST);
+    expect(shares(after(near, 2800, pick(near)!), highProtein)).toBeLessThanOrEqual(TOPPED_PAST);
+    // 11.4 %: the day stays as its dishes make it.
+    const nearer: Figures = { calories: 2800, protein: 165.2, fat: 98, carbs: 314.3, fiber: 0 };
+    expect(shares(nearer, highProtein)).toBeLessThan(TOPPED_PAST);
+    expect(pick(nearer)).toBeNull();
+  });
+
   it('in a plan that wastes less, takes from what the packs would leave first, and opens a pack that would be left only where nothing else brings the day back', () => {
-    const nearly: Figures = { calories: 2800, protein: 158, fat: 98, carbs: 321.5, fiber: 0 };
+    const nearly: Figures = { calories: 2800, protein: 160.9, fat: 98, carbs: 318.6, fiber: 0 };
     const place: ToppingPlace[] = [{ mealId: 'lunch', meal: 'lunch', dish: PLATE }];
     const pick = (leaves: Record<string, number>, used: [string, number][] = []) =>
       bestTopping(

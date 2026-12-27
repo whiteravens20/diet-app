@@ -351,6 +351,12 @@ export interface ToppingChoice {
 /** A topping that does not bring a day this much nearer its split is not worth a plate. */
 export const LEAST_GAIN = 0.01;
 
+/**
+ * How far from its split a day is given a topping: half a point before it is said to be off (`MACROS_OFF`). The pot of
+ * a shared dish is rounded to whole pieces once its toppings are chosen, which moves the day's shares by about as much.
+ */
+export const TOPPED_PAST = MACROS_OFF - 0.005;
+
 const scaled = (per100: Figures, amount: number): Figures => ({
   calories: (per100.calories * amount) / 100,
   protein: (per100.protein * amount) / 100,
@@ -361,14 +367,15 @@ const scaled = (per100: Figures, amount: number): Figures => ({
 
 /**
  * The topping, its place and its amount for a day, the check letting each
- * through. Where the day is off its split, each is judged by the split, the
- * rest of the day taken as sized again around it to the calorie target; else,
- * where the day is under its target with its portions sized as far as they go,
- * by its calories, without leaving the split. Of those that bring the day back
- * (onto its split, or into the window of its target), the one the person had
- * least of late (`used`, by key) is taken, then the one that brings it nearest;
- * where none brings it back, the one that brings it nearest. Null where the day
- * stands on both already, or nothing brings it nearer by `LEAST_GAIN`.
+ * through. Where the day is too far from its split (`TOPPED_PAST`), each is
+ * judged by the split, the rest of the day taken as sized again around it to
+ * the calorie target; else, where the day is under its target with its portions
+ * sized as far as they go, by its calories, without leaving the split. Of those
+ * that bring the day back (onto its split, or into the window of its target),
+ * the one the person had least of late (`used`, by key) is taken, then the one
+ * that brings it nearest; where none brings it back, the one that brings it
+ * nearest. Null where the day stands on both already, or nothing brings it
+ * nearer by `LEAST_GAIN`.
  *
  * In a plan that wastes less, `leavesMore` says how much more the kitchen's
  * packs would leave with a topping (`PackKitchen`), and of those that bring the
@@ -392,7 +399,7 @@ export function bestTopping(
     const shares = countedShares(countedMacros(eater.diet, held, held.fiber));
     return shares === null ? Number.POSITIVE_INFINITY : dayDistance(shares, aimed, eater);
   };
-  const off = distance(day) > MACROS_OFF;
+  const off = distance(day) > TOPPED_PAST;
   const under = day.calories < target * (1 - REBALANCE_TOLERANCE);
   if (!off && !under) return null;
 
@@ -405,7 +412,7 @@ export function bestTopping(
     const more = leavesMore?.(option, amount) ?? 0;
     return more < -1e-6 ? 0 : more > 1e-6 ? 2 : 1;
   };
-  const backAt = off ? MACROS_OFF : REBALANCE_TOLERANCE;
+  const backAt = off ? TOPPED_PAST : REBALANCE_TOLERANCE;
   for (const place of places) {
     for (const option of options) {
       if (place.only !== undefined && option.topping.key !== place.only) continue;
@@ -430,7 +437,7 @@ export function bestTopping(
             carbs: day.carbs + added.carbs,
             fiber: day.fiber + added.fiber,
           };
-          if (distance(held) > MACROS_OFF) continue;
+          if (distance(held) > TOPPED_PAST) continue;
           score = Math.abs(target - day.calories - added.calories) / target;
         }
         if (score < bestScore) {
