@@ -231,27 +231,34 @@ function ProgressBar({
   stageLabel: (stage: string | null) => string;
 }) {
   const fmt = useFormat();
-  const hasTotal = state.total != null && state.total > 0;
-  const pct = hasTotal
-    ? Math.min(100, Math.round(((state.current ?? 0) / state.total!) * 100))
+  const current = state.current ?? 0;
+  /** How far the stage is, where it says of how much. */
+  const known = state.total
+    ? { total: state.total, percent: Math.min(100, Math.round((current / state.total) * 100)) }
     : null;
   const label = stageLabel(state.stage);
   return (
     <div className="mt-2 space-y-1">
       <div className="flex items-center justify-between text-xs">
         <span>{label}</span>
-        {hasTotal && (
+        {known && (
           <span className="tabular-nums text-muted-foreground">
-            {fmt.number(state.current ?? 0)} / {fmt.number(state.total ?? 0)} (
-            {fmt.percent((pct ?? 0) / 100)})
+            {fmt.number(current)} / {fmt.number(known.total)} ({fmt.percent(known.percent / 100)})
           </span>
         )}
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-        {hasTotal ? (
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={known?.percent}
+        className="h-2 w-full overflow-hidden rounded-full bg-muted"
+      >
+        {known ? (
           <div
             className="h-full bg-primary transition-[width] duration-500"
-            style={{ width: `${pct ?? 0}%` }}
+            style={{ width: `${known.percent}%` }}
           />
         ) : (
           <div className="h-full w-1/3 animate-pulse rounded-full bg-primary/60" />

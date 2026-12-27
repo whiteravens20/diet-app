@@ -100,3 +100,101 @@ describe("the catalogue's data in the panel", () => {
     expect(screen.getByRole('status')).not.toHaveTextContent(/USDA/);
   });
 });
+
+describe("an update of the catalogue's data that is going", () => {
+  const RUNNING: DbUpdateState = { ...IDLE, status: 'running', stage: 'ingredients' };
+  const POLLED_EVERY = 1_000;
+
+  /** The card opened while an update goes on, which stands at each of `then` in turn, a question apart. */
+  async function following(...then: DbUpdateState[]) {
+    const status = vi.spyOn(adminApi, 'dbUpdateStatus').mockResolvedValueOnce(RUNNING);
+    for (const state of then) status.mockResolvedValueOnce(state);
+    const onUpdated = vi.fn(async () => undefined);
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <CatalogueDbCard seed={seed(true)} onUpdated={onUpdated} />
+      </NextIntlClientProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const ask = (times = 1) => act(() => vi.advanceTimersByTimeAsync(times * POLLED_EVERY));
+    return { status, onUpdated, ask };
+  }
+
+  it.each([
+    ['counts what is done of the whole', { current: 3, total: 8 }, '3 / 8 (38%)', '38'],
+    ['takes what it is not told for none', { current: null, total: 10 }, '0 / 10 (0%)', '0'],
+    ['goes no further than its end', { current: 12, total: 10 }, '12 / 10 (100%)', '100'],
+  ])('%s', async (_what, counts, said, percent) => {
+    const { ask } = await following({ ...RUNNING, ...counts });
+    await ask();
+
+    expect(screen.getByText(said)).toBeInTheDocument();
+    const bar = screen.getByRole('progressbar', { name: en.admin.stages.ingredientsStage });
+    expect(bar).toHaveAttribute('aria-valuenow', percent);
+    expect(bar.firstElementChild).toHaveStyle({ width: `${percent}%` });
+  });
+
+  it.each([null, 0])(
+    'says the stage alone where it does not say of how much: %s',
+    async (total) => {
+      const { ask } = await following({ ...RUNNING, stage: null, current: 5, total });
+      await ask();
+
+      const bar = screen.getByRole('progressbar', { name: en.admin.stages.working });
+      expect(bar).not.toHaveAttribute('aria-valuenow');
+      expect(screen.queryByText(/\d+ \/ \d+/)).toBeNull();
+    },
+  );
+
+  it('says a stage it has no words for as the server named it', async () => {
+    const { ask } = await following({ ...RUNNING, stage: 'a-later-stage' });
+    await ask();
+
+    expect(screen.getByText('a-later-stage')).toBeInTheDocument();
+  });
+
+  it('is asked about until it ends, and then says what it did and has the panel read again', async () => {
+    const { status, onUpdated, ask } = await following(RUNNING, done(0));
+
+    await ask();
+    expect(onUpdated).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).toBeNull();
+    await ask();
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^Updated/);
+    expect(onUpdated).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    await ask(3);
+    expect(status).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['with the reason of the server', 'Database locked', 'Database locked'],
+    ['with words of its own where the server gives none', null, en.admin.updateFailed],
+  ])('says that it failed, %s, and asks no more', async (_how, error, said) => {
+    const { status, onUpdated, ask } = await following({ ...RUNNING, status: 'error', error });
+
+    await ask(3);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(said);
+    expect(onUpdated).not.toHaveBeenCalled();
+    expect(status).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['done, with nothing said of what it did', { ...IDLE, status: 'done' }],
+    ['none, as after a restart of the server', IDLE],
+  ] satisfies [string, DbUpdateState][])(
+    'is followed no more once there is none: %s',
+    async (_how, state) => {
+      const { status, onUpdated, ask } = await following(state);
+
+      await ask(3);
+
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(onUpdated).not.toHaveBeenCalled();
+      expect(status).toHaveBeenCalledTimes(2);
+    },
+  );
+});
