@@ -94,8 +94,9 @@ export const EMPTY_RECIPE: OwnRecipeDraft = {
   ingredients: [],
 };
 
-/** A field named by the place the API gives a problem, as the form names it. */
+/** A problem as the API gives it, by the place of its field in what was sent, and as the form says it. */
 type Problem = { path: string; rule: string };
+type Said = { path: string; place: string; reason: string };
 
 /**
  * The form a recipe of one's own is written or edited in. The text is in the
@@ -152,7 +153,7 @@ export function OwnRecipeForm({
   );
   const [nextKey, setNextKey] = useState(initial.ingredients.length);
   const [search, setSearch] = useState('');
-  const [problems, setProblems] = useState<Problem[]>([]);
+  const [problems, setProblems] = useState<Said[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [yours, setYours] = useState<string | null>(null);
 
@@ -222,15 +223,24 @@ export function OwnRecipeForm({
         ? api.put<Recipe>(`/recipes/${editing}`, body)
         : api.post<Recipe>('/recipes', body);
     },
+    // What was sent, for a problem to be named by: the form can be written on before the answer comes, and after it.
+    onMutate: () => ({
+      steps: steps.flatMap((step, at) => (step.trim() === '' ? [] : [at + 1])),
+      ingredients: lines.map((line) => line.ingredient.name),
+    }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['recipes'] });
       void qc.invalidateQueries({ queryKey: ['favorites'] });
     },
-    onError: (e) => {
+    onError: (e, _sent, sent) => {
       const details = e instanceof ApiClientError ? e.details : undefined;
       setProblems(
         e instanceof ApiClientError && e.code === 'RECIPE_INVALID'
-          ? ((details?.problems as Problem[] | undefined) ?? [])
+          ? ((details?.problems as Problem[] | undefined) ?? []).map(({ path, rule }) => ({
+              path,
+              place: placeOf(path, sent),
+              reason: reasonOf(rule),
+            }))
           : [],
       );
       setYours(
@@ -262,15 +272,23 @@ export function OwnRecipeForm({
   const changeLine = (key: number, change: Partial<Line>) =>
     setLines((now) => now.map((line) => (line.key === key ? { ...line, ...change } : line)));
 
-  /** Where a problem the API named is, in the words of the form. */
-  const placeOf = (path: string): string => {
+  /**
+   * Where a problem the API named is, in the words of the form. The API counts what it was sent: the ingredients, and of
+   * the steps those that say something, each with the number the form gave it.
+   */
+  const placeOf = (
+    path: string,
+    sent: { steps: number[]; ingredients: string[] } | undefined,
+  ): string => {
     if (path.startsWith('titles.')) return t('fieldTitle');
     if (path.startsWith('descriptions.')) return t('fieldDescription');
-    const step = /^steps\.[a-z]+\[(\d+)\]/.exec(path);
-    if (step) return t('stepNumber', { n: Number(step[1]) + 1 });
+    const step = sent?.steps[Number(/^steps\.[a-z]+\[(\d+)\]/.exec(path)?.[1])];
+    if (step !== undefined) return t('stepNumber', { n: step });
     if (path.startsWith('steps.')) return tDetail('steps');
-    const line = /^ingredients\[(\d+)\]/.exec(path);
-    if (line) return lines[Number(line[1])]?.ingredient.name ?? tDetail('ingredients');
+    if (path.startsWith('ingredients'))
+      return (
+        sent?.ingredients[Number(/^ingredients\[(\d+)\]/.exec(path)?.[1])] ?? tDetail('ingredients')
+      );
     return path;
   };
   const reasonOf = (rule: string): string =>
@@ -618,7 +636,7 @@ export function OwnRecipeForm({
             <ul className="list-inside list-disc">
               {problems.map((problem) => (
                 <li key={problem.path}>
-                  {placeOf(problem.path)}: {reasonOf(problem.rule)}
+                  {problem.place}: {problem.reason}
                 </li>
               ))}
             </ul>

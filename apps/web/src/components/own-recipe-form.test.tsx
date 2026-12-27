@@ -269,6 +269,25 @@ describe('the form a recipe of one’s own is written in', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('names a step by the number the form gave it, where an empty one before it was not sent', async () => {
+    opened({ ...written, steps: ['Cook the rice.', '', 'Rest it <5 minutes.'] }, undefined, () =>
+      Promise.reject(
+        new ApiClientError(400, 'RECIPE_INVALID', 'It breaks a rule.', undefined, undefined, {
+          // The API counts the two steps it was sent.
+          problems: [{ path: 'steps.en[1]', rule: 'markup', message: '' }],
+        }),
+      ),
+    );
+    await screen.findByText(wholeText('412 kcal · protein 20 g · fat 11 g · carbohydrate 58 g'));
+    await userEvent.click(screen.getByRole('button', { name: text.save }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(`Step 3: ${text.problemMarkup}`);
+    // It goes on naming the step it was, whatever is written after it.
+    await userEvent.type(screen.getByRole('textbox', { name: 'Step 2' }), 'Drain it.');
+    expect(alert).toHaveTextContent(`Step 3: ${text.problemMarkup}`);
+  });
+
   it('takes nobody to the recipe who left the form before it was saved', async () => {
     let saved: (recipe: unknown) => void = () => undefined;
     const { leave } = opened(written, undefined, () => new Promise((resolve) => (saved = resolve)));
