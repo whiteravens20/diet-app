@@ -25,6 +25,13 @@ type Tx = Prisma.TransactionClient;
 /** Less than this left of a row is nothing: the noise of converting units. */
 const NOTHING = 1e-6;
 
+/** The last day that food taken out of the freezer for the day `date` keeps. */
+const keepsUntil = (date: string): string => dayAfter(date, THAWED_KEEPS_DAYS - 1);
+
+/** The earlier of two days, or the one there is. */
+const earlier = (one: string | null, other: string | null): string | null =>
+  one && other ? (one < other ? one : other) : (one ?? other);
+
 /**
  * What a profile answers to what a day takes out of the freezer ("Wyjęte", "Wybierz paczki", "Nic nie wyjmuję"), and
  * "Cofnij" before the day. A package of the pantry's freezer goes into the fresh stock of its food: one row a food and
@@ -57,7 +64,7 @@ export class ThawService {
         message: 'No plan of the profile holds the day.',
       });
     return this.prisma.$transaction(async (tx) => {
-      await holdAnswers(tx, profileId);
+      await holdAnswers(tx, userId);
       const was = await tx.thawAnswer.findUnique({
         where: { profileId_date: { profileId, date: new Date(body.date) } },
       });
@@ -97,8 +104,8 @@ export class ThawService {
 
   /**
    * "Cofnij": the answer of the day `date` is taken back before the day, and every package it took out of a pantry's
-   * freezer goes back into it with its number and its day, the fresh stock as it was. On the day itself, 409
-   * `THAW_ANSWER_KEPT`.
+   * freezer goes back into it with its number and its day, the fresh stock as it was, save what a person or another
+   * package did to it since (`giveBack`). On the day itself, 409 `THAW_ANSWER_KEPT`.
    */
   async undo(userId: string, profileId: string, date: string): Promise<void> {
     const today = await this.accountDay(userId, profileId);
@@ -108,7 +115,7 @@ export class ThawService {
         message: 'On the day itself what was taken out of the freezer is not taken back.',
       });
     await this.prisma.$transaction(async (tx) => {
-      await holdAnswers(tx, profileId);
+      await holdAnswers(tx, userId);
       const row = await tx.thawAnswer.findUnique({
         where: { profileId_date: { profileId, date: new Date(date) } },
       });
@@ -116,7 +123,10 @@ export class ThawService {
       const taken = z.array(StoredThawTaken).catch([]).parse(row.taken);
       const moved = taken.filter((one) => one.moved && one.parcel !== null && one.profileId);
       await lockOwners(tx, moved);
-      for (const one of moved.reverse()) await giveBack(tx, one);
+      const others = await otherAnswers(tx, userId, row.id, today);
+      for (const one of moved.reverse()) await giveBack(tx, one, keepsUntil(date), others);
+      for (const { id, taken: as } of others.filter((other) => other.rewritten))
+        await tx.thawAnswer.update({ where: { id }, data: { taken: as } });
       await tx.thawAnswer.delete({ where: { id: row.id } });
     });
   }
@@ -183,7 +193,7 @@ export class ThawService {
       wanted.push({ ...one });
     }
     await lockOwners(tx, wanted);
-    const eatBy = dayAfter(date, THAWED_KEEPS_DAYS - 1);
+    const eatBy = keepsUntil(date);
     const added: StoredThawTaken[] = [];
     for (const one of wanted) {
       if (added.length >= day.room) break;
@@ -321,12 +331,12 @@ async function spanOf(
 }
 
 /**
- * Hold the answers of a profile until the transaction ends: two answers of it take turns. A lock of its own, taken
- * before the pantries' and by nothing else, so that it closes no circle with them.
+ * Hold the answers of an account until the transaction ends: two answers of its profiles, which may share a kitchen,
+ * take turns. A lock of its own, taken before the pantries' and by nothing else, so that it closes no circle with them.
  */
-function holdAnswers(tx: Tx, profileId: string): Promise<number> {
+function holdAnswers(tx: Tx, userId: string): Promise<number> {
   return tx.$executeRaw(
-    Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`thaw:${profileId}`}, 0))`,
+    Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`thaw:${userId}`}, 0))`,
   );
 }
 
@@ -395,13 +405,11 @@ async function thawRow(
           quantity: fresh.quantity,
           bestBefore: fresh.bestBefore ? isoDate(fresh.bestBefore) : null,
           thawedOn: fresh.thawedOn ? isoDate(fresh.thawedOn) : null,
+          keptPastDate: fresh.keptPastDate,
         }
       : null,
   };
-  // The earlier day of the two: what was fresh may go off before the thawed food does.
-  const was =
-    fresh && fresh.quantity > NOTHING && fresh.bestBefore ? isoDate(fresh.bestBefore) : null;
-  const day = was && was < eatBy ? was : eatBy;
+  const day = dayGiven(moved, eatBy);
   await tx.inventoryItem.delete({ where: { id: row.id } });
   if (fresh)
     await tx.inventoryItem.update({
@@ -427,11 +435,86 @@ async function thawRow(
   return moved;
 }
 
+/** The day a package that keeps until `eatBy` gives the row it goes into: the earlier of the two, as what was fresh may go off first. */
+const dayGiven = ({ fresh }: ThawMove, eatBy: string): string =>
+  earlier(fresh && fresh.quantity > NOTHING ? fresh.bestBefore : null, eatBy)!;
+
+/** Another answer of the account whose packages may still be in the fresh stock. */
+interface OtherAnswer {
+  id: string;
+  /** The last day its packages keep. */
+  until: string;
+  taken: StoredThawTaken[];
+  /** What it keeps of the pantry before it is no longer so, and is written again. */
+  rewritten: boolean;
+}
+
+/** The answers of the account but `answerId` that took out food which keeps on `today`, for whichever of its profiles. */
+async function otherAnswers(
+  tx: Tx,
+  userId: string,
+  answerId: string,
+  today: string,
+): Promise<OtherAnswer[]> {
+  const rows = await tx.thawAnswer.findMany({
+    where: {
+      id: { not: answerId },
+      profile: { userId },
+      date: { gte: new Date(dayAfter(today, 1 - THAWED_KEEPS_DAYS)) },
+    },
+    select: { id: true, date: true, taken: true },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    until: keepsUntil(isoDate(row.date)),
+    taken: z.array(StoredThawTaken).catch([]).parse(row.taken),
+    rewritten: false,
+  }));
+}
+
+/**
+ * What the `others` still hold of the row that `one`, which dated it `given`, is given back from: whether a package of
+ * theirs is in it, and the last day of those that came to it after `one` did. Each of these is told what it would have
+ * found there without `one`, so that it can be given back in its turn.
+ */
+function othersInRow(
+  others: readonly OtherAnswer[],
+  one: StoredThawTaken,
+  given: string,
+): { any: boolean; until: string | null } {
+  let any = false;
+  let until: string | null = null;
+  for (const answer of others)
+    for (const { moved, ingredientId, profileId } of answer.taken) {
+      if (
+        moved?.unit !== one.moved!.unit ||
+        ingredientId !== one.ingredientId ||
+        profileId !== one.profileId
+      )
+        continue;
+      any = true;
+      if (!moved.fresh?.thawedOn || moved.fresh.bestBefore !== given) continue;
+      moved.fresh = one.moved!.fresh;
+      answer.rewritten = true;
+      until = earlier(until, answer.until);
+    }
+  return { any, until };
+}
+
 /**
  * A package taken out given back to its freezer ("Cofnij"): as much of it as the fresh row still holds goes back with
  * its number and its day, and the fresh row is as it was before, or gone where there was none.
+ *
+ * What came to the row since stays: the day a person gave it, with food they added or in place of the day of the
+ * package, and another package taken out for another day (`others`), which keeps the row thawed and holds it to its
+ * own last day.
  */
-async function giveBack(tx: Tx, one: StoredThawTaken): Promise<void> {
+async function giveBack(
+  tx: Tx,
+  one: StoredThawTaken,
+  eatBy: string,
+  others: readonly OtherAnswer[],
+): Promise<void> {
   const moved = one.moved!;
   const unit = moved.unit as 'g' | 'ml' | 'piece';
   const fresh = await tx.inventoryItem.findUnique({
@@ -448,14 +531,24 @@ async function giveBack(tx: Tx, one: StoredThawTaken): Promise<void> {
   const back = Math.min(moved.quantity, fresh?.quantity ?? 0);
   if (!fresh || back <= NOTHING) return;
   const left = fresh.quantity - back;
+  const before = moved.fresh;
+  const given = dayGiven(moved, eatBy);
+  const still = othersInRow(others, one, given);
+  const dayBefore = earlier(before?.bestBefore ?? null, still.until);
   if (left <= NOTHING) await tx.inventoryItem.delete({ where: { id: fresh.id } });
   else
     await tx.inventoryItem.update({
       where: { id: fresh.id },
       data: {
         quantity: left,
-        bestBefore: moved.fresh?.bestBefore ? new Date(moved.fresh.bestBefore) : null,
-        thawedOn: moved.fresh?.thawedOn ? new Date(moved.fresh.thawedOn) : null,
+        // The day the package gave the row goes with it; one given to the row since stays.
+        ...(fresh.bestBefore !== null && isoDate(fresh.bestBefore) === given
+          ? {
+              bestBefore: dayBefore ? new Date(dayBefore) : null,
+              keptPastDate: fresh.keptPastDate || (before?.keptPastDate ?? false),
+            }
+          : {}),
+        ...(still.any ? {} : { thawedOn: before?.thawedOn ? new Date(before.thawedOn) : null }),
       },
     });
   await assertRoomInPantry(tx, one.profileId!);

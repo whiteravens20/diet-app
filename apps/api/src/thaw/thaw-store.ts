@@ -27,6 +27,8 @@ export const ThawMove = z.object({
       quantity: z.number(),
       bestBefore: z.string().date().nullable(),
       thawedOn: z.string().date().nullable(),
+      /** It was past its day and said to be still good ("Nadal dobre"); not known of an answer from before it was kept. */
+      keptPastDate: z.boolean().default(false),
     })
     .nullable(),
 });

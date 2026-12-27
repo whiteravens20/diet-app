@@ -268,6 +268,106 @@ describe('what a day takes out of the freezer, answered', () => {
     expect(await t.prisma.thawAnswer.count()).toBe(0);
   });
 
+  it('"Cofnij" leaves food added since with the day it was added with, no longer thawed', async () => {
+    const { plan, chicken } = await chickenTomorrow();
+    await post({ answer: 'taken', date: tomorrow, taken: [taken(plan.id, chicken.id)] }).expect(
+      200,
+    );
+    const goodUntil = dayAfter(today, 6);
+    await t
+      .http()
+      .post('/api/inventory')
+      .set(as(user))
+      .send({
+        profileId: profile.id,
+        ingredientId: chicken.id,
+        quantity: 400,
+        unit: 'g',
+        bestBefore: goodUntil,
+      })
+      .expect(201);
+
+    await undo(tomorrow).expect(204);
+
+    const [fresh, frozen] = await pantry(chicken.id);
+    expect(fresh).toMatchObject({ frozen: false, quantity: 400, thawedOn: null });
+    expect(day(fresh!.bestBefore)).toBe(goodUntil);
+    expect(frozen).toMatchObject({ frozen: true, parcel: PARCEL, quantity: 286 });
+  });
+
+  it('"Cofnij" gives fresh stock past its day back as it was said of it: still good', async () => {
+    const { plan, chicken } = await chickenTomorrow();
+    const yesterday = dayAfter(today, -1);
+    await t.prisma.inventoryItem.create({
+      data: {
+        profileId: profile.id,
+        ingredientId: chicken.id,
+        quantity: 100,
+        unit: 'g',
+        bestBefore: new Date(yesterday),
+        keptPastDate: true,
+      },
+    });
+    await post({ answer: 'taken', date: tomorrow, taken: [taken(plan.id, chicken.id)] }).expect(
+      200,
+    );
+    expect((await pantry(chicken.id))[0]).toMatchObject({ quantity: 386, keptPastDate: false });
+
+    await undo(tomorrow).expect(204);
+
+    const [fresh] = await pantry(chicken.id);
+    expect(fresh).toMatchObject({ quantity: 100, keptPastDate: true, thawedOn: null });
+    expect(day(fresh!.bestBefore)).toBe(yesterday);
+  });
+
+  it.each([
+    ['the earlier day first', [1, 2]],
+    ['the later day first', [2, 1]],
+  ])(
+    'of two packages taken out for two days, "Cofnij" leaves the other one thawed and by its own day, and the fresh stock as it was after both: %s',
+    async (_order, [first, second]) => {
+      const { plan, chicken } = await chickenTomorrow();
+      const goodUntil = dayAfter(today, 9);
+      const row = { profileId: profile.id, ingredientId: chicken.id, unit: 'g' } as const;
+      await t.prisma.inventoryItem.createMany({
+        data: [
+          { ...row, quantity: 300, frozen: true, parcel: PARCEL + 1, bestBefore: null },
+          { ...row, quantity: 100, bestBefore: new Date(goodUntil) },
+        ],
+      });
+      /** The package taken out for a day so many days on: what it holds, and the last day it keeps. */
+      const packages = new Map([
+        [1, { parcel: PARCEL, amount: 286, until: dayAfter(today, 2) }],
+        [2, { parcel: PARCEL + 1, amount: 300, until: dayAfter(today, 3) }],
+      ]);
+      for (const [on, { parcel, amount }] of packages)
+        await post({
+          answer: 'taken',
+          date: dayAfter(today, on),
+          taken: [{ ...taken(plan.id, chicken.id), parcel, amount }],
+        }).expect(200);
+      expect(day((await pantry(chicken.id))[0]!.bestBefore)).toBe(dayAfter(today, 2));
+
+      await undo(dayAfter(today, first!)).expect(204);
+
+      const left = packages.get(second!)!;
+      const [joined] = await pantry(chicken.id);
+      expect(joined).toMatchObject({ frozen: false, quantity: 100 + left.amount });
+      expect(day(joined!.bestBefore)).toBe(left.until);
+      expect(day(joined!.thawedOn)).toBe(today);
+
+      await undo(dayAfter(today, second!)).expect(204);
+
+      const [fresh, ...frozen] = await pantry(chicken.id);
+      expect(fresh).toMatchObject({ frozen: false, quantity: 100, thawedOn: null });
+      expect(day(fresh!.bestBefore)).toBe(goodUntil);
+      expect(frozen.map(({ parcel, quantity }) => [parcel, quantity])).toEqual([
+        [PARCEL, 286],
+        [PARCEL + 1, 300],
+      ]);
+    },
+  );
+
   it('notes a package a shopping list took for the plan once, whichever day names it, and changes nothing in the pantry', async () => {
     const { plan, chicken, frozen } = await chickenTomorrow(5);
     // The list took the package when its row was ticked: gone from the pantry, the plan's.
