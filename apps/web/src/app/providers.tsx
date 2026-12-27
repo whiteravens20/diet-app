@@ -92,7 +92,8 @@ function FirstVisitLocaleDetector() {
     const detected = pickFromBrowserLanguage(navigator.language);
     if (!detected) return;
     document.cookie = `${LOCALE_COOKIE}=${detected}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`;
-    window.location.reload();
+    // Not where the browser keeps no cookie: the page would come back as it is and load again for ever.
+    if (document.cookie.includes(`${LOCALE_COOKIE}=${detected}`)) window.location.reload();
   }, []);
   return null;
 }
