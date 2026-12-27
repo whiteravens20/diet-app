@@ -144,14 +144,23 @@ export function AdminPanel() {
     }
   }
 
-  /** End the session, here or everywhere, and show the sign-in form: what the panel had loaded is not shown any more. */
-  async function leave(end: () => Promise<void>): Promise<void> {
-    await end().catch(() => undefined);
+  /**
+   * End the session, here or everywhere, and show the sign-in form: what the panel had loaded is not shown any more.
+   * Where it could not be ended the panel stays, and the answer is why: every session is open as it was. One that is
+   * over already is as good as ended.
+   */
+  async function leave(end: () => Promise<void>): Promise<string | null> {
+    try {
+      await end();
+    } catch (err) {
+      if (!(err instanceof ApiClientError && err.status === 401)) return errorText(err);
+    }
     setStats(null);
     setView('login');
     // Whether signing in takes a code is said after a right password: the form asks for one then.
     setNeedsCode(false);
     setCodeAsked(null);
+    return null;
   }
 
   if (view === 'loading') {
@@ -250,7 +259,7 @@ export function AdminPanel() {
       onReload={loadStats}
       needsCode={needsCode}
       onSecondFactor={setNeedsCode}
-      onLeave={(end) => void leave(end)}
+      onLeave={leave}
     />
   );
 }
@@ -293,10 +302,24 @@ function ReadyPanel({
   onReload: () => Promise<unknown>;
   needsCode: boolean;
   onSecondFactor: (on: boolean) => void;
-  onLeave: (end: () => Promise<void>) => void;
+  /** Ends the session, here or everywhere: why it could not, or null once the panel is left. */
+  onLeave: (end: () => Promise<void>) => Promise<string | null>;
 }) {
   const t = useTranslations('admin');
   const [{ tab, kind }, setPlace] = useState(fromAddress);
+  // Why the sessions could not be ended, said at the button that was pressed.
+  const [stayed, setStayed] = useState<{ all: boolean; why: string } | null>(null);
+  const leave = async (all: boolean): Promise<void> => {
+    setStayed(null);
+    const why = await onLeave(all ? adminApi.endAllSessions : adminApi.signOut);
+    if (why) setStayed({ all, why });
+  };
+  const stayedAt = (all: boolean) =>
+    stayed?.all === all && (
+      <p role="alert" className="text-sm text-destructive">
+        {t('sessionsStand', { why: stayed.why })}
+      </p>
+    );
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [retired, setRetired] = useState(0);
   const [products, setProducts] = useState<AdminProducts | null>(null);
@@ -451,14 +474,10 @@ function ReadyPanel({
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">{t('endAllSessionsHint')}</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onLeave(adminApi.endAllSessions)}
-              >
+              <Button type="button" variant="outline" size="sm" onClick={() => void leave(true)}>
                 {t('endAllSessions')}
               </Button>
+              {stayedAt(true)}
             </CardContent>
           </Card>
           <ConnectionCard />
@@ -469,8 +488,9 @@ function ReadyPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button type="button" variant="outline" size="sm" onClick={() => onLeave(adminApi.signOut)}>
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+        {stayedAt(false)}
+        <Button type="button" variant="outline" size="sm" onClick={() => void leave(false)}>
           {t('signOut')}
         </Button>
       </div>

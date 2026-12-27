@@ -856,6 +856,7 @@
     "signOut": "Wyloguj",
     "endAllSessions": "Zakończ wszystkie sesje administratora",
     "endAllSessionsHint": "Wylogowuje każdą przeglądarkę zalogowaną do tego panelu, tę też.",
+    "sessionsStand": "Żadna sesja się nie zakończyła: ta przeglądarka jest nadal zalogowana. {why}",
     "code": "Kod z aplikacji uwierzytelniającej",
     "secondFactorTitle": "Logowanie dwuetapowe do panelu",
     "secondFactorBody": "Po włączeniu do zalogowania w panelu oprócz hasła potrzebny jest kod z aplikacji uwierzytelniającej.",

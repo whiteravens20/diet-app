@@ -856,6 +856,7 @@
     "signOut": "Sign out",
     "endAllSessions": "End every admin session",
     "endAllSessionsHint": "Signs out every browser that is signed in to this panel, this one too.",
+    "sessionsStand": "No session has ended: this browser is still signed in. {why}",
     "code": "Code from the authenticator app",
     "secondFactorTitle": "Two-step sign-in to this panel",
     "secondFactorBody": "With it, signing in to the panel takes a code from an authenticator app as well as the password.",

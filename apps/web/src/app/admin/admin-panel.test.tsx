@@ -267,6 +267,42 @@ describe('the panel of a signed-in administrator, in parts', () => {
     await vi.waitFor(() => expect(adminApi.health).toHaveBeenCalledTimes(3));
   });
 
+  it.each([
+    ['this one', text.signOut, 'signOut'],
+    ['every one', text.endAllSessions, 'endAllSessions'],
+  ] as const)(
+    'stays, and says why, where the session could not be ended (%s)',
+    async (_which, button, end) => {
+      signedIn({ address: '/admin?tab=security' });
+      const ending = vi
+        .spyOn(adminApi, end)
+        .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Nothing answered.'))
+        .mockResolvedValueOnce(undefined);
+
+      await userEvent.click(await screen.findByRole('button', { name: button }));
+
+      expect(
+        await screen.findByText(plain(text.sessionsStand.replace('{why}', en.errors.NETWORK))),
+      ).toHaveAttribute('role', 'alert');
+      expect(screen.queryByLabelText(text.adminPassword)).toBeNull();
+
+      await userEvent.click(screen.getByRole('button', { name: button }));
+      expect(await screen.findByLabelText(text.adminPassword)).toBeInTheDocument();
+      expect(ending).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('asks for the sign-in where the session was over already', async () => {
+    signedIn({ address: '/admin?tab=security' });
+    vi.spyOn(adminApi, 'endAllSessions').mockRejectedValue(
+      new ApiClientError(401, 'UNAUTHORIZED', 'Sign in.'),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: text.endAllSessions }));
+
+    expect(await screen.findByLabelText(text.adminPassword)).toBeInTheDocument();
+  });
+
   it('says so when how the instance stands cannot be read, and goes on working', async () => {
     signedIn();
     vi.mocked(adminApi.health).mockRejectedValue(new Error('no'));
