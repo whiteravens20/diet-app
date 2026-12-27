@@ -125,6 +125,32 @@ describe('the settings of a day of a running plan', () => {
       expect(insideItsWindow(after)).toBe(true);
     });
 
+    it('gives the more of a training day to the dish that can still take it, where another is at its most and a third is held', async () => {
+      const { id, calorieTarget } = dayOf(plan);
+      const rows = await t.prisma.plannedMeal.findMany({
+        where: { dayId: id },
+        include: { recipe: { select: { caloriesPerServing: true } } },
+      });
+      const at = (mealType: string) => rows.find((row) => row.mealType === mealType)!;
+      const kcal = (mealType: string) => at(mealType).recipe!.caloriesPerServing;
+      const set = (mealType: string, data: object) =>
+        t.prisma.plannedMeal.update({ where: { id: at(mealType).id }, data });
+      // The breakfast is as large as a plate may be, three servings; the user holds the lunch at half; the dinner has
+      // grown by six tenths to take what they leave of the day.
+      const left =
+        calorieTarget - 3 * kcal('breakfast') - 0.5 * at('lunch').servings * kcal('lunch');
+      await set('breakfast', { servings: 3, quantityScale: 1 });
+      await set('lunch', { portionHeld: true, quantityScale: 0.5 });
+      await set('dinner', { servings: left / 1.6 / kcal('dinner'), quantityScale: 1.6 });
+
+      const said = await preview(plan, { dayType: 'training' });
+      const after = dayOf(await apply(plan, { dayType: 'training' }));
+
+      // The dinner may still grow to twice its portion: a good hundred kilocalories more for the day.
+      expect(after.dayNutrition.calories).toBeGreaterThan(calorieTarget + 100);
+      expect(said.dayCalories).toBe(after.dayNutrition.calories);
+    });
+
     it('takes no dish that stays under what it had on a training day, though another is drawn again with the change', async () => {
       const day = dayOf(plan);
       const [breakfast, lunch, dinner] = (['breakfast', 'lunch', 'dinner'] as const).map((type) =>

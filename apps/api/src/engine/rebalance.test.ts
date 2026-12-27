@@ -137,6 +137,32 @@ describe('sizing the meals of a day', () => {
     expect(out.feasibility).toBe('best-effort');
   });
 
+  it('gives what a meal at its most cannot take to one held at its least, which can still grow', () => {
+    // The breakfast is eaten and the lunch is all its pot holds. The dinner has grown to one and a half of its portion,
+    // which a day made a training day leaves it at least; the day aims at 160 kcal more than it holds. An even share
+    // would take the lunch past its most and the dinner under its least at once.
+    const meals = [
+      meal('breakfast', 500, { locked: true }),
+      meal('lunch', 800, { mostScale: 1, leastScale: 1 }),
+      meal('dinner', 400, { quantityScale: 1.5, leastScale: 1.5 }),
+    ];
+    const { scales } = sizeDay(meals, 2060, NO_AIM);
+
+    expect(dayKcal(meals, scales)).toBeCloseTo(2060, 5);
+    expect(scales.get('lunch')).toBe(1);
+    expect(scales.get('dinner')).toBeCloseTo(1.9, 5);
+  });
+
+  it('takes what a meal at its least cannot give from one past its most, which can still shrink', () => {
+    // The supper is at the least a serving may be, and the lunch's pot gives it six tenths of its portion at most.
+    const meals = [meal('lunch', 500, { mostScale: 0.6 }), meal('supper', 400, { servings: 0.5 })];
+    const { scales } = sizeDay(meals, 480, NO_AIM);
+
+    expect(dayKcal(meals, scales)).toBeCloseTo(480, 5);
+    expect(scales.get('supper')).toBe(1);
+    expect(scales.get('lunch')).toBeCloseTo(0.56, 5);
+  });
+
   it('grows no meal past what its pot holds for it, and gives the rest of the day to the others', () => {
     // A breakfast eaten from a pot cooked already: its pot holds a portion and a half of it.
     const meals = [

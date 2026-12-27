@@ -169,8 +169,11 @@ function dinnerToLunch(
  * `from` gives it, clamping any meal whose effective servings would leave the
  * [SERVING_MIN, SERVING_MAX] band, or grow past `GROWTH_MAX` times the plan's
  * portion or shrink under `SHRINK_MIN` of it, and redistributing the residual
- * among the rest. Converges in at most `flex.length` passes. Locked meals keep
- * their current scale. Returns the closest feasible scale map.
+ * among the rest. Where an even share would take some past their most and
+ * others under their least, a pass settles only the side that comes to more:
+ * what it takes or leaves may bring the other back within its bounds.
+ * Converges in at most `flex.length` passes. Locked meals keep their current
+ * scale. Returns the closest feasible scale map.
  */
 function solve(
   meals: RebalanceMeal[],
@@ -188,27 +191,24 @@ function solve(
   while (active.length > 0) {
     const base = active.reduce((s, m) => s + effectiveKcal(m, from(m)), 0);
     const f = remaining / base;
+    const clamped = (m: RebalanceMeal) =>
+      Math.min(highestScale(m), Math.max(lowestScale(m), f * from(m)));
+    /** What its bounds add to a meal's even share, in kcal: less than nothing where they take off it. */
+    const moved = new Map(active.map((m) => [m.id, effectiveKcal(m, clamped(m) - f * from(m))]));
 
-    const clamped = active.filter((m) => {
-      const lo = lowestScale(m);
-      const hi = highestScale(m);
-      return f * from(m) < lo || f * from(m) > hi;
-    });
-
-    if (clamped.length === 0) {
+    const outside = active.filter((m) => moved.get(m.id) !== 0);
+    if (outside.length === 0) {
       for (const m of active) scales.set(m.id, f * from(m));
       break;
     }
 
-    const clampedIds = new Set(clamped.map((m) => m.id));
-    for (const m of clamped) {
-      const lo = lowestScale(m);
-      const hi = highestScale(m);
-      const cs = Math.min(hi, Math.max(lo, f * from(m)));
-      scales.set(m.id, cs);
-      remaining -= effectiveKcal(m, cs);
+    const together = outside.reduce((s, m) => s + moved.get(m.id)!, 0);
+    const settled = outside.filter((m) => together === 0 || together > 0 === moved.get(m.id)! > 0);
+    for (const m of settled) {
+      scales.set(m.id, clamped(m));
+      remaining -= effectiveKcal(m, clamped(m));
     }
-    active = active.filter((m) => !clampedIds.has(m.id));
+    active = active.filter((m) => !settled.includes(m));
   }
 
   return scales;
