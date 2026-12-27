@@ -64,16 +64,22 @@ function one(word: string): string {
   return word;
 }
 
-/** The plain form two names are compared in. */
-export function plainName(name: string): string {
-  return name
+const wordsOf = (name: string): string[] =>
+  name
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .split(' ')
-    .filter((word) => word !== '' && !HOW_IT_COMES.has(word))
+    .filter(Boolean);
+
+/** The plain form two names are compared in. */
+export const plainName = (name: string): string =>
+  wordsOf(name)
+    .filter((word) => !HOW_IT_COMES.has(word))
     .map(one)
     .join(' ');
-}
+
+/** A name with the words that say how it comes, which an alias is kept by: "minced beef" is ground beef, and no other beef is. */
+const asItComes = (name: string): string => wordsOf(name).map(one).join(' ');
 
 /**
  * A mapper over the catalogue's ingredients and the operator's aliases
@@ -97,10 +103,10 @@ export function slugMapper(
   }
   const byAlias = new Map<string, string>();
   for (const [name, slug] of Object.entries(aliases))
-    if (known.has(slug)) byAlias.set(plainName(name), slug);
+    if (known.has(slug)) byAlias.set(asItComes(name), slug);
 
   return (name) => {
     const plain = plainName(name);
-    return byAlias.get(plain) ?? byName.get(plain) ?? null;
+    return byAlias.get(asItComes(name)) ?? byAlias.get(plain) ?? byName.get(plain) ?? null;
   };
 }

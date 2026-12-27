@@ -77,6 +77,22 @@ describe('which ingredient of the catalogue a name means', () => {
     expect(twice('bell pepper')).toBe('bell-pepper');
   });
 
+  it('takes an alias that says how its food is cut for that cut alone: beef in cubes is no ground beef', () => {
+    const butcher = slugMapper([...catalogue, { slug: 'ground-beef', names: ['Ground beef'] }], {
+      ...aliases,
+      'minced beef': 'ground-beef',
+    });
+
+    expect(butcher('minced beef')).toBe('ground-beef');
+    expect(butcher('Minced  Beef')).toBe('ground-beef');
+    expect(butcher('beef, cubed')).toBeNull();
+    expect(butcher('sliced beef')).toBeNull();
+    expect(butcher('beef')).toBeNull();
+    // How a thing is cut is left out of every other name, and of what an alias without such a word is asked by.
+    expect(butcher('minced tomatoes')).toBe('tomato');
+    expect(butcher('fresh plain flour')).toBe('wheat-flour');
+  });
+
   it("lets an alias decide where the catalogue's own names would name another", () => {
     const decided = slugMapper(catalogue, { apricots: 'dried-apricot' });
 
