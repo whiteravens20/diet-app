@@ -1243,6 +1243,20 @@ describe('a tick on a row of a shopping list', () => {
     expect(box('Rolled oats')).not.toBeChecked();
   });
 
+  it('takes away what the page said of the one before it, once that was refused', async () => {
+    await renderPage();
+    vi.spyOn(api, 'patch')
+      .mockRejectedValueOnce(new ApiClientError(409, 'CONFLICT', 'That already exists.'))
+      .mockResolvedValue(ticked(aList, 'Rolled oats') as never);
+    await userEvent.click(box('White rice'));
+    expect(await screen.findByText(messages.errors.CONFLICT)).toBeInTheDocument();
+
+    await userEvent.click(box('Rolled oats'));
+
+    expect(screen.queryByText(messages.errors.CONFLICT)).toBeNull();
+    expect(box('Rolled oats')).toBeChecked();
+  });
+
   it('stays shown beside a second one whose answer comes first, and the list is read from the server once both are through', async () => {
     const get = await renderPage().then(() => vi.mocked(api.get));
     const [rice, oats] = [anAnswerToGive(), anAnswerToGive()];

@@ -107,7 +107,9 @@ export default function InventoryPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['inventory', activeProfileId] }),
   });
 
+  // What went wrong with a change of a row stands over the rows until the next change begins.
   const patch = useMutation({
+    onMutate: () => setError(null),
     mutationFn: (v: { id: string; quantity?: number; bestBefore?: string | null }) =>
       api.patch<InventoryItem>(`/inventory/${v.id}`, {
         ...(v.quantity !== undefined ? { quantity: v.quantity } : {}),
@@ -118,6 +120,7 @@ export default function InventoryPage() {
   });
 
   const remove = useMutation({
+    onMutate: () => setError(null),
     // Sent so that it outlives the page: a removal still held goes when the page is closed as well.
     mutationFn: (id: string) =>
       api.request<void>(`/inventory/${id}`, { method: 'DELETE', keepalive: true }),

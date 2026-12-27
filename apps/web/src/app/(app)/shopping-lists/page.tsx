@@ -222,6 +222,8 @@ function ShoppingListsContent() {
     // two entries. What else it changes of the row (the pantry, the packs) is
     // the server's to work out, and comes with its answer.
     onMutate: async ({ listId, itemId, ...patch }) => {
+      // What went wrong with the change before is no word on this one.
+      setError(null);
       const tick = plainTick(patch);
       if (tick === undefined) return;
       // A list that is being read again would put the row back as it was.
@@ -266,6 +268,7 @@ function ShoppingListsContent() {
   });
 
   const remove = useMutation({
+    onMutate: () => setError(null),
     mutationFn: (listId: string) => api.delete<void>(`/shopping-lists/${listId}`),
     onSuccess: () => {
       setPickedList(null);

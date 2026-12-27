@@ -409,6 +409,27 @@ describe('a row of the pantry', () => {
     expect(patch).toHaveBeenCalledWith(`/inventory/${row.id}`, { quantity: 10 });
   });
 
+  it('says that a change was not taken until the next one begins', async () => {
+    await open([], [aRow(dumplings, 12, null)]);
+    const patch = vi
+      .spyOn(api, 'patch')
+      .mockRejectedValueOnce(new ApiClientError(409, 'CONFLICT', 'That already exists.'))
+      .mockResolvedValue({} as never);
+    const amount = () => screen.getByLabelText(texts.quantityOf.replace('{name}', dumplings.name));
+    const typed = async (number: string) => {
+      await userEvent.clear(amount());
+      await userEvent.type(amount(), number);
+      await userEvent.tab();
+    };
+
+    await typed('10');
+    expect(await screen.findByText(messages.errors.CONFLICT)).toBeInTheDocument();
+    await typed('11');
+
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(messages.errors.CONFLICT)).toBeNull();
+  });
+
   describe('in the freezer', () => {
     const chicken = Ingredient.parse({
       ...dumplings,
