@@ -2,6 +2,7 @@
 
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, TriangleExclamationPoint } from 'lucide-react';
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { PasswordField } from '@/components/ui/password-field';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, type TabItem } from '@/components/ui/tabs';
 import { ApiClientError } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
@@ -17,7 +19,6 @@ import { AdminSecondFactorCard } from './admin-second-factor-card';
 import { CatalogueDbCard } from './catalogue-db-card';
 import { ConnectionCard } from './connection-card';
 import { CoverageCard } from './coverage-card';
-import { CurationCard } from './curation-card';
 import type { Kind } from './curation/shared';
 import { InstanceFilesCard, mirrorNeedsAttention } from './instance-files-card';
 import { LibraryRecipesCard } from './library-recipes-card';
@@ -34,6 +35,12 @@ import {
   type AdminProducts,
   type AdminStats,
 } from '@/lib/admin-api';
+
+/** The drafts, the largest part of the panel, fetched when their tab is opened: neither the sign-in nor the other tabs wait for them. */
+const CurationCard = dynamic(() => import('./curation-card').then((card) => card.CurationCard), {
+  ssr: false,
+  loading: () => <Skeleton className="h-96" />,
+});
 
 type View = 'loading' | 'disabled' | 'unreachable' | 'login' | 'ready';
 
