@@ -173,6 +173,29 @@ describe('two-step sign-in in the settings of an account', () => {
     expect(screen.getByTestId('authenticator-key')).toBeInTheDocument();
   });
 
+  it('keeps the set-up when the first code did not get through: the app holds its key, and the code can be sent again', async () => {
+    const { post } = shown(OFF);
+    post
+      .mockResolvedValueOnce(SETUP as never)
+      .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Failed to fetch'))
+      .mockResolvedValueOnce({ recoveryCodes: CODES } as never);
+
+    await userEvent.click(await screen.findByRole('button', { name: m.setUp }));
+    await userEvent.type(screen.getByLabelText(m.password), 'a-password');
+    await userEvent.click(screen.getByRole('button', { name: m.continue }));
+    await userEvent.type(await screen.findByLabelText(m.code, { exact: false }), '123456');
+    await userEvent.click(screen.getByRole('button', { name: m.switchOn }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+    await userEvent.click(screen.getByRole('button', { name: m.switchOn }));
+
+    expect(await screen.findByText(m.onNow)).toBeInTheDocument();
+    expect(post).toHaveBeenLastCalledWith('/users/me/second-factor', {
+      enrolment: SETUP.enrolment,
+      code: '123456',
+    });
+  });
+
   it('begins again when the set-up ran out', async () => {
     const { post } = shown(OFF);
     post

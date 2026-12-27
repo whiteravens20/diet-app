@@ -103,11 +103,11 @@ export function SecondFactorCard() {
         setStep({ at: 'codes', recoveryCodes, fresh: true });
         await refresh();
       },
-      // A set-up that ran out cannot be finished: it begins again.
+      // A set-up that ran out, or is of no use any more, begins again. After any other failure, a connection that
+      // dropped among them, it can still be finished: the app holds its key.
       (err) =>
         err instanceof ApiClientError &&
-        err.code !== 'INVALID_SECOND_FACTOR_CODE' &&
-        err.status !== 429 &&
+        ['SECOND_FACTOR_SETUP_EXPIRED', 'SECOND_FACTOR_ALREADY_ON'].includes(err.code) &&
         setStep({ at: 'rest' }),
     );
   }
