@@ -85,7 +85,8 @@ interface Change {
   resizes: boolean;
   /**
    * The least scale of each dish that stays, by the id of its meal, where the change makes the day a training day: none
-   * of them takes less than it had, and the day's more goes to the others. Empty for any other change.
+   * of them takes less than it had, and the day's more goes to the others. Empty for any other change, and where the
+   * day gains a meal with it, which its dishes make room for.
    */
   least: ReadonlyMap<string, number>;
   unchanged: boolean;
@@ -544,7 +545,10 @@ export class DaySettingsService {
       dishes.map((meal) => [
         meal.id,
         change.resizes
-          ? fitServings(meal.recipe!.caloriesPerServing, budgets.get(meal.mealType as MealType)!)
+          ? Math.max(
+              fitServings(meal.recipe!.caloriesPerServing, budgets.get(meal.mealType as MealType)!),
+              (change.least.get(meal.id) ?? 0) * meal.servings,
+            )
           : meal.servings * meal.quantityScale,
       ]),
     );
@@ -621,7 +625,7 @@ export class DaySettingsService {
         where: { id: planId },
         data: { reuseScore: result.ingredientReuseScore, ...(report ? { report } : {}) },
       });
-      await this.plans.rebalanceDayInternal(dayId, tx, today);
+      await this.plans.rebalanceDayInternal(dayId, tx, today, new Map(), change.least);
       await this.plans.carryToOtherDays(
         tx,
         planId,
@@ -797,7 +801,7 @@ export class DaySettingsService {
       (overrides?.dayType ?? 'normal') === 'training' &&
       (before?.dayType ?? 'normal') !== 'training';
     const least = new Map(
-      toTraining
+      toTraining && added.length === 0
         ? fates
             .filter((fate) => fate.fate === 'resized')
             .map((fate) => [

@@ -125,6 +125,56 @@ describe('the settings of a day of a running plan', () => {
       expect(insideItsWindow(after)).toBe(true);
     });
 
+    it('takes no dish that stays under what it had on a training day, though another is drawn again with the change', async () => {
+      const day = dayOf(plan);
+      const [breakfast, lunch, dinner] = (['breakfast', 'lunch', 'dinner'] as const).map((type) =>
+        day.meals.find((meal) => meal.mealType === type)!,
+      );
+      // The lunch holds far more than a lunch's share of the day. It and the breakfast are locked to their meals, so
+      // that using up the pantry draws the dinner alone.
+      await t.prisma.plannedMeal.update({
+        where: { id: lunch!.id },
+        data: { servings: 1, quantityScale: 1.8 },
+      });
+      await t.prisma.mealPlanDay.update({
+        where: { id: day.id },
+        data: {
+          overrides: {
+            lockedSlots: [breakfast!, lunch!].map((meal) => ({
+              mealType: meal.mealType,
+              recipeId: meal.recipe!.id,
+            })),
+          },
+        },
+      });
+
+      const after = dayOf(await apply(plan, { dayType: 'training', useUpBy: true }));
+
+      const portionOf = (id: string) => {
+        const meal = after.meals.find((one) => one.id === id)!;
+        return meal.servings * meal.quantityScale;
+      };
+      expect(after.meals.some((meal) => meal.id === dinner!.id)).toBe(false);
+      expect(portionOf(lunch!.id)).toBeGreaterThanOrEqual(1.8 - 1e-6);
+      expect(portionOf(breakfast!.id)).toBeGreaterThanOrEqual(
+        breakfast!.servings * breakfast!.quantityScale - 1e-6,
+      );
+    });
+
+    it('has the dishes of a training day make room for the meal it gains with the change', async () => {
+      // They hold more than a training day aims at already: held to that, the day would have no room for another meal.
+      for (const meal of dayOf(plan).meals)
+        await t.prisma.plannedMeal.update({
+          where: { id: meal.id },
+          data: { quantityScale: meal.quantityScale * 1.25 },
+        });
+
+      const after = dayOf(await apply(plan, { dayType: 'training', mealCount: 4 }));
+
+      expect(after.meals).toHaveLength(4);
+      expect(insideItsWindow(after)).toBe(true);
+    });
+
     it("takes a target of the day's own in place of its kind, and says when it goes under the floor", async () => {
       // A man's floor is 1500.
       const said = await preview(plan, { dayType: 'training', calorieTarget: 1400 });
