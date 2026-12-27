@@ -48,6 +48,26 @@ describe("a line of a recipe's ingredient list", () => {
     expect(read(line)).toBe(expected);
   });
 
+  it.each([
+    ['1,500 g potatoes', '1500 g | potatoes'],
+    ['1.500 g potatoes', '1500 g | potatoes'],
+    ['1,000 ml water', '1000 ml | water'],
+    ['2,250g beef', '2250 g | beef'],
+  ])(
+    '%s holds thousands, which three digits after a mark are of grams and millilitres',
+    (line, expected) => {
+      expect(read(line)).toBe(expected);
+    },
+  );
+
+  it.each([
+    ['2,25 g saffron', '2.3 g | saffron'],
+    ['0,125 l milk', '125 ml | milk'],
+    ['1.125 kg flour', '1125 g | flour'],
+  ])('%s holds a decimal mark all the same', (line, expected) => {
+    expect(read(line)).toBe(expected);
+  });
+
   it('is read whatever stands before it and however it is spaced', () => {
     expect(read('  -  200   g   rolled oats ')).toBe('200 g | rolled oats');
     expect(read('• 2 eggs')).toBe('2 piece | eggs');

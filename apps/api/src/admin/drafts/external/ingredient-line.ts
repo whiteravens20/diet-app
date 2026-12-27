@@ -128,6 +128,9 @@ const FRACTIONS: Record<string, string> = {
 /** `1`, `1.5`, `1,5`, `1/2` or `1 1/2` at the start of a text, and what follows it. */
 const AMOUNT = /^(?:(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+(?:[.,]\d+)?))\s*/;
 
+/** `1,500` and `1.500`: before three digits the mark of thousands, where a unit is too small for a thousandth of it to be meant. */
+const THOUSANDS = /^([1-9]\d{0,2})[.,](\d{3})$/;
+
 export function parseIngredientLine(text: string): ParsedLine {
   let rest = text
     .replace(/[½⅓⅔¼¾⅕⅛⅜⅝⅞]/g, (sign) => ` ${FRACTIONS[sign]}`)
@@ -138,7 +141,7 @@ export function parseIngredientLine(text: string): ParsedLine {
   const amount = AMOUNT.exec(rest);
   if (!amount) return { ok: false, problem: 'no-quantity' };
   const [, whole, over, under, top, bottom, plain] = amount;
-  const quantity =
+  let quantity =
     plain !== undefined
       ? Number(plain.replace(',', '.'))
       : whole !== undefined
@@ -163,6 +166,10 @@ export function parseIngredientLine(text: string): ParsedLine {
   } else if (NO_UNIT_OF_OURS.has(one)) {
     return { ok: false, problem: 'unknown-unit' };
   }
+  // A gram and a half is no amount of a recipe with three digits after its mark: "1,500 g of potatoes" are 1500 g.
+  const thousands = THOUSANDS.exec(plain ?? '');
+  if (thousands && measure.unit !== 'piece' && measure.of === 1)
+    quantity = Number(`${thousands[1]}${thousands[2]}`);
 
   // What stands after a comma or a bracket is not the food's name.
   const name = (rest.replace(/^of\s+/i, '').split(/[,(]/, 1)[0] ?? '').trim();
