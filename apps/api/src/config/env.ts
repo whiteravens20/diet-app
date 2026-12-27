@@ -299,7 +299,7 @@ function secretProblems(env: z.infer<typeof envSchema>): string[] {
   // whoever else sits on the database's network could sign in as the API. A
   // development database on the machine itself keeps the template's.
   if (env.NODE_ENV === 'production') {
-    const reason = passwordProblem(decodeURIComponent(new URL(env.DATABASE_URL).password));
+    const reason = passwordProblem(passwordOf(env.DATABASE_URL));
     if (reason)
       problems.push(
         `  DATABASE_URL: its password ${reason}. Set POSTGRES_APP_PASSWORD in .env: docs/ops/deployment.md, "The database's roles".`,
@@ -318,6 +318,16 @@ function secretProblems(env: z.infer<typeof envSchema>): string[] {
     );
   }
   return problems;
+}
+
+/** The password in the address of a database, its codes read; as it stands where a "%" of it begins no code. */
+function passwordOf(address: string): string {
+  const { password } = new URL(address);
+  try {
+    return decodeURIComponent(password);
+  } catch {
+    return password;
+  }
 }
 
 /** `KEY=` in an env file means "not set". */

@@ -369,6 +369,15 @@ describe('validateEnv', () => {
     ).not.toThrow();
   });
 
+  it("names the setting where the database's password holds a %, as itself or as its code", () => {
+    for (const password of ['Kf7wQ2%zLm9XvT4bRn8', 'Kf7wQ2%25zLm9XvT4bRn8'])
+      expect(() =>
+        validateEnv(
+          valid({ DATABASE_URL: `postgresql://diet_api:${password}@postgres:5432/diet_app` }),
+        ),
+      ).toThrow(/DATABASE_URL: its password holds characters other than letters, digits/);
+  });
+
   it('turns Swagger on outside production unless told otherwise', () => {
     expect(validateEnv(valid({ NODE_ENV: 'development' })).SWAGGER_ENABLED).toBe(true);
     expect(
