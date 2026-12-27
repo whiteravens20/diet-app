@@ -180,6 +180,25 @@ describe('drafting a recipe with a model', () => {
     );
   });
 
+  it('marks the recipe as a favourite where that was asked for, and leaves a mark the profile gave it before as it is', async () => {
+    t.model.reply({ text: (request) => JSON.stringify(draft(request)), times: 2 });
+    const { recipe } = await ask({ addToFavorites: true });
+    const mark = {
+      where: { profileId_recipeId: { profileId: profile.id, recipeId: recipe.id } },
+      select: { tags: true, sentiment: true },
+    };
+    expect(await t.prisma.favorite.findUniqueOrThrow(mark)).toEqual({
+      tags: ['ai-drafted'],
+      sentiment: 'favorite',
+    });
+    const own = { tags: ['quick', 'work'], sentiment: 'often' };
+    await t.prisma.favorite.update({ ...mark, data: own });
+
+    // The model writes the same recipe again, which is recognised as the one there is.
+    expect((await ask({ addToFavorites: true })).recipe.id).toBe(recipe.id);
+    expect(await t.prisma.favorite.findUniqueOrThrow(mark)).toEqual(own);
+  });
+
   it('tags the recipe with the cuisine it was asked for, and with none when none was asked for', async () => {
     t.model.reply({ text: (request) => JSON.stringify(draft(request)), times: 2 });
 

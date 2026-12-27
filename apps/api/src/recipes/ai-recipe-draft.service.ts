@@ -389,7 +389,8 @@ export class AiRecipeDraftService {
           tags: ['ai-drafted'],
           sentiment: 'favorite',
         },
-        update: { tags: ['ai-drafted'] },
+        // One the profile has marked already stays as it was marked, with its tags.
+        update: {},
       });
     }
 
