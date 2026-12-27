@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   proposeTraits,
+  starchKindOf,
   traitsAfterSwap,
   traitsOf,
   type TraitsIngredient,
@@ -168,6 +169,46 @@ describe('the traits a dish is proposed', () => {
     expect(proposeTraits(['Pork in a pita'], [line(PORK, 200), line(PITA, 80)]).starchBase).toBe(
       'bread',
     );
+  });
+
+  it('nor is a food whose name holds one inside another word: a goat, a coating, a sweetbread, a breadfruit', () => {
+    for (const [slug, category] of [
+      ['cheese-goat-soft-type', 'dairy'],
+      ['candies-milk-chocolate-coated-raisins', 'pantry'],
+      ['veal-variety-meats-and-by-products-sweetbread-raw', 'meat'],
+      ['seeds-breadfruit-seeds-roasted', 'nuts_seeds'],
+    ] as const)
+      expect(starchKindOf(food(slug, category, 300)), slug).toBe('none');
+    // The words themselves still say it, wherever in a name they stand.
+    expect(starchKindOf(food('cereals-oats-instant-fortified-plain-dry', 'grains', 362))).toBe(
+      'groats',
+    );
+    expect(starchKindOf(food('focaccia-italian-flatbread-plain', 'grains', 249))).toBe('bread');
+  });
+
+  it('a sweet dish stays sweet beside what is only named after something savoury', () => {
+    for (const [slug, category] of [
+      ['cornstarch', 'grains'],
+      ['syrups-corn-light', 'pantry'],
+      ['oil-olive-extra-virgin', 'fats_oils'],
+      ['oil-avocado', 'fats_oils'],
+      ['sapodilla-raw', 'fruits'],
+      ['pie-crust-cookie-type-graham-cracker-ready-crust', 'grains'],
+    ] as const)
+      expect(
+        taste('Pudding', line(MILK, 250), line(HONEY, 15), line(food(slug, category, 300), 20)),
+        slug,
+      ).toBe('sweet');
+    for (const [slug, category] of [
+      ['corn-sweet-yellow-raw', 'vegetables'],
+      ['tomatoes-sun-dried-packed-in-oil-drained', 'vegetables'],
+      ['dill-weed-fresh', 'spices'],
+      ['miso', 'legumes'],
+    ] as const)
+      expect(
+        taste('Pudding', line(MILK, 250), line(HONEY, 15), line(food(slug, category, 80), 60)),
+        slug,
+      ).toBe('savoury');
   });
 
   it('sweet pancakes are a dessert, savoury ones a plate', () => {

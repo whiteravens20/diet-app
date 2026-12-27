@@ -43,17 +43,18 @@ export interface TraitsLine {
 /** A starch is the dish's base from this share of its energy. */
 const STARCH_BASE_FROM = 0.1;
 
+// A short word is looked for where a word of the slug begins: a goat holds no oats, and no semisoft cheese miso.
 const STARCHES: readonly (readonly [Exclude<StarchBase, 'none'>, RegExp])[] = [
   ['rice', /(^|-)rice($|-)|risotto|arborio|basmati|jasmine/],
   ['pasta', /pasta|spaghetti|penne|noodle|macaroni|fusilli|tagliatelle|lasagn|orzo|vermicelli/],
   ['potatoes', /potato|gnocchi/],
   [
     'groats',
-    /oat|buckwheat|millet|barley|bulgur|couscous|quinoa|groats|semolina|polenta|cornmeal|amaranth/,
+    /(^|-)oat|buckwheat|millet|barley|bulgur|couscous|quinoa|groats|semolina|polenta|cornmeal|amaranth/,
   ],
   [
     'bread',
-    /bread(?!ed|crumb)|tortilla|wrap|(^|-)pitas?($|-)|bun($|-)|baguette|bagel|roll($|-)|flour|crackers?$|rusk/,
+    /(?<!sweet)bread(?!ed|crumb|fruit|nut)|tortilla|wrap|(^|-)pitas?($|-)|bun($|-)|baguette|bagel|roll($|-)|flour|crackers?$|rusk/,
   ],
 ];
 
@@ -68,14 +69,17 @@ const SWEET_FRUIT =
 const SAVOURY = new RegExp(
   [
     'garlic|onion|shallot|leek|pepper(?!mint)|soy-sauce|cumin|paprika|curry|chili|chilli',
-    'cheddar|feta|parmesan|gouda|mozzarella|halloumi|anchov|olive(?!-oil)|caper|mustard',
-    'ketchup|vinegar|tahini|miso|turmeric|coriander|basil|oregano|thyme|rosemary|dill',
+    'cheddar|feta|parmesan|gouda|mozzarella|halloumi|anchov|olive|caper|mustard|pickle',
+    'ketchup|vinegar|tahini|(^|-)miso($|-)|turmeric|coriander|basil|oregano|thyme|rosemary|(^|-)dill($|-)',
     'parsley|chive|bay-leaf|marjoram|caraway|stock|broth|bouillon|tomato|cucumber|spinach|kale',
     'broccoli|cabbage|zucchini|courgette|eggplant|lettuce|arugula|rocket|mushroom|bell-pepper',
-    'radish|celery|celeriac|asparagus|cauliflower|bean|lentil|chickpea|pea($|s$|-)|corn|edamame|tempeh|bacon|ham',
-    'sauerkraut|kohlrabi|sorrel|mayonnaise',
+    'radish|celery|celeriac|asparagus|cauliflower|bean|lentil|chickpea|pea($|s$|-)|(^|-)corn|edamame|tempeh',
+    'bacon|(^|-)hams?($|-)|sauerkraut|kohlrabi|sorrel|mayonnaise',
   ].join('|'),
 );
+/** Named like something savoury, and saying nothing of a dish's taste: an oil, what is milled of corn, a syrup, a sweet. */
+const NOT_SAVOURY =
+  /^oil-|(?<!-(?:in|and))-oil$|(^|-)corn-?(starch|flour|flakes?|syrup|meal)|^syrups?-|popcorn|jellybean/;
 const EGG = /(^|-)eggs?($|-)/;
 /** Eggs cooked for themselves, by the words of a title in either language: savoury beside fruit too. */
 const EGGS_THEMSELVES =
@@ -159,10 +163,12 @@ function savouryIn(
   const eggsThemselves = titles.some((title) => EGGS_THEMSELVES.test(title));
   const chocolate = lines.some(({ ingredient }) => CHOCOLATE.test(kindOf(ingredient)));
   return (ingredient) => {
+    if (SAVOURY_CATEGORIES.has(ingredient.category)) return true;
     const kind = kindOf(ingredient);
+    if (NOT_SAVOURY.test(kind)) return false;
     if (EGG.test(kind)) return eggsThemselves;
     if (AVOCADO.test(kind)) return !chocolate;
-    return SAVOURY.test(kind) || SAVOURY_CATEGORIES.has(ingredient.category);
+    return SAVOURY.test(kind);
   };
 }
 
