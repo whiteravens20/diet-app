@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -507,5 +507,33 @@ describe('a product in the window that adds to a diary', () => {
     expect(window.getByRole('searchbox')).toHaveAccessibleName(
       `${pl.diary.productField} ${pl.diary.productHint}`,
     );
+  });
+});
+
+describe('a code asked about while the field is typed in', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('gives its product while it stands, and none once something else is typed', async () => {
+    const answers: ((product: Product) => void)[] = [];
+    vi.spyOn(api, 'get').mockImplementation(((path: string) =>
+      path.startsWith('/products/code/')
+        ? new Promise<Product>((resolve) => {
+            answers.push(resolve);
+          })
+        : Promise.resolve({ items: [] })) as never);
+    const { window, user } = await openOnProducts();
+    const field = window.getByRole('searchbox');
+
+    await user.type(field, `${MILK.code}{Enter}`);
+    await user.clear(field);
+    await user.type(field, 'yoghurt');
+    await act(async () => answers[0]!(MILK));
+    expect(field).toHaveValue('yoghurt');
+    expect(window.queryByText(MILK.name, { exact: false })).toBeNull();
+
+    await user.clear(field);
+    await user.type(field, `${MILK.code}{Enter}`);
+    await act(async () => answers[1]!(MILK));
+    expect(await window.findByText(MILK.name, { exact: false })).toBeInTheDocument();
   });
 });

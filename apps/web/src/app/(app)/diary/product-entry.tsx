@@ -86,7 +86,6 @@ export function ProductSearch({
   });
   const check = useMutation({
     mutationFn: (code: string) => api.get<Product>(`/products/code/${code}`),
-    onSuccess: onPick,
   });
 
   const type = (value: string): void => {
@@ -97,7 +96,8 @@ export function ProductSearch({
   const checkCode = (): void => {
     const code = productCodeOf(text);
     setBadCode(code === null);
-    if (code !== null) check.mutate(code);
+    // Told with the question, not with the hook: one put aside as something else is typed (`reset`) picks nothing.
+    if (code !== null) check.mutate(code, { onSuccess: (product) => onPick(product) });
   };
   const unknown = check.error instanceof ApiClientError && check.error.code === 'PRODUCT_NOT_FOUND';
 
