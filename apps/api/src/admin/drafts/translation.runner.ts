@@ -191,6 +191,7 @@ export class TranslationRunner {
       const text = await this.translated(locale, source, draft.slug, from);
       if (!text) {
         this.count('failed');
+        await this.pause();
         continue;
       }
       try {
@@ -215,6 +216,7 @@ export class TranslationRunner {
       );
       if (!text) {
         this.count('failed');
+        await this.pause();
         continue;
       }
       try {
@@ -366,7 +368,10 @@ export class TranslationRunner {
     };
   }
 
-  /** Wait between two calls where the provider limits how often it is asked, a stop cutting the wait short. */
+  /**
+   * Wait before the next text, whatever came of the one before, where the provider limits how often it is asked; a stop
+   * cuts the wait short.
+   */
   private async pause(): Promise<void> {
     const until = Date.now() + this.model.tuning.interBatchDelayMs;
     while (Date.now() < until && !this.job.stopRequested)
