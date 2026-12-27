@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -253,6 +253,65 @@ describe("the water of a profile's day", () => {
     expect(plain((await screen.findByText(/drunk$/)).textContent)).toBe('1.25 L drunk');
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByText(/^On target/)).toBeNull();
+  });
+});
+
+describe('an amount of water still on its way when another card takes the place', () => {
+  const OTHER = { id: '7f1c2b1e-7a52-4a3a-9d0e-0a1b2c3d4e5f', name: 'Olek' } as Profile;
+  const BEFORE = '2026-11-06';
+  const said = () => plain(screen.getByText(/of 2 L$/).textContent);
+
+  /** The card of a day on which half a litre was drunk, with an amount added to it that waits for its answer. */
+  async function withAnAmountOnItsWay() {
+    const drunk: Record<string, number> = {
+      [`${PROFILE.id} ${DAY}`]: 500,
+      [`${PROFILE.id} ${BEFORE}`]: 2400,
+      [`${OTHER.id} ${DAY}`]: 1800,
+    };
+    vi.spyOn(api, 'get').mockImplementation((path: string) => {
+      const asked = new URLSearchParams(path.split('?')[1]);
+      const ml = drunk[`${asked.get('profileId')} ${asked.get('day')}`]!;
+      return Promise.resolve(aDay({ day: asked.get('day')!, ml }) as never);
+    });
+    let answer: (day: WaterDay) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(
+      new Promise<WaterDay>((resolve) => (answer = resolve)) as never,
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+    });
+    const card = (profile: Profile, day: string) => (
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <WaterCard profile={profile} day={day} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(card(PROFILE, DAY));
+    await waitFor(() => expect(said()).toBe('0.5 L of 2 L'));
+    await userEvent.click(screen.getByRole('button', { name: spaced('+250 ml') }));
+    return {
+      goesTo: (profile: Profile, day: string) => rerender(card(profile, day)),
+      isAnswered: () => act(async () => answer(aDay({ ml: 750 }))),
+    };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['another day', PROFILE, BEFORE, '2.4 L of 2 L'],
+    ['another person', OTHER, DAY, '1.8 L of 2 L'],
+  ])('is not kept as the water of %s', async (_what, profile, day, theirs) => {
+    const { goesTo, isAnswered } = await withAnAmountOnItsWay();
+
+    goesTo(profile, day);
+    await waitFor(() => expect(said()).toBe(theirs));
+    await isAnswered();
+    expect(said()).toBe(theirs);
+
+    // The day it was added to has it.
+    goesTo(PROFILE, DAY);
+    await waitFor(() => expect(said()).toBe('0.75 L of 2 L'));
   });
 });
 

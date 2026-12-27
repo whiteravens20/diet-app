@@ -45,6 +45,11 @@ const waterKey = (profileId: string, day: string) => ['water', profileId, day] a
  * day is shown: a reminder of water links there.
  */
 export function WaterCard({ profile, day = localDate() }: { profile: Profile; day?: string }) {
+  // Another day or person is a card of its own: what is typed, said or still on its way is not theirs.
+  return <WaterOfDay key={`${profile.id} ${day}`} profile={profile} day={day} />;
+}
+
+function WaterOfDay({ profile, day }: { profile: Profile; day: string }) {
   const [noteClosed, closeNote] = useNoteClosed();
   const t = useTranslations('water');
   const fmt = useFormat();
