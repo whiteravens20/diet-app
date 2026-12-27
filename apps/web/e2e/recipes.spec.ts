@@ -36,6 +36,7 @@ test.describe('the recipe library', () => {
           const name = card.querySelectorAll('p')[1]!;
           const line = parseFloat(getComputedStyle(name).lineHeight);
           return {
+            row: Math.round(card.getBoundingClientRect().top),
             name: name.textContent ?? '',
             lines: Math.round(name.getBoundingClientRect().height / line),
             whole: name.scrollHeight <= name.clientHeight + 1,
@@ -47,8 +48,9 @@ test.describe('the recipe library', () => {
     // Names of more lengths than one, or their cards say nothing of one another.
     expect(new Set(cards.map((card) => card.lines)).size).toBeGreaterThan(1);
     expect(cards.filter((card) => !card.whole)).toEqual([]);
-    // Next to no name is longer than three lines, which every card has room for.
-    const even = cards.filter((card) => card.lines <= 3).map((card) => card.height);
+    // Next to no name is longer than three lines, which every card has room for; one that is lifts the whole row it is in.
+    const lifted = new Set(cards.filter((card) => card.lines > 3).map((card) => card.row));
+    const even = cards.filter((card) => !lifted.has(card.row)).map((card) => card.height);
     expect(even.length).toBeGreaterThan(cards.length / 2);
     expect(Math.max(...even) - Math.min(...even)).toBeLessThanOrEqual(1);
   });
