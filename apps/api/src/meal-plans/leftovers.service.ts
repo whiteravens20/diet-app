@@ -273,6 +273,7 @@ export class LeftoversService {
       'day',
       null,
       claims(sides).find((claim) => claim.planId === planId)?.revision ?? null,
+      clientToday,
     );
   }
 
@@ -353,6 +354,7 @@ export class LeftoversService {
       'day',
       null,
       plans.get(planId) ?? null,
+      clientToday,
     );
   }
 

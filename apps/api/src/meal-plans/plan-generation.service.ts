@@ -193,7 +193,10 @@ export class PlanGenerationService {
     // A plan that wastes nothing wastes less as well.
     const req = asked.noWaste ? { ...asked, lessWaste: true } : asked;
     const today = clientToday ?? this.today();
-    if (req.withProfileId) return this.generateJoint(userId, locale, req, req.withProfileId, today);
+    if (req.withProfileId) {
+      const planId = await this.generateJoint(userId, req, req.withProfileId, today);
+      return this.plans.get(userId, locale, planId, clientToday);
+    }
     const profile = await this.plans.loadProfile(userId, req.profileId);
     // A profile that holds the most plans is told so before a plan is worked out for nothing.
     await refuseFullProfile(this.prisma, profile.id);
@@ -299,7 +302,7 @@ export class PlanGenerationService {
       if (result.report.freezer) await settleFreezers(tx, [profile.id], today, [made.id]);
       return made;
     });
-    return this.plans.get(userId, locale, plan.id);
+    return this.plans.get(userId, locale, plan.id, clientToday);
   }
 
   /**
@@ -311,15 +314,14 @@ export class PlanGenerationService {
    * dishes locked, its portions and the rest of its days sized to its own
    * targets, and each such meal of the two is linked as one shared meal. A time
    * of day no dish suits both is planned apart in each plan, and both reports
-   * say so. Answers the plan of the profile asked for.
+   * say so. Returns the id of the plan of the profile asked for.
    */
   private async generateJoint(
     userId: string,
-    locale: Locale,
     req: GeneratePlanRequest,
     withProfileId: string,
     today: string,
-  ): Promise<MealPlan> {
+  ): Promise<string> {
     const profiles = [
       await this.plans.loadProfile(userId, req.profileId),
       await this.plans.loadProfile(userId, withProfileId),
@@ -478,7 +480,7 @@ export class PlanGenerationService {
       ? await this.withRests(together, [drawnFirst, drawnSecond], sharedMeals)
       : together;
 
-    const planId = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       // Held in one order, so that two joint plans of the same two profiles asked at once wait for each other.
       for (const id of profiles.map((profile) => profile.id).sort()) await holdProfile(tx, id);
       for (const profile of profiles) await refuseFullProfile(tx, profile.id);
@@ -524,7 +526,6 @@ export class PlanGenerationService {
         await settleFreezers(tx, [first.profile.id, second.profile.id], today, made);
       return made[0]!;
     });
-    return this.plans.get(userId, locale, planId);
   }
 
   /** The server's own day, as the API writes dates, for a request that names none; replaceable in a test. */
@@ -543,7 +544,7 @@ export class PlanGenerationService {
   ): Promise<ChangedPlan> {
     const { from, to, ...options } = request;
     const written = await this.reroll(userId, planId, { from, to }, options, clientToday);
-    return this.plans.changedPlan(userId, locale, planId, written);
+    return this.plans.changedPlan(userId, locale, planId, written, clientToday);
   }
 
   /**
@@ -808,7 +809,7 @@ export class PlanGenerationService {
       options,
       clientToday,
     );
-    return this.plans.changedPlan(userId, locale, planId, written);
+    return this.plans.changedPlan(userId, locale, planId, written, clientToday);
   }
 
   /**

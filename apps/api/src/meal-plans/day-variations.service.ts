@@ -630,7 +630,7 @@ export class DayVariationsService {
     await writePlan(this.prisma, planId, offer.revision, today, 'day-variant', (tx) =>
       this.fill(tx, planId, dayId, way, cookedWith, today),
     );
-    return this.plans.changedPlan(userId, locale, planId, offer.revision);
+    return this.plans.changedPlan(userId, locale, planId, offer.revision, clientToday);
   }
 
   /** The meals a note names, each rest of a pack with what its amount of the food holds. */

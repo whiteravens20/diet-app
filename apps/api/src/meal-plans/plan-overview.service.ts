@@ -31,7 +31,7 @@ export class PlanOverviewService {
     const found = await this.planOfTheMoment(profileId, today);
     if (!found) return { overview: null };
 
-    const plan = await this.plans.get(userId, locale, found.id);
+    const plan = await this.plans.get(userId, locale, found.id, today);
     const planned = plan.days.filter((day) => !day.skipped);
     const meals = plan.days.flatMap((day) => day.meals);
     const cooked = meals.filter((meal) => meal.recipe !== null);

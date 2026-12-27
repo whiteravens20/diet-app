@@ -740,8 +740,9 @@ export class MealPlansController {
     @Param('id', requiredUuid) id: string,
     @Param('sharedMealId', requiredUuid) sharedMealId: string,
     @Body(new ZodValidationPipe(SetSharedMealRequest)) dto: SetSharedMealRequest,
+    @ClientDate() today: string | null,
   ) {
-    return this.plans.setSharedMeal(user.id, locale, id, sharedMealId, dto.apart);
+    return this.plans.setSharedMeal(user.id, locale, id, sharedMealId, dto.apart, today);
   }
 
   /**

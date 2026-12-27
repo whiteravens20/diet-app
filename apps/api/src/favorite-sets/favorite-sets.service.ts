@@ -309,7 +309,7 @@ export class FavoriteSetsService {
       await this.mealPlans.noteOutsideLimits(tx, plan.id, written);
     });
 
-    return this.mealPlans.changedPlan(userId, locale, plan.id, plan.revision);
+    return this.mealPlans.changedPlan(userId, locale, plan.id, plan.revision, clientToday);
   }
 
   private async load(userId: string, id: string) {

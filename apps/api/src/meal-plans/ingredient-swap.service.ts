@@ -368,6 +368,7 @@ export class IngredientSwapService {
         'day',
         summary,
         meal.day.plan.revision,
+        clientToday,
       )),
       aiMeta: variant.aiMeta,
     };

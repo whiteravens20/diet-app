@@ -456,6 +456,7 @@ export class MealSwapService {
       'day',
       summary,
       req.revision,
+      clientToday,
     );
   }
 
@@ -940,7 +941,7 @@ export class MealSwapService {
     const { meal } = slot;
     const locales = locale === 'en' ? ['en'] : [locale, 'en'];
     const [plan, [now], row] = await Promise.all([
-      this.plans.get(userId, locale, meal.day.planId),
+      this.plans.get(userId, locale, meal.day.planId, slot.today),
       daysOf(this.prisma, [meal.dayId]),
       this.prisma.recipe.findUniqueOrThrow({
         where: { id: replacement.id },

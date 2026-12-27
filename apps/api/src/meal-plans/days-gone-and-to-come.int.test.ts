@@ -1,6 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { MealPlan, PlannedMeal, SubstituteSuggestion } from '@diet-app/shared';
+import {
+  dayAfter,
+  type ChangedPlan,
+  type MealPlan,
+  type PlannedMeal,
+  type RebalanceResult,
+  type SubstituteSuggestion,
+} from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
@@ -242,6 +249,66 @@ describe('a day that has passed, and a day still to come', () => {
           .expect(200)
       ).body satisfies SubstituteSuggestion[];
     });
+  });
+
+  it('is told by the day of the client in the plan made and in the answer to a change, as it is in the plan read', async () => {
+    // The client is a day ahead of the server, as shortly after midnight in the east.
+    const first = new Date().toISOString().slice(0, 10);
+    const clientDay = dayAfter(first, 1);
+    const own = (
+      await t
+        .http()
+        .post('/api/meal-plans/generate')
+        .set(as(user))
+        .set('X-Client-Date', clientDay)
+        .send({ profileId: (await aProfile(t, user)).id, startDate: first, durationDays: 3 })
+        .expect(201)
+    ).body as MealPlan;
+    const day = own.days[1]!;
+    const read = async () =>
+      (
+        await t
+          .http()
+          .get(`/api/meal-plans/${own.id}`)
+          .set(as(user))
+          .set('X-Client-Date', clientDay)
+          .expect(200)
+      ).body as MealPlan;
+    // What is left of a meal can be kept on its day and the day after, and of no meal to come.
+    expect(
+      (await read()).days.map(({ meals }) => meals.some((meal) => meal.leftoverOffer !== null)),
+    ).toEqual([true, true, false]);
+    expect(own).toEqual(await read());
+
+    const held = (
+      await t
+        .http()
+        .patch(`/api/meal-plans/${own.id}/meals/${day.meals[0]!.id}/hold`)
+        .set(as(user))
+        .set('X-Client-Date', clientDay)
+        .send({ held: true })
+        .expect(200)
+    ).body as RebalanceResult;
+    expect(held.plan).toEqual(await read());
+
+    const settled = (
+      await t
+        .http()
+        .put(`/api/meal-plans/${own.id}/days/${day.id}/settings`)
+        .set(as(user))
+        .set('X-Client-Date', clientDay)
+        .send({
+          dayType: 'training',
+          skip: false,
+          mealCount: day.mealCount,
+          calorieTarget: null,
+          cookTimeBudgetMinutes: null,
+          useUpBy: false,
+          revision: held.plan.revision,
+        })
+        .expect(200)
+    ).body as ChangedPlan;
+    expect(settled.days).toEqual((await read()).days);
   });
 
   it('offers no change of a meal on a day the user skips', async () => {

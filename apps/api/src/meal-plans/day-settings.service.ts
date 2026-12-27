@@ -458,7 +458,13 @@ export class DaySettingsService {
         },
       );
     }
-    return this.plans.changedPlan(userId, locale, planId, changes ? request.revision : null);
+    return this.plans.changedPlan(
+      userId,
+      locale,
+      planId,
+      changes ? request.revision : null,
+      clientToday,
+    );
   }
 
   /** Change the settings of a day, on the plan as it was at the preview's `revision`. */
@@ -496,13 +502,13 @@ export class DaySettingsService {
       (day) => day.id !== dayId && evened.has(day.id) && evened.get(day.id) !== day.calorieTarget,
     );
     if (change.unchanged && !othersChange)
-      return this.plans.changedPlan(userId, locale, planId, null);
+      return this.plans.changedPlan(userId, locale, planId, null, clientToday);
 
     if (change.drawn.length === 0) {
       await writePlan(this.prisma, planId, request.revision, context.today, 'day-settings', (tx) =>
         this.write(tx, context, change, { spreadShort: request.spreadShort, evened }),
       );
-      return this.plans.changedPlan(userId, locale, planId, request.revision);
+      return this.plans.changedPlan(userId, locale, planId, request.revision, clientToday);
     }
 
     // The day as a day made again sees it, with the meals that are pinned to it (eaten, and the user's own) kept.
@@ -643,7 +649,7 @@ export class DaySettingsService {
       if (request.spreadShort)
         await this.plans.rebalanceRestInternal(planId, tx, context.date, today);
     });
-    return this.plans.changedPlan(userId, locale, planId, request.revision);
+    return this.plans.changedPlan(userId, locale, planId, request.revision, clientToday);
   }
 
   /**
