@@ -36,6 +36,7 @@ function shown(
   over: Partial<AdminHealth> = {},
   mirror: InstanceMirror | null = COPIED,
   messages: typeof en = en,
+  failed = false,
 ) {
   const onRefresh = vi.fn();
   const onToCatalogue = vi.fn();
@@ -43,7 +44,7 @@ function shown(
     <NextIntlClientProvider locale={messages === en ? 'en' : 'pl'} messages={messages}>
       <InstanceHealthCard
         health={{ ...WELL, ...over }}
-        failed={false}
+        failed={failed}
         mirror={mirror}
         onRefresh={onRefresh}
         onToCatalogue={onToCatalogue}
@@ -54,6 +55,13 @@ function shown(
 }
 
 describe('how the instance stands', () => {
+  it('says that it could not be read this time over what was read before', () => {
+    shown({}, COPIED, en, true);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(t.failedSince);
+    expect(screen.getByText(t.database)).toBeInTheDocument();
+  });
+
   it('says all of it where all is well, the figures beside each', () => {
     shown();
 

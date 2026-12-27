@@ -1356,6 +1356,7 @@
       "refresh": "Odśwież",
       "checked": "Stan z {when}",
       "failed": "Nie udało się odczytać stanu instancji.",
+      "failedSince": "Nie udało się odczytać stanu instancji. Poniżej jest stan z poprzedniego odczytu.",
       "mirror": "Kopia w repozytorium",
       "mirrorPushed": "Ostatnia wysyłka: {when}",
       "database": "Baza danych",

@@ -1356,6 +1356,7 @@
       "refresh": "Refresh",
       "checked": "As of {when}",
       "failed": "The state of the instance could not be read.",
+      "failedSince": "The state of the instance could not be read. What stands below is from the reading before.",
       "mirror": "Copy in a repository",
       "mirrorPushed": "Last pushed {when}",
       "database": "Database",

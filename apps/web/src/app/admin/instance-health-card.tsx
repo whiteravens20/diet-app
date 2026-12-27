@@ -123,9 +123,9 @@ export function InstanceHealthCard({
         </div>
       </CardHeader>
       <CardContent>
-        {failed && !health && (
+        {failed && (
           <p role="alert" className="text-sm text-destructive">
-            {t('failed')}
+            {t(health ? 'failedSince' : 'failed')}
           </p>
         )}
         {!failed && !health && <Skeleton className="h-40" aria-label={t('title')} role="status" />}
