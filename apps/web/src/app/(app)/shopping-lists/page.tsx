@@ -83,6 +83,12 @@ export default function ShoppingListsPage() {
   );
 }
 
+/** The days a list is made for, of those the form names. */
+interface FormDays {
+  fromDate?: string;
+  toDate?: string;
+}
+
 /** The page itself; a link may name the profile, the plan and the list it opens on (`?profile=&plan=&list=&household=`). */
 function ShoppingListsContent() {
   const t = useTranslations('shoppingLists');
@@ -111,8 +117,10 @@ function ShoppingListsContent() {
   const [formError, setFormError] = useState<string | null>(null);
   // Where the plan's list is: the page goes there once a list is made.
   const listShown = useRef<HTMLElement>(null);
-  /** The days the form names, as they are typed: the plan's own until then. */
-  const [range, setRange] = useState<{ fromDate?: string; toDate?: string }>({});
+  /** The days typed into the form, and the plan they were typed for: of another plan none of them holds. */
+  const [typedDays, setTypedDays] = useState<FormDays & { planId: string | null }>({
+    planId: null,
+  });
 
   const profiles = useQuery({
     queryKey: ['profiles'],
@@ -159,6 +167,9 @@ function ShoppingListsContent() {
         .toISOString()
         .slice(0, 10)
     : '';
+  // The days the form names: as they are typed, the plan's own until then, and those again where a field is emptied.
+  const range: FormDays = typedDays.planId === activePlanId ? typedDays : {};
+  const typeDays = (days: FormDays) => setTypedDays({ ...range, ...days, planId: activePlanId });
   const formFrom = range.fromDate || activePlan?.startDate || '';
   const formTo = range.toDate || planEnd;
   // The household list a plan made together proposes: both plans, for the days the form names.
@@ -207,7 +218,7 @@ function ShoppingListsContent() {
       void qc.invalidateQueries({ queryKey: ['household-lists'] });
       setPickedList(list.id);
       // Done once the plan's lists are read again with it: what was asked for it then finds it on the page.
-      return qc.invalidateQueries({ queryKey: ['shopping-lists', activePlanId] });
+      return qc.invalidateQueries({ queryKey: ['shopping-lists', list.planId] });
     },
   });
 
@@ -224,13 +235,16 @@ function ShoppingListsContent() {
     onMutate: async ({ listId, itemId, ...patch }) => {
       // What went wrong with the change before is no word on this one.
       setError(null);
+      // The plan of the list the row is on: another may be shown by the time the answer comes.
+      const asked = { planId: activePlanId };
       const tick = plainTick(patch);
-      if (tick === undefined) return;
+      if (tick === undefined) return asked;
       // A list that is being read again would put the row back as it was.
-      await qc.cancelQueries({ queryKey: ['shopping-lists', activePlanId] });
-      qc.setQueryData<ShoppingList[]>(['shopping-lists', activePlanId], (shown) =>
+      await qc.cancelQueries({ queryKey: ['shopping-lists', asked.planId] });
+      qc.setQueryData<ShoppingList[]>(['shopping-lists', asked.planId], (shown) =>
         withTick(shown, listId, itemId, tick),
       );
+      return asked;
     },
     // The answer is the list as the server has it (a row ticked by itself,
     // the totals): shown without another request. The pantry may have changed
@@ -246,15 +260,15 @@ function ShoppingListsContent() {
         return;
       }
       qc.setQueryData<ShoppingList[]>(
-        ['shopping-lists', activePlanId],
+        ['shopping-lists', updated.planId],
         (prev) => prev?.map((l) => (l.id === updated.id ? updated : l)) ?? [updated],
       );
     },
-    onError: (e, { listId, itemId, ...patch }) => {
+    onError: (e, { listId, itemId, ...patch }, asked) => {
       const tick = plainTick(patch);
       // The tick did not hold: the row is shown as the server has it.
-      if (tick !== undefined)
-        qc.setQueryData<ShoppingList[]>(['shopping-lists', activePlanId], (shown) =>
+      if (tick !== undefined && asked)
+        qc.setQueryData<ShoppingList[]>(['shopping-lists', asked.planId], (shown) =>
           withTick(shown, listId, itemId, !tick),
         );
       setError(errorText(e, t('errUpdate')));
@@ -263,7 +277,7 @@ function ShoppingListsContent() {
     onSettled: () => {
       if (qc.isMutating({ mutationKey: ROW_CHANGE }) > 1 || !answersLeftOut.current) return;
       answersLeftOut.current = false;
-      void qc.invalidateQueries({ queryKey: ['shopping-lists', activePlanId] });
+      void qc.invalidateQueries({ queryKey: ['shopping-lists'] });
     },
   });
 
@@ -278,6 +292,15 @@ function ShoppingListsContent() {
     },
     onError: (e) => setError(errorText(e, t('errDelete'))),
   });
+
+  /** Another profile or plan begins with nothing of the one before: no list picked, nothing said, no answer waited for. */
+  function startAnew() {
+    generate.reset();
+    setPickedList(null);
+    setError(null);
+    setFormError(null);
+    setMakingAsked(null);
+  }
 
   function onGenerate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -345,10 +368,7 @@ function ShoppingListsContent() {
         onPick={(id) => {
           setPickedProfile(id);
           setPickedPlan(null);
-          setPickedList(null);
-          setError(null);
-          setFormError(null);
-          setMakingAsked(null);
+          startAnew();
         }}
       />
 
@@ -378,10 +398,7 @@ function ShoppingListsContent() {
                 value={activePlanId ?? ''}
                 onChange={(e) => {
                   setPickedPlan(e.target.value);
-                  setPickedList(null);
-                  setRange({});
-                  setFormError(null);
-                  setMakingAsked(null);
+                  startAnew();
                 }}
               >
                 {planList.map((p) => (
@@ -565,16 +582,16 @@ function ShoppingListsContent() {
                 <Input
                   name="fromDate"
                   type="date"
-                  defaultValue={activePlan?.startDate ?? ''}
-                  onChange={(e) => setRange((was) => ({ ...was, fromDate: e.target.value }))}
+                  value={range.fromDate ?? activePlan?.startDate ?? ''}
+                  onChange={(e) => typeDays({ fromDate: e.target.value })}
                 />
               </Field>
               <Field label={t('toDate')} optional>
                 <Input
                   name="toDate"
                   type="date"
-                  defaultValue={planEnd}
-                  onChange={(e) => setRange((was) => ({ ...was, toDate: e.target.value }))}
+                  value={range.toDate ?? planEnd}
+                  onChange={(e) => typeDays({ toDate: e.target.value })}
                 />
               </Field>
               <div className="flex items-end">

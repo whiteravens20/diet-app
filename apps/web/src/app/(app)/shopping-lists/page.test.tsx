@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -218,6 +218,144 @@ describe('a shopping list, looked through for an entry', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(entries()).toHaveLength(3);
     expect(magnifier).toHaveFocus();
+  });
+});
+
+describe('the shopping lists of an account with several plans', () => {
+  const FEBRUARY = '33333333-3333-4333-8333-333333333333';
+  const MARCH = '44444444-4444-4444-8444-444444444444';
+  const aPlan = (id: string, startDate: string) => ({
+    id,
+    startDate,
+    durationDays: 7,
+    dietType: 'balanced',
+    joint: null,
+  });
+  /** The plans of each profile, the one made last first. */
+  const PLANS: Record<string, ReturnType<typeof aPlan>[]> = {
+    anna: [aPlan(PLAN, '2026-01-05'), aPlan(FEBRUARY, '2026-02-02')],
+    olek: [aPlan(MARCH, '2026-03-02')],
+  };
+  const form = () =>
+    within(screen.getByRole('button', { name: texts.generateButton }).closest('form')!);
+  const pickPlan = (id: string) =>
+    userEvent.selectOptions(screen.getByRole('combobox', { name: texts.plan }), id);
+
+  /** The page of two profiles, whose plans have the lists `listsOf` answers: none, unless a test says otherwise. */
+  function renderPlans(listsOf: (planId: string) => Promise<ShoppingList[]> = async () => []) {
+    vi.spyOn(api, 'get').mockImplementation((path: string) => {
+      const asked = new URLSearchParams(path.split('?')[1]);
+      if (path.startsWith('/shopping-lists?')) return listsOf(asked.get('planId')!) as never;
+      const items = PLANS[asked.get('profileId') ?? ''] ?? [];
+      return Promise.resolve(
+        (path === '/profiles'
+          ? [
+              { id: 'anna', name: 'Anna' },
+              { id: 'olek', name: 'Olek' },
+            ]
+          : path === '/users/me'
+            ? { aiMode: 'none' }
+            : path.startsWith('/meal-plans?')
+              ? { items, page: 1, pageSize: 50, total: items.length, totalPages: 1 }
+              : []) as never,
+      );
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['config'], aPublicConfig());
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider client={client}>
+          <ShoppingListsPage />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+  }
+  /** The form open, as it is while the plan has no list, with the days it names. */
+  const formNames = (fromDate: string, toDate: string) =>
+    waitFor(() => {
+      expect(form().getByLabelText(texts.fromDate)).toHaveValue(fromDate);
+      expect(form().getByLabelText(texts.toDate)).toHaveValue(toDate);
+    });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('are made for the days of the plan picked, not of the one the page opened with', async () => {
+    renderPlans();
+    await formNames('2026-01-05', '2026-01-11');
+    const post = vi.spyOn(api, 'post').mockReturnValue(new Promise<never>(() => undefined));
+
+    await pickPlan(FEBRUARY);
+    await formNames('2026-02-02', '2026-02-08');
+    await userEvent.click(screen.getByRole('button', { name: texts.generateButton }));
+
+    expect(post).toHaveBeenCalledExactlyOnceWith('/shopping-lists/generate', {
+      planId: FEBRUARY,
+      fromDate: '2026-02-02',
+      toDate: '2026-02-08',
+    });
+  });
+
+  it('are made for a day typed for the plan alone, whichever way another plan is come to', async () => {
+    renderPlans();
+    await formNames('2026-01-05', '2026-01-11');
+    fireEvent.change(form().getByLabelText(texts.fromDate), { target: { value: '2026-01-07' } });
+    await formNames('2026-01-07', '2026-01-11');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Olek' }));
+    await formNames('2026-03-02', '2026-03-08');
+  });
+
+  it('are made with a field left empty where it was emptied: that end of the plan is not named', async () => {
+    renderPlans();
+    await formNames('2026-01-05', '2026-01-11');
+    const post = vi.spyOn(api, 'post').mockReturnValue(new Promise<never>(() => undefined));
+
+    fireEvent.change(form().getByLabelText(texts.toDate), { target: { value: '' } });
+    await formNames('2026-01-05', '');
+    await userEvent.click(screen.getByRole('button', { name: texts.generateButton }));
+
+    expect(post).toHaveBeenCalledExactlyOnceWith('/shopping-lists/generate', {
+      planId: PLAN,
+      fromDate: '2026-01-05',
+    });
+  });
+
+  it('say nothing in the form of a plan of why no list was made for the one before', async () => {
+    renderPlans();
+    await formNames('2026-01-05', '2026-01-11');
+    let refuse: (why: Error) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise<never>((_, reject) => (refuse = reject)));
+    await userEvent.click(screen.getByRole('button', { name: texts.generateButton }));
+
+    await pickPlan(FEBRUARY);
+    await formNames('2026-02-02', '2026-02-08');
+    await act(async () => refuse(new ApiClientError(503, 'UNAVAILABLE', 'no')));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: texts.generateButton })).toBeEnabled();
+  });
+
+  it('keep the answer to a tick with the plan it was made in, when another is shown by then', async () => {
+    const ofFebruary = new Promise<ShoppingList[]>(() => undefined);
+    renderPlans((planId) => (planId === PLAN ? Promise.resolve([aList]) : ofFebruary));
+    let answer: (list: ShoppingList) => void = () => undefined;
+    vi.spyOn(api, 'patch').mockReturnValue(
+      new Promise<ShoppingList>((resolve) => (answer = resolve)) as never,
+    );
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Broccoli' }));
+
+    await pickPlan(FEBRUARY);
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Broccoli' })).toBeNull());
+    await act(async () => {
+      answer(aList);
+      // The page hears of an answer a turn after it came.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    // The lists of the plan picked are still being read: none of the plan before stands in for them.
+    expect(screen.queryByRole('checkbox', { name: 'Broccoli' })).toBeNull();
   });
 });
 
