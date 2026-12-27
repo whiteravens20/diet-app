@@ -375,7 +375,16 @@ export class ProfilesService {
       await noteTarget(tx, id, clientToday);
       return changed;
     });
-    if (input.dietType !== before.dietType) await this.refreshJointPlans(id, clientToday);
+    const other = (list: 'allergens' | 'excludedIngredientIds' | 'dislikedIngredientIds') =>
+      [...input.preferences[list]].sort().join() !==
+      [...(before.preferences?.[list] ?? [])].sort().join();
+    if (
+      input.dietType !== before.dietType ||
+      other('allergens') ||
+      other('excludedIngredientIds') ||
+      other('dislikedIngredientIds')
+    )
+      await this.refreshJointPlans(id, clientToday);
     return this.toDto(row);
   }
 
