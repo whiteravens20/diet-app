@@ -104,6 +104,32 @@ describe('the card of the instance’s own recipes', () => {
     });
   });
 
+  it('says that nothing was found of the words that are answered, not of those still asked about', async () => {
+    let answer: (read: ReturnType<typeof page>) => void = () => undefined;
+    vi.mocked(adminApi.listLibraryRecipes).mockImplementation((asked) =>
+      asked?.q === 'stew'
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(page([])),
+    );
+    shown();
+    await screen.findByText(text.none);
+    await userEvent.setup().type(screen.getByLabelText(text.search), 'stew');
+    await vi.waitFor(() =>
+      expect(adminApi.listLibraryRecipes).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: 'stew' }),
+      ),
+    );
+    const none = text.noneFound.replace('{query}', 'stew');
+    expect(screen.getByText(text.none)).toBeInTheDocument();
+    expect(screen.queryByText(none)).toBeNull();
+
+    await act(async () => answer(page([])));
+
+    expect(screen.getByText(none)).toBeInTheDocument();
+  });
+
   it('keeps what the last search found when an earlier one is answered after it', async () => {
     const [stew, soup] = ['Beef stew', 'Bean soup'].map((title, i) =>
       aRecipe({

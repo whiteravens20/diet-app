@@ -44,7 +44,12 @@ export function LibraryRecipesCard({
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [list, setList] = useState<{ items: LibraryRecipe[]; total: number } | null>(null);
+  // What was read last, with the words it answers: they may not be the ones in the field any more.
+  const [list, setList] = useState<{
+    items: LibraryRecipe[];
+    total: number;
+    query: string;
+  } | null>(null);
   const [single, setSingle] = useState<LibraryRecipe | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +75,7 @@ export function LibraryRecipesCard({
       // A page past the end is read again as the last there is.
       const last = pageWithin(page, Math.ceil(read.total / PAGE_SIZE));
       if (page !== last) return setPage(last);
-      setList(read);
+      setList({ items: read.items, total: read.total, query });
       setError(null);
     } catch (err) {
       if (isLast()) setError(errorText(err, t('loadFailed')));
@@ -147,7 +152,7 @@ export function LibraryRecipesCard({
             </div>
             {list && list.total === 0 && (
               <p className="text-sm text-muted-foreground">
-                {query ? t('noneFound', { query }) : t('none')}
+                {list.query ? t('noneFound', { query: list.query }) : t('none')}
               </p>
             )}
             {list && list.total > 0 && (
