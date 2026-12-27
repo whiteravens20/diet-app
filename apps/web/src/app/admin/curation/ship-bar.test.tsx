@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminApi, type InstanceDataState, type ShipConfigDto } from '@/lib/admin-api';
+import { ApiClientError } from '@/lib/http';
 import messages from '../../../../messages/en.json';
 import { ShipBar } from './ship-bar';
 
@@ -38,6 +39,25 @@ function shown(files: Partial<InstanceDataState> = {}) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('the state of shipping, when it cannot be read', () => {
+  it('is said with why in the place of the bar, which comes up once it is read', async () => {
+    vi.spyOn(adminApi, 'shipConfig')
+      .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Failed to fetch'))
+      .mockResolvedValue(configWith());
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ShipBar kind="recipe" onShipped={() => {}} listRead={0} />
+      </NextIntlClientProvider>,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+
+    await userEvent.click(screen.getByRole('button', { name: messages.common.retry }));
+
+    expect(await screen.findByText('1 approved')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
 
 describe('the count of what waits to be shipped', () => {

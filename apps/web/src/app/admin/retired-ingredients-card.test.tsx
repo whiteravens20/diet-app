@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Ingredient, RetiredIngredient } from '@diet-app/shared';
 import { adminApi } from '@/lib/admin-api';
+import { ApiClientError } from '@/lib/http';
 import messages from '../../../messages/en.json';
 import { RetiredIngredientsCard } from './retired-ingredients-card';
 
@@ -51,6 +52,22 @@ describe('the retired ingredients the instance still uses, in the panel', () => 
 
     await vi.waitFor(() => expect(asked).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('are not passed over when they cannot be read: the card says why, and reads them again when told to', async () => {
+    vi.spyOn(adminApi, 'retiredIngredients')
+      .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Failed to fetch'))
+      .mockResolvedValue([ALMONDS_RAW]);
+
+    shown();
+
+    expect(await screen.findByText(messages.errors.NETWORK)).toBeInTheDocument();
+    expect(screen.getByText(texts.title)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: messages.common.retry }));
+
+    expect(await screen.findByText(ALMONDS_RAW.name)).toBeInTheDocument();
+    expect(screen.queryByText(messages.errors.NETWORK)).toBeNull();
+    expect(screen.queryByRole('button', { name: messages.common.retry })).toBeNull();
   });
 
   it('say what uses each, and which recipes and drafts may name it in their text', async () => {

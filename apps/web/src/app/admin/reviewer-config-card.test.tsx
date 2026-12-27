@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminApi } from '@/lib/admin-api';
+import { ApiClientError } from '@/lib/http';
 import messages from '../../../messages/en.json';
 import { ReviewerConfigCard } from './reviewer-config-card';
 
@@ -30,6 +31,30 @@ async function save(password: string, repeated: string) {
   await userEvent.type(screen.getByLabelText(t.repeatPassword), repeated);
   await userEvent.click(screen.getByRole('button', { name: t.savePassword }));
 }
+
+describe("the reviewers' page, when its settings cannot be read", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is not said to be off: the card says why it does not know, and asks again when told to', async () => {
+    vi.spyOn(adminApi, 'instanceSettings')
+      .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Failed to fetch'))
+      .mockResolvedValue({ ...settings, reviewerPasswordSet: true });
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReviewerConfigCard />
+      </NextIntlClientProvider>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+    expect(screen.queryByText(t.statusDisabled)).toBeNull();
+    expect(screen.queryByRole('button', { name: t.enable })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: messages.common.retry }));
+
+    expect(await screen.findByText(t.statusEnabled)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
 
 describe('the reviewer password', () => {
   afterEach(() => vi.restoreAllMocks());

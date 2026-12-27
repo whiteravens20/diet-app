@@ -130,7 +130,8 @@ const idleRunner = {
 /** The panel of names over these drafts, with no run going. */
 const panelOver = (drafts: IngredientNameDraft[], queue = QUEUE) => {
   vi.spyOn(adminApi, 'ingredientNamerStatus').mockResolvedValue(idleRunner);
-  vi.spyOn(adminApi, 'shipConfig').mockRejectedValue(new Error('not asked about here'));
+  // What waits to be shipped is not looked at here: its answer does not come.
+  vi.spyOn(adminApi, 'shipConfig').mockReturnValue(new Promise(() => undefined));
   const list = vi.spyOn(adminApi, 'listIngredientNameDrafts').mockResolvedValue({
     items: drafts,
     page: 1,
@@ -558,7 +559,7 @@ describe('writing names again in the administrator’s panel', () => {
 
   it('lists the names of the state chosen while a run went on once it is over, not of the one it began with', async () => {
     const status = vi.spyOn(adminApi, 'ingredientNamerStatus').mockResolvedValue(running);
-    vi.spyOn(adminApi, 'shipConfig').mockRejectedValue(new Error('not asked about here'));
+    vi.spyOn(adminApi, 'shipConfig').mockReturnValue(new Promise(() => undefined));
     const list = vi.spyOn(adminApi, 'listIngredientNameDrafts').mockResolvedValue({
       items: [waiting()],
       page: 1,
@@ -583,7 +584,7 @@ describe('writing names again in the administrator’s panel', () => {
       .spyOn(adminApi, 'ingredientNamerStatus')
       .mockResolvedValueOnce(running)
       .mockResolvedValue(idleRunner);
-    vi.spyOn(adminApi, 'shipConfig').mockRejectedValue(new Error('not asked about here'));
+    vi.spyOn(adminApi, 'shipConfig').mockReturnValue(new Promise(() => undefined));
     vi.spyOn(adminApi, 'listIngredientNameDrafts').mockResolvedValue({
       items: [waiting()],
       page: 1,

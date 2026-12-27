@@ -26,6 +26,7 @@ export function RetiredIngredientsCard({
   onChanged?: () => void | Promise<void>;
 } = {}) {
   const t = useTranslations('admin.retired');
+  const tCommon = useTranslations('common');
   const errorText = useErrorText();
   const [retired, setRetired] = useState<RetiredIngredient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +46,8 @@ export function RetiredIngredientsCard({
     })();
   }, [load]);
 
-  if (!retired || (retired.length === 0 && !done && !error)) return null;
+  // The card is not there while there are none; that they could not be read is said, which is not that there are none.
+  if (!retired?.length && !done && !error) return null;
   return (
     <Card>
       <CardHeader>
@@ -60,13 +62,26 @@ export function RetiredIngredientsCard({
             {error}
           </p>
         )}
+        {!retired && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setError(null);
+              void load();
+            }}
+          >
+            {tCommon('retry')}
+          </Button>
+        )}
         {done && (
           <p role="status" className="text-xs text-success">
             {done}
           </p>
         )}
         <ul className="space-y-3">
-          {retired.map((ingredient) => (
+          {(retired ?? []).map((ingredient) => (
             <RetiredRow
               key={ingredient.id}
               ingredient={ingredient}

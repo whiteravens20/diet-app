@@ -3,7 +3,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Copy, ShieldCheck, ShieldOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +25,7 @@ import { Explain } from './explain';
 export function ReviewerConfigCard() {
   const t = useTranslations('admin.reviewer');
   const tAuth = useTranslations('auth');
+  const tCommon = useTranslations('common');
   const errorText = useErrorText();
   const [settings, setSettings] = useState<InstanceSettingsDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,18 +38,22 @@ export function ReviewerConfigCard() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const read = useCallback(async (): Promise<void> => {
+    try {
+      const s = await adminApi.instanceSettings();
+      setSettings(s);
+      setError(null);
+    } catch (err) {
+      setError(errorText(err, t('loadFailed')));
+    } finally {
+      setLoading(false);
+    }
+  }, [t, errorText]);
   useEffect(() => {
     void (async () => {
-      try {
-        const s = await adminApi.instanceSettings();
-        setSettings(s);
-      } catch (err) {
-        setError(errorText(err, t('loadFailed')));
-      } finally {
-        setLoading(false);
-      }
+      await read();
     })();
-  }, [t, errorText]);
+  }, [read]);
 
   const reviewUrl =
     typeof window === 'undefined'
@@ -120,6 +125,16 @@ export function ReviewerConfigCard() {
 
         {loading ? (
           <p className="text-sm text-muted-foreground">{t('loading')}</p>
+        ) : settings === null ? (
+          // Whether the page is on is not known: nothing is said of it but why.
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void read()}>
+              {tCommon('retry')}
+            </Button>
+          </div>
         ) : (
           <>
             <div className="flex items-start justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2">

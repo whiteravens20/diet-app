@@ -36,10 +36,13 @@ export function ShipBar({
   listRead: number;
 }) {
   const t = useTranslations('admin.curation');
+  const tCommon = useTranslations('common');
   const errorText = useDraftErrorText();
   const [config, setConfig] = useState<ShipConfigDto | null>(null);
   const [busyMode, setBusyMode] = useState<ShipMode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Why the state of shipping was not read the last time it was asked for; null once it is.
+  const [unanswered, setUnanswered] = useState<unknown>(null);
   const [success, setSuccess] = useState<ShipResponse | null>(null);
   const [heldBack, setHeldBack] = useState<ShipSkipped[]>([]);
   const [currentBusy, setCurrentBusy] = useState<'download' | null>(null);
@@ -50,10 +53,11 @@ export function ShipBar({
     try {
       const c = await adminApi.shipConfig();
       setConfig(c);
+      setUnanswered(null);
     } catch (err) {
-      setError(errorText(err, String(err)));
+      setUnanswered(err);
     }
-  }, [errorText]);
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -115,12 +119,29 @@ export function ShipBar({
     }
   };
 
-  if (!config) return null;
+  // Said in the place of the bar while nothing of it is known, and in it once it is.
+  const unread = unanswered !== null && (
+    <p
+      role="alert"
+      className="flex flex-wrap items-center gap-x-2 rounded border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs"
+    >
+      {errorText(unanswered, String(unanswered))}
+      <button
+        type="button"
+        className="font-medium underline underline-offset-2"
+        onClick={() => void refresh()}
+      >
+        {tCommon('retry')}
+      </button>
+    </p>
+  );
+  if (!config) return unread || null;
   const disabled = approvedCount === 0 || busyMode !== null;
   const currentDisabled = busyMode !== null || currentBusy !== null;
 
   return (
-    <div className="rounded-md border border-border bg-muted/30 p-3">
+    <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+      {unread}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-muted-foreground">{t('shipHeader')}</span>
         <span className="rounded-full bg-background px-2 py-0.5 text-xs">
