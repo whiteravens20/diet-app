@@ -57,8 +57,9 @@ export class ShoppingListsController {
     @CurrentUser() user: RequestUser,
     @RequestLocale() locale: Locale,
     @Query('planId', requiredUuid) planId: string,
+    @ClientDate() today: string | null,
   ) {
-    return this.lists.listForPlan(user.id, locale, planId);
+    return this.lists.listForPlan(user.id, locale, planId, today);
   }
 
   /** One shopping list. */

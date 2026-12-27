@@ -260,6 +260,24 @@ describe('a shopping list for a household', () => {
     }
   });
 
+  it("says what is past its day by the reader's day, among all the lists as in one of them", async () => {
+    await stock(ewa, 'chicken-breast', 50);
+    await t.prisma.inventoryItem.updateMany({
+      where: { profileId: ewa.id },
+      data: { bestBefore: new Date('2026-06-01') },
+    });
+    const made = (await make().expect(201)).body as HouseholdList;
+
+    // The server's day is the first of the plans; the reader's, which the API takes only near its own, is past the chicken's.
+    const today = new Date().toISOString().slice(0, 10);
+    const read = async (path: string) =>
+      (await t.http().get(path).set(as(user)).set('X-Client-Date', today).expect(200)).body;
+    const one: HouseholdList = await read(`/api/household-lists/${made.id}`);
+    const [among]: HouseholdList[] = await read('/api/household-lists');
+    expect(rowOf(one, 'Chicken breast').pastInPantry).toBe(true);
+    expect(rowOf(among!, 'Chicken breast').pastInPantry).toBe(true);
+  });
+
   it("puts what a pack holds over the needs into each profile's pantry by need, and takes it back on an untick", async () => {
     await stock(adam, 'chicken-breast', 100);
     let list = (await make().expect(201)).body as HouseholdList;

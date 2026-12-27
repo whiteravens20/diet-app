@@ -217,6 +217,25 @@ describe('shopping lists and the pantry', () => {
       await inventory().stillGood(user.id, 'en', (await rice()).id, { bestBefore: null }, date(2));
       expect(rowOf(await listOn(date(2)), 'White rice').alreadyHaveQuantity).toBeGreaterThan(0);
     });
+
+    it("is past it by the reader's day in the lists of a plan as in one of them, whatever day the server has", async () => {
+      // The API takes a client's day only near its own; the server is a day ahead, as it is in the evening west of it.
+      const today = new Date().toISOString().slice(0, 10);
+      await stock('white-rice', 100, 'g', today);
+      const { id } = await listOn(today);
+      const serverToday = lists.today;
+      lists.today = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      try {
+        const read = async (path: string) =>
+          (await t.http().get(path).set(as(user)).set('X-Client-Date', today).expect(200)).body;
+        const one: ShoppingList = await read(`/api/shopping-lists/${id}`);
+        const [among]: ShoppingList[] = await read(`/api/shopping-lists?planId=${plan.id}`);
+        expect(rowOf(one, 'White rice').pastInPantry).toBe(false);
+        expect(rowOf(among!, 'White rice').pastInPantry).toBe(false);
+      } finally {
+        lists.today = serverToday;
+      }
+    });
   });
 
   describe('a list', () => {

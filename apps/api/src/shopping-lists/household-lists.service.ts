@@ -175,7 +175,12 @@ export class HouseholdListsService {
   }
 
   /** The household lists of the account, the newest first. */
-  async list(userId: string, locale: Locale): Promise<HouseholdList[]> {
+  async list(
+    userId: string,
+    locale: Locale,
+    /** The client's day, as of `get`. */
+    clientToday: string | null = null,
+  ): Promise<HouseholdList[]> {
     const rows = await this.prisma.householdList.findMany({
       where: { userId },
       include: WITH_PARTS,
@@ -184,6 +189,7 @@ export class HouseholdListsService {
     return this.toDtos(
       rows.filter((row) => row.parts.length >= 2),
       locale,
+      clientToday ?? this.today(),
     );
   }
 
@@ -370,7 +376,7 @@ export class HouseholdListsService {
     households: StoredHousehold[],
     locale: Locale,
     /** The client's day, for what the rows count at home that is past its day (`pastInPantry`). */
-    today: string = this.today(),
+    today: string,
   ): Promise<HouseholdList[]> {
     if (households.length === 0) return [];
     const ingredients = await loadIngredients(this.prisma, [

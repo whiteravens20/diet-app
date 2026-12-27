@@ -50,8 +50,12 @@ export class HouseholdListsController {
   /** The household lists of the account, the newest first. */
   @Get()
   @AnswersListOf(HouseholdList)
-  list(@CurrentUser() user: RequestUser, @RequestLocale() locale: Locale) {
-    return this.households.list(user.id, locale);
+  list(
+    @CurrentUser() user: RequestUser,
+    @RequestLocale() locale: Locale,
+    @ClientDate() today: string | null,
+  ) {
+    return this.households.list(user.id, locale, today);
   }
 
   /** One household list. */

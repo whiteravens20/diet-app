@@ -172,7 +172,13 @@ export class ShoppingListsService {
   }
 
   /** Every list belonging to a plan the user owns, newest first. */
-  async listForPlan(userId: string, locale: Locale, planId: string): Promise<ShoppingList[]> {
+  async listForPlan(
+    userId: string,
+    locale: Locale,
+    planId: string,
+    /** The client's day, as of `get`. */
+    clientToday: string | null = null,
+  ): Promise<ShoppingList[]> {
     const plan = await this.prisma.mealPlan.findUnique({
       where: { id: planId },
       include: { profile: true },
@@ -184,7 +190,7 @@ export class ShoppingListsService {
       include: { items: true },
       orderBy: { createdAt: 'desc' },
     });
-    return this.toDtos(rows, locale, plan.profileId);
+    return this.toDtos(rows, locale, plan.profileId, clientToday ?? this.today());
   }
 
   /**
@@ -301,7 +307,7 @@ export class ShoppingListsService {
     locale: Locale,
     profileId: string,
     /** The client's day, for what the rows count at home that is past its day (`pastInPantry`). */
-    today: string = this.today(),
+    today: string,
   ): Promise<ShoppingList[]> {
     if (lists.length === 0) return [];
     const ids = [...new Set(lists.flatMap((list) => list.items.map((item) => item.ingredientId)))];
