@@ -43,6 +43,12 @@ export type Reasoning = 'none' | 'low';
 export const THINKING_ROOM_TOKENS = 1_500;
 
 /**
+ * What the cap of a request asked with `low` holds for its thinking: a recipe draft was measured at no more than 564
+ * tokens of it on 2026-11-06. A model that is told not to think at all has no use for this part of the cap.
+ */
+export const LITTLE_THINKING_TOKENS = 1_000;
+
+/**
  * The longest a user's request waits for a model. The web front-end proxies
  * API calls with a timeout of its own (`proxyTimeout` in its Next
  * configuration), which has to stay above this.
@@ -95,15 +101,11 @@ export const SWAP_REWRITE: Operation = {
   reasoning: 'none',
 };
 
-/**
- * One recipe, written in `locales` languages. Its thinking counts against the
- * cap: measured at no more than 564 tokens on 2026-11-06, so the cap holds a
- * thousand more than the answer alone needs.
- */
+/** One recipe, written in `locales` languages. Its thinking counts against the cap, which holds room for a little. */
 export function recipeDraft(locales: number): Operation {
   return {
     name: 'recipe-draft',
-    maxTokens: 1_600 + 1_200 * locales,
+    maxTokens: 600 + LITTLE_THINKING_TOKENS + 1_200 * locales,
     temperature: 0.7,
     timeoutMs: USER_WAIT_MS,
     reasoning: 'low',

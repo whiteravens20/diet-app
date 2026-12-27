@@ -3,6 +3,7 @@
 import { Injectable } from '@nestjs/common';
 import { outboundRequest, OutboundRequestError } from '../../common/outbound-http.js';
 import { ollamaEndpoint } from '../ollama-url.js';
+import { LITTLE_THINKING_TOKENS } from '../operations.js';
 import {
   AiProviderError,
   type AiProviderAdapter,
@@ -27,7 +28,7 @@ import {
  * on every prompt it sends (2026-12-26), a token held 2.2 to 3.7 of them, and 1.8 in the shortest ones, which leave
  * room to spare in the smallest window.
  */
-const CHARACTERS_A_TOKEN = 2;
+const CHARACTERS_A_TOKEN = 2.2;
 
 /** The window grows by this many tokens: Ollama loads a model anew for every other size it is asked for. */
 const WINDOW_STEP = 4_096;
@@ -62,6 +63,9 @@ export class OllamaProvider implements AiProviderAdapter {
   readonly kind = 'ollama' as const;
 
   async chat(messages: ChatMessage[], opts: CompletionOptions): Promise<CompletionResult> {
+    // No model here is let to think: what a cap holds for a little of it would only make the window larger, and a
+    // larger window takes memory the model itself may need.
+    const longestAnswer = opts.maxTokens - (opts.reasoning === 'low' ? LITTLE_THINKING_TOKENS : 0);
     try {
       const res = await outboundRequest(
         ollamaEndpoint(opts.baseUrl ?? 'http://localhost:11434', 'api/chat'),
@@ -78,8 +82,8 @@ export class OllamaProvider implements AiProviderAdapter {
             truncate: false,
             options: {
               temperature: opts.temperature,
-              num_predict: opts.maxTokens,
-              num_ctx: windowFor(messages, opts.maxTokens),
+              num_predict: longestAnswer,
+              num_ctx: windowFor(messages, longestAnswer),
             },
           },
           timeoutMs: opts.timeoutMs,

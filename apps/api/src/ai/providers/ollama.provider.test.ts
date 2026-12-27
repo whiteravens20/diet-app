@@ -3,6 +3,7 @@
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Reasoning } from '../operations.js';
 import { AiProviderError, type CompletionOptions } from '../provider.interface.js';
 import { OllamaProvider } from './ollama.provider.js';
 
@@ -85,15 +86,15 @@ describe('OllamaProvider', () => {
   });
 
   it('asks for the window its prompt and its answer need, and never to have the prompt cut', async () => {
-    const asks: { num_ctx: number }[] = [];
+    const asks: { num_ctx: number; num_predict: number }[] = [];
     respond = (body, res) => {
-      const sent = JSON.parse(body) as { truncate: boolean; options: { num_ctx: number } };
+      const sent = JSON.parse(body) as { truncate: boolean; options: (typeof asks)[number] };
       expect(sent.truncate).toBe(false);
       asks.push(sent.options);
       json(res, 200, { message: { content: 'ok' } });
     };
-    // As long as the prompts were on 2026-12-26: a meal swap, a recipe in two languages, a batch of recipes.
-    const ofLength = (characters: number, maxTokens: number) =>
+    // As long as the prompts were on 2026-12-27: a meal swap, a recipe in two languages, a batch of recipes.
+    const ofLength = (characters: number, maxTokens: number, reasoning: Reasoning) =>
       new OllamaProvider().chat(
         [
           { role: 'system', content: 'x'.repeat(characters / 2) },
@@ -105,20 +106,23 @@ describe('OllamaProvider', () => {
           maxTokens,
           temperature: 0.2,
           timeoutMs: 5_000,
+          reasoning,
           dataPolicy: 'any',
         },
       );
 
-    await ofLength(4_838, 400);
-    await ofLength(15_432, 4_000);
-    await ofLength(45_166, 7_100);
+    await ofLength(4_838, 400, 'none');
+    await ofLength(18_374, 4_000, 'low');
+    await ofLength(49_212, 7_100, 'low');
 
+    // Told not to think, a model has no use for the thousand tokens its cap holds for a little of it.
+    expect(asks.map((one) => one.num_predict)).toEqual([400, 3_000, 6_100]);
     // Their tokens, by the hungrier of the two tokenizers they were counted with, and the longest answer allowed.
     expect(asks[0]!.num_ctx).toBeGreaterThanOrEqual(2_188 + 400);
-    expect(asks[1]!.num_ctx).toBeGreaterThanOrEqual(5_856 + 4_000);
-    expect(asks[2]!.num_ctx).toBeGreaterThanOrEqual(16_794 + 7_100);
+    expect(asks[1]!.num_ctx).toBeGreaterThanOrEqual(7_107 + 3_000);
+    expect(asks[2]!.num_ctx).toBeGreaterThanOrEqual(18_299 + 6_100);
     // The short ones stay at the window Ollama opens by itself, so that the model is not loaded anew for them.
-    expect(asks.map((one) => one.num_ctx)).toEqual([4_096, 12_288, 32_768]);
+    expect(asks.map((one) => one.num_ctx)).toEqual([4_096, 12_288, 28_672]);
   });
 
   it('asks a model not to think wherever the thinking is to be held down', async () => {

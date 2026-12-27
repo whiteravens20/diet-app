@@ -78,7 +78,7 @@ Anthropic directly (below).
   leaves out what a model does not take, and Ollama get the temperature of the table.
 - **A request made to Ollama says how much context it needs.** The window is that of
   the prompt and the longest answer allowed: 4,096 tokens for the short requests,
-  12,288 for a recipe draft and about 32,768 for a batch. Without it Ollama opens
+  12,288 for a recipe draft and about 28,672 for a batch. Without it Ollama opens
   4,096 on a machine with less than 24 GB of graphics memory and cuts a longer prompt
   to half of that without a word. A prompt that a model cannot hold all the same (its own
   limit is smaller) fails the request instead of being cut.
@@ -101,7 +101,7 @@ Anthropic directly (below).
   little (`"low"`): it keeps the draft to what was asked (measured below), and its cap
   holds a thousand tokens more than the answer needs. A recipe batch of the
   administrator's panel asks for it as well, with 1,500 tokens of room; a local model
-  is asked for none in either. The panel's other runs say nothing of it, and their caps
+  is asked for none in either, and its cap is a thousand tokens lower. The panel's other runs say nothing of it, and their caps
   hold the same 1,500 for a model that thinks by itself: without them Claude Haiku 5.5 was
   cut off in one translation of two (2026-12-26).
 - **A model that translates writes words and nothing else.** The run that
@@ -403,7 +403,7 @@ via `AI_DEFAULT_MODEL` for admin-mode.
 
 The sizes are those of the model alone. The context it reads takes memory of its own beside
 it, the more the larger the model: a recipe draft asks for 12,288 tokens, about 2.4 GB for
-`qwen2.5:14b`, and a batch for 32,768. `ollama ps` says how much of a loaded model is on the
+`qwen2.5:14b`, and a batch for 28,672. `ollama ps` says how much of a loaded model is on the
 GPU, and `OLLAMA_KV_CACHE_TYPE=q8_0` in the environment of the Ollama server about halves what
 the context takes ([Ollama's FAQ](https://docs.ollama.com/faq)).
 

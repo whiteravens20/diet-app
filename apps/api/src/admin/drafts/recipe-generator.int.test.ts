@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DietType, MealType, type RecipeDraft, RecipeGenerateSpec } from '@diet-app/shared';
 import { COVERAGE_TARGET, recipesPerDietAndMeal } from '../../engine/coverage.js';
-import { recipeBatch, recipesPerCall } from '../../ai/operations.js';
+import { LITTLE_THINKING_TOKENS, recipeBatch, recipesPerCall } from '../../ai/operations.js';
 import { INGREDIENTS, RECIPES, seedCatalogue } from '../../testing/catalogue.js';
 import { resetDatabase } from '../../testing/database.js';
 import type { ModelRequest } from '../../testing/fake-model.js';
@@ -142,12 +142,12 @@ describe('generating recipe drafts', () => {
     });
     expect(await t.prisma.recipeDraft.count()).toBe(count);
 
-    // Two calls, each no larger than one answer can hold, each with a cap sized to it.
+    // Two calls, each no larger than one answer can hold, each with a cap sized to it: the model here is a local one,
+    // which is told not to think and gets the cap without the room for it.
+    const answer = (recipes: number) =>
+      recipeBatch(recipes, 1, 0.2).maxTokens - LITTLE_THINKING_TOKENS;
     expect(t.model.requests.map(model.asked)).toEqual([perCall, 2]);
-    expect(t.model.requests.map((r) => r.maxTokens)).toEqual([
-      recipeBatch(perCall, 1, 0.2).maxTokens,
-      recipeBatch(2, 1, 0.2).maxTokens,
-    ]);
+    expect(t.model.requests.map((r) => r.maxTokens)).toEqual([answer(perCall), answer(2)]);
     expect(t.model.requests[0]!.prompt).not.toContain('generated-recipe-1');
     expect(t.model.requests[1]!.prompt).toContain('generated-recipe-1');
   });

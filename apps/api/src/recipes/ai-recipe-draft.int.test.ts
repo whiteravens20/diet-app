@@ -10,7 +10,7 @@ import {
 import { HttpException } from '@nestjs/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiRouterService } from '../ai/ai-router.service.js';
-import { recipeDraft } from '../ai/operations.js';
+import { LITTLE_THINKING_TOKENS, recipeDraft } from '../ai/operations.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aProfile, aUser, as, type TestUser } from '../testing/factories.js';
@@ -258,9 +258,11 @@ describe('drafting a recipe with a model', () => {
   });
 
   it('asks for more output when the recipe is written in two languages', async () => {
+    // The model here is a local one, which is told not to think and gets the cap without the room for it.
+    const answer = (languages: number) => recipeDraft(languages).maxTokens - LITTLE_THINKING_TOKENS;
     t.model.reply({ text: (request) => JSON.stringify(draft(request)) });
     await ask();
-    expect(t.model.requests[0]!.maxTokens).toBe(recipeDraft(1).maxTokens);
+    expect(t.model.requests[0]!.maxTokens).toBe(answer(1));
 
     t.model.reply({
       text: (request) => {
@@ -281,7 +283,7 @@ describe('drafting a recipe with a model', () => {
     });
     const polish = await ask({}, 'pl');
 
-    expect(t.model.requests[1]!.maxTokens).toBe(recipeDraft(2).maxTokens);
+    expect(t.model.requests[1]!.maxTokens).toBe(answer(2));
     expect(polish.recipe.title).toBe('Gulasz ze skryptu');
   });
 
