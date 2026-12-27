@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -482,6 +482,47 @@ describe("the recipes of one's own", () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
     expect(screen.getByText('A dinner a model wrote')).toBeInTheDocument();
+  });
+
+  it('give way to the page before once the only one of the last page is deleted', async () => {
+    address = 'tab=mine';
+    try {
+      let mine = Array.from({ length: 37 }, (_, i) =>
+        own(
+          `a1a1a1a1-0000-4000-8000-0000000000${String(i + 1).padStart(2, '0')}`,
+          `Soup ${i + 1}`,
+          'manual',
+        ),
+      );
+      const client = await renderPage(1, [TOFU], mine);
+      const answers = vi.mocked(api.get).getMockImplementation()!;
+      vi.mocked(api.get).mockImplementation((path: string) => {
+        if (!path.startsWith('/recipes/mine?')) return answers(path);
+        const page = Number(new URLSearchParams(path.split('?')[1]).get('page'));
+        return Promise.resolve({
+          items: mine.slice((page - 1) * 36, page * 36),
+          page,
+          pageSize: 36,
+          total: mine.length,
+          totalPages: Math.ceil(mine.length / 36),
+        } as never);
+      });
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      vi.spyOn(api, 'delete').mockImplementation(async () => {
+        mine = mine.slice(0, 36);
+        return undefined as never;
+      });
+      await act(() => client.invalidateQueries());
+      await userEvent.click(await screen.findByRole('button', { name: texts.pagination.next }));
+      await waitFor(() => expect(screen.queryByText('Soup 1')).toBeNull());
+
+      await userEvent.click(screen.getByRole('button', { name: named(texts.deleteOf, 'Soup 37') }));
+
+      expect(await screen.findByText('Soup 36')).toBeInTheDocument();
+      expect(screen.queryByText(texts.mineEmptyTitle)).toBeNull();
+    } finally {
+      address = '';
+    }
   });
 
   it('offer it no more once it is sent', async () => {

@@ -438,6 +438,34 @@ describe('the card of products in the panel', () => {
       expect(await screen.findByRole('alert')).toBeInTheDocument();
     });
 
+    it('gives way to the page before once the only product of the last page is withdrawn', async () => {
+      let held = 21;
+      vi.spyOn(adminApi, 'acceptedProducts').mockImplementation(async (page) => ({
+        items: page <= Math.ceil(held / 20) ? [{ ...ACCEPTED, name: `Bread of page ${page}` }] : [],
+        page,
+        totalPages: Math.ceil(held / 20),
+        total: held,
+      }));
+      vi.spyOn(adminApi, 'withdrawProduct').mockImplementation(async () => {
+        held -= 1;
+      });
+      vi.spyOn(adminApi, 'products').mockResolvedValue(IMPORTED);
+      shown(IMPORTED);
+      await unfold(t.acceptedTitle);
+      await userEvent.click(await screen.findByRole('button', { name: t.next }));
+      await screen.findByText('Bread of page 2');
+
+      await userEvent.click(screen.getByRole('button', { name: t.withdraw }));
+      await userEvent.type(
+        screen.getByRole('textbox', { name: (said) => said.startsWith(t.withdrawReason) }),
+        'Wrong figures.',
+      );
+      await userEvent.click(screen.getByRole('button', { name: t.withdrawConfirm }));
+
+      expect(await screen.findByText('Bread of page 1')).toBeInTheDocument();
+      expect(screen.queryByText(t.acceptedNone)).toBeNull();
+    });
+
     it('goes through a long list a page at a time', async () => {
       const list = vi.spyOn(adminApi, 'acceptedProducts').mockImplementation(async (page) => ({
         items: [{ ...ACCEPTED, name: `Bread of page ${page}` }],

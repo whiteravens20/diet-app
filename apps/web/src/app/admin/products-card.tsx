@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { adminApi, type AdminProducts } from '@/lib/admin-api';
 import { useUnitName } from '@/lib/ingredient-format';
+import { pageWithin, useLastAsked } from '@/lib/pages';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { Explain } from './explain';
@@ -59,13 +60,20 @@ function AcceptedProductsList({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const ask = useLastAsked();
   const read = useCallback(async (): Promise<void> => {
+    const isLast = ask();
     try {
-      setList(await adminApi.acceptedProducts(page));
+      const accepted = await adminApi.acceptedProducts(page);
+      if (!isLast()) return;
+      // The only product of the last page was withdrawn: the last page there is now is read in its place.
+      const last = pageWithin(page, accepted.totalPages);
+      if (page !== last) setPage(last);
+      else setList(accepted);
     } catch (err) {
-      setError(errorText(err));
+      if (isLast()) setError(errorText(err));
     }
-  }, [page, errorText]);
+  }, [ask, page, errorText]);
   useEffect(() => {
     void (async () => {
       await read();

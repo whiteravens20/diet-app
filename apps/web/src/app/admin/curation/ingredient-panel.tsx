@@ -17,6 +17,7 @@ import {
   type PagedDrafts,
 } from '@/lib/admin-api';
 import { heldRuns } from '@/lib/held-runs';
+import { pageWithin, useLastAsked } from '@/lib/pages';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { FilterStrip, Pagination } from './list-controls';
 import { LocaleReviewMatrix } from './locale-review-matrix';
@@ -52,21 +53,27 @@ export function IngredientPanel({
   const [error, setError] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const ask = useLastAsked();
   const loadDrafts = useCallback(async () => {
+    const isLast = ask();
     try {
       const res = await adminApi.listIngredientNameDrafts({
         status: statusFilter === 'ALL' ? undefined : statusFilter,
         page,
         pageSize: PAGE_SIZE,
       });
+      if (!isLast()) return;
+      // The last draft of the last page was decided: the last page there is now is read in its place.
+      const last = pageWithin(page, Math.ceil(res.total / PAGE_SIZE));
+      if (page !== last) return setPage(last);
       setData(res);
       setListRead((n) => n + 1);
       setError(null);
       void onQueueChanged?.();
     } catch (err) {
-      setError(errorText(err, String(err)));
+      if (isLast()) setError(errorText(err, String(err)));
     }
-  }, [page, statusFilter, errorText, onQueueChanged]);
+  }, [ask, page, statusFilter, errorText, onQueueChanged]);
 
   const loadRunner = useCallback(async () => {
     try {

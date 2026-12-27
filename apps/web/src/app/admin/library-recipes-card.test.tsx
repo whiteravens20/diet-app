@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -102,6 +102,42 @@ describe('the card of the instance’s own recipes', () => {
       page: 1,
       pageSize: 20,
     });
+  });
+
+  it('keeps what the last search found when an earlier one is answered after it', async () => {
+    const [stew, soup] = ['Beef stew', 'Bean soup'].map((title, i) =>
+      aRecipe({
+        id: `22222222-2222-4222-8222-22222222222${i}`,
+        titles: { en: title, pl: title },
+      }),
+    );
+    let late: (read: ReturnType<typeof page>) => void = () => undefined;
+    vi.mocked(adminApi.listLibraryRecipes).mockImplementation((asked) =>
+      asked?.q === 'be'
+        ? new Promise((resolve) => {
+            late = resolve;
+          })
+        : Promise.resolve(page([asked?.q === 'bean' ? soup! : stew!])),
+    );
+    shown();
+    await screen.findByText('Beef stew');
+    const user = userEvent.setup();
+    const asks = (q: string) =>
+      vi.waitFor(() =>
+        expect(adminApi.listLibraryRecipes).toHaveBeenLastCalledWith(
+          expect.objectContaining({ q }),
+        ),
+      );
+    await user.type(screen.getByLabelText(text.search), 'be');
+    await asks('be');
+    await user.type(screen.getByLabelText(text.search), 'an');
+    await asks('bean');
+    expect(await screen.findByText('Bean soup')).toBeInTheDocument();
+
+    await act(async () => late(page([stew!, soup!])));
+
+    expect(screen.getByText('Bean soup')).toBeInTheDocument();
+    expect(screen.queryByText('Beef stew')).toBeNull();
   });
 
   it('saves a cuisine at once, without asking, as it moves no figure', async () => {

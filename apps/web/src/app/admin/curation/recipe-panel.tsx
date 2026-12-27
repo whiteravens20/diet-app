@@ -18,6 +18,7 @@ import {
 } from '@/lib/admin-api';
 import { NAMED_DIETS } from '@/lib/catalogue';
 import { heldRuns } from '@/lib/held-runs';
+import { pageWithin, useLastAsked } from '@/lib/pages';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { MissingLanguage } from '../missing-language';
 import { RecipeImport } from '../recipe-import';
@@ -79,7 +80,9 @@ export function RecipePanel({
   const [method, setMethod] = useState<CookingMethod | ''>('');
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const ask = useLastAsked();
   const loadDrafts = useCallback(async () => {
+    const isLast = ask();
     try {
       const res = await adminApi.listRecipeDrafts({
         status: statusFilter === 'ALL' ? undefined : statusFilter,
@@ -87,14 +90,18 @@ export function RecipePanel({
         page,
         pageSize: PAGE_SIZE,
       });
+      if (!isLast()) return;
+      // The last draft of the last page was decided: the last page there is now is read in its place.
+      const last = pageWithin(page, Math.ceil(res.total / PAGE_SIZE));
+      if (page !== last) return setPage(last);
       setData(res);
       setListRead((n) => n + 1);
       setError(null);
       void onQueueChanged?.();
     } catch (err) {
-      setError(errorText(err, String(err)));
+      if (isLast()) setError(errorText(err, String(err)));
     }
-  }, [page, statusFilter, sourceFilter, errorText, onQueueChanged]);
+  }, [ask, page, statusFilter, sourceFilter, errorText, onQueueChanged]);
 
   const loadRunner = useCallback(async () => {
     try {

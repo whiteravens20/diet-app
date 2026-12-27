@@ -1937,6 +1937,46 @@ describe('the list of plans on the plan page', () => {
   });
 });
 
+describe('the last page of the list of plans, once its only plan is removed', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('gives way to the page before', async () => {
+    await renderPage(aSupply(), [aPlan()]);
+    const answers = vi.mocked(api.get).getMockImplementation()!;
+    const { items } = listOf([aPlan()]);
+    let plans = 21;
+    vi.mocked(api.get).mockImplementation((path: string) => {
+      if (!path.startsWith('/meal-plans?')) return answers(path);
+      const page = Number(new URLSearchParams(path.split('?')[1]).get('page'));
+      const totalPages = Math.ceil(plans / 20);
+      return Promise.resolve({
+        items: page <= totalPages ? [{ ...items[0]!, durationDays: page }] : [],
+        page,
+        pageSize: 20,
+        total: plans,
+        totalPages,
+      } as never);
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(api, 'delete').mockImplementation(async () => {
+      plans -= 1;
+      return undefined as never;
+    });
+    await userEvent.click(screen.getByRole('button', { name: messages.mealPlans.statusPast }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: messages.mealPlans.pageOlder }),
+    );
+    await screen.findByText(wholeText('2-day plan · Vegan'));
+
+    await userEvent.click(screen.getByRole('button', { name: messages.common.delete }));
+
+    expect(await screen.findByText(wholeText('1-day plan · Vegan'))).toBeInTheDocument();
+    expect(screen.queryByText(wholeText('2-day plan · Vegan'))).toBeNull();
+  });
+});
+
 describe('the plan page, on what a model had to do with a plan', () => {
   beforeEach(() => {
     onTheDay('2026-01-05');

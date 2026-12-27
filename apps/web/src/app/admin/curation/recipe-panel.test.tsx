@@ -1,14 +1,19 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DraftRunnerState } from '@diet-app/shared';
-import { adminApi, type RecipeRunnerState, type ShipConfigDto } from '@/lib/admin-api';
+import {
+  adminApi,
+  type RecipeDraft,
+  type RecipeRunnerState,
+  type ShipConfigDto,
+} from '@/lib/admin-api';
 import messages from '../../../../messages/en.json';
 import { RecipePanel } from './recipe-panel';
-import { ReviewSignature } from './review-signature';
+import { ReviewSignature, SignatureField } from './review-signature';
 
 const text = messages.admin.curation;
 
@@ -187,5 +192,84 @@ describe('a run of recipe drafts started from the panel', () => {
       catalogueScope: 'curated',
       fillCoverage: true,
     });
+  });
+});
+
+describe('the pages of the recipe drafts in the panel', () => {
+  const drafted = (title: string) =>
+    ({
+      id: `11111111-1111-4111-8111-${title.replace(/\D/g, '').padStart(12, '0')}`,
+      slug: title,
+      titles: { en: title, pl: title },
+      descriptions: { en: '', pl: '' },
+      steps: { en: ['Mix.'], pl: ['Wymieszaj.'] },
+      locales: ['en', 'pl'],
+      servings: 1,
+      mealTypes: ['snack'],
+      dietTags: [],
+      allergens: [],
+      ingredients: [],
+      complexity: 'simple',
+      status: 'PENDING',
+      source: 'AI_USER',
+      localeReviews: [],
+      pastReviews: [],
+    }) as unknown as RecipeDraft;
+  const paged = (items: RecipeDraft[], page: number, total: number) =>
+    ({ items, page, pageSize: 25, total }) as never;
+
+  it('give way to the last there is once the last draft of the last page is decided', async () => {
+    let waiting = 26;
+    vi.mocked(adminApi.listRecipeDrafts).mockImplementation(async ({ page = 1 } = {}) =>
+      paged(
+        page <= Math.ceil(waiting / 25) ? [drafted(`Dish of page ${page}`)] : [],
+        page,
+        waiting,
+      ),
+    );
+    vi.spyOn(adminApi, 'rejectRecipeDrafts').mockImplementation(async (ids) => {
+      waiting -= 1;
+      return { rejected: [...ids], skipped: [] };
+    });
+    window.localStorage.clear();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReviewSignature>
+          <SignatureField />
+          <RecipePanel />
+        </ReviewSignature>
+      </NextIntlClientProvider>,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: text.signatureLabel }), 'Admin');
+    await userEvent.click(screen.getByRole('button', { name: text.source_AI_USER }));
+    await screen.findByText('Dish of page 1');
+    await userEvent.click(screen.getByRole('button', { name: text.next }));
+    await screen.findByText('Dish of page 2');
+
+    await userEvent.click(screen.getByRole('button', { name: /^Reject the/ }));
+
+    expect(await screen.findByText('Dish of page 1')).toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).toBeNull();
+    window.localStorage.clear();
+  });
+
+  it('show the drafts of the state chosen last, whichever answer comes last', async () => {
+    await shown();
+    let late: (read: never) => void = () => undefined;
+    vi.mocked(adminApi.listRecipeDrafts).mockImplementation(({ status } = {}) =>
+      status === 'APPROVED'
+        ? new Promise((resolve) => {
+            late = resolve as (read: never) => void;
+          })
+        : Promise.resolve(paged([drafted('Dish 2')], 1, 1)),
+    );
+    await userEvent.click(screen.getByRole('button', { name: text.statusApproved }));
+    await userEvent.click(screen.getByRole('button', { name: text.statusRejected }));
+    await screen.findByText('Dish 2');
+
+    await act(async () => late(paged([drafted('Dish 1')], 1, 1)));
+
+    expect(screen.getByText('Dish 2')).toBeInTheDocument();
+    expect(screen.queryByText('Dish 1')).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -238,6 +238,60 @@ describe('the drafts of names in the administrator’s panel', () => {
       'Write them again.',
     );
     expect(await screen.findByText('2 rejected.')).toBeInTheDocument();
+  });
+});
+
+describe('the pages of the drafts of names in the administrator’s panel', () => {
+  const named = (food: string): IngredientNameDraft => ({
+    ...anIngredientNameDraft(),
+    id: `55555555-5555-4555-8555-${food.replace(/\D/g, '').padStart(12, '0')}`,
+    suggestions: { name: { en: food, pl: `${food} po polsku` } },
+    localeReviews: [],
+  });
+  const paged = (items: IngredientNameDraft[], page: number, total: number) =>
+    ({ items, page, pageSize: 25, total, totalPages: Math.ceil(total / 25) }) as never;
+
+  it('give way to the last there is once the last draft of the last page is decided', async () => {
+    let waiting = Array.from({ length: 26 }, (_, index) => named(`Food ${index + 1}`));
+    panelOver([]);
+    vi.mocked(adminApi.listIngredientNameDrafts).mockImplementation(async ({ page = 1 } = {}) =>
+      paged(waiting.slice((page - 1) * 25, page * 25), page, waiting.length),
+    );
+    vi.spyOn(adminApi, 'rejectIngredientNameDrafts').mockImplementation(async (ids) => {
+      waiting = waiting.filter((draft) => !ids.includes(draft.id));
+      return { rejected: [...ids], skipped: [] };
+    });
+    await userEvent.click(screen.getByRole('button', { name: texts.statusPending }));
+    await userEvent.click(screen.getByRole('button', { name: texts.statusAll }));
+    await screen.findByText('Food 1');
+    await userEvent.click(screen.getByRole('button', { name: texts.next }));
+    await screen.findByText('Food 26');
+    await signed();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Reject the/ }));
+
+    expect(await screen.findByText('Food 25')).toBeInTheDocument();
+    expect(screen.queryByText(texts.empty)).not.toBeInTheDocument();
+  });
+
+  it('show the drafts of the state chosen last, whichever answer comes last', async () => {
+    panelOver([]);
+    let late: (read: never) => void = () => undefined;
+    vi.mocked(adminApi.listIngredientNameDrafts).mockImplementation(({ status } = {}) =>
+      status === 'APPROVED'
+        ? new Promise((resolve) => {
+            late = resolve as (read: never) => void;
+          })
+        : Promise.resolve(paged([named('Food 2')], 1, 1)),
+    );
+    await userEvent.click(screen.getByRole('button', { name: texts.statusApproved }));
+    await userEvent.click(screen.getByRole('button', { name: texts.statusRejected }));
+    await screen.findByText('Food 2');
+
+    await act(async () => late(paged([named('Food 1')], 1, 1)));
+
+    expect(screen.getByText('Food 2')).toBeInTheDocument();
+    expect(screen.queryByText('Food 1')).toBeNull();
   });
 });
 

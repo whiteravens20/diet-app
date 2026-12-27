@@ -37,6 +37,7 @@ import { api } from '@/lib/api';
 import { ApiClientError, localDate } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
 import { offeredBreakfasts, type BreakfastChoice } from '@/lib/breakfasts';
+import { pageWithin } from '@/lib/pages';
 import { dayAfter, planDates } from '@/lib/plan-dates';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -241,6 +242,8 @@ function MealPlansContent() {
     // The page shown stays while the next of the same profile comes: the button pressed for it keeps the focus.
     placeholderData: (shown, query) => (query?.queryKey[1] === activeId ? shown : undefined),
   });
+  const shownPage = pageWithin(page, plans.data?.totalPages ?? page);
+  if (!plans.isPlaceholderData && page !== shownPage) setPage(shownPage);
   const formOpen = formAsked ?? (plans.data?.total === 0 && !status && !from && !to);
   // The days the new plan would hold: what is said of them is worked out from them, or asked once the form is open.
   const newDays = durationDays >= 1 && durationDays <= 28 ? planDates(startDate, durationDays) : [];

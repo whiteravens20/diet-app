@@ -16,6 +16,7 @@ import {
   type LibraryRecipeSaved,
 } from '@/lib/admin-api';
 import { useAllergenName } from '@/lib/use-allergen-name';
+import { pageWithin, useLastAsked } from '@/lib/pages';
 import { useDraftErrorText } from '@/lib/use-draft-error';
 import { Pagination } from './curation/list-controls';
 import { RecipeEditor, RecipePreview, RecipeTagSelects, editOf } from './curation/recipe-editor';
@@ -56,19 +57,25 @@ export function LibraryRecipesCard({
     return () => clearTimeout(asked);
   }, [search]);
 
+  const ask = useLastAsked();
   const load = useCallback(async () => {
+    const isLast = ask();
     try {
       const read = await adminApi.listLibraryRecipes({
         q: query || undefined,
         page,
         pageSize: PAGE_SIZE,
       });
+      if (!isLast()) return;
+      // A page past the end is read again as the last there is.
+      const last = pageWithin(page, Math.ceil(read.total / PAGE_SIZE));
+      if (page !== last) return setPage(last);
       setList(read);
       setError(null);
     } catch (err) {
-      setError(errorText(err, t('loadFailed')));
+      if (isLast()) setError(errorText(err, t('loadFailed')));
     }
-  }, [query, page, errorText, t]);
+  }, [ask, query, page, errorText, t]);
 
   useEffect(() => {
     if (opened) return;

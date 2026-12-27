@@ -37,6 +37,7 @@ import { dishDrawing, LineDrawing } from '@/components/line-drawing';
 import { EmptyState } from '@/components/empty-state';
 import { PageBanner } from '@/components/page-banner';
 import { IMAGERY } from '@/lib/imagery';
+import { pageWithin } from '@/lib/pages';
 import { useErrorText } from '@/lib/use-error-text';
 import { useFormat } from '@/lib/use-format';
 import { useSettled } from '@/lib/use-settled';
@@ -278,6 +279,8 @@ function RecipesContent() {
   const filtered = recipes.data?.items ?? [];
 
   const totalPages = recipes.data?.totalPages ?? 0;
+  if (recipes.data && !recipes.isPlaceholderData && page !== pageWithin(page, totalPages))
+    setPage(pageWithin(page, totalPages));
   const totalItems = recipes.data?.total ?? 0;
 
   const anyServerFilter = Boolean(
