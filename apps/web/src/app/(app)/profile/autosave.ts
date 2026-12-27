@@ -385,13 +385,33 @@ export function useAutosave(
     [form, t],
   );
 
+  /** The parts the form shows fields of, as it is now: one hidden or switched off holds nothing to mend. */
+  const partsShown = useCallback(
+    (): ReadonlySet<Part | undefined> =>
+      new Set(
+        ([...(form.current?.elements ?? [])] as HTMLInputElement[])
+          .filter((field) => !field.disabled && !field.closest('.hidden'))
+          .map((field) => partOf(field.name)),
+      ),
+    [form],
+  );
+
   const keep = useCallback(
-    (part: Part) => {
+    (changedPart: Part) => {
       // The change as it is made: of the profile whose form this is now, read from the form as it is now, whatever
       // form is open by the time it is sent.
       const profile = kept.current;
       if (!profile) return;
       const fields = form.current ? new FormData(form.current) : null;
+      // Grams chosen as the way of the targets are the grams: refused, mended and kept as one part.
+      const part =
+        changedPart === 'targetsWay' && fields?.get('targetsWay') === 'grams'
+          ? 'grams'
+          : changedPart;
+      if (part !== changedPart) {
+        notKept.current.delete(changedPart);
+        reached(changedPart);
+      }
       const refused = refusalOf(part);
       const change = fields && !refused ? changeOf(part, fields, profile, unit) : null;
       if (!change) {
@@ -432,7 +452,8 @@ export function useAutosave(
           });
           setSavedOnce(true);
         } catch (error) {
-          if (!stillOpen()) return;
+          // Nothing is left to mend or to send again of a part whose fields another choice has taken out of the form.
+          if (!stillOpen() || !partsShown().has(part)) return;
           notKept.current.add(part);
           if (unreached(error)) {
             // No connection: the form says so once, the field says nothing, and the change goes again.
@@ -453,13 +474,13 @@ export function useAutosave(
             bounds.length > 0
               ? bounds.map((bound) => t(bound.key, bound.values)).join(' ')
               : errorText(error, t('autosave.notKept'));
-          setErrors((now) => new Map(now).set(part === 'targetsWay' ? 'grams' : part, said));
+          setErrors((now) => new Map(now).set(part, said));
         } finally {
           setSending((n) => n - 1);
         }
       });
     },
-    [errorText, form, onKept, qc, reached, refusalOf, t, unit],
+    [errorText, form, onKept, partsShown, qc, reached, refusalOf, t, unit],
   );
 
   /** Sends once more every change that met no connection, unless the last sending again is still on its way. */
@@ -479,12 +500,24 @@ export function useAutosave(
     return () => clearInterval(timer);
   }, [unsent, sendAgain]);
 
-  /** A part kept once the form shows what the change made of it: a box that shows a field, a row taken away. */
+  /**
+   * A part kept once the form shows what the change made of it: a box that shows a field, a row taken away. What was
+   * refused of a part whose fields the change took out of the form (a split that did not add up, once another diet is
+   * chosen) goes with them: there is nothing to mend.
+   */
   const changed = useCallback(
     (part: Part) => {
-      setTimeout(() => keep(part), 0);
+      setTimeout(() => {
+        keep(part);
+        const shown = partsShown();
+        for (const gone of [...notKept.current].filter((one) => !shown.has(one))) {
+          notKept.current.delete(gone);
+          reached(gone);
+          setErrors((now) => new Map([...now].filter(([refused]) => refused !== gone)));
+        }
+      }, 0);
     },
-    [keep],
+    [keep, partsShown, reached],
   );
 
   /**

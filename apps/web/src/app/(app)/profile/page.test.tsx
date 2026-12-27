@@ -700,6 +700,25 @@ describe('the profile form, on the custom diet', () => {
     expect(changes()).toHaveLength(1);
   });
 
+  it('says no more of a split that did not add up once another diet is chosen, and closes', async () => {
+    const { changes, own } = await openForm(
+      aProfile('Me', {
+        dietType: 'custom',
+        customMacroSplit: { protein: 25, fat: 30, carbs: 45 },
+      }),
+    );
+    await type('protein', '30');
+    await leave();
+    expect(await screen.findByRole('alert')).toHaveTextContent(plain(texts.splitSumRefused));
+
+    await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'balanced');
+
+    await waitFor(() => expect(changes()).toEqual([[own, { dietType: 'balanced' }]]));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: texts.autosave.done }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Me' })).toBeNull());
+  });
+
   it('keeps the split once the three add up to a hundred, and says no more that it was not kept', async () => {
     const { changes, own } = await openForm(aProfile('Me'));
     await userEvent.selectOptions(screen.getByLabelText(texts.dietType), 'custom');
@@ -1668,6 +1687,31 @@ describe("the profile form, on a day's water", () => {
     ).toBeInTheDocument();
   });
 
+  it('closes once grams refused as they were chosen are mended and kept', async () => {
+    const { changes, own } = await openForm(aProfile('Me'));
+    vi.mocked(api.request).mockRejectedValueOnce(
+      new ApiClientError(400, 'VALIDATION_FAILED', 'Request payload failed validation.', [
+        { path: 'macroGrams.protein', message: 'At most 120 g.', code: 'too_big', maximum: 120 },
+      ] as never),
+    );
+    await userEvent.click(gramsWay());
+    await screen.findByRole('alert');
+
+    await userEvent.clear(gramsField(texts.gramsProtein));
+    await userEvent.type(gramsField(texts.gramsProtein), '120');
+    await leave();
+
+    await waitFor(() =>
+      expect(changes().at(-1)).toEqual([
+        own,
+        { macroGrams: { protein: 120, fat: 74, carbs: 249 } },
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: texts.autosave.done }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Me' })).toBeNull());
+  });
+
   const variety = () =>
     screen.getByRole('spinbutton', {
       name: (name) => name.startsWith(texts.maxConsecutiveDaysSameMeal),
@@ -1691,6 +1735,20 @@ describe("the profile form, on a day's water", () => {
     await waitFor(() => expect(changes()).toEqual([[own, { diaryOnly: true }]]));
   });
 
+  it('says no more of a number of the planner that was refused once the diary alone is chosen, and closes', async () => {
+    await openForm(aProfile('Me'));
+    await userEvent.clear(variety());
+    await userEvent.type(variety(), '99');
+    await leave();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: texts.useDiary }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: texts.autosave.done }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Me' })).toBeNull());
+  });
+
   it('shows a profile that keeps the diary alone so, with a line in place of its preferences for the planner', async () => {
     const { changes, own } = await openForm(aProfile('Me', { diaryOnly: true }));
 
@@ -1704,7 +1762,7 @@ describe("the profile form, on a day's water", () => {
     await waitFor(() => expect(changes()).toEqual([[own, { diaryOnly: false }]]));
   });
 
-  it("makes a new profile that keeps the diary alone, its planner's fields as they stand", async () => {
+  it('makes a new profile that keeps the diary alone with the first limits, whatever was typed wrong before', async () => {
     await renderPage([aProfile('First')], 2);
     const post = vi
       .spyOn(api, 'post')
@@ -1716,8 +1774,10 @@ describe("the profile form, on a day's water", () => {
     await userEvent.type(screen.getByLabelText(texts.age), '30');
     await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
     await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '180');
+    await userEvent.type(variety(), '9');
 
     await userEvent.click(screen.getByRole('radio', { name: texts.useDiary }));
+    expect(screen.queryByRole('heading', { name: texts.section.variety })).toBeNull();
     const button = screen.getByRole('button', { name: texts.createProfile });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);

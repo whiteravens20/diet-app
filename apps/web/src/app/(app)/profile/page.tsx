@@ -84,14 +84,18 @@ const FirstProfile = dynamic(() => import('./first-profile').then((steps) => ste
 function FormSection({
   title,
   hidden = false,
+  leftOut = false,
   children,
 }: {
   title: string;
   /** Out of sight, its fields still in the form with what they hold. */
   hidden?: boolean;
+  /** Not in the form at all: what was typed in it goes, and a number typed wrong there holds nothing back. */
+  leftOut?: boolean;
   children: React.ReactNode;
 }) {
   const id = useId();
+  if (leftOut) return null;
   return (
     <section
       aria-labelledby={id}
@@ -364,10 +368,12 @@ export default function ProfilePage() {
         maxTimesPerWeekSameMeal: Number(f.get('maxTimesPerWeekSameMeal')) || 3,
         ...kindLimitsIn(f),
         labelLimits: labelLimitsIn(f),
-        inventoryBiasResetEvery: Math.max(
-          0,
-          Math.min(20, Number(f.get('inventoryBiasResetEvery')) || 0),
-        ),
+        ...(f.has('inventoryBiasResetEvery') && {
+          inventoryBiasResetEvery: Math.max(
+            0,
+            Math.min(20, Number(f.get('inventoryBiasResetEvery')) || 0),
+          ),
+        }),
       },
     });
   }
@@ -752,7 +758,12 @@ export default function ProfilePage() {
                   </span>
                 </label>
               </FormSection>
-              <FormSection title={t('section.variety')} hidden={diaryOnly}>
+              {/* For the diary alone a kept profile keeps what these hold, and a new one begins with the first limits. */}
+              <FormSection
+                title={t('section.variety')}
+                hidden={diaryOnly}
+                leftOut={diaryOnly && !editing}
+              >
                 <Field
                   label={t('maxConsecutiveDaysSameMeal')}
                   hint={t('maxConsecutiveDaysSameMealHint')}
