@@ -129,6 +129,12 @@ const DESCRIBING = new Set([
   'fillet',
   'breast',
   'thigh',
+  'skinless',
+  'grated',
+  'dark',
+  'pearl',
+  'low',
+  'baking',
 ]);
 
 /**

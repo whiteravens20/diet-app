@@ -121,8 +121,9 @@ The catalogue has two layers, and each takes its figures from one source:
   among them, with whole figures and household
   measures; that it no longer changes keeps the figures under the recipes still.
   A food SR Legacy lacks in the form the ingredient describes is taken from the
-  Foundation set (canned black beans, which it has drained; red onion), and one
-  neither has from the Polish tables (curd cheese). A food that no reference
+  Foundation set (canned black beans, which it has drained; red onion) or from the
+  same source's survey foods, FNDDS (jam with less sugar, which most jam in Polish
+  shops is), and one none of them has from the Polish tables (curd cheese). A food that no reference
   table holds is left out rather than taken from a label: rounded to a teaspoon,
   a label gives nothing per 100 g of a spice (garam masala is left out so).
 - **An instance's import takes the Foundation set** (see
@@ -133,7 +134,7 @@ The catalogue has two layers, and each takes its figures from one source:
 
 The figures of the ingredients below are those of
 [USDA FoodData Central](https://fdc.nal.usda.gov/), of its SR Legacy data set
-(canned black beans and red onion of its Foundation set), each by the id of its
+(canned black beans and red onion of its Foundation set, low-sugar jam of FNDDS), each by the id of its
 food there. What is measured in millilitres was worked
 out from the figures of 100 g and from what the database says a cup of the food
 weighs; the weight of a lemon, of a lime, of a cherry tomato, of a slice of
@@ -254,12 +255,45 @@ rye bread, of a jalapeño and of a red onion are the database's as well.
 | `red-onion`           | 790577  | Onions, red, raw                                                                    |
 | `lemon-juice`         | 167747  | Lemon juice, raw                                                                    |
 | `lime-juice`          | 168156  | Lime juice, raw                                                                     |
+| `mayonnaise`          | 171009  | Salad dressing, mayonnaise, regular                                                 |
+| `leek`                | 169246  | Leeks, (bulb and lower leaf-portion), raw                                           |
+| `napa-cabbage`        | 169979  | Cabbage, chinese (pe-tsai), raw                                                     |
+| `spring-onion`        | 170005  | Onions, spring or scallions (includes tops and bulb), raw                           |
+| `shallot`             | 170499  | Shallots, raw                                                                       |
+| `blackberries`        | 173946  | Blackberries, raw                                                                   |
+| `watermelon`          | 167765  | Watermelon, raw                                                                     |
+| `grapefruit`          | 173033  | Grapefruit, raw, pink and red and white, all areas                                  |
+| `prunes`              | 168162  | Plums, dried (prunes), uncooked                                                     |
+| `dried-cranberries`   | 171723  | Cranberries, dried, sweetened (Includes foods for USDA's Food Distribution Program) |
+| `rhubarb`             | 167758  | Rhubarb, raw                                                                        |
+| `sauerkraut`          | 169279  | Sauerkraut, canned, solids and liquids                                              |
+| `chives`              | 169994  | Chives, raw                                                                         |
+| `broad-beans`         | 170377  | Broadbeans, immature seeds, raw                                                     |
+| `kohlrabi`            | 168424  | Kohlrabi, raw                                                                       |
+| `celeriac`            | 170400  | Celeriac, raw                                                                       |
+| `red-currants`        | 173964  | Currants, red and white, raw                                                        |
+| `blackcurrants`       | 173963  | Currants, european black, raw                                                       |
+| `gooseberries`        | 173030  | Gooseberries, raw                                                                   |
+| `sorrel`              | 170076  | Dock, raw                                                                           |
+| `lambs-lettuce`       | 169219  | Cornsalad, raw                                                                      |
+| `grated-horseradish`  | 173472  | Horseradish, prepared                                                               |
+| `capers`              | 172238  | Capers, canned                                                                      |
+| `chicken-liver`       | 171060  | Chicken, liver, all classes, raw                                                    |
+| `duck-meat`           | 172410  | Duck, domesticated, meat only, raw                                                  |
+| `rabbit-meat`         | 172521  | Game meat, rabbit, domesticated, composite of cuts, raw                             |
+| `pearl-barley`        | 170284  | Barley, pearled, raw                                                                |
+| `breadcrumbs`         | 174928  | Bread, crumbs, dry, grated, plain                                                   |
+| `dried-yeast`         | 175043  | Leavening agents, yeast, baker's, active dry                                        |
+| `baking-powder`       | 172803  | Leavening agents, baking powder, double-acting, sodium aluminum sulfate             |
+| `low-sugar-jam`       | 2710305 | Jam or jelly, reduced sugar                                                         |
+| `dark-chocolate`      | 170273  | Chocolate, dark, 70-85% cacao solids                                                |
 
 The figures of five of them differ from those of their food in the database more than rounding
 explains, as it is the nearest food of the same kind there: `cheddar-cheese`, `whole-grain-bread`,
 `bell-pepper`, `peanut-butter` and `tortilla-wrap`. SR Legacy has no food of cherry tomatoes of
 their own: it gives them as a portion of red tomatoes (`1 cherry`, 17 g), so `cherry-tomatoes` has
-the figures of that food.
+the figures of that food. Sorrel is there as dock, the genus it belongs to. Duck is there raw with
+the skin of the whole bird or without any, so `duck-meat` is the meat alone and says so.
 
 Curd cheese (`curd-cheese`, twaróg półtłusty) is not in that database. Its
 figures are those of the Polish tables of the composition of food, as the
@@ -295,6 +329,7 @@ figures of a food's carbohydrate (raw lentils give 2 g of sugars by this scaling
 | `coconut-milk`     | fibre 1.1, sugars 1.6 | 170172           | Nuts, coconut milk, raw (liquid expressed from grated meat and water)                            | carbohydrate, 2.7 / 5.54    |
 | `edamame`          | saturated fat 0.6     | 168411           | Edamame, frozen, prepared                                                                        | fat, 4.73 / 5.2             |
 | `curd-cheese`      | saturated fat 2.9     | 2705748, 2705749 | Cheese, cottage, creamed, large or small curd; Cottage cheese, farmer's (FNDDS: 62 % of the fat) | fat, 4.7 g at 62 %          |
+| `broad-beans`      | sugars 1.1            | 175205           | Broadbeans (fava beans), mature seeds, raw                                                       | carbohydrate, 11.7 / 58.3   |
 | `red-onion`        | saturated fat 0       | 170000           | Onions, raw                                                                                      | fat, 0.1 / 0.1              |
 
 The source's SR Legacy set gives all but two of them; those come from FNDDS, the same source's
@@ -303,8 +338,9 @@ with no carbohydrate has no sugars: a blank there is written as zero. Curd chees
 figures are from the Polish tables, has no fibre, as no dairy food has, and all of its
 carbohydrate is lactose, so its sugars are its carbohydrate. What no food of the source gives is
 left out, and a sum with such a part is shown as at least what the rest add up to:
-`npm run data:lint` lists those ingredients (the sugars of dill, mint and four dried herbs and
-spices, the salt of curd cheese).
+`npm run data:lint` lists those ingredients (the sugars of dill, mint, sorrel, gooseberries and four
+dried herbs and spices, the salt of curd cheese, the saturated fat of sorrel, the fibre and sugars of
+blackcurrants, and those two and the saturated fat of lamb's lettuce).
 
 The foods of a USDA import have them from the import, which reads them from version 2 of the
 importer on. Foods an older importer wrote are loaded without them, and the administrator's panel
@@ -315,12 +351,12 @@ offers the import again.
 Nobody cooks with "110 g of egg". An ingredient with a `displayUnit` is shown,
 bought and kept in the pantry in pieces of its own:
 
-| `displayUnit` | For                | In `ingredients.json`                                                  |
-| ------------- | ------------------ | ---------------------------------------------------------------------- |
-| `piece`       | what is used whole | egg, banana, avocado, apple, orange, lemon, lime, onion, tortilla wrap |
-| `slice`       | bread              | whole-grain bread, rye bread                                           |
-| `clove`       | garlic             | garlic                                                                 |
-| `handful`     | leafy greens       | spinach                                                                |
+| `displayUnit` | For                | In `ingredients.json`                                                              |
+| ------------- | ------------------ | ---------------------------------------------------------------------------------- |
+| `piece`       | what is used whole | egg, banana, avocado, apple, orange, grapefruit, lemon, lime, onion, tortilla wrap |
+| `slice`       | bread              | whole-grain bread, rye bread                                                       |
+| `clove`       | garlic             | garlic                                                                             |
+| `handful`     | leafy greens       | spinach                                                                            |
 
 It needs a `gramsPerPiece`: the weight of one piece, slice, clove or handful.
 Nutrition is still worked out from grams, and a recipe may write the line in
@@ -339,26 +375,30 @@ dry one is shown in pinches, a sixteenth of a teaspoon each, and more than four
 teaspoons by weight or volume. `perTeaspoon` is how much a level teaspoon holds in
 the canonical unit, from the household measures of USDA SR Legacy:
 
-| Ingredient              | `perTeaspoon` | SR Legacy                                         |
-| ----------------------- | ------------- | ------------------------------------------------- |
-| salt                    | 6 g           | Salt, table: 1 tsp = 6 g                          |
-| black pepper            | 2.3 g         | Spices, pepper, black: 1 tsp, ground = 2.3 g      |
-| paprika                 | 2.3 g         | Spices, paprika: 1 tsp = 2.3 g                    |
-| cinnamon                | 2.6 g         | Spices, cinnamon, ground: 1 tsp = 2.6 g           |
-| dried oregano           | 1 g           | Spices, oregano, dried: 1 tsp, leaves = 1 g       |
-| cumin                   | 2.1 g         | Spices, cumin seed: 1 tsp, whole = 2.1 g          |
-| ground coriander        | 1.8 g         | Spices, coriander seed: 1 tsp = 1.8 g             |
-| turmeric                | 3 g           | Spices, turmeric, ground: 1 tsp = 3 g             |
-| ground chili            | 1.8 g         | Spices, pepper, red or cayenne: 1 tsp = 1.8 g     |
-| dried thyme             | 1 g           | Spices, thyme, dried: 1 tsp, leaves = 1 g         |
-| dried rosemary          | 1.2 g         | Spices, rosemary, dried: 1 tsp = 1.2 g            |
-| dried marjoram          | 0.6 g         | Spices, marjoram, dried: 1 tsp = 0.6 g            |
-| caraway seeds           | 2.1 g         | Spices, caraway seed: 1 tsp = 2.1 g               |
-| bay leaf                | 0.6 g         | Spices, bay leaf: 1 tsp, crumbled = 0.6 g         |
-| allspice                | 1.9 g         | Spices, allspice, ground: 1 tsp = 1.9 g           |
-| curry powder            | 2 g           | Spices, curry powder: 1 tsp = 2 g                 |
-| taco seasoning          | 2.9 g         | Seasoning mix, dry, taco, original: 2 tsp = 5.7 g |
-| lemon juice, lime juice | 5 ml          | a teaspoon of 5 ml                                |
+| Ingredient              | `perTeaspoon` | SR Legacy                                                 |
+| ----------------------- | ------------- | --------------------------------------------------------- |
+| salt                    | 6 g           | Salt, table: 1 tsp = 6 g                                  |
+| black pepper            | 2.3 g         | Spices, pepper, black: 1 tsp, ground = 2.3 g              |
+| paprika                 | 2.3 g         | Spices, paprika: 1 tsp = 2.3 g                            |
+| cinnamon                | 2.6 g         | Spices, cinnamon, ground: 1 tsp = 2.6 g                   |
+| dried oregano           | 1 g           | Spices, oregano, dried: 1 tsp, leaves = 1 g               |
+| cumin                   | 2.1 g         | Spices, cumin seed: 1 tsp, whole = 2.1 g                  |
+| ground coriander        | 1.8 g         | Spices, coriander seed: 1 tsp = 1.8 g                     |
+| turmeric                | 3 g           | Spices, turmeric, ground: 1 tsp = 3 g                     |
+| ground chili            | 1.8 g         | Spices, pepper, red or cayenne: 1 tsp = 1.8 g             |
+| dried thyme             | 1 g           | Spices, thyme, dried: 1 tsp, leaves = 1 g                 |
+| dried rosemary          | 1.2 g         | Spices, rosemary, dried: 1 tsp = 1.2 g                    |
+| dried marjoram          | 0.6 g         | Spices, marjoram, dried: 1 tsp = 0.6 g                    |
+| caraway seeds           | 2.1 g         | Spices, caraway seed: 1 tsp = 2.1 g                       |
+| bay leaf                | 0.6 g         | Spices, bay leaf: 1 tsp, crumbled = 0.6 g                 |
+| allspice                | 1.9 g         | Spices, allspice, ground: 1 tsp = 1.9 g                   |
+| curry powder            | 2 g           | Spices, curry powder: 1 tsp = 2 g                         |
+| taco seasoning          | 2.9 g         | Seasoning mix, dry, taco, original: 2 tsp = 5.7 g         |
+| grated horseradish      | 5 g           | Horseradish, prepared: 1 tsp = 5 g                        |
+| capers                  | 2.9 g         | Capers, canned: 1 tbsp, drained = 8.6 g                   |
+| dried yeast             | 4 g           | Leavening agents, yeast, baker's, active dry: 1 tsp = 4 g |
+| baking powder           | 4.6 g         | Leavening agents, baking powder: 1 tsp = 4.6 g            |
+| lemon juice, lime juice | 5 ml          | a teaspoon of 5 ml                                        |
 
 Nutrition, the shopping list and the pantry go on by weight or volume. The lint
 refuses a `perTeaspoon` on what is counted in pieces.
@@ -375,7 +415,7 @@ profile may set on how many meals of a day and of seven days hold the same kind:
 
 | `proteinKind` | In `ingredients.json`                                                                                                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `chicken`     | chicken breast, chicken thigh                                                                                                   |
+| `chicken`     | chicken breast, chicken thigh, chicken liver                                                                                    |
 | `turkey`      | turkey breast                                                                                                                   |
 | `beef`        | ground beef                                                                                                                     |
 | `pork`        | pork tenderloin, bacon                                                                                                          |
@@ -383,14 +423,15 @@ profile may set on how many meals of a day and of seven days hold the same kind:
 | `seafood`     | shrimp                                                                                                                          |
 | `eggs`        | egg                                                                                                                             |
 | `dairy`       | whole milk, kefir, Greek yogurt, heavy cream, sour cream, cheddar, gouda, mozzarella, feta, curd cheese, cottage cheese, butter |
-| `legumes`     | chickpeas, red lentils, black beans, kidney beans, edamame, tofu                                                                |
+| `legumes`     | chickpeas, red lentils, black beans, kidney beans, broad beans, edamame, tofu                                                   |
 
 A meal is of a kind when the ingredients of that kind give at least a fifth of
 its protein: chicken in a yogurt sauce is a chicken meal, and the spoon of yogurt
 does not make it a dairy one as well. A meal may be of two kinds, or of none:
 grains, vegetables, fruit, nuts and seeds (peanut butter among them) are of no
 kind. The egg is under `dairy` as its `category`, the grouping of the shopping
-list, and a kind of its own here. Imported foods have no kind.
+list, and a kind of its own here. Duck and rabbit are of no kind, as nobody asks for fewer of
+them; imported foods have none either.
 
 ## Packs
 
@@ -536,9 +577,12 @@ the full SR Legacy corpus takes ~11 minutes.
 
 A food whose record lacks protein, fat or carbohydrate is left out and named in
 the report of the run: stored as zero, the missing one would make every recipe
-that uses the food wrong. About sixty of the four hundred foods of the
-`Foundation` set are left out so: records that hold no figures yet (bread,
-pasta, raisins) and fruit and vegetables without their carbohydrate.
+that uses the food wrong. Forty of the 424 foods of the `Foundation` set are
+left out so (read on 2026-12-26): seventeen dry beans measured without their
+water, and fruit, vegetables, juices, mayonnaise and salt without their fat or
+carbohydrate. Those of them that a kitchen here knows (leek, napa cabbage, spring
+onion, shallot, mayonnaise, prunes and a few more) are in `ingredients.json`,
+with the figures of SR Legacy.
 
 A fat is taken all the same. The set reports an oil's fat and nothing else, and
 butter's fat and water, because there is next to nothing else in them; what is

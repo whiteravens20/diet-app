@@ -64,7 +64,7 @@ const NOT_STARCH =
 const SWEET =
   /honey|sugar|maple|chocolate|cocoa|jam|date|raisin|vanilla|cinnamon|syrup|sweetener|stevia|cranberr/;
 const SWEET_FRUIT =
-  /banana|apple|berr|pear|mango|peach|plum|cherr|grape|kiwi|orange|mandarin|pineapple|melon|apricot|fig|strawberr|raspberr|blueberr|blackberr/;
+  /banana|apple|berr|pear|mango|peach|plum|prune|cherr|grape|kiwi|orange|mandarin|pineapple|melon|apricot|fig|currant|strawberr|raspberr|blueberr|blackberr/;
 const SAVOURY = new RegExp(
   [
     'garlic|onion|shallot|leek|pepper(?!mint)|soy-sauce|cumin|paprika|curry|chili|chilli',
@@ -72,7 +72,8 @@ const SAVOURY = new RegExp(
     'ketchup|vinegar|tahini|miso|turmeric|coriander|basil|oregano|thyme|rosemary|dill',
     'parsley|chive|bay-leaf|marjoram|caraway|stock|broth|bouillon|tomato|cucumber|spinach|kale',
     'broccoli|cabbage|zucchini|courgette|eggplant|lettuce|arugula|rocket|mushroom|bell-pepper',
-    'radish|celery|asparagus|cauliflower|bean|lentil|chickpea|pea($|s$|-)|corn|edamame|tempeh|bacon|ham',
+    'radish|celery|celeriac|asparagus|cauliflower|bean|lentil|chickpea|pea($|s$|-)|corn|edamame|tempeh|bacon|ham',
+    'sauerkraut|kohlrabi|sorrel|mayonnaise',
   ].join('|'),
 );
 const EGG = /(^|-)eggs?($|-)/;

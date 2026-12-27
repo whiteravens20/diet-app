@@ -323,6 +323,13 @@ reached the fibre. Two of the 20 were refused by the app's rules, none
 before: a keto dinner whose carbohydrate made it low-carb only, and a dinner
 whose method named ginger its list did not hold. $0.02 in all.
 
+On 2026-12-27, the same model and way, offered the 146 foods the catalogue holds
+since that day: 40 drafts for eaters of seven diets, eight eaters at once. 38 were
+kept; two keto main meals held too much carbohydrate. 25 of the 38 are built with
+one of the 32 foods new to it (sauerkraut, breadcrumbs, napa cabbage, capers), most
+of the Polish ones among them. The median call took 8.3 s and the slowest 18.8 s.
+$0.04 in all.
+
 #### Measured for the admin recipe batch
 
 The same run on 2026-10-13, through OpenRouter: twelve recipes in English and

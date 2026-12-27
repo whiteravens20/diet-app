@@ -1,5 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   proposeTraits,
@@ -216,6 +218,34 @@ describe('the traits a dish is proposed', () => {
     expect(taste('Oats', line(OATS, 50), line(BANANA, 100), line(SALT, 1))).toBe('sweet');
     expect(taste('Oats', line(OATS, 50), line(HONEY, 10), line(GINGER, 3))).toBe('sweet');
     expect(taste('Oats', line(OATS, 50), line(SALT, 1), line(GINGER, 3))).toBe('savoury');
+  });
+
+  it('every fruit and vegetable of the catalogue says what it makes of a dish, but for the few named here', () => {
+    const rows = JSON.parse(
+      readFileSync(join(__dirname, '../../../../data/ingredients.json'), 'utf8'),
+    ) as { slug: string; category: string; caloriesPer100: number }[];
+    const silent = (category: string) =>
+      rows
+        .filter((row) => row.category === category)
+        .filter((row) => {
+          const given = line(food(row.slug, category, row.caloriesPer100), 100);
+          return (
+            taste('A dish', given) === 'savoury' &&
+            taste('A dish', given, line(HONEY, 10)) === 'sweet'
+          );
+        })
+        .map((row) => row.slug);
+
+    expect(silent('fruits')).toEqual(['lemon', 'lime', 'lemon-juice', 'lime-juice']);
+    // In a cake or a dessert as well as in a stew.
+    expect(silent('vegetables')).toEqual([
+      'potato',
+      'carrot',
+      'sweet-potato',
+      'fresh-mint',
+      'jalapeno',
+      'rhubarb',
+    ]);
   });
 
   it('an avocado is savoury but in a mousse of cocoa', () => {

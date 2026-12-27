@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
  * A model offered a part of it misses the staples a dish needs (2026-11-06:
  * 60 dealt from 367 held no onion, garlic, tomato, rice or salt).
  */
-export const DRAFT_CATALOGUE_SIZE = 150;
+export const DRAFT_CATALOGUE_SIZE = 180;
 
 /**
  * The ingredients a model is offered for one draft, out of all that the
