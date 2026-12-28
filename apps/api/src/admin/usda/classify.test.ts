@@ -204,7 +204,19 @@ describe('what an imported food is taken to contain', () => {
       ['dairy', 'peanuts', 'soy'],
     ],
     ['Beverages, Horchata, as served in restaurant', 'Beverages', ['dairy', 'nuts']],
-    ['Potato salad, home-prepared', 'Vegetables and Vegetable Products', ['eggs', 'mustard']],
+    // The source says what it cooked it from: potatoes, egg, mayonnaise, celery, pickle relish and dry mustard.
+    [
+      'Potato salad, home-prepared',
+      'Vegetables and Vegetable Products',
+      ['celery', 'eggs', 'mustard'],
+    ],
+    ['Fish, tuna salad', 'Finfish and Shellfish Products', ['celery', 'eggs', 'fish', 'mustard']],
+    ['Ham salad spread', 'Sausages and Luncheon Meats', ['celery', 'eggs', 'mustard']],
+    [
+      'Sandwich spread, meatless',
+      'Legumes and Legume Products',
+      ['dairy', 'eggs', 'gluten', 'mustard', 'soy'],
+    ],
     ['Salad dressing, honey mustard, regular', 'Fats and Oils', ['eggs', 'mustard']],
     [
       'Salad dressing, italian dressing, commercial, regular',
@@ -220,6 +232,15 @@ describe('what an imported food is taken to contain', () => {
     ['Cabbage, kimchi', 'Vegetables and Vegetable Products', ['fish', 'shellfish']],
     ['Snacks, trail mix, regular', 'Snacks', ['nuts', 'peanuts']],
     ['Mortadella, beef, pork', 'Sausages and Luncheon Meats', ['nuts']],
+    // "Roasted in cottonseed, peanut, soybean, or sunflower oil", as the source says of the pecans.
+    ['Nuts, pecans, oil roasted, with salt added', 'Nut and Seed Products', ['nuts', 'peanuts']],
+    // No peanuts among them, and an oil that may be theirs.
+    [
+      'Nuts, mixed nuts, oil roasted, without peanuts, with salt added',
+      'Nut and Seed Products',
+      ['nuts', 'peanuts'],
+    ],
+    ['Nuts, pecans, dry roasted, with salt added', 'Nut and Seed Products', ['nuts']],
     ['Okara', 'Legumes and Legume Products', ['soy']],
   ])('takes "%s" to hold what such a food is made with', (description, category, allergens) => {
     expect(classify(description, category).allergens).toEqual(allergens);

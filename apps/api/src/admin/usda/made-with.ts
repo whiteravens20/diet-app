@@ -135,10 +135,12 @@ const KINDS: readonly Kind[] = [
   { kind: /\bhorchata\b/, holds: ['dairy', 'nuts'] },
 
   // ── mayonnaise and dressings ──
+  // Most of the salads have celery in them, the potato salad the source cooked itself as well.
   {
-    kind: /\b(potato|macaroni|pasta|egg|tuna|chicken|ham|poultry) salad\b|^(sandwich spread|sauce, horseradish)\b/,
-    holds: ['eggs', 'mustard'],
+    kind: /\b(potato|macaroni|pasta|egg|tuna|chicken|ham|poultry) salad\b/,
+    holds: ['celery', 'eggs', 'mustard'],
   },
+  { kind: /^(sandwich spread|sauce, horseradish)\b/, holds: ['eggs', 'mustard'] },
   { kind: /\bdressings?\b/, but: /\b(home recipe|sesame seed)\b/, holds: ['eggs'] },
   {
     kind: /^salad dressing, (french|italian|thousand island|peppercorn)\b/,
@@ -182,6 +184,8 @@ const KINDS: readonly Kind[] = [
   { kind: /\bsundae cone\b/, holds: ['soy'] },
   { kind: /\boriental mix\b/, holds: ['gluten', 'peanuts', 'sesame', 'soy'] },
   { kind: /\bmortadella\b/, holds: ['nuts'] },
+  // Of the oils nuts and seeds are roasted in, one is that of peanuts.
+  { kind: /\boil[- ]roasted\b/, holds: ['peanuts'] },
 ];
 
 /** Fats the source names by what they are used for ("Shortening cake mix, soybean"): nothing of that is in them. */
