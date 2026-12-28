@@ -40,11 +40,11 @@
     "eslint": "^9.39.4",
     "eslint-plugin-regexp": "3.3.3",
     "husky": "9.1.7",
-    "knip": "6.56.0",
+    "knip": "6.57.0",
     "prettier": "3.10.3",
-    "turbo": "^2.11.14",
+    "turbo": "^2.11.17",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   },
   "engines": {
     "node": ">=24"
