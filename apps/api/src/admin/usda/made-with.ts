@@ -14,6 +14,10 @@
  * Sausages and cold cuts are left as they are. What a maker fills and seasons
  * them with differs from one to the next and no name tells it, so people are
  * told to read the label, as they are of the curated ones.
+ *
+ * Whoever changes what a name is taken to hold raises `READ_AS`
+ * (`seed/data-hash.ts`): an instance is then offered the update that flags the
+ * foods it has imported already.
  */
 import type { Allergen } from '@diet-app/shared';
 

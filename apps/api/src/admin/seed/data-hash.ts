@@ -26,7 +26,7 @@ const SEED_FILES = [
  * mean something else (an allergen found in the name of an imported food), so
  * that the panel offers the update that brings it to the database.
  */
-const READ_AS = 2;
+const READ_AS = 3;
 
 /** Subdirectory globbed for per-batch recipe files shipped by the curation
  *  queue. Every `<batchId>.json` inside is folded into the seed
