@@ -1541,7 +1541,7 @@ enum AiCallOutcome {
   PENDING
   COMPLETED // the provider answered, whether or not the answer was usable
   FAILED // the provider refused, errored or could not be reached
-  TIMED_OUT
+  TIMED_OUT // the wait was over before the provider answered: it may bill what it did by then
 }
 
 model AiUsageLog {
@@ -1570,8 +1570,8 @@ model AiUsageLog {
   @@index([userId, mode, createdAt])
 }
 
-// Completed calls to the operator's provider that accounts made before they
-// were deleted, by the day they were made. The usage log of an account goes
+// Calls to the operator's provider that accounts made before they were
+// deleted and that were paid for, by the day they were made. The usage log of an account goes
 // with it; what those calls count for in the instance's monthly allowance
 // stays here, with nothing that says whose they were.
 model AiUsageOfDeletedAccounts {

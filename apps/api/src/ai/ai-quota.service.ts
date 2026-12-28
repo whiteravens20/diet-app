@@ -32,16 +32,21 @@ export interface UsageResult {
 }
 
 /**
+ * A call that was paid for: the provider answered it, whether or not the answer could be used, or was at work on it
+ * when the wait for it was over, and bills what it did. One that was refused, failed or never reached it was not.
+ */
+const PAID_FOR = Prisma.sql`"outcome" IN ('COMPLETED', 'TIMED_OUT')`;
+
+/**
  * Which rows of the usage log count against an allowance: calls to the
- * operator's provider in the last thirty days that the provider completed,
- * plus the ones still in flight. A call the provider never completed was not
- * paid for. A row left PENDING for longer than any call lasts was abandoned
- * (the process stopped in mid-call) and stops holding a place.
+ * operator's provider in the last thirty days that were paid for, plus the
+ * ones still in flight. A row left PENDING for longer than any call lasts was
+ * abandoned (the process stopped in mid-call) and stops holding a place.
  */
 const COUNTED = Prisma.sql`
   "mode" = 'admin'
   AND "createdAt" >= NOW() - INTERVAL '30 days'
-  AND ("outcome" = 'COMPLETED' OR ("outcome" = 'PENDING' AND "createdAt" >= NOW() - INTERVAL '5 minutes'))`;
+  AND (${PAID_FOR} OR ("outcome" = 'PENDING' AND "createdAt" >= NOW() - INTERVAL '5 minutes'))`;
 
 /**
  * Which days of calls made by accounts that were deleted since still count
@@ -134,7 +139,7 @@ export async function carryUsageOfAccount(
     INSERT INTO "AiUsageOfDeletedAccounts" ("day", "calls", "newAccountCalls")
     SELECT "createdAt"::date, COUNT(*), ${ofNew}
     FROM "AiUsageLog"
-    WHERE "userId" = ${userId} AND "mode" = 'admin' AND "outcome" = 'COMPLETED' AND "createdAt" >= NOW() - INTERVAL '30 days'
+    WHERE "userId" = ${userId} AND "mode" = 'admin' AND ${PAID_FOR} AND "createdAt" >= NOW() - INTERVAL '30 days'
     GROUP BY 1
     ON CONFLICT ("day") DO UPDATE SET
       "calls" = "AiUsageOfDeletedAccounts"."calls" + EXCLUDED."calls",
@@ -311,9 +316,9 @@ export class AiQuotaService {
   }
 
   /**
-   * Record how a call ended. Only a completed one keeps its place in the
-   * allowance. The row of a call is gone when its account was deleted while
-   * the provider was answering: there is nothing to record then.
+   * Record how a call ended. One that was not paid for gives its place in the
+   * allowance back. The row of a call is gone when its account was deleted
+   * while the provider was answering: there is nothing to record then.
    */
   async end(id: string, result: UsageResult): Promise<void> {
     await this.prisma.aiUsageLog.updateMany({ where: { id }, data: result });

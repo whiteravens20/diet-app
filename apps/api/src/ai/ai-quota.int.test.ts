@@ -83,6 +83,23 @@ describe("a user's monthly allowance on the operator's provider", () => {
     expect((await quota()).used).toBe(1);
   });
 
+  it('is used by a call that ran out of time, because the provider was at work on it and bills that', async () => {
+    let letGo!: () => void;
+    t.model.reply({ text: '{}', until: new Promise((resolve) => (letGo = resolve)) });
+
+    const result = await router.chat(
+      user.id,
+      [{ role: 'user', content: 'pick one' }],
+      { ...MEAL_SWAP, timeoutMs: 1_100 },
+      true,
+    );
+    letGo();
+
+    expect(result.text).toBeNull();
+    expect(await outcomes()).toEqual(['TIMED_OUT']);
+    expect(await quota()).toMatchObject({ used: 1, remaining: LIMIT - 1 });
+  });
+
   it('is not used by a provider that fails', async () => {
     t.model.reply({ status: 500, text: 'out of memory' });
 

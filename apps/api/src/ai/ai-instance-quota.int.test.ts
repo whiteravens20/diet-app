@@ -96,6 +96,11 @@ describe("the instance's monthly allowance on the operator's provider", () => {
     t.model.reply({ text: '{}', times: 10 });
     await ask(first);
     await ask(first);
+    // One of them ran out of time, which a provider bills as well; what failed is not paid for.
+    const [late] = await t.prisma.aiUsageLog.findMany();
+    const { id, ...call } = late!;
+    await t.prisma.aiUsageLog.update({ where: { id }, data: { outcome: 'TIMED_OUT' } });
+    await t.prisma.aiUsageLog.create({ data: { ...call, outcome: 'FAILED' } });
     await t
       .http()
       .delete('/api/users/me')
