@@ -9,6 +9,10 @@ docs
 # The contract of the API is what `SWAGGER_ENABLED` shows.
 !docs/api/openapi.json
 *.md
+# The image carries the API's sources for the seed: not their tests, nor what the tests share.
+**/*.test.ts
+**/*.test.tsx
+apps/api/src/testing
 .env
 .env.*
 apps/api/prisma/*.db
