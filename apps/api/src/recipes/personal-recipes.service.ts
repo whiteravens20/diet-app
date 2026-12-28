@@ -332,8 +332,9 @@ export class PersonalRecipesService {
 
   /**
    * Remove for good the personal recipes that were deleted a while ago and
-   * that nothing uses any more: no plan, favourite or favourite set, and no
-   * draft the curators have yet to decide on. A change of a plan that took one
+   * that nothing uses any more: no plan, and no draft the curators have yet to
+   * decide on. A favourite or a favourite set keeps none: its owner no longer
+   * finds the recipe there to take it out. A change of a plan that took one
    * off can no longer be undone then. Returns how many were removed.
    */
   async collectDeleted(): Promise<number> {
@@ -343,32 +344,30 @@ export class PersonalRecipesService {
         createdByUserId: { not: null },
         deletedAt: { lt: before },
         plannedMeals: { none: {} },
-        favorites: { none: {} },
       },
-      select: { id: true },
+      select: { id: true, createdByUserId: true },
     });
     const planned = await underLeftovers(
       this.prisma,
       candidates.map(({ id }) => id),
     );
     let removed = 0;
-    for (const { id } of candidates) {
+    for (const { id, createdByUserId } of candidates) {
       if (planned.has(id)) continue;
-      const inSet = await this.prisma.$queryRaw<{ found: number }[]>(Prisma.sql`
-        SELECT 1 AS found FROM "FavoriteSet" favourites, jsonb_each_text(favourites."slots"::jsonb) slot WHERE slot.value = ${id} LIMIT 1
-      `);
       // A draft still in review is promoted from the recipes it stands for.
       const inReview = await this.prisma.recipeDraft.count({
         where: { sourceRecipeIds: { has: id }, status: { in: ['PENDING', 'APPROVED'] } },
       });
-      if (inSet.length > 0 || inReview > 0) continue;
+      if (inReview > 0) continue;
       await this.prisma.$transaction(async (tx) => {
         // A decided draft keeps no pointer to a row that is gone.
         await tx.$executeRaw(Prisma.sql`
           UPDATE "RecipeDraft" SET "sourceRecipeIds" = array_remove("sourceRecipeIds", ${id}) WHERE ${id} = ANY("sourceRecipeIds")
         `);
         await forgetUndosOf(tx, [id]);
-        await tx.recipe.delete({ where: { id } });
+        await this.leaveSets(tx, createdByUserId!, id);
+        // Made again by its owner meanwhile, it is one of their recipes once more, and stays.
+        await tx.recipe.delete({ where: { id, deletedAt: { lt: before } } });
       });
       removed += 1;
     }
@@ -542,6 +541,29 @@ export class PersonalRecipesService {
       WHERE favourites."profileId" IN (SELECT id FROM "Profile" WHERE "userId" = ${userId})
         AND EXISTS (SELECT 1 FROM jsonb_each_text(favourites."slots"::jsonb) slot WHERE slot.value = ${from})
     `);
+  }
+
+  /**
+   * Take a recipe out of the favourite sets of the user, as it is about to be
+   * removed for good; a set that held nothing else goes with it.
+   */
+  private async leaveSets(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    recipeId: string,
+  ): Promise<void> {
+    await tx.$executeRaw(Prisma.sql`
+      UPDATE "FavoriteSet" favourites
+      SET "slots" = (
+            SELECT COALESCE(jsonb_object_agg(slot.key, slot.value), '{}'::jsonb)
+            FROM jsonb_each_text(favourites."slots"::jsonb) slot
+            WHERE slot.value <> ${recipeId}
+          ),
+          "updatedAt" = now()
+      WHERE favourites."profileId" IN (SELECT id FROM "Profile" WHERE "userId" = ${userId})
+        AND EXISTS (SELECT 1 FROM jsonb_each_text(favourites."slots"::jsonb) slot WHERE slot.value = ${recipeId})
+    `);
+    await tx.favoriteSet.deleteMany({ where: { profile: { userId }, slots: { equals: {} } } });
   }
 
   /**

@@ -874,7 +874,8 @@ Once when it starts and every hour after that it:
 - removes notifications nobody will look at again: read more than 60 days ago, or unread
   for a year;
 - removes what was said to be taken out of the freezer for a day, 60 days after that day;
-- removes personal recipes that were deleted, once nothing uses them any more;
+- removes personal recipes seven days after they were deleted, once no plan holds them and
+  they do not wait for the curators;
 - removes the tokens of sessions that have ended, and links, sign-in challenges and codes of
   a browser's sign-in that were used or have expired;
 - removes what an addition sent twice is known by, a week after it was sent;

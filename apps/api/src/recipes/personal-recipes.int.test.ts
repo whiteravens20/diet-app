@@ -615,17 +615,9 @@ describe('deleted recipes nobody uses any more', () => {
     const recent = await make('Deleted yesterday', new Date(Date.now() - 86_400_000));
     const live = await make('Not deleted', null);
     const planned = await make('Deleted, still in a plan', longAgo);
-    const favourite = await make('Deleted, still a favourite', longAgo);
-    const inSet = await make('Deleted, still in a favourite set', longAgo);
     await t.prisma.plannedMeal.update({
       where: { id: account.plan.days[0]!.meals[0]!.id },
       data: { recipeId: planned.id },
-    });
-    await t.prisma.favorite.create({
-      data: { profileId: account.profile.id, recipeId: favourite.id },
-    });
-    await t.prisma.favoriteSet.create({
-      data: { profileId: account.profile.id, label: 'Old', slots: { lunch: inSet.id } },
     });
 
     expect(await personal.collectDeleted()).toBe(1);
@@ -634,9 +626,73 @@ describe('deleted recipes nobody uses any more', () => {
       await t.prisma.recipe.findMany({ where: { createdByUserId: account.user.id } })
     ).map((row) => row.id);
     expect(left).not.toContain(gone.id);
-    expect(left).toEqual(
-      expect.arrayContaining([recent.id, live.id, planned.id, favourite.id, inSet.id]),
+    expect(left).toEqual(expect.arrayContaining([recent.id, live.id, planned.id]));
+  });
+
+  it('are held by no favourite and no favourite set, where their owner sees them no more', async () => {
+    const account = await anAccount();
+    const other = await anAccount();
+    const kept = await aRecipeOfTheirOwn(other);
+    const [marked, avoided, inSet] = await Promise.all(
+      ['Marked', 'Avoided', 'In sets'].map((title) =>
+        t.prisma.recipe.create({
+          data: {
+            title,
+            description: '',
+            servings: 1,
+            prepMinutes: 1,
+            cookMinutes: 1,
+            origin: 'swap',
+            createdByUserId: account.user.id,
+          },
+        }),
+      ),
     );
+    const curated = await t.prisma.recipe.findFirstOrThrow({ where: { createdByUserId: null } });
+    await t.prisma.favorite.createMany({
+      data: [
+        { profileId: account.profile.id, recipeId: marked!.id },
+        { profileId: account.profile.id, recipeId: avoided!.id, sentiment: 'avoid' },
+        { profileId: account.profile.id, recipeId: curated.id },
+      ],
+    });
+    const setOf = (profileId: string, label: string, slots: Record<string, string>) =>
+      t.prisma.favoriteSet.create({ data: { profileId, label, slots } });
+    await setOf(account.profile.id, 'Two', { lunch: inSet!.id, dinner: curated.id });
+    await setOf(account.profile.id, 'Alone', { lunch: inSet!.id });
+    await setOf(account.profile.id, 'Without it', { lunch: curated.id });
+    await setOf(other.profile.id, "Another account's", { lunch: kept });
+    for (const recipe of [marked!, avoided!, inSet!])
+      await t.http().delete(`/api/recipes/${recipe.id}`).set(as(account.user)).expect(204);
+    const setsOf = async (owner: Account) =>
+      Object.fromEntries(
+        (
+          await t.prisma.favoriteSet.findMany({ where: { profile: { userId: owner.user.id } } })
+        ).map((set) => [set.label, set.slots]),
+      );
+
+    // Within the week nothing of them goes: made again, one is the recipe it was, with its marks.
+    expect(await personal.collectDeleted()).toBe(0);
+    expect(Object.keys(await setsOf(account)).sort()).toEqual(['Alone', 'Two', 'Without it']);
+
+    await t.prisma.recipe.updateMany({
+      where: { deletedAt: { not: null } },
+      data: { deletedAt: new Date(Date.now() - 8 * 86_400_000) },
+    });
+    expect(await personal.collectDeleted()).toBe(3);
+
+    expect(await t.prisma.recipe.count({ where: { createdByUserId: account.user.id } })).toBe(0);
+    expect(
+      await t.prisma.favorite.findMany({
+        where: { profileId: account.profile.id },
+        select: { recipeId: true },
+      }),
+    ).toEqual([{ recipeId: curated.id }]);
+    expect(await setsOf(account)).toEqual({
+      Two: { dinner: curated.id },
+      'Without it': { lunch: curated.id },
+    });
+    expect(await setsOf(other)).toEqual({ "Another account's": { lunch: kept } });
   });
 
   it('wait for the curators while a draft that stands for them is undecided, and leave no pointer behind after', async () => {
