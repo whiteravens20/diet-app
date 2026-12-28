@@ -53,6 +53,7 @@ describe("a line of a recipe's ingredient list", () => {
     ['1.500 g potatoes', '1500 g | potatoes'],
     ['1,000 ml water', '1000 ml | water'],
     ['2,250g beef', '2250 g | beef'],
+    ['2,268 g potatoes', '2268 g | potatoes'],
   ])(
     '%s holds thousands, which three digits after a mark are of grams and millilitres',
     (line, expected) => {
@@ -64,6 +65,12 @@ describe("a line of a recipe's ingredient list", () => {
     ['2,25 g saffron', '2.3 g | saffron'],
     ['0,125 l milk', '125 ml | milk'],
     ['1.125 kg flour', '1125 g | flour'],
+    // What a page made of a cup, half a pound, an ounce and a quarter, a tablespoon and a teaspoon.
+    ['236.588 ml milk', '236.6 ml | milk'],
+    ['226.796 g butter', '226.8 g | butter'],
+    ['35,437 g rolled oats', '35.4 g | rolled oats'],
+    ['14.787 ml lemon juice', '14.8 ml | lemon juice'],
+    ['4.929 ml vanilla extract', '4.9 ml | vanilla extract'],
   ])('%s holds a decimal mark all the same', (line, expected) => {
     expect(read(line)).toBe(expected);
   });

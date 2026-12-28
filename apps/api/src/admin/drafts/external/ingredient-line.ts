@@ -128,8 +128,12 @@ const FRACTIONS: Record<string, string> = {
 /** `1`, `1.5`, `1,5`, `1/2` or `1 1/2` at the start of a text, and what follows it. */
 const AMOUNT = /^(?:(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+(?:[.,]\d+)?))\s*/;
 
-/** `1,500` and `1.500`: before three digits the mark of thousands, where a unit is too small for a thousandth of it to be meant. */
-const THOUSANDS = /^([1-9]\d{0,2})[.,](\d{3})$/;
+/**
+ * `1,500` and `1.500`: one digit, a mark and three more are thousands, where a unit is too small for a thousandth of it
+ * to be meant. After a dot only a round number is: a page that converted its amounts wrote `4.929 ml` of a teaspoon,
+ * and `236.588 ml` of a cup.
+ */
+const THOUSANDS = /^([1-9])(?:,(\d{3})|\.(\d{2}0))$/;
 
 export function parseIngredientLine(text: string): ParsedLine {
   let rest = text
@@ -169,7 +173,7 @@ export function parseIngredientLine(text: string): ParsedLine {
   // A gram and a half is no amount of a recipe with three digits after its mark: "1,500 g of potatoes" are 1500 g.
   const thousands = THOUSANDS.exec(plain ?? '');
   if (thousands && measure.unit !== 'piece' && measure.of === 1)
-    quantity = Number(`${thousands[1]}${thousands[2]}`);
+    quantity = Number(`${thousands[1]}${thousands[2] ?? thousands[3]}`);
 
   // What stands after a comma or a bracket is not the food's name.
   const name = (rest.replace(/^of\s+/i, '').split(/[,(]/, 1)[0] ?? '').trim();
