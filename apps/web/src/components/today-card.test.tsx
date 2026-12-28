@@ -199,6 +199,30 @@ describe("today's card on the dashboard", () => {
     expect(screen.getByRole('dialog', { name: 'The diary window' })).toBeInTheDocument();
   });
 
+  it('says on the card, and not in the window opened since, why the entry before was not written', async () => {
+    shown(aDay());
+    let refuse: (why: Error) => void = () => undefined;
+    const post = vi
+      .spyOn(api, 'post')
+      .mockReturnValue(new Promise((_, reject) => (refuse = reject)) as never);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: texts.addTitle }));
+    await user.click(screen.getByRole('button', { name: 'Write it' }));
+    await user.click(screen.getByRole('button', { name: 'Close it' }));
+    await user.click(screen.getByRole('button', { name: texts.addTitle }));
+    await act(async () => refuse(new ApiClientError(0, 'NETWORK', 'Failed to fetch')));
+
+    const said = screen.getByRole('alert');
+    expect(said).toHaveTextContent(messages.errors.NETWORK);
+    expect(screen.getByRole('dialog', { name: 'The diary window' })).not.toContainElement(said);
+
+    // It goes as the next entry is sent.
+    post.mockReturnValue(new Promise(() => undefined) as never);
+    await user.click(screen.getByRole('button', { name: 'Write it' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it("reads the bell again once an entry is written, the day's reminder read by the API", async () => {
     const { client } = shown(aDay());
     const invalidated = vi.spyOn(client, 'invalidateQueries');

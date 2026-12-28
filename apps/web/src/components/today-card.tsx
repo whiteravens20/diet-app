@@ -53,7 +53,9 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
   });
   // The window that adds an entry, on the meal it opens at: each opening is one of its own.
   const [adding, setAdding] = useState<{ slot: MealType } | null>(null);
+  // Why an entry was not written: said in the window it was written in, and on the card once that is put away.
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   // An entry of today sizes the day of its plan again: said here in a word, the plan shows how.
   const [resized, setResized] = useState(false);
   const add = useMutation({
@@ -61,6 +63,7 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
       api.post<WrittenDiaryEntry>('/diary/entries', body),
     onMutate: () => {
       setError(null);
+      setFailed(null);
       setResized(false);
       return adding;
     },
@@ -80,7 +83,8 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
       if (written.kind === 'ingredient' || written.kind === 'recipe')
         eatenPantry.ask(`/diary/entries/${written.id}`, 'take');
     },
-    onError: (e) => setError(errorText(e, t('errAdd'))),
+    onError: (e, _body, window) =>
+      (window === adding ? setError : setFailed)(errorText(e, t('errAdd'))),
   });
   const shown = day.data;
 
@@ -121,6 +125,11 @@ export function TodayCard({ profile, children }: { profile: Profile; children?: 
         {resized && (
           <p role="status" className="text-sm text-muted-foreground">
             {tPlans('rebalanceTitle')}
+          </p>
+        )}
+        {failed && (
+          <p role="alert" className="text-sm text-destructive">
+            {failed}
           </p>
         )}
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
