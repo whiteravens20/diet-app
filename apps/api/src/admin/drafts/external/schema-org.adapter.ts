@@ -14,7 +14,10 @@ import type { ExternalRecipe, ExternalRecipeSource } from './external-recipe.js'
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The signs a page writes by a name, of those a recipe has; a letter with an accent is its letter and the accent's name. */
+/**
+ * The signs a page writes by a name, of those a recipe has. A name in capitals that is not here is the one in small
+ * letters (`&NBSP;`); a letter with an accent is its letter and the accent's name.
+ */
 const SIGNS: Readonly<Record<string, string>> = {
   amp: '&',
   lt: '<',
@@ -22,19 +25,52 @@ const SIGNS: Readonly<Record<string, string>> = {
   quot: '"',
   apos: "'",
   nbsp: ' ',
+  ensp: ' ',
+  emsp: ' ',
+  thinsp: ' ',
+  shy: '',
   deg: '°',
   frac12: '½',
   frac14: '¼',
   frac34: '¾',
+  frac13: '⅓',
+  frac23: '⅔',
+  frac18: '⅛',
+  frasl: '⁄',
   times: '×',
+  plusmn: '±',
+  minus: '−',
+  middot: '·',
+  sdot: '⋅',
+  bull: '•',
   ndash: '–',
   mdash: '—',
   hellip: '…',
   lsquo: '‘',
   rsquo: '’',
+  sbquo: '‚',
   ldquo: '“',
   rdquo: '”',
+  bdquo: '„',
+  lsaquo: '‹',
+  rsaquo: '›',
+  laquo: '«',
+  raquo: '»',
+  prime: '′',
+  Prime: '″',
+  reg: '®',
+  trade: '™',
+  copy: '©',
+  euro: '€',
   szlig: 'ß',
+  aelig: 'æ',
+  AElig: 'Æ',
+  oelig: 'œ',
+  OElig: 'Œ',
+  oslash: 'ø',
+  Oslash: 'Ø',
+  lstrok: 'ł',
+  Lstrok: 'Ł',
 };
 const ACCENTS: Readonly<Record<string, string>> = {
   acute: '\u0301',
@@ -45,6 +81,8 @@ const ACCENTS: Readonly<Record<string, string>> = {
   ring: '\u030a',
   caron: '\u030c',
   cedil: '\u0327',
+  ogon: '\u0328',
+  dot: '\u0307',
 };
 
 /** A text without the entities of HTML, which the JSON-LD of a page often keeps: "Mac &amp; cheese", "&#189; cup". */
@@ -58,10 +96,10 @@ const withoutEntities = (text: string): string =>
         // Half of a pair is no sign, and one that steers a terminal no text.
         return /[\p{Cs}\p{Cc}]/u.test(sign) && !/\s/.test(sign) ? written : sign;
       }
+      const sign = SIGNS[name] ?? SIGNS[name.toLowerCase()];
+      if (sign !== undefined) return sign;
       const accent = ACCENTS[name.slice(1).toLowerCase()];
-      return accent
-        ? `${name[0]}${accent}`.normalize('NFC')
-        : (SIGNS[name.toLowerCase()] ?? written);
+      return accent ? `${name[0]}${accent}`.normalize('NFC') : written;
     },
   );
 

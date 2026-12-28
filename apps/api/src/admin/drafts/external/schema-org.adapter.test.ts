@@ -61,6 +61,17 @@ describe('a document of schema.org recipes', () => {
     });
   });
 
+  it.each([
+    ['Zupa &bdquo;krem&rdquo; z dyni', 'Zupa „krem” z dyni'],
+    ['Tarte &laquo;&nbsp;Tatin&nbsp;&raquo;', 'Tarte « Tatin »'],
+    ['&Oslash;stershatte med l&oslash;g', 'Østershatte med løg'],
+    ['&Zdot;urek z jajkiem i kie&lstrok;bas&aogon;', 'Żurek z jajkiem i kiełbasą'],
+    ['Pain au levain, 450&deg; F&NBSP;&middot; 30&prime;', 'Pain au levain, 450° F · 30′'],
+    ['Pumper&shy;nickel', 'Pumpernickel'],
+  ])('has the signs of its language where the page wrote their names: %s', (written, title) => {
+    expect(read({ ...oats, name: written })[0]).toMatchObject({ title });
+  });
+
   it('is one recipe, a list of them, or a graph that holds some among other things', () => {
     const page = {
       '@context': 'https://schema.org',
