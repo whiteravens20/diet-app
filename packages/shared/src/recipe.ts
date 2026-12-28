@@ -43,10 +43,6 @@ export const RecipeIngredient = z.object({
 export type RecipeIngredient = z.infer<typeof RecipeIngredient>;
 
 /**
- * A recipe. Nutrition is always **derived** from `ingredients` against the
- * curated database — it is never authored directly, including by AI.
- */
-/**
  * The address of a page: http or https and nothing else. An address is shown
  * as a link, and `javascript:` is an address too as far as a parser goes.
  */
@@ -65,6 +61,10 @@ export const RecipeSource = z.object({
 });
 export type RecipeSource = z.infer<typeof RecipeSource>;
 
+/**
+ * A recipe. Nutrition is always **derived** from `ingredients` against the
+ * curated database — it is never authored directly, including by AI.
+ */
 export const Recipe = z.object({
   id: z.string().uuid(),
   title: z.string(),

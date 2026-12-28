@@ -3,10 +3,6 @@
 import * as z from './zod.js';
 import { AiProvider } from './enums.js';
 
-/**
- * Per-user AI provider configuration. The API key is **write-only** — it is
- * encrypted at rest and never returned; the API exposes only `hasKey`.
- */
 /** A provider's key, the address of a provider's server and the name of a model: none longer than any provider's are. */
 const apiKey = z.string().min(1).max(500);
 const baseUrl = z.string().url().max(500);
@@ -24,6 +20,11 @@ const model = z.string().min(1).max(200);
 export const AiDataPolicy = z.enum(['any', 'no_training', 'no_retention']);
 export type AiDataPolicy = z.infer<typeof AiDataPolicy>;
 
+/**
+ * An account's configuration of an AI provider, as it is saved. The key is
+ * **write-only**: it is encrypted at rest and never returned, and the API says
+ * only whether there is one (`hasKey`).
+ */
 export const AiProviderConfigInput = z
   .object({
     provider: AiProvider,

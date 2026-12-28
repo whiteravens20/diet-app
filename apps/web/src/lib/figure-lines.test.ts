@@ -52,7 +52,6 @@ const LOOSE_COUNT = /(#|\{\w+, number[^{}]*\}|(?<![\p{L}\p{N}.,])\d+(?:[.,]\d+)?
 const withoutComments = (code: string): string =>
   code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
-/** Where a narrow screen may break a text: its pieces between plain spaces, a held space shown as one. */
 /**
  * The pieces a narrow screen may break a line into: at a plain space, and after a dash with no word
  * joiner after it; a no-break space reads as the space it is, a word joiner as nothing.
