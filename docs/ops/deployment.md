@@ -478,8 +478,9 @@ against the limits below. Who may pick it is `AI_ADMIN_ACCESS`:
 - `everyone`: every account.
 
 An account that loses its access keeps its mode, and its next request is refused with the
-reason. Only requests the provider answered are counted, whether or not the answer could
-be used; a failure or a timeout is not. All of it is counted over the last thirty days:
+reason. Requests the provider answered are counted, whether or not the answer could be
+used, and so are those that ran out of time, because a provider bills them too; an error
+or a refused connection is not. All of it is counted over the last thirty days:
 
 | Limit                     | Setting                                                                                                        | Default      |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------ |

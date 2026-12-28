@@ -1559,8 +1559,8 @@ model AiUsageLog {
   // count against the monthly allowance; 'byok' is the user's own. Null on
   // rows logged before the mode was recorded.
   mode         String?
-  // Only COMPLETED calls, and PENDING ones still in flight, count against an
-  // allowance: a call the provider never completed was not paid for.
+  // Calls that were paid for, COMPLETED or TIMED_OUT, and PENDING ones still
+  // in flight count against an allowance. One that FAILED was not paid for.
   outcome      AiCallOutcome
   promptTokens Int           @default(0)
   outputTokens Int           @default(0)
@@ -1572,9 +1572,9 @@ model AiUsageLog {
 }
 
 // Calls to the operator's provider that accounts made before they were
-// deleted and that were paid for, by the day they were made. The usage log of an account goes
-// with it; what those calls count for in the instance's monthly allowance
-// stays here, with nothing that says whose they were.
+// deleted and that were paid for, by the day they were made. The usage log of
+// an account goes with it; what those calls count for in the instance's
+// monthly allowance stays here, with nothing that says whose they were.
 model AiUsageOfDeletedAccounts {
   day   DateTime @id @db.Date
   calls Int
