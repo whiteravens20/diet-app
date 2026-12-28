@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { OneAtATime } from '../common/one-at-a-time.js';
 import { countedAddress, countedNetwork, NETWORK_SHARE } from './client-address.js';
 
 /** The wrong sign-in in a row after which a client has to wait. */
@@ -44,9 +45,20 @@ interface Attempts {
 export class SignInGate {
   private readonly logger = new Logger('SignIn');
   private readonly clients = new Map<string, Attempts>();
+  private readonly signIns = new OneAtATime();
 
   /** The clock, replaceable in a test. */
   now: () => number = Date.now;
+
+  /**
+   * `signIn`, from the look at whether the client has to wait to the count of how it ended, once the ones the client,
+   * or its network, sent before it have ended. For a credential that takes a while to check: every try sent together
+   * would otherwise be looked at before the first had been counted.
+   */
+  inTurn<T>(door: string, client: string, signIn: () => Promise<T>): Promise<T> {
+    // The widest of what the client is counted as: whatever a try adds to is settled before the next one is looked at.
+    return this.signIns.run(countsOf(door, client).at(-1)!.key, signIn);
+  }
 
   /**
    * Refuse a client that has to wait, or whose network has to, before its

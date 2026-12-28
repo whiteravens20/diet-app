@@ -2,6 +2,7 @@
 
 import { Logger } from '@nestjs/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Passwords } from '../common/passwords.js';
 import { MailService } from '../mail/mail.service.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aUser, type TestUser } from '../testing/factories.js';
@@ -123,6 +124,31 @@ describe("the password an account's settings ask for again", () => {
         where: { userId: user.id, kind: 'password_checks_held' },
       }),
     ).toBe(1);
+  });
+
+  it('looks at tries sent together one after another: five wrong ones, and none after them, a right one either', async () => {
+    const passwords = t.app.get(Passwords);
+    const matches = passwords.matches.bind(passwords);
+    let goOn!: () => void;
+    const held = new Promise<void>((resolve) => (goOn = resolve));
+    const looked = vi.spyOn(passwords, 'matches').mockImplementation(async (given, hash) => {
+      await held;
+      return matches(given, hash);
+    });
+    const asked = vi.spyOn(checks, 'prove');
+
+    const wrong = Array.from({ length: 12 }, () => refusal(wrongPassword()));
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(12));
+    const right = refusal(rightPassword());
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(13));
+    goOn();
+
+    expect((await Promise.all(wrong)).map((answer) => answer.status).sort()).toEqual([
+      ...Array<number>(5).fill(401),
+      ...Array<number>(7).fill(429),
+    ]);
+    expect(await right).toMatchObject({ status: 429, error: 'TOO_MANY_PASSWORD_CHECKS' });
+    expect(looked).toHaveBeenCalledTimes(5);
   });
 
   it("forgets an account's wrong passwords after an hour without one, and keeps every account's count its own", async () => {

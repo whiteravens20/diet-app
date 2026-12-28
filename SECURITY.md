@@ -22,6 +22,8 @@ What the code guarantees today, and what it deliberately does not protect agains
 - [x] An access token holds the account's id and nothing else about the account; every signed token is made with one fixed algorithm and says what it is for, and a reader asks for both
 - [x] Refresh tokens stored hashed and revocable — rotated on use, revoked on logout and on password reset
 - [x] Password-reset, e-mail-verification and e-mail-change tokens are single-use, time-limited and stored hashed
+- [x] A new password, set or reset, and a new address end what the account began before it: every session, a reset or a change of address not followed yet, and a sign-in still under way, one that waits for its second step among them
+- [x] Wrong current passwords are counted with the account where its settings ask for the password again: after five in a row the next one waits, half a minute at first and twice as long after each further one, up to a quarter of an hour. Tries sent at once are looked at one after another, there and at the reviewers' sign-in, so that sending many is no way around the count
 - [x] A password-reset link is never written to the log in production; without SMTP it is logged outside production only
 - [x] Optional two-step sign-in for accounts and for the administrator: a code from an authenticator app (RFC 6238) after the password. The secret is encrypted at rest and bound to its owner, and a code is accepted once
 - [x] Wrong codes are counted with the account, wherever they come from and across restarts: after five in a row the next one waits, half a minute at first and twice as long after each further one, up to a day. Codes for one account are looked at one after another, so sending many at once is no way around the count

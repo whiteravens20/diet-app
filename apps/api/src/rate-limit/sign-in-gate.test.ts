@@ -84,6 +84,50 @@ describe('the gate that slows down wrong sign-ins', () => {
     expect(wait('admin', '203.0.113.7')).toBe(30);
   });
 
+  describe('for a credential that takes a while to check', () => {
+    /** A wrong sign-in of each of `clients`, all sent together: how many of them were looked at. */
+    const together = async (clients: string[]): Promise<number> => {
+      let lookedAt = 0;
+      await Promise.allSettled(
+        clients.map((client) =>
+          gate.inTurn('reviewer', client, async () => {
+            gate.assertOpen('reviewer', client);
+            lookedAt += 1;
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            gate.failed('reviewer', client);
+          }),
+        ),
+      );
+      return lookedAt;
+    };
+
+    it('looks at sign-ins sent together one after another, and at no more of them than one by one', async () => {
+      expect(await together(Array<string>(12).fill('203.0.113.7'))).toBe(5);
+    });
+
+    it('does so for the addresses of one network as well, which are counted together', async () => {
+      // Five each of six /64 networks of one /56: fifteen wrong ones of all of them make every one of them wait.
+      const clients = Array.from({ length: 30 }, (_, i) => `2001:db8:0:${(i % 6) + 1}::1`);
+
+      expect(await together(clients)).toBe(15);
+    });
+
+    it('hands on what a sign-in answered and what it threw, and keeps no other client waiting', async () => {
+      let letGo!: () => void;
+      const held = new Promise<void>((resolve) => (letGo = resolve));
+      const slow = gate.inTurn('reviewer', '203.0.113.7', () => held.then(() => 'in'));
+
+      expect(await gate.inTurn('reviewer', '203.0.113.8', async () => 'in as well')).toBe(
+        'in as well',
+      );
+      await expect(
+        gate.inTurn('reviewer', '203.0.113.8', () => Promise.reject(new Error('wrong'))),
+      ).rejects.toThrow('wrong');
+      letGo();
+      expect(await slow).toBe('in');
+    });
+  });
+
   it('forgets a client that has not failed for an hour', () => {
     fail(4);
     time += 61 * 60_000;

@@ -137,16 +137,17 @@ export class ReviewController {
       });
     }
     const client = req.ip ?? 'unknown';
-    this.gate.assertOpen('reviewer', client, res);
-    const ok = await this.passwords.matches(body.password, reviewerPasswordHash);
-    if (!ok) {
-      this.gate.failed('reviewer', client);
-      throw new UnauthorizedException({
-        error: 'INVALID_REVIEWER_PASSWORD',
-        message: 'Invalid password.',
-      });
-    }
-    this.gate.succeeded('reviewer', client);
+    await this.gate.inTurn('reviewer', client, async () => {
+      this.gate.assertOpen('reviewer', client, res);
+      if (!(await this.passwords.matches(body.password, reviewerPasswordHash))) {
+        this.gate.failed('reviewer', client);
+        throw new UnauthorizedException({
+          error: 'INVALID_REVIEWER_PASSWORD',
+          message: 'Invalid password.',
+        });
+      }
+      this.gate.succeeded('reviewer', client);
+    });
 
     const secret = resolveReviewerSecret(this.config);
     const { token, maxAgeSeconds } = signReviewerCookie(this.jwt, secret, {

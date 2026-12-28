@@ -3,10 +3,12 @@
 import { Logger } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HeldSignIns } from '../auth/held-sign-ins.js';
+import { Passwords } from '../common/passwords.js';
 import { MailService } from '../mail/mail.service.js';
 import { resetDatabase } from '../testing/database.js';
 import { asAdmin, aUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
+import { SignInGate } from './sign-in-gate.js';
 import { WebServer } from './web-server.js';
 
 /** One reverse proxy stands in front and is trusted: it writes the client's address into the header. */
@@ -396,5 +398,45 @@ describe('rate limits behind one trusted proxy', () => {
       (await signIn('integration-test-admin-password', '203.0.113.50').expect(429)).body.error,
     ).toBe('TOO_MANY_ATTEMPTS');
     await signIn('integration-test-admin-password', '203.0.113.60').expect(204);
+  });
+
+  it("looks at the reviewers' password once the tries a client sent before have been counted: the one after the fifth wrong one waits", async () => {
+    await t
+      .http()
+      .patch('/api/admin/instance-settings')
+      .set(basic)
+      .send({ reviewerEnabled: true, reviewerPassword: 'Reviewers-Passw0rd' })
+      .expect(200);
+    const gate = t.app.get(SignInGate);
+    const passwords = t.app.get(Passwords);
+    const matches = passwords.matches.bind(passwords);
+    let goOn!: () => void;
+    const held = new Promise<void>((resolve) => (goOn = resolve));
+    const looked = vi
+      .spyOn(passwords, 'matches')
+      .mockImplementation((given, hash) => held.then(() => matches(given, hash)));
+    const asked = vi.spyOn(gate, 'inTurn');
+    const signIn = async (password: string) => {
+      const res = await t
+        .http()
+        .post('/api/review/auth')
+        .set({ Origin: 'http://localhost:3000', 'X-Forwarded-For': '203.0.113.70' })
+        .send({ password, label: 'pl reviewer' });
+      return [res.status, res.body.error];
+    };
+    for (let i = 0; i < 4; i += 1) gate.failed('reviewer', '203.0.113.70');
+
+    // The right one is sent while the fifth wrong one is being looked at.
+    const wrong = signIn('not-the-password');
+    await vi.waitFor(() => expect(looked).toHaveBeenCalledTimes(1));
+    const right = signIn('Reviewers-Passw0rd');
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(2));
+    goOn();
+
+    expect(await wrong).toEqual([401, 'INVALID_REVIEWER_PASSWORD']);
+    expect(await right).toEqual([429, 'TOO_MANY_ATTEMPTS']);
+    expect(looked).toHaveBeenCalledTimes(1);
+    looked.mockRestore();
+    asked.mockRestore();
   });
 });

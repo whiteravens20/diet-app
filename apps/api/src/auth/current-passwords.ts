@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { holdAccount } from '../common/hold.js';
+import { OneAtATime } from '../common/one-at-a-time.js';
 import { Passwords } from '../common/passwords.js';
 import { storedLocale } from '../common/stored-settings.js';
 import { MailService } from '../mail/mail.service.js';
@@ -49,12 +50,16 @@ interface Checks {
  * it. When the wait first starts the owner is told by mail, once a day, and the log says so without naming the
  * account. Each route that asks also lets an account five tries a minute (`PASSWORD_CHECK`).
  *
+ * Tries an account sends together are looked at one after another: checking a password takes its time, and every one
+ * of them would otherwise be looked at before the first had been counted.
+ *
  * Counts live in this process, as the sign-in gate's do: a restart forgets them.
  */
 @Injectable()
 export class CurrentPasswords {
   private readonly logger = new Logger('Password');
   private readonly accounts = new Map<string, Checks>();
+  private readonly tries = new OneAtATime();
 
   /** The clock, replaceable in a test. */
   now: () => number = Date.now;
@@ -67,7 +72,12 @@ export class CurrentPasswords {
   ) {}
 
   /** Pass where `given` is the password of `holder`, or throw: 401 `INVALID_PASSWORD`, 429 while its tries wait. */
-  async prove(holder: Holder, given: string): Promise<void> {
+  prove(holder: Holder, given: string): Promise<void> {
+    return this.tries.run(holder.id, () => this.look(holder, given));
+  }
+
+  /** One try, once the ones before it have been counted. */
+  private async look(holder: Holder, given: string): Promise<void> {
     const now = this.now();
     const waitMs = (this.accounts.get(holder.id)?.blockedUntil ?? 0) - now;
     if (waitMs > 0) {
