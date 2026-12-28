@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -454,6 +454,21 @@ describe("the reviewer's queue", () => {
 
     expect(draft(1, 1)).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: text.fieldTitle })).toHaveValue('Zupa');
+  });
+
+  it('goes a draft on for each press, however soon after the one before, and stops at the last', async () => {
+    await renderQueue([
+      recipe(FIRST, 'Owsianka'),
+      recipe(SECOND, 'Jajecznica'),
+      recipe(THIRD, 'Zupa'),
+    ]);
+
+    // Four presses before the page is drawn again.
+    act(() => {
+      for (let press = 0; press < 4; press += 1) fireEvent.click(button(text.next));
+    });
+
+    expect(draft(3, 3)).toBeInTheDocument();
   });
 
   it('keeps what is typed into a step while the text before it is being saved', async () => {

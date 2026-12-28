@@ -165,9 +165,16 @@ function Queue({ locale, kind, onDecided }: QueueProps) {
     void onDecided?.();
   };
   // A step with a button leaves the focus on the button, which stays there at either end; the keys keep it on the
-  // draft.
+  // draft. It goes from where the queue stands by then: an answer may have taken a draft away since it was drawn.
   const step = (by: 1 | -1): void =>
-    setPage((now) => now && { ...now, at: at + by, cameUp: false });
+    setPage(
+      (now) =>
+        now && {
+          ...now,
+          at: Math.max(0, Math.min(now.at + by, now.drafts.length - 1)),
+          cameUp: false,
+        },
+    );
   const place: DraftPlace = {
     label: t('draftLabel', { current: at + 1, visible: drafts.length }),
     keys,
