@@ -62,6 +62,14 @@ const StoredMeal = z.object({
   plate: z.unknown().optional(),
   /** The user's hold on its portion; left out by a leftover kept before a hold went with its dish. */
   portionHeld: z.boolean().optional(),
+  /**
+   * What was taken off the pantry for it, what its pot holds for it, and whether it takes eggs in whole pieces: a meal
+   * carried whole leaves its day with all of it. Left out by a leftover kept before they were.
+   */
+  pantryMoves: z.unknown().optional(),
+  cookedServings: z.number().nullable().optional(),
+  potHeld: z.boolean().optional(),
+  wholePieces: z.boolean().optional(),
   /** The shared meal it was part of: linked again where the other person's meal still holds the dish there. */
   shared: z
     .object({ jointPlanId: z.string(), apart: z.boolean(), otherMealId: z.string() })
@@ -134,6 +142,12 @@ const fieldsOf = (meal: StoredMeal) => ({
   rests: restsAsJson(restsOf(meal.rests)),
   plate: plateAsJson(plateOfMeal(meal.plate)),
   ...(meal.portionHeld === undefined ? {} : { portionHeld: meal.portionHeld }),
+  ...(meal.pantryMoves === undefined
+    ? {}
+    : { pantryMoves: meal.pantryMoves as Prisma.InputJsonValue }),
+  ...(meal.cookedServings === undefined ? {} : { cookedServings: meal.cookedServings }),
+  ...(meal.potHeld === undefined ? {} : { potHeld: meal.potHeld }),
+  ...(meal.wholePieces === undefined ? {} : { wholePieces: meal.wholePieces }),
   sharedMealId: null,
 });
 
@@ -588,6 +602,10 @@ export class LeftoversService {
       rests: meal.rests,
       plate: meal.plate,
       portionHeld: meal.portionHeld,
+      pantryMoves: meal.pantryMoves,
+      cookedServings: meal.cookedServings,
+      potHeld: meal.potHeld,
+      wholePieces: meal.wholePieces,
       shared: await this.sharedOf(tx, meal),
     };
   }

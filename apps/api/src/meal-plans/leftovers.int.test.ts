@@ -340,6 +340,49 @@ describe('a leftover: what is left of a meal, eaten the next day', () => {
     expect(await kept()).toMatchObject({ quantityScale: dinner.quantityScale, rests: [rest] });
   });
 
+  it('gives a meal carried whole back what was taken off the pantry for it and what its pot held, once undone', async () => {
+    const dinner = at(plan, TODAY, 'dinner')!;
+    await t.prisma.inventoryItem.createMany({
+      data: [...new Set(dinner.ingredients.map((line) => line.ingredientId))].map(
+        (ingredientId) => ({
+          profileId: profile.id,
+          ingredientId,
+          unit: dinner.ingredients.find((line) => line.ingredientId === ingredientId)!.unit,
+          quantity: 5000,
+        }),
+      ),
+    });
+    const stock = async () =>
+      (
+        await t.prisma.inventoryItem.findMany({
+          where: { profileId: profile.id },
+          orderBy: { ingredientId: 'asc' },
+        })
+      ).map((row) => row.quantity);
+    const step = (of: string) => `/api/meal-plans/${plan.id}/meals/${dinner.id}/${of}`;
+    await t.http().patch(step('eaten')).set(as(user)).send({ eaten: true }).expect(200);
+    await t.http().post(step('pantry-take')).set(as(user)).expect(200);
+    // What its pot was cooked with for it, and that a sizing would have given it more.
+    await t.prisma.plannedMeal.update({
+      where: { id: dinner.id },
+      data: { cookedServings: portion(dinner), potHeld: true },
+    });
+    const taken = await stock();
+    const before = await t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: dinner.id } });
+
+    const moved = await carried(dinner, { mealType: 'lunch', left: 1 });
+    await undo(at(moved, TOMORROW, 'lunch')!).expect(200);
+
+    const back = await t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: dinner.id } });
+    expect(back.pantryMoves).toEqual(before.pantryMoves);
+    expect(back).toMatchObject({ eatenAt: before.eatenAt, wholePieces: before.wholePieces });
+    // It was taken for already: nothing more leaves the pantry, and what did can still be given back.
+    await t.http().post(step('pantry-take')).set(as(user));
+    expect(await stock()).toEqual(taken);
+    await t.http().post(step('pantry-return')).set(as(user)).expect(200);
+    expect(await stock()).toEqual(taken.map(() => 5000));
+  });
+
   it('is not undone once eaten, and leaves the meal it was left of away where its place holds a dish again', async () => {
     const dinner = at(plan, YESTERDAY, 'dinner')!;
     const moved = await carried(dinner, { mealType: 'lunch', left: 1 });
