@@ -67,10 +67,12 @@ const LESS_WASTE = {
   lessWaste: true,
 };
 
-/** A database whose plans are claimed at any revision, of a plan made with `options`. */
+/** A database whose plans are claimed at any revision, of a plan made with `options`, and share no dish with another. */
 function aDatabase(options: object = LESS_WASTE): PrismaClient {
   const tx = {
-    $queryRaw: vi.fn(async () => [{ options, jointPlanId: null }]),
+    $queryRaw: vi.fn(async (statement: TemplateStringsArray) =>
+      statement[0]!.includes('UPDATE "MealPlan"') ? [{ options, jointPlanId: null }] : [],
+    ),
     $executeRaw: vi.fn(async () => 0),
     mealPlan: { update: vi.fn(async () => ({})) },
   };

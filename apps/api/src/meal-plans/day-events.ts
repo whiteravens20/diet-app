@@ -28,6 +28,7 @@ import {
 import { freezerOf } from './generation-report.js';
 import { isoDate, mealNutrition } from './plan-days.js';
 import { packsOfPlan } from './plan-packs-store.js';
+import type { NotedLink, PartedLink } from './plan-write.js';
 import { toppingFiguresOf, toppingFoodsOf } from './toppings-store.js';
 import { pieced, pieceUsesOf } from './whole-pieces-store.js';
 
@@ -503,6 +504,11 @@ export interface StoredUndo {
   plan: { before: Record<string, unknown>; after: Record<string, unknown> } | null;
   /** Whether the change moved days of another plan as well (a joint plan's): such a change is not taken back whole. */
   across: boolean;
+  /**
+   * The dishes both people of a joint plan ate that the change made this day's eater's own, as they were shared: taking
+   * it back shares again those both meals hold then. Left out by a change kept before they were, and where there are none.
+   */
+  links?: NotedLink[];
 }
 
 /** A day's columns the undo of a whole change writes back. */
@@ -717,6 +723,20 @@ function movedMeals(dayId: string, was: Marks, now: Marks): StoredEventMeal[] {
   return moved.sort((a, b) => typeOrder(a.mealType) - typeOrder(b.mealType));
 }
 
+/** The shared meals a write parted, with the two meals each was of as `was` holds them, by the days of those meals. */
+function asLinked(was: Marks, parted: readonly PartedLink[]): Map<string, NotedLink[]> {
+  const byDay = new Map<string, NotedLink[]>();
+  for (const link of parted) {
+    const [one, other, ...more] = [...was.meals].filter(
+      ([, meal]) => meal.row.sharedMealId === link.id,
+    );
+    if (!one || !other || more.length > 0) continue;
+    for (const [, { dayId }] of [one, other])
+      byDay.set(dayId, [...(byDay.get(dayId) ?? []), { ...link, meals: [one[0], other[0]] }]);
+  }
+  return byDay;
+}
+
 /**
  * Keep an event for each day of the kitchens of `marked` the write changed: `own` the days its own write changed
  * (`ownDays`), the rest moved by it through the rests of packs, with the dates of the days it was of. Each carries
@@ -731,6 +751,8 @@ export async function keepEvents(
   today: string,
   /** The plans whose choice of what to take out of the freezer the write changed (`repickFreezer`). */
   chosenAgain: ReadonlySet<string>,
+  /** The shared meals the write parted (`unlinkDiverged`). */
+  parted: readonly PartedLink[] = [],
 ): Promise<void> {
   const now = await marksOf(tx, marked.plans, true);
   const changed = changedDays(marked.marks, now);
@@ -773,6 +795,7 @@ export async function keepEvents(
   const change = randomUUID();
   const days = [...changed].filter((dayId) => now.days.has(dayId));
   const across = new Set(days.map((dayId) => now.days.get(dayId)!.planId)).size > 1;
+  const links = asLinked(marked.marks, parted);
   const rows = days.map((dayId) => {
     const was = marked.marks.days.get(dayId);
     const is = now.days.get(dayId)!;
@@ -795,6 +818,7 @@ export async function keepEvents(
               : null,
           plan: planMoved(marked.marks, now, is.planId),
           across,
+          ...(links.has(dayId) ? { links: links.get(dayId) } : {}),
         }
       : null;
     return Prisma.sql`(${randomUUID()}, ${dayId}, ${change}, ${cause}, ${mine},

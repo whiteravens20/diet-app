@@ -1222,8 +1222,34 @@ export class MealPlansService {
           where: { change: event.change },
           select: { dayId: true, undo: true },
         });
-        for (const one of events)
-          await takeBack(tx, planId, one.dayId, one.undo as unknown as StoredUndo);
+        const undos = events.map(({ dayId, undo }) => ({
+          dayId,
+          undo: undo as unknown as StoredUndo,
+        }));
+        for (const { dayId, undo } of undos) await takeBack(tx, planId, dayId, undo);
+        // A dish both people of a joint plan ate that the change made one person's own is shared again where the other
+        // still eats it. The other plan changed with it: a client that holds that plan reads it again.
+        const links = undos.flatMap(({ undo }) => undo.links ?? []);
+        const { made } = await linkAgain(tx, planId, links);
+        if (made.size > 0)
+          await tx.mealPlan.updateMany({
+            where: {
+              id: { not: planId },
+              days: { some: { meals: { some: { sharedMealId: { in: [...made] } } } } },
+            },
+            data: { revision: { increment: 1 } },
+          });
+        // Where the other person eats another dish by now it stays this person's own, with no plate or topping of a dish
+        // both eat: its day is sized without them.
+        const alone = await tx.plannedMeal.findMany({
+          where: {
+            id: { in: undos.flatMap(({ undo }) => sharedBefore(undo)) },
+            sharedMealId: null,
+          },
+          select: { dayId: true },
+        });
+        for (const dayId of new Set(alone.map((meal) => meal.dayId)))
+          await this.rebalanceDayInternal(dayId, tx, clientToday ?? this.today());
       },
     );
     return this.buildRebalanceResult(userId, locale, planId, 'day', null, revision, clientToday);
@@ -4414,21 +4440,33 @@ export function cookingChange(
 /** The columns of a meal that hold JSON: a null of theirs is written as JSON's. */
 const JSON_COLUMNS: ReadonlySet<string> = new Set(['customMacros', 'keptPieces', 'plate', 'rests']);
 
-/** The columns the undo of a whole change writes back (`UNDONE_COLUMNS`), as a meal's row held them. */
-function undoneColumns(row: Record<string, unknown>): Prisma.PlannedMealUncheckedUpdateInput {
+/**
+ * The columns the undo of a whole change writes back (`UNDONE_COLUMNS`), as a meal's row held them; its link to the
+ * other person's meal only where it is one of `links`, those there are.
+ */
+function undoneColumns(
+  row: Record<string, unknown>,
+  links: ReadonlySet<string>,
+): Prisma.PlannedMealUncheckedUpdateInput {
   return Object.fromEntries(
     UNDONE_COLUMNS.map((column) => {
       const value = row[column] ?? null;
+      if (column === 'sharedMealId') return [column, links.has(value as string) ? value : null];
       return [column, JSON_COLUMNS.has(column) && value === null ? Prisma.JsonNull : value];
     }),
   );
 }
 
+/** The meals of a change that were shared with the other plan of a joint plan before it, by their ids. */
+const sharedBefore = (undo: StoredUndo): string[] =>
+  undo.meals.flatMap(({ id, before }) => (before?.sharedMealId ? [id] : []));
+
 /**
  * Put a day back as a change found it (`StoredUndo`): the meals it put in go, those it took off are made again under
  * their own ids, with the hold they had, and the others get back the dish and the portion they had, with the hold the
  * change took off them; the day its target, overrides and aims, and the plan the columns the change moved of it
- * (`PLAN_UNDONE_COLUMNS`).
+ * (`PLAN_UNDONE_COLUMNS`). A dish both people of a joint plan ate that the change made one person's own comes back as
+ * theirs alone, to be shared again after (`linkAgain`).
  */
 async function takeBack(
   tx: Prisma.TransactionClient,
@@ -4436,13 +4474,21 @@ async function takeBack(
   dayId: string,
   undo: StoredUndo,
 ): Promise<void> {
+  const shared = undo.meals.flatMap(({ before }) => (before?.sharedMealId as string | null) ?? []);
+  const links = new Set(
+    shared.length > 0
+      ? (await tx.sharedMeal.findMany({ where: { id: { in: shared } }, select: { id: true } })).map(
+          (link) => link.id,
+        )
+      : [],
+  );
   for (const { id, before, after } of undo.meals) {
     if (before === null) {
       await tx.plannedMeal.deleteMany({ where: { id } });
     } else if (after === null) {
       await tx.plannedMeal.create({
         data: {
-          ...(undoneColumns(before) as Prisma.PlannedMealUncheckedCreateInput),
+          ...(undoneColumns(before, links) as Prisma.PlannedMealUncheckedCreateInput),
           id,
           dayId,
           portionHeld: before.portionHeld === true,
@@ -4452,7 +4498,7 @@ async function takeBack(
       await tx.plannedMeal.update({
         where: { id },
         data: {
-          ...undoneColumns(before),
+          ...undoneColumns(before, links),
           // A hold the change took off with the dish it replaced comes back with that dish; one it left alone is as the
           // user has it now.
           ...(before.portionHeld === after.portionHeld

@@ -5,7 +5,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { PlanOptions, type DayEventCause } from '@diet-app/shared';
 import { keepEvents, markBefore, ownDays } from './day-events.js';
 import { packagesSaid, repickFreezer, settleProfileFreezer } from './freezer-repick.js';
-import type { StoredRest } from './plan-days.js';
+import { isoDate, type StoredRest } from './plan-days.js';
 import { settlePots } from './pots.js';
 import { energyOfRests, followRests, wasteLevelOf, type FollowedRest } from './rests-follow.js';
 
@@ -318,7 +318,8 @@ function writeThen<T, R>(
     for (const { planId } of plans)
       for (const key of await packagesSaid(tx, planId, today)) said.add(key);
     const written = await write(tx);
-    for (const { planId } of plans) await unlinkDiverged(tx, planId);
+    const parted: PartedLink[] = [];
+    for (const { planId } of plans) parted.push(...(await unlinkDiverged(tx, planId)));
     // A meal no longer eaten from a pot cooked already forgets what was cooked for it.
     for (const { planId } of plans) if (cooking.has(planId)) await settlePots(tx, planId, today);
     // The days the change itself moved are the user's; those the rests of packs move after it came of it.
@@ -366,7 +367,8 @@ function writeThen<T, R>(
     // the other chooses again (`settleProfileFreezer`).
     for (const profileId of freezing)
       await chose(await settleProfileFreezer(tx, profileId, today, said));
-    if (history) await keepEvents(tx, history.marked, own, history.cause, today, chosenAgain);
+    if (history)
+      await keepEvents(tx, history.marked, own, history.cause, today, chosenAgain, parted);
     for (const ending of endsOf.get(tx) ?? []) await ending();
     return end(tx, written);
   });
@@ -511,13 +513,17 @@ export async function claimAt(
   return claimed.length === 1;
 }
 
-/** A shared meal of a joint plan as a change noted it, to be linked again by its undo (`linkAgain`). */
-export interface NotedLink {
+/** A shared meal of a joint plan that a write parted (`unlinkDiverged`). */
+export interface PartedLink {
   id: string;
   /** Its day and time of day. */
   date: string;
   mealType: string;
   apart: boolean;
+}
+
+/** A shared meal of a joint plan as a change noted it, to be linked again by its undo (`linkAgain`). */
+export interface NotedLink extends PartedLink {
   /** Its two meals, one of each plan. */
   meals: [string, string];
 }
@@ -593,11 +599,11 @@ export async function linkAgain(
  * Undo each shared meal of the plan's joint plan whose two meals no longer
  * hold one dish at its day and time of day: a meal given another dish in one
  * plan alone, given a meal of one's own, or taken off its day. What is left of
- * it is a meal of its own plan (the link is set null with the row). Nothing
- * for a plan of one person.
+ * it is a meal of its own plan (the link is set null with the row). Returns
+ * those it undid: none for a plan of one person.
  */
-async function unlinkDiverged(tx: Prisma.TransactionClient, planId: string): Promise<void> {
-  await tx.$executeRaw`
+async function unlinkDiverged(tx: Prisma.TransactionClient, planId: string): Promise<PartedLink[]> {
+  const gone = await tx.$queryRaw<(Omit<PartedLink, 'date'> & { date: Date })[]>`
     DELETE FROM "SharedMeal" AS shared
     WHERE shared."jointPlanId" = (SELECT "jointPlanId" FROM "MealPlan" WHERE "id" = ${planId})
       AND NOT EXISTS (
@@ -610,5 +616,7 @@ async function unlinkDiverged(tx: Prisma.TransactionClient, planId: string): Pro
           AND day."date" = shared."date"
         GROUP BY meal."sharedMealId"
         HAVING COUNT(*) = 2 AND COUNT(DISTINCT meal."recipeId") = 1
-      )`;
+      )
+    RETURNING shared."id", shared."date", shared."mealType", shared."apart"`;
+  return gone.map((link) => ({ ...link, date: isoDate(link.date) }));
 }
