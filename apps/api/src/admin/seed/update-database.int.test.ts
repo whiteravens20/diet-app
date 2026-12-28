@@ -1,5 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { randomUUID } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -298,6 +299,65 @@ describe('updating the curated database', () => {
     expect(result.deletedRecipes).toBe(before - 1 - plannedAndDropped);
     expect(await t.prisma.plannedMeal.count({ where: { day: { planId: plan.id } } })).toBe(21);
     expect(await t.prisma.recipe.count({ where: { retiredAt: null, origin: 'seed' } })).toBe(1);
+  });
+
+  it('retires a recipe a leftover took the place of, and lets go of what would bring a deleted one back into a plan', async () => {
+    const user = await aUser(t);
+    const plan = await aPlan(t, user, await aProfile(t, user));
+    const [day] = plan.days;
+    const [replaced, removed] = await t.prisma.recipe.findMany({
+      where: { origin: 'seed', slug: { not: 'tomato-toast' }, plannedMeals: { none: {} } },
+      select: { id: true },
+      take: 2,
+    });
+    await t.prisma.plannedMeal.update({
+      where: { id: day!.meals[0]!.id },
+      data: { leftoverUndo: { replaced: { recipeId: replaced!.id } } },
+    });
+    // A change of a day and a swap that each took a dish off, one of them a dish the plan still eats.
+    const change = (recipeId: string) =>
+      t.prisma.planDayEvent.create({
+        data: {
+          dayId: day!.id,
+          change: randomUUID(),
+          cause: 'meal-removed',
+          own: true,
+          changes: { meals: [], target: null, choice: null },
+          undo: {
+            meals: [{ id: randomUUID(), before: { recipeId }, after: null }],
+            day: null,
+            plan: null,
+            across: false,
+          },
+          revision: 1,
+        },
+      });
+    const [lost, kept] = [
+      await change(removed!.id),
+      await change(plan.days[1]!.meals[0]!.recipe!.id),
+    ];
+    await t.prisma.mealPlan.update({
+      where: { id: plan.id },
+      data: {
+        lastSwap: { revision: 1, meals: [{ id: day!.meals[0]!.id, recipeId: removed!.id }] },
+      },
+    });
+    const data = editableData();
+
+    data.edit<Row>('recipes.json', (rows) => rows.filter((r) => r.slug === 'tomato-toast'));
+    await updateDatabase(t.prisma, data.dir, quiet);
+
+    expect(
+      (await t.prisma.recipe.findUniqueOrThrow({ where: { id: replaced!.id } })).retiredAt,
+    ).not.toBeNull();
+    expect(await t.prisma.recipe.findUnique({ where: { id: removed!.id } })).toBeNull();
+    const undoOf = async ({ id }: { id: string }) =>
+      (await t.prisma.planDayEvent.findUniqueOrThrow({ where: { id } })).undo;
+    expect(await undoOf(lost)).toBeNull();
+    expect(await undoOf(kept)).toEqual(kept.undo);
+    expect(
+      (await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } })).lastSwap,
+    ).toBeNull();
   });
 
   it('writes every corrected field of an ingredient, and the allergen reaches the recipes that contain it', async () => {

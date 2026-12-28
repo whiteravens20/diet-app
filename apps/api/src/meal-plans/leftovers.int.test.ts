@@ -14,9 +14,19 @@ import {
 } from '@diet-app/shared';
 import type { HttpException } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PersonalRecipesService } from '../recipes/personal-recipes.service.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
-import { aPlan, aProfile, as, aSwap, aUser, race, type TestUser } from '../testing/factories.js';
+import {
+  aPlan,
+  aPrivateRecipe,
+  aProfile,
+  as,
+  aSwap,
+  aUser,
+  race,
+  type TestUser,
+} from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { MealPlansService } from './meal-plans.service.js';
 import type { StoredRest } from './plan-days.js';
@@ -381,6 +391,23 @@ describe('a leftover: what is left of a meal, eaten the next day', () => {
     expect(await stock()).toEqual(taken);
     await t.http().post(step('pantry-return')).set(as(user)).expect(200);
     expect(await stock()).toEqual(taken.map(() => 5000));
+  });
+
+  it('keeps the recipe of the dish it took the place of, though its owner deleted it: undoing it brings the dish back', async () => {
+    const lunch = at(plan, TOMORROW, 'lunch')!;
+    const own = await aPrivateRecipe(t, user);
+    await t.prisma.plannedMeal.update({ where: { id: lunch.id }, data: { recipeId: own.id } });
+    const moved = await carried(at(plan, TODAY, 'dinner')!, { mealType: 'lunch', left: 1 });
+    await t.prisma.recipe.update({
+      where: { id: own.id },
+      data: { deletedAt: new Date(Date.now() - 30 * 86_400_000) },
+    });
+
+    expect(await t.app.get(PersonalRecipesService).collectDeleted()).toBe(0);
+
+    const back = ((await undo(at(moved, TOMORROW, 'lunch')!).expect(200)).body as RebalanceResult)
+      .plan;
+    expect(at(back, TOMORROW, 'lunch')!.recipe!.id).toBe(own.id);
   });
 
   it('is not undone once eaten, and leaves the meal it was left of away where its place holds a dish again', async () => {

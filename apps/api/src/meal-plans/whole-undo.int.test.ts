@@ -3,9 +3,18 @@
 import { randomUUID } from 'node:crypto';
 import { DayHistory, type MealPlan } from '@diet-app/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PersonalRecipesService } from '../recipes/personal-recipes.service.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
-import { aPlan, aProfile, as, aUser, type TestUser } from '../testing/factories.js';
+import {
+  aPlan,
+  aPrivateRecipe,
+  aProfile,
+  aSwap,
+  as,
+  aUser,
+  type TestUser,
+} from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { MealPlansService } from './meal-plans.service.js';
 
@@ -235,6 +244,67 @@ describe('a change of a day taken back whole', () => {
     });
     expect(lunch.portionHeld).toBe(true);
     expect(await t.prisma.plannedMeal.count({ where: { id: meal(0, 'snack').id } })).toBe(1);
+  });
+
+  describe('with a recipe of its owner in it that they delete', () => {
+    /** Put a recipe of the account's own in a meal of the plan's first day, by its id. */
+    const own = async (type: string): Promise<string> => {
+      const { id } = await aPrivateRecipe(t, user);
+      await t.prisma.plannedMeal.update({
+        where: { id: meal(0, type).id },
+        data: { recipeId: id },
+      });
+      return id;
+    };
+    /** Delete the recipe, as many days ago as named, and let the night's work remove what nothing uses: how many went. */
+    const deleted = async (id: string, days: number): Promise<number> => {
+      await t.http().delete(`/api/recipes/${id}`).set(as(user)).expect(204);
+      await t.prisma.recipe.update({
+        where: { id },
+        data: { deletedAt: new Date(Date.now() - days * 86_400_000) },
+      });
+      return t.app.get(PersonalRecipesService).collectDeleted();
+    };
+
+    it('brings the dish back while the recipe is kept', async () => {
+      const id = await own('snack');
+      await removeSnack();
+      expect(await deleted(id, 6)).toBe(0);
+
+      await undo((await history()).undo!.eventId).expect(200);
+
+      expect(
+        await t.prisma.plannedMeal.findUniqueOrThrow({ where: { id: meal(0, 'snack').id } }),
+      ).toMatchObject({ recipeId: id });
+    });
+
+    it('is offered no more once the recipe is removed for good', async () => {
+      const id = await own('snack');
+      await removeSnack();
+      const offered = (await history()).undo!;
+
+      expect(await deleted(id, 8)).toBe(1);
+
+      expect((await history()).undo).toBeNull();
+      expect((await undo(offered.eventId).expect(409)).body.error).toBe('CHANGE_NOT_UNDOABLE');
+    });
+
+    it('nor is the swap that put the dish off the plan', async () => {
+      const id = await own('dinner');
+      const swapped = await aSwap(t, user, {
+        planId: plan.id,
+        plannedMealId: meal(0, 'dinner').id,
+        strategy: 'random',
+      });
+      expect((await history()).undo).toMatchObject({ kind: 'swap' });
+
+      expect(await deleted(id, 8)).toBe(1);
+
+      expect((await history()).undo).toBeNull();
+      await expect(
+        plans.undoSwap(user.id, 'en', { planId: plan.id, revision: swapped.plan.revision }, TODAY),
+      ).rejects.toMatchObject({ response: { error: 'NOTHING_TO_UNDO' } });
+    });
   });
 
   it('is not offered for a meal taken off that was eaten: what was eaten of it is not made again', async () => {

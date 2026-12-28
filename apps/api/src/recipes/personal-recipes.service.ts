@@ -14,6 +14,7 @@ import { draftTraitsOf } from '../admin/drafts/draft-traits.js';
 import { computeFingerprint } from '../admin/drafts/fingerprint.js';
 import { servingColumns, type RecipeFacts } from '../engine/recipe-facts.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { forgetUndosOf, underLeftovers } from './removed-recipes.js';
 
 /** The most recipes of their own one account may hold at a time. */
 export const MAX_PERSONAL_RECIPES = 200;
@@ -332,7 +333,8 @@ export class PersonalRecipesService {
   /**
    * Remove for good the personal recipes that were deleted a while ago and
    * that nothing uses any more: no plan, favourite or favourite set, and no
-   * draft the curators have yet to decide on. Returns how many were removed.
+   * draft the curators have yet to decide on. A change of a plan that took one
+   * off can no longer be undone then. Returns how many were removed.
    */
   async collectDeleted(): Promise<number> {
     const before = new Date(Date.now() - KEEP_DELETED_DAYS * 86_400_000);
@@ -345,8 +347,13 @@ export class PersonalRecipesService {
       },
       select: { id: true },
     });
+    const planned = await underLeftovers(
+      this.prisma,
+      candidates.map(({ id }) => id),
+    );
     let removed = 0;
     for (const { id } of candidates) {
+      if (planned.has(id)) continue;
       const inSet = await this.prisma.$queryRaw<{ found: number }[]>(Prisma.sql`
         SELECT 1 AS found FROM "FavoriteSet" favourites, jsonb_each_text(favourites."slots"::jsonb) slot WHERE slot.value = ${id} LIMIT 1
       `);
@@ -355,13 +362,14 @@ export class PersonalRecipesService {
         where: { sourceRecipeIds: { has: id }, status: { in: ['PENDING', 'APPROVED'] } },
       });
       if (inSet.length > 0 || inReview > 0) continue;
-      await this.prisma.$transaction([
+      await this.prisma.$transaction(async (tx) => {
         // A decided draft keeps no pointer to a row that is gone.
-        this.prisma.$executeRaw(Prisma.sql`
+        await tx.$executeRaw(Prisma.sql`
           UPDATE "RecipeDraft" SET "sourceRecipeIds" = array_remove("sourceRecipeIds", ${id}) WHERE ${id} = ANY("sourceRecipeIds")
-        `),
-        this.prisma.recipe.delete({ where: { id } }),
-      ]);
+        `);
+        await forgetUndosOf(tx, [id]);
+        await tx.recipe.delete({ where: { id } });
+      });
       removed += 1;
     }
     return removed;

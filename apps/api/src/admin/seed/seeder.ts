@@ -40,6 +40,7 @@ import {
 import { sameTotals, storedTotals } from '../../engine/label-totals.js';
 import { allergensOf, recipeFacts, servingColumns } from '../../engine/recipe-facts.js';
 import { UnitConversionError } from '../../engine/units.js';
+import { forgetUndosOf, underLeftovers } from '../../recipes/removed-recipes.js';
 import { computeFingerprint } from '../drafts/fingerprint.js';
 import { sameName } from '../drafts/ship/ingredient-overrides.writer.js';
 import { isBranded } from '../usda/brands.js';
@@ -676,7 +677,8 @@ async function freeSlug(db: Db, base: string, taken: ReadonlySet<string>): Promi
 
 /**
  * Seed recipes the data no longer carries. One that a plan, a favourite or a
- * favourite set still uses is retired; the rest are deleted.
+ * favourite set still uses is retired; the rest are deleted, and a change of a
+ * plan that took one of them off can no longer be undone.
  */
 async function retireRecipes(
   db: Db,
@@ -695,16 +697,26 @@ async function retireRecipes(
     for (const recipeId of recipeIdsOf(set.slots)) inSets.add(recipeId);
   }
 
+  const replaced = await underLeftovers(
+    db,
+    dropped.map((row) => row.id),
+  );
   const inUse = dropped.filter(
-    (row) => row._count.plannedMeals > 0 || row._count.favorites > 0 || inSets.has(row.id),
+    (row) =>
+      row._count.plannedMeals > 0 ||
+      row._count.favorites > 0 ||
+      inSets.has(row.id) ||
+      replaced.has(row.id),
   );
   const unused = dropped.filter((row) => !inUse.includes(row));
   await db.recipe.updateMany({
     where: { id: { in: inUse.map((row) => row.id) }, retiredAt: null },
     data: { retiredAt: new Date() },
   });
-  await db.recipe.deleteMany({ where: { id: { in: unused.map((row) => row.id) } } });
-  return { deleted: unused.length, retired: inUse.length };
+  const gone = unused.map((row) => row.id);
+  await forgetUndosOf(db, gone);
+  await db.recipe.deleteMany({ where: { id: { in: gone } } });
+  return { deleted: gone.length, retired: inUse.length };
 }
 
 /** The slugs the drafts not shipped yet name in their ingredient lines. */
