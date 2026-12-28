@@ -45,6 +45,7 @@ function makeUser(overrides: Record<string, unknown> = {}) {
     role: 'user' as const,
     emailVerified: true,
     locale: 'en',
+    emailIndex: 'the-index-of-the-address',
     emailEncrypted: encrypt('alice@example.com', EMAIL_KEY, 'user-email:user-1'),
     passwordHash: bcrypt.hashSync(pepperPassword('CorrectHorse1', PEPPER_KEY), 4),
     ...overrides,
@@ -52,16 +53,19 @@ function makeUser(overrides: Record<string, unknown> = {}) {
 }
 
 function makeDeps(user: ReturnType<typeof makeUser> | null) {
+  /** The account as the database has it: the one there is, or the one that signs up. */
+  let account: Record<string, unknown> | null = user;
   const prisma = {
     // The sessions an account has open past the most are ended in one statement.
     $executeRaw: vi.fn().mockResolvedValue(0),
+    // The account, held while a session of it is opened.
+    $queryRaw: vi.fn().mockImplementation(() => Promise.resolve(account ? [account] : [])),
     user: {
       findUnique: vi.fn().mockResolvedValue(user),
-      create: vi
-        .fn()
-        .mockImplementation((args: { data: Record<string, unknown> }) =>
-          Promise.resolve({ id: 'user-new', role: 'user', emailVerified: false, ...args.data }),
-        ),
+      create: vi.fn().mockImplementation((args: { data: Record<string, unknown> }) => {
+        account = { id: 'user-new', role: 'user', emailVerified: false, ...args.data };
+        return Promise.resolve(account);
+      }),
       update: vi.fn().mockResolvedValue(user),
     },
     refreshToken: {
@@ -76,8 +80,12 @@ function makeDeps(user: ReturnType<typeof makeUser> | null) {
       update: vi.fn().mockResolvedValue({}),
     },
     passwordResetToken: { create: vi.fn().mockResolvedValue({}) },
-    $transaction: vi.fn().mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops)),
+    $transaction: vi.fn(),
   };
+  prisma.$transaction.mockImplementation(
+    (work: Promise<unknown>[] | ((tx: unknown) => Promise<unknown>)) =>
+      typeof work === 'function' ? work(prisma) : Promise.all(work),
+  );
   const jwt = { signAsync: vi.fn().mockResolvedValue('signed.jwt.token') };
   const turnstile = { verify: vi.fn().mockResolvedValue(true) };
   const mail = {

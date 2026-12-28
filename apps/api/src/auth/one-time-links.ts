@@ -9,16 +9,16 @@ export function hashOfLink(token: string): string {
 }
 
 /**
- * Every link an account was sent to reset its password or to move to another
- * address, and has not followed, stops working. Such a link was asked for
- * before the password or the address changed: afterwards it proves nothing
- * about who holds the account. Somebody who knew the old password could
- * otherwise still move the account after its owner had changed it.
+ * What an account began before its password or its address changed, and has not finished, leads nowhere: the links it
+ * was sent to reset its password or to move to another address, and the sign-ins that showed the password and wait for
+ * their second step. All of it was asked for before the change: afterwards it proves nothing about who holds the
+ * account. Somebody who knew the old password could otherwise still move the account, or end their sign-in to it,
+ * after its owner had changed it.
  *
- * With `addressToo`, the links that confirm the account's address go as well:
- * they were sent to an address the account no longer has.
+ * With `addressToo`, the links that confirm the account's address go as well: they were sent to an address the account
+ * no longer has.
  */
-export async function retirePendingLinks(
+export async function retirePending(
   tx: Prisma.TransactionClient,
   userId: string,
   { addressToo = false } = {},
@@ -26,6 +26,7 @@ export async function retirePendingLinks(
   const pending = { where: { userId, usedAt: null }, data: { usedAt: new Date() } };
   await tx.passwordResetToken.updateMany(pending);
   await tx.emailChangeToken.updateMany(pending);
+  await tx.signInChallenge.updateMany(pending);
   if (addressToo) await tx.emailVerificationToken.updateMany(pending);
 }
 

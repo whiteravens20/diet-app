@@ -490,12 +490,7 @@ describe('how much a profile may hold, and how much of a list one answer shows',
 
   it('is shown every session it has open, which a new one past the most ends the one used longest ago of, and signing out everywhere ends them all', async () => {
     const sessions = t.app.get(SessionsService);
-    const account = {
-      id: user.id,
-      displayName: 'User',
-      role: 'user' as const,
-      emailVerified: true,
-    };
+    const account = await t.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     const more = MAX_OPEN_SESSIONS + 4;
     let latest = await sessions.open(account, user.email, 'Device 0');
     for (let n = 1; n < more; n += 1)

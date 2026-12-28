@@ -34,7 +34,7 @@ import { AccountSecondFactor } from '../auth/account-second-factor.service.js';
 import { CurrentPasswords } from '../auth/current-passwords.js';
 import { MAILS_A_DAY, mailsOfTheDay, secondsUntilAPlace } from '../auth/account-mails.js';
 import { AuthService } from '../auth/auth.service.js';
-import { hashOfLink, retirePendingLinks } from '../auth/one-time-links.js';
+import { hashOfLink, retirePending } from '../auth/one-time-links.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { removePersonalRecipesOf } from '../recipes/personal-recipes.service.js';
@@ -142,7 +142,7 @@ export class UsersService {
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      await retirePendingLinks(tx, userId);
+      await retirePending(tx, userId);
     });
     if (this.mail.enabled) {
       this.mail.sendPasswordChangedNotice(

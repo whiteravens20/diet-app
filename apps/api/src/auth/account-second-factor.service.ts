@@ -18,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { AccountEmail } from './account-email.js';
 import { CurrentPasswords } from './current-passwords.js';
 import { alreadyOn, notOn, SecondFactors, wrongCode } from './second-factors.js';
+import { holdShown, type ShownAccount } from './shown-account.js';
 
 /** How long an account has for its code once its password was right. */
 const CHALLENGE_SECONDS = 5 * 60;
@@ -158,14 +159,17 @@ export class AccountSecondFactor {
    * What an account with a second factor gets for its password: not a
    * session, but the right to try a code, for a few minutes.
    */
-  async challenge(userId: string): Promise<SecondFactorChallenge> {
+  async challenge(holder: ShownAccount): Promise<SecondFactorChallenge> {
     const challenge = randomBytes(32).toString('hex');
-    await this.prisma.signInChallenge.create({
-      data: {
-        userId,
-        tokenHash: sha256(challenge),
-        expiresAt: new Date(Date.now() + CHALLENGE_SECONDS * 1000),
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await holdShown(tx, holder);
+      await tx.signInChallenge.create({
+        data: {
+          userId: holder.id,
+          tokenHash: sha256(challenge),
+          expiresAt: new Date(Date.now() + CHALLENGE_SECONDS * 1000),
+        },
+      });
     });
     return { secondFactor: { challenge, expiresIn: CHALLENGE_SECONDS } };
   }

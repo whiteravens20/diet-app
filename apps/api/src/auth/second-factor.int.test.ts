@@ -7,7 +7,8 @@ import type {
   SecondFactorSetup,
   SecondFactorState,
 } from '@diet-app/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Passwords } from '../common/passwords.js';
 import { aSecondFactor, anAuthenticator, type Authenticator } from '../testing/authenticator.js';
 import { resetDatabase } from '../testing/database.js';
 import { aUser, as, asAdmin, race, type TestUser } from '../testing/factories.js';
@@ -41,6 +42,10 @@ describe('the second step of signing in', () => {
     user = await aUser(t);
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const state = async (who = user): Promise<SecondFactorState> =>
     (await t.http().get('/api/users/me/second-factor').set(as(who)).expect(200)).body;
   const setUp = (password = user.password, who = user) =>
@@ -61,6 +66,19 @@ describe('the second step of signing in', () => {
       .secondFactor.challenge;
   const factorOf = (who = user) =>
     t.prisma.secondFactor.findUniqueOrThrow({ where: { userId: who.id } });
+  /** The account as it is read when it signs in. */
+  const account = (who = user) => t.prisma.user.findUniqueOrThrow({ where: { id: who.id } });
+  /** Reset the password of the account by a link, as one mailed to it does. */
+  const resetTo = async (newPassword: string): Promise<void> => {
+    await t.prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: sha256('a-reset-link'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await auth.confirmPasswordReset({ token: 'a-reset-link', password: newPassword });
+  };
 
   describe('is set up', () => {
     it('by the holder of the account, who shows the password again', async () => {
@@ -171,11 +189,7 @@ describe('the second step of signing in', () => {
     });
 
     it('and ends every other session of the account, which began with the password alone', async () => {
-      const elsewhere = await sessions.open(
-        { id: user.id, displayName: 'User', role: 'user', emailVerified: true },
-        user.email,
-        'Safari · iOS',
-      );
+      const elsewhere = await sessions.open(await account(), user.email, 'Safari · iOS');
 
       await aSecondFactor(t, user, app);
 
@@ -367,15 +381,7 @@ describe('the second step of signing in', () => {
     });
 
     it('still, after the password was reset by mail: whoever reads the mailbox does not hold the app', async () => {
-      await t.prisma.passwordResetToken.create({
-        data: {
-          userId: user.id,
-          tokenHash: sha256('a-reset-link'),
-          expiresAt: new Date(Date.now() + 60_000),
-        },
-      });
-
-      await auth.confirmPasswordReset({ token: 'a-reset-link', password: 'Another-Passw0rd' });
+      await resetTo('Another-Passw0rd');
 
       const answer = (
         await t
@@ -386,6 +392,54 @@ describe('the second step of signing in', () => {
       ).body;
       expect(answer.tokens).toBeUndefined();
       await code({ challenge: answer.secondFactor.challenge, code: app.code(secret) }).expect(200);
+    });
+
+    it.each([
+      [
+        'changed by its holder',
+        () =>
+          t
+            .http()
+            .post('/api/users/me/password')
+            .set(as(user))
+            .send({
+              currentPassword: user.password,
+              newPassword: 'Another-Passw0rd-1',
+              code: app.code(secret),
+            })
+            .expect(204),
+      ],
+      ['reset by mail', () => resetTo('Another-Passw0rd-1')],
+    ])(
+      'for nothing, of a sign-in with the password there was before it was %s',
+      async (_how, change) => {
+        const challenge = await challenged();
+
+        await change();
+        app.wait(30);
+
+        expect((await code({ challenge, code: app.code(secret) }).expect(401)).body.error).toBe(
+          'INVALID_SIGN_IN_CHALLENGE',
+        );
+      },
+    );
+
+    it('not even of a sign-in whose password was right, and was changed before the answer', async () => {
+      const passwords = t.app.get(Passwords);
+      const matches = passwords.matches.bind(passwords);
+      let goOn!: () => void;
+      const held = new Promise<void>((resolve) => (goOn = resolve));
+      const looked = vi
+        .spyOn(passwords, 'matches')
+        .mockImplementationOnce((given, hash) => held.then(() => matches(given, hash)));
+      const signIn = challenged();
+      await vi.waitFor(() => expect(looked).toHaveBeenCalledTimes(1));
+
+      await resetTo('Another-Passw0rd-1');
+      goOn();
+
+      await expect(signIn).rejects.toMatchObject({ response: { error: 'INVALID_CREDENTIALS' } });
+      expect(await t.prisma.signInChallenge.count()).toBe(0);
     });
   });
 
@@ -498,11 +552,7 @@ describe('the second step of signing in', () => {
   describe('is part of what a session of the account is', () => {
     it('one that did not pass it is none, however it came to be', async () => {
       await aSecondFactor(t, user, app);
-      const slipped = await sessions.open(
-        { id: user.id, displayName: 'User', role: 'user', emailVerified: true },
-        user.email,
-        'Chrome · Windows',
-      );
+      const slipped = await sessions.open(await account(), user.email, 'Chrome · Windows');
 
       await t
         .http()

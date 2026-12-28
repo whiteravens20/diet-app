@@ -16,9 +16,10 @@ import { holdAccount } from '../common/hold.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AccountEmail } from './account-email.js';
+import { holdShown, type ShownAccount } from './shown-account.js';
 import { ACCOUNT_AUDIENCE, TOKEN_ALGORITHM } from './token-kinds.js';
 
-/** The account a session is opened for, as far as its answer shows it. */
+/** The account a session is of, as far as its answer shows it. */
 export interface SessionAccount {
   id: string;
   displayName: string;
@@ -85,9 +86,11 @@ export class SessionsService {
    * `secondFactor` says that it did so with the second step as well: the
    * session of an account that has a second factor counts only then.
    * `lastsSeconds` ends it sooner than a session of the instance ends.
+   * None is opened where the account got another password or address since
+   * `user` was read.
    */
   async open(
-    user: SessionAccount,
+    user: SessionAccount & ShownAccount,
     email: string,
     label: string | null = null,
     { secondFactor = false, lastsSeconds = Infinity } = {},
@@ -99,25 +102,28 @@ export class SessionsService {
     );
     const refreshToken = newToken();
     const expiresAt = this.tokenExpiry(now, familyExpiresAt);
-    await this.prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: sha256(refreshToken),
-        familyId,
-        familyExpiresAt,
-        label,
-        expiresAt,
-        secondFactorAt: secondFactor ? new Date(now) : null,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await holdShown(tx, user);
+      await tx.refreshToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: sha256(refreshToken),
+          familyId,
+          familyExpiresAt,
+          label,
+          expiresAt,
+          secondFactorAt: secondFactor ? new Date(now) : null,
+        },
+      });
+      // The sessions past the most an account keeps open end, the ones used longest ago.
+      await tx.$executeRaw`
+        UPDATE "RefreshToken" SET "revokedAt" = NOW()
+        WHERE "revokedAt" IS NULL AND "familyId" IN (
+          SELECT "familyId" FROM "RefreshToken"
+          WHERE "userId" = ${user.id} AND "rotatedAt" IS NULL AND "revokedAt" IS NULL
+            AND "expiresAt" > NOW() AND "familyExpiresAt" > NOW()
+          ORDER BY "createdAt" DESC OFFSET ${MAX_OPEN_SESSIONS})`;
     });
-    // The sessions past the most an account keeps open end, the ones used longest ago.
-    await this.prisma.$executeRaw`
-      UPDATE "RefreshToken" SET "revokedAt" = NOW()
-      WHERE "revokedAt" IS NULL AND "familyId" IN (
-        SELECT "familyId" FROM "RefreshToken"
-        WHERE "userId" = ${user.id} AND "rotatedAt" IS NULL AND "revokedAt" IS NULL
-          AND "expiresAt" > NOW() AND "familyExpiresAt" > NOW()
-        ORDER BY "createdAt" DESC OFFSET ${MAX_OPEN_SESSIONS})`;
     return this.answer(user, email, { refreshToken, expiresAt, now }, familyId);
   }
 

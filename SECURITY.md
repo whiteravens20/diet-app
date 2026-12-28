@@ -20,7 +20,7 @@ What the code guarantees today, and what it deliberately does not protect agains
 - [x] Login runs the hash comparison for an unknown account too, so response time does not reveal whether an e-mail is registered
 - [x] Short-lived JWT access tokens (15 minutes by default) and rotating refresh tokens
 - [x] An access token holds the account's id and nothing else about the account; every signed token is made with one fixed algorithm and says what it is for, and a reader asks for both
-- [x] Refresh tokens stored hashed and revocable — rotated on use, revoked on logout and on password reset
+- [x] Refresh tokens stored hashed and revocable — rotated on use, revoked on logout, on a new password and on a new address
 - [x] Password-reset, e-mail-verification and e-mail-change tokens are single-use, time-limited and stored hashed
 - [x] A new password, set or reset, and a new address end what the account began before it: every session, a reset or a change of address not followed yet, and a sign-in still under way, one that waits for its second step among them
 - [x] Wrong current passwords are counted with the account where its settings ask for the password again: after five in a row the next one waits, half a minute at first and twice as long after each further one, up to a quarter of an hour. Tries sent at once are looked at one after another, there and at the reviewers' sign-in, so that sending many is no way around the count

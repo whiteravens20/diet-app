@@ -7,7 +7,6 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
@@ -36,8 +35,9 @@ import {
   verificationWait,
 } from './account-mails.js';
 import { AccountSecondFactor } from './account-second-factor.service.js';
-import { hashOfLink, retirePendingLinks } from './one-time-links.js';
+import { hashOfLink, retirePending } from './one-time-links.js';
 import { type OpenedSession, SessionsService } from './sessions.service.js';
+import { wrongCredentials } from './shown-account.js';
 import { TurnstileService } from './turnstile.service.js';
 
 /** A link with less time left than this is not sent again: a new one is made. */
@@ -224,13 +224,8 @@ export class AuthService {
     });
     // The check is made for an account that does not exist too, so that the answer takes as long.
     const ok = await this.passwords.matches(dto.password, user?.passwordHash);
-    if (!user || !ok) {
-      throw new UnauthorizedException({
-        error: 'INVALID_CREDENTIALS',
-        message: 'Email or password is incorrect.',
-      });
-    }
-    if (await this.secondFactor.isOn(user.id)) return this.secondFactor.challenge(user.id);
+    if (!user || !ok) throw wrongCredentials();
+    if (await this.secondFactor.isOn(user.id)) return this.secondFactor.challenge(user);
     return this.sessions.open(user, email, openedFrom);
   }
 
@@ -356,7 +351,7 @@ export class AuthService {
           where: { userId: token.userId, revokedAt: null },
           data: { revokedAt: new Date() },
         });
-        await retirePendingLinks(tx, token.userId, { addressToo: true });
+        await retirePending(tx, token.userId, { addressToo: true });
       })
       // Someone registered the address after the check above.
       .catch(rethrowAsEmailTaken);
@@ -387,7 +382,7 @@ export class AuthService {
         where: { userId: token.userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      await retirePendingLinks(tx, token.userId);
+      await retirePending(tx, token.userId);
     });
     // As after a change by its holder: the account is told that its password is another now.
     const account = await this.prisma.user.findUnique({

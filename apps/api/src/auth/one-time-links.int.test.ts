@@ -1,6 +1,9 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { SecondFactorChallenge } from '@diet-app/shared';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Passwords } from '../common/passwords.js';
+import { aSecondFactor, anAuthenticator } from '../testing/authenticator.js';
 import { resetDatabase } from '../testing/database.js';
 import { aUser, race, type TestUser } from '../testing/factories.js';
 import { aMailbox, MAIL_ON } from '../testing/mailbox.js';
@@ -81,6 +84,28 @@ describe('the links an account is sent by mail', () => {
       expect(await signsInWith(user.email, user.password)).toBe(false);
     });
 
+    it('lets nobody in whose sign-in with the old one began before it and ends after it', async () => {
+      const passwords = t.app.get(Passwords);
+      const matches = passwords.matches.bind(passwords);
+      let goOn!: () => void;
+      const held = new Promise<void>((resolve) => (goOn = resolve));
+      const looked = vi
+        .spyOn(passwords, 'matches')
+        .mockImplementationOnce((given, hash) => held.then(() => matches(given, hash)));
+      const signIn = auth.login({ email: user.email, password: user.password });
+      await vi.waitFor(() => expect(looked).toHaveBeenCalledTimes(1));
+
+      await users.changePassword(user.id, {
+        currentPassword: user.password,
+        newPassword: NEW_PASSWORD,
+      });
+      goOn();
+
+      await expect(signIn).rejects.toMatchObject(refusedAs('INVALID_CREDENTIALS'));
+      expect(await sessions.list(user.id)).toEqual([]);
+      looked.mockRestore();
+    });
+
     it('is not set without the present one', async () => {
       await expect(
         users.changePassword(user.id, {
@@ -158,6 +183,26 @@ describe('the links an account is sent by mail', () => {
       expect(await signsInWith('moved@example.test', user.password)).toBe(true);
       await expect(auth.confirmEmailChange(link)).rejects.toMatchObject(
         refusedAs('INVALID_EMAIL_CHANGE_TOKEN'),
+      );
+    });
+
+    it('ends the sign-ins that wait for their second step: they were begun with the address before', async () => {
+      const app = anAuthenticator(t);
+      const { secret } = await aSecondFactor(t, user, app);
+      const { challenge } = (
+        (await auth.login({ email: user.email, password: user.password })) as SecondFactorChallenge
+      ).secondFactor;
+      await users.requestEmailChange(user.id, {
+        newEmail: 'moved@example.test',
+        currentPassword: user.password,
+        code: app.code(secret),
+      });
+      app.wait(30);
+
+      await auth.confirmEmailChange(await mailbox.tokenFor('moved@example.test'));
+
+      await expect(auth.finishLogin({ challenge, code: app.code(secret) })).rejects.toMatchObject(
+        refusedAs('INVALID_SIGN_IN_CHALLENGE'),
       );
     });
 
