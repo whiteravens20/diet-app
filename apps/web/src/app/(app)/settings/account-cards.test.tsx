@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -50,6 +50,38 @@ describe('changing the password', () => {
       currentPassword: 'Old-Passw0rd-123',
       newPassword: 'New-Passw0rd-456',
     });
+  });
+});
+
+describe('asking for another address', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('leaves a form opened anew open, with the address typed in it, once the one before is answered', async () => {
+    const texts = messages.settings;
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      path === '/config'
+        ? (Promise.resolve({ email: { enabled: true, confirmationUnlocksAi: false } }) as never)
+        : new Promise(() => {}),
+    );
+    let sent: () => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise<void>((resolve) => (sent = resolve)));
+    renderCard(
+      <EmailCard me={{ email: 'owner@example.test', emailVerified: true } as SessionUser} />,
+    );
+    const ask = async (address: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: texts.changeEmail }));
+      await userEvent.type(screen.getByLabelText(texts.changeEmailNew), address);
+    };
+    await ask('mistyped@example.test');
+    await userEvent.type(screen.getByLabelText(texts.currentPassword), 'Owner-Passw0rd-123');
+    await userEvent.click(screen.getByRole('button', { name: texts.changeEmailSubmit }));
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+
+    await ask('new@example.test');
+    await act(async () => sent());
+
+    expect(screen.getByLabelText(texts.changeEmailNew)).toHaveValue('new@example.test');
+    expect(screen.queryByText(texts.changeEmailSent)).toBeNull();
   });
 });
 

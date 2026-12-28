@@ -148,7 +148,8 @@ export function EmailCard({ me }: { me: SessionUser }) {
   const config = useConfig();
   const emailEnabled = config.data?.email.enabled ?? false;
   const confirmationUnlocksAi = config.data?.email.confirmationUnlocksAi ?? false;
-  const [editing, setEditing] = useState(false);
+  /** The form of a new address, where it is open: each opening is one of its own. */
+  const [editing, setEditing] = useState<object | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [resendDone, setResendDone] = useState(false);
@@ -157,9 +158,12 @@ export function EmailCard({ me }: { me: SessionUser }) {
   const change = useMutation({
     mutationFn: (body: { newEmail: string; currentPassword: string; code?: string }) =>
       api.post<void>('/users/me/email', body),
-    onSuccess: () => {
+    onMutate: () => editing,
+    onSuccess: (_answer, _body, form) => {
+      // One opened meanwhile stays, with the address typed in it.
+      if (form !== editing) return;
       setSent(true);
-      setEditing(false);
+      setEditing(null);
     },
     onError: (err) => {
       twoStep.refused(err);
@@ -258,7 +262,7 @@ export function EmailCard({ me }: { me: SessionUser }) {
                   type="button"
                   variant="ghost"
                   onClick={() => {
-                    setEditing(false);
+                    setEditing(null);
                     setError(null);
                   }}
                 >
@@ -268,7 +272,7 @@ export function EmailCard({ me }: { me: SessionUser }) {
             </form>
           ) : (
             <div>
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+              <Button type="button" variant="outline" size="sm" onClick={() => setEditing({})}>
                 {t('changeEmail')}
               </Button>
             </div>

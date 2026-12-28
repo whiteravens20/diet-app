@@ -43,7 +43,8 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
   const tMeal = useTranslations('enums.mealType');
   const errorText = useErrorText();
   const qc = useQueryClient();
-  const [composing, setComposing] = useState(false);
+  /** The form of a new set, where it is open: each opening is one of its own. */
+  const [composing, setComposing] = useState<object | null>(null);
   const land = useLanding();
   /** The button that begins a set, where the focus goes back once its form closes. */
   const newSet = `new-set-${profileId}`;
@@ -63,9 +64,12 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
 
   const create = useMutation({
     mutationFn: (body: CreateFavoriteSetRequest) => api.post<FavoriteSet>('/favorite-sets', body),
-    onSuccess: () => {
+    onMutate: () => composing,
+    onSuccess: (_made, _body, form) => {
       invalidate();
-      setComposing(false);
+      // One opened meanwhile stays, with what is typed in it.
+      if (form !== composing) return;
+      setComposing(null);
       land(newSet);
     },
     onError: (e) => setError(errorText(e, t('errCreate'))),
@@ -115,7 +119,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => setComposing(true)}
+            onClick={() => setComposing({})}
           >
             {t('newSet')}
           </Button>
@@ -135,7 +139,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
         {!loading && hasFavorites && sets.length === 0 && !composing && (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted-foreground">{t('empty')}</p>
-            <Button id={newSet} type="button" size="sm" onClick={() => setComposing(true)}>
+            <Button id={newSet} type="button" size="sm" onClick={() => setComposing({})}>
               {t('newSet')}
             </Button>
           </div>
@@ -220,7 +224,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  setComposing(false);
+                  setComposing(null);
                   setError(null);
                   land(newSet);
                 }}

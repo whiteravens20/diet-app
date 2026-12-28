@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -120,6 +120,28 @@ describe("the card of a profile's favourite sets", () => {
     await userEvent.click(screen.getByRole('button', { name: text.save }));
     expect(post).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.getByRole('button', { name: text.newSet })).toHaveFocus());
+  });
+
+  it('leaves a form opened anew open, with what is typed in it, once the set of the one before is made', async () => {
+    await renderCard([liked('r-oats', 'Oat bowl')], [aSet]);
+    let made: (set: FavoriteSet) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (made = resolve)) as never);
+    const begin = async (label: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: text.newSet }));
+      await userEvent.type(screen.getByLabelText(text.label), label);
+    };
+    await begin('Weekend');
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: messages.enums.mealType.breakfast }),
+      'r-oats',
+    );
+    await userEvent.click(screen.getByRole('button', { name: text.save }));
+    await userEvent.click(screen.getByRole('button', { name: text.cancel }));
+
+    await begin('Training day');
+    await act(async () => made(aSet));
+
+    expect(screen.getByLabelText(text.label)).toHaveValue('Training day');
   });
 
   it('says nothing is missing while the answers are on their way', async () => {

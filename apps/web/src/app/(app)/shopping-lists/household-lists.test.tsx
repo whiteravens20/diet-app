@@ -303,6 +303,28 @@ describe('the household lists of an account with two of them', () => {
     });
   });
 
+  it('leave a form opened anew open, with its days, once the list of the one before is made', async () => {
+    let made: (list: HouseholdList) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (made = resolve)) as never);
+    show([next()]);
+    const day = (label: string) => screen.getByLabelText(label);
+    const days = (from: string, to: string) => {
+      fireEvent.change(day(messages.shoppingLists.fromDate), { target: { value: from } });
+      fireEvent.change(day(messages.shoppingLists.toDate), { target: { value: to } });
+    };
+    await userEvent.click(screen.getByRole('button', { name: texts.open }));
+    days('2026-01-06', '2026-01-07');
+    await screen.findByRole('combobox', { name: "Adam's plan" });
+    await userEvent.click(screen.getByRole('button', { name: texts.make }));
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+
+    await userEvent.click(screen.getByRole('button', { name: texts.open }));
+    days('2026-01-08', '2026-01-09');
+    await act(async () => made(aHousehold({ id: '99999999-9999-4999-8999-99999999999b' })));
+
+    expect(day(messages.shoppingLists.fromDate)).toHaveValue('2026-01-08');
+  });
+
   it('keep the one opened when a new one is made with the form beside it', async () => {
     vi.spyOn(api, 'post').mockResolvedValue(
       aHousehold({ id: '99999999-9999-4999-8999-99999999999a' }) as never,

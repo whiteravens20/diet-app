@@ -201,8 +201,8 @@ export default function ProfilePage() {
   };
   // The profile the steps of a first profile have just made: the page says what comes next.
   const [made, setMade] = useState<Profile | null>(null);
-  // Creation is opt-in: the form stays hidden until the user clicks "Add".
-  const [creating, setCreating] = useState(false);
+  // Creation is opt-in: the form stays hidden until the user clicks "Add". Each opening is one of its own.
+  const [creating, setCreating] = useState<object | null>(null);
   const land = useLanding();
 
   const list = profiles.data ?? [];
@@ -229,10 +229,12 @@ export default function ProfilePage() {
   // A new profile is made at once, from the whole form; one being changed keeps each change as it is made.
   const save = useMutation({
     mutationFn: (input: ProfileInput) => api.post<Profile>('/profiles', input),
-    onSuccess: (added) => {
+    onMutate: () => creating,
+    onSuccess: (added, _input, form) => {
       recalculate();
-      setEditing(null);
-      setCreating(false);
+      // Another form opened meanwhile stays, with what is typed in it.
+      if (form !== creating) return;
+      setCreating(null);
       land(nameOf(added.id));
     },
     onError: (e) => {
@@ -248,9 +250,10 @@ export default function ProfilePage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => api.delete<void>(`/profiles/${id}`),
-    onSuccess: () => {
+    onSuccess: (_answer, id) => {
       recalculate();
-      setEditing(null);
+      // The form of another profile opened meanwhile stays.
+      setEditing((now) => (now?.id === id ? null : now));
     },
     onError: (e) => setError(errorText(e, t('deleteFailed'))),
   });
@@ -387,7 +390,7 @@ export default function ProfilePage() {
 
   // Form is opt-in: shown only while editing an existing profile or after the
   // user explicitly clicks "Add profile".
-  const showForm = editing !== null || creating;
+  const showForm = editing !== null || creating !== null;
   const canCreate = !creating && editing === null && !atLimit;
 
   return (
@@ -502,7 +505,7 @@ export default function ProfilePage() {
             type="button"
             onClick={() => {
               setError(null);
-              setCreating(true);
+              setCreating({});
             }}
           >
             {t('addProfile')}
@@ -867,7 +870,7 @@ export default function ProfilePage() {
                     variant="ghost"
                     onClick={() => {
                       setError(null);
-                      setCreating(false);
+                      setCreating(null);
                       land(ADD_PROFILE);
                     }}
                   >

@@ -152,6 +152,40 @@ describe('the profile page, on how many profiles an account may hold', () => {
     expect(screen.queryByRole('button', { name: texts.addProfile })).toBeNull();
   });
 
+  it('leaves the form of another profile open once one is made, or deleted, that was asked for before', async () => {
+    const profiles = [aProfile('First'), aProfile('Second')];
+    await renderPage(profiles, 5);
+    const texts = messages.profile;
+    let settle: (answer?: unknown) => void = () => undefined;
+    const later = () => new Promise((resolve) => (settle = resolve)) as never;
+    vi.spyOn(api, 'post').mockImplementation((path: string) =>
+      path === '/profiles' ? later() : (Promise.resolve(aPreview()) as never),
+    );
+    vi.spyOn(api, 'delete').mockImplementation(later);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const edit = (n: number) =>
+      userEvent.click(screen.getAllByRole('button', { name: messages.common.edit })[n]!);
+    const editing = (name: string) => screen.queryByText(texts.editing.replace('{name}', name));
+
+    await userEvent.click(screen.getByRole('button', { name: texts.addProfile }));
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), 'Added');
+    await userEvent.type(screen.getByLabelText(texts.age), '30');
+    await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
+    await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '80');
+    const create = screen.getByRole('button', { name: texts.createProfile });
+    await waitFor(() => expect(create).toBeEnabled());
+    await userEvent.click(create);
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+    await edit(1);
+    await act(async () => settle(aProfile('Added')));
+    expect(editing('Second')).toBeInTheDocument();
+
+    // The first is deleted while the second's form is open.
+    await userEvent.click(screen.getAllByRole('button', { name: messages.common.delete })[0]!);
+    await act(async () => settle());
+    expect(editing('Second')).toBeInTheDocument();
+  });
+
   it('words an instance that allows one profile as one', async () => {
     await renderPage([aProfile('Only')], 1);
 

@@ -101,7 +101,8 @@ export function HouseholdLists({
   const formatItemQty = useAmount();
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [making, setMaking] = useState(preset !== null);
+  /** The form of a new list, where it is open: each opening is one of its own. */
+  const [making, setMaking] = useState<object | null>(() => (preset === null ? null : {}));
   const land = useLanding();
   const inSight = useRef(false);
   const [from, setFrom] = useState(() => preset?.from ?? localDate());
@@ -123,7 +124,7 @@ export function HouseholdLists({
     queries: profiles.map((profile) => ({
       queryKey: ['meal-plans', profile.id],
       queryFn: () => api.get<MealPlanPage>(`/meal-plans?profileId=${profile.id}&pageSize=50`),
-      enabled: making,
+      enabled: making !== null,
     })),
   });
   // Of each profile, the plans that have a day of the days: the one that begins last first, as the API gives them.
@@ -163,15 +164,20 @@ export function HouseholdLists({
       toDate: string;
       again?: string;
     }) => api.post<HouseholdList>('/household-lists', { planIds: ids, fromDate, toDate }),
-    onMutate: () => setError(null),
-    onSuccess: (list, { again }) => {
+    onMutate: () => {
+      setError(null);
+      return making;
+    },
+    onSuccess: (list, { again }, form) => {
       qc.setQueryData<HouseholdList[]>(['household-lists'], (was) => [
         list,
         ...(was ?? []).filter((other) => other.id !== list.id && other.id !== again),
       ]);
       void qc.invalidateQueries({ queryKey: ['household-lists'] });
       touched();
-      setMaking(false);
+      // A form opened meanwhile stays, with what is chosen in it.
+      if (form !== making) return;
+      setMaking(null);
       land(NEW_LIST);
       onOpen(list.id);
     },
@@ -288,7 +294,7 @@ export function HouseholdLists({
             </div>
           )}
           {!making ? (
-            <Button id={NEW_LIST} type="button" variant="outline" onClick={() => setMaking(true)}>
+            <Button id={NEW_LIST} type="button" variant="outline" onClick={() => setMaking({})}>
               {t('open')}
             </Button>
           ) : (
@@ -386,7 +392,7 @@ export function HouseholdLists({
                   type="button"
                   variant="ghost"
                   onClick={() => {
-                    setMaking(false);
+                    setMaking(null);
                     land(NEW_LIST);
                   }}
                 >
