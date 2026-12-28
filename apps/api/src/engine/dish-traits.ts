@@ -77,9 +77,12 @@ const SAVOURY = new RegExp(
     'bacon|(^|-)hams?($|-)|sauerkraut|kohlrabi|sorrel|mayonnaise',
   ].join('|'),
 );
-/** Named like something savoury, and saying nothing of a dish's taste: an oil, what is milled of corn, a syrup, a sweet. */
+/**
+ * Named like something savoury, and saying nothing of a dish's taste: an oil (not what lies in one, or is made with
+ * one), what is milled of corn, a syrup, a sweet.
+ */
 const NOT_SAVOURY =
-  /^oil-|(?<!-(?:in|and))-oil$|(^|-)corn-?(starch|flour|flakes?|syrup|meal)|^syrups?-|popcorn|jellybean/;
+  /^oil-|^(?!.*-(?:in|and|with)-).*-oil$|(^|-)corn-?(starch|flour|flakes?|syrup|meal)|^syrups?-|popcorn|jellybean/;
 const EGG = /(^|-)eggs?($|-)/;
 /** Eggs cooked for themselves, by the words of a title in either language: savoury beside fruit too. */
 const EGGS_THEMSELVES =

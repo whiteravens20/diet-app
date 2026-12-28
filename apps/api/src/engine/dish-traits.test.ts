@@ -192,6 +192,7 @@ describe('the traits a dish is proposed', () => {
       ['syrups-corn-light', 'pantry'],
       ['oil-olive-extra-virgin', 'fats_oils'],
       ['oil-avocado', 'fats_oils'],
+      ['olive-oil', 'fats_oils'],
       ['sapodilla-raw', 'fruits'],
       ['pie-crust-cookie-type-graham-cracker-ready-crust', 'grains'],
     ] as const)
@@ -202,6 +203,7 @@ describe('the traits a dish is proposed', () => {
     for (const [slug, category] of [
       ['corn-sweet-yellow-raw', 'vegetables'],
       ['tomatoes-sun-dried-packed-in-oil-drained', 'vegetables'],
+      ['mayonnaise-reduced-fat-with-olive-oil', 'fats_oils'],
       ['dill-weed-fresh', 'spices'],
       ['miso', 'legumes'],
     ] as const)
