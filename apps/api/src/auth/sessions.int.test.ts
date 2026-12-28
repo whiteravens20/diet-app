@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetDatabase } from '../testing/database.js';
 import { aSession, aUser, race, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
@@ -185,6 +185,64 @@ describe('the session of an account', () => {
       expect(await works(next)).toBe(false);
       expect(await works(phone.tokens.refreshToken)).toBe(true);
       expect(await works(user.refreshToken)).toBe(true);
+    });
+  });
+
+  describe('ended while a refresh of it is under way', () => {
+    /** What a refresh waits for before it writes its next token, while a test holds it. */
+    const LOCK = 471_100;
+
+    beforeEach(async () => {
+      await t.prisma.$executeRawUnsafe(`
+        CREATE FUNCTION wait_before_a_token() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN PERFORM pg_advisory_xact_lock(${LOCK}); RETURN NEW; END $$`);
+      await t.prisma.$executeRawUnsafe(`
+        CREATE TRIGGER wait_before_a_token BEFORE INSERT ON "RefreshToken"
+        FOR EACH ROW EXECUTE FUNCTION wait_before_a_token()`);
+    });
+
+    afterEach(async () => {
+      await t.prisma.$executeRawUnsafe('DROP FUNCTION wait_before_a_token CASCADE');
+    });
+
+    /** Wait until `many` requests to the database wait for a lock. */
+    const waiting = (many: number) =>
+      vi.waitFor(async () => {
+        const [found] = await t.prisma.$queryRaw<{ many: number }[]>`
+          SELECT count(*)::int AS many FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        expect(found!.many).toBe(many);
+      });
+
+    it.each([
+      ['by signing out everywhere', (session: OpenedSession) => sessions.endAll(session.user.id)],
+      ['by signing out', (session: OpenedSession) => sessions.end(session.tokens.refreshToken)],
+      [
+        'from another device',
+        (session: OpenedSession) => sessions.endOne(session.user.id, session.sessionId),
+      ],
+    ])('%s, is over with the token the refresh answers with', async (_how, end) => {
+      const session = await signIn();
+      let goOn!: () => void;
+      const held = new Promise<void>((resolve) => (goOn = resolve));
+      let locked!: () => void;
+      const holds = new Promise<void>((resolve) => (locked = resolve));
+      const holding = t.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK})`;
+        locked();
+        await held;
+      });
+      await holds;
+
+      const refreshed = refresh(session.tokens.refreshToken);
+      await waiting(1);
+      const ended = end(session);
+      await waiting(2);
+      goOn();
+      await Promise.all([holding, ended]);
+
+      expect(await works((await refreshed).tokens.refreshToken)).toBe(false);
+      expect(await sessions.isOpen(user.id, session.sessionId)).toBe(false);
     });
   });
 });

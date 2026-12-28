@@ -154,7 +154,7 @@ export class SessionsService {
     if (stored.user.secondFactor && !stored.secondFactorAt) throw refused();
     if (stored.rotatedAt) {
       if (now - stored.rotatedAt.getTime() <= JUST_USED_MS) throw justRefreshed();
-      await this.endFamily(stored.familyId);
+      await this.close(stored.userId, { familyId: stored.familyId });
       this.logger.warn(
         `A refresh token of account ${stored.userId} was presented a second time: its session was ended.`,
       );
@@ -164,8 +164,9 @@ export class SessionsService {
     const next = newToken();
     const expiresAt = this.tokenExpiry(now, stored.familyExpiresAt);
     const claimed = await this.prisma.$transaction(async (tx) => {
-      // The account is held before the token is taken, as a new password or address takes the account before it ends the sessions.
-      if (alongside) await holdAccount(tx, stored.userId);
+      // The account is held before the token is taken, as whatever ends sessions holds it before it ends them: the token
+      // of a session that was ended is refused here, or its next one is there to be ended as well.
+      await holdAccount(tx, stored.userId);
       // Only one request gets to use a token, however many present it together.
       const claim = await tx.refreshToken.updateMany({
         where: { id: stored.id, rotatedAt: null, revokedAt: null },
@@ -212,9 +213,9 @@ export class SessionsService {
   async end(refreshToken: string): Promise<void> {
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: sha256(refreshToken) },
-      select: { familyId: true },
+      select: { userId: true, familyId: true },
     });
-    if (stored) await this.endFamily(stored.familyId);
+    if (stored) await this.close(stored.userId, { familyId: stored.familyId });
   }
 
   /**
@@ -275,11 +276,7 @@ export class SessionsService {
 
   /** End one session of an account. */
   async endOne(userId: string, sessionId: string): Promise<void> {
-    const ended = await this.prisma.refreshToken.updateMany({
-      where: { userId, familyId: sessionId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    if (ended.count === 0)
+    if ((await this.close(userId, { familyId: sessionId })) === 0)
       throw new NotFoundException({
         error: 'SESSION_NOT_FOUND',
         message: 'That session is not open.',
@@ -288,10 +285,7 @@ export class SessionsService {
 
   /** End every session of an account: it is signed out everywhere. */
   async endAll(userId: string): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await this.close(userId);
   }
 
   /**
@@ -311,10 +305,18 @@ export class SessionsService {
       )`;
   }
 
-  private async endFamily(familyId: string): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
-      where: { familyId, revokedAt: null },
-      data: { revokedAt: new Date() },
+  /**
+   * End the sessions of an account, or those of them `which` names, and say how many of their tokens that took. The
+   * account is held: a refresh under way has then left the token it answers with, which ends too.
+   */
+  private close(userId: string, which: { familyId?: string } = {}): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      await holdAccount(tx, userId);
+      const { count } = await tx.refreshToken.updateMany({
+        where: { ...which, userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return count;
     });
   }
 
