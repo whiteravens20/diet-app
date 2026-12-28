@@ -2,6 +2,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { MEAL_SLOTS_BY_COUNT } from '@diet-app/shared';
+import { AccountEmail } from '../auth/account-email.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { labelLimitsOf } from '../common/label-limits.js';
 import { isoDate } from '../meal-plans/plan-days.js';
@@ -48,17 +49,23 @@ export class AccountExportService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
+    private readonly emails: AccountEmail,
   ) {}
 
   /** The pieces of the document, in the order they are written. */
   async *pieces(userId: string, now: Date = new Date()): AsyncGenerator<string> {
     const account = await this.users.getMe(userId);
-    const [user, secondFactor, providers, profiles] = await Promise.all([
+    const [user, secondFactor, move, providers, profiles] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({
         where: { id: userId },
         select: { createdAt: true, operatorAiApprovedAt: true },
       }),
       this.prisma.secondFactor.findUnique({ where: { userId }, select: { createdAt: true } }),
+      this.prisma.emailChangeToken.findFirst({
+        where: { userId, usedAt: null, expiresAt: { gt: now } },
+        orderBy: { createdAt: 'desc' },
+        select: { newEmailEncrypted: true, createdAt: true, expiresAt: true },
+      }),
       this.prisma.aiProviderConfig.findMany({ where: { userId }, orderBy: { provider: 'asc' } }),
       this.prisma.profile.findMany({
         where: { userId },
@@ -72,6 +79,12 @@ export class AccountExportService {
     yield `{${field('format', ACCOUNT_EXPORT_FORMAT)},${field('exportedAt', now.toISOString())}`;
     yield `,${field('account', {
       email: account.email,
+      // The address the account asked to move to and has not confirmed yet; the link that confirms it is not in the file.
+      emailChange: move && {
+        email: this.emails.openPending(move.newEmailEncrypted, userId),
+        askedAt: move.createdAt.toISOString(),
+        until: move.expiresAt.toISOString(),
+      },
       displayName: account.displayName,
       emailVerified: account.emailVerified,
       locale: account.locale,
@@ -333,12 +346,13 @@ export class AccountExportService {
       }),
     );
 
-    // The recipes that are the account's own: the ones it deleted are gone from its library, and are not in the file.
+    // The recipes that are the account's own, the ones it deleted too while the instance still holds them: for the plans
+    // that eat them, or for the days in which a change can still be taken back.
     yield* list(
       'ownRecipes',
       (page) =>
         this.prisma.recipe.findMany({
-          where: { createdByUserId: userId, deletedAt: null },
+          where: { createdByUserId: userId },
           include: {
             ingredients: {
               orderBy: { position: 'asc' },
@@ -380,6 +394,7 @@ export class AccountExportService {
         })),
         createdAt: recipe.createdAt.toISOString(),
         updatedAt: recipe.updatedAt.toISOString(),
+        deletedAt: recipe.deletedAt?.toISOString() ?? null,
       }),
     );
 

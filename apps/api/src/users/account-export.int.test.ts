@@ -3,6 +3,7 @@
 import type { MealPlan, Profile } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sealKey } from '../ai/key-cipher.js';
+import { AccountEmail } from '../auth/account-email.js';
 import { seedCatalogue } from '../testing/catalogue.js';
 import { resetDatabase, resetUserData } from '../testing/database.js';
 import { aPlan, aPrivateRecipe, aProfile, aUser, as, type TestUser } from '../testing/factories.js';
@@ -237,6 +238,7 @@ describe('everything an account holds, as one file', () => {
     // The address in clear: it is the account's own. An instance that sends no mail takes an address as it is given.
     expect(file.account).toEqual({
       email: user.email,
+      emailChange: null,
       displayName: expect.any(String),
       emailVerified: true,
       locale: 'en',
@@ -778,15 +780,45 @@ describe('everything an account holds, as one file', () => {
     });
   });
 
-  it('leaves out a recipe the account deleted from its library', async () => {
+  it('holds a recipe the account deleted too, while the instance keeps it, and says since when it is', async () => {
     const kept = await aPrivateRecipe(t, user, { title: 'Kept' });
     const gone = await aPrivateRecipe(t, user, { title: 'Gone' });
-    await t.prisma.recipe.update({ where: { id: gone.id }, data: { deletedAt: new Date() } });
+    const deletedAt = new Date('2026-12-20T08:00:00.000Z');
+    await t.prisma.recipe.update({ where: { id: gone.id }, data: { deletedAt } });
 
     const { file } = await fileOf();
 
-    expect(file.ownRecipes.map((recipe) => recipe.title)).toEqual(['Kept']);
-    expect(file.ownRecipes[0]).toMatchObject({ id: kept.id });
+    expect(
+      Object.fromEntries(file.ownRecipes.map((recipe) => [recipe.id, recipe.deletedAt])),
+    ).toEqual({ [kept.id]: null, [gone.id]: deletedAt.toISOString() });
+  });
+
+  it('says the address the account asked to move to, while the link that confirms it is good, and never the link', async () => {
+    const asked = async (address: string, of: { usedAt?: Date; expiresAt?: Date } = {}) =>
+      t.prisma.emailChangeToken.create({
+        data: {
+          userId: user.id,
+          newEmailEncrypted: t.app.get(AccountEmail).sealPending(address, user.id),
+          newEmailIndex: `index-of-${address}`,
+          tokenHash: `hash-of-${address}`,
+          expiresAt: new Date(Date.now() + 3_600_000),
+          ...of,
+        },
+      });
+    await asked('followed@example.test', { usedAt: new Date() });
+    await asked('too-late@example.test', { expiresAt: new Date(Date.now() - 1000) });
+    expect((await fileOf()).file.account.emailChange).toBeNull();
+    const open = await asked('new@example.test');
+
+    const { text, file } = await fileOf();
+
+    expect(file.account.emailChange).toEqual({
+      email: 'new@example.test',
+      askedAt: open.createdAt.toISOString(),
+      until: open.expiresAt.toISOString(),
+    });
+    for (const secret of [open.tokenHash, open.newEmailIndex, open.newEmailEncrypted])
+      expect(text.includes(secret)).toBe(false);
   });
 
   it('is for the account that is signed in, a few times an hour', async () => {

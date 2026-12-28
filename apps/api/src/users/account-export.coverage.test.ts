@@ -37,6 +37,7 @@ const IN_THE_FILE: Record<string, string> = {
   ProductLookup: 'productLookups',
   RefreshToken: 'sessions',
   SecondFactor: 'account',
+  EmailChangeToken: 'account',
 };
 
 /** Why the others are not in it. */
@@ -46,7 +47,6 @@ const LEFT_OUT: Record<string, string> = {
   SignInChallenge: 'the second step of a sign-in under way: it proves who somebody is',
   PasswordResetToken: 'a link that sets a new password: it proves who somebody is',
   EmailVerificationToken: 'a link that confirms the address: it proves who somebody is',
-  EmailChangeToken: 'a link that moves the account to a new address: it proves who somebody is',
   Product: "a product the base accepted from the account: it is nobody's any more",
 };
 
