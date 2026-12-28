@@ -375,6 +375,41 @@ describe('the shopping lists of an account with several plans', () => {
     expect(broccoli()).toBeNull();
   });
 
+  it('keep the one picked on the page when a list asked for of the plan before comes', async () => {
+    const first = {
+      ...aList,
+      id: '55555555-5555-4555-8555-55555555555d',
+      planId: FEBRUARY,
+      fromDate: '2026-02-02',
+      toDate: '2026-02-02',
+    };
+    // Its rows tell it from the first: it has the grains alone.
+    const second = {
+      ...first,
+      id: '55555555-5555-4555-8555-55555555555e',
+      fromDate: '2026-02-03',
+      toDate: '2026-02-03',
+      groups: aList.groups.slice(0, 1),
+    };
+    renderPlans((planId) => Promise.resolve(planId === FEBRUARY ? [first, second] : []));
+    await formNames('2026-01-05', '2026-01-11');
+    let made: (list: ShoppingList) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (made = resolve)) as never);
+    await userEvent.click(screen.getByRole('button', { name: texts.generateButton }));
+
+    await pickPlan(FEBRUARY);
+    await screen.findByRole('checkbox', { name: 'Broccoli' });
+    await userEvent.click(screen.getByRole('button', { name: /^Feb\s3.*2026$/ }));
+    await act(async () => {
+      made(aList);
+      // The page hears of an answer a turn after it came.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(screen.queryByRole('checkbox', { name: 'Broccoli' })).toBeNull();
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0);
+  });
+
   it('keep the answer to a tick with the plan it was made in, when another is shown by then', async () => {
     const ofFebruary = new Promise<ShoppingList[]>(() => undefined);
     renderPlans((planId) => (planId === PLAN ? Promise.resolve([aList]) : ofFebruary));

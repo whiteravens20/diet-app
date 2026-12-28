@@ -207,6 +207,8 @@ function ShoppingListsContent() {
     (l) => l.household && l.fromDate <= formTo && l.toDate >= formFrom,
   )?.household;
 
+  // The new list is picked where it is asked for: what is given to `mutate` is let go of with the plan it was made for
+  // (`startAnew`), and what is written here is not.
   const generate = useMutation({
     mutationFn: (body: { planId: string; fromDate?: string; toDate?: string }) =>
       api.post<ShoppingList>('/shopping-lists/generate', body),
@@ -216,7 +218,6 @@ function ShoppingListsContent() {
       void qc.invalidateQueries({ queryKey: ['inventory'] });
       // It may have replaced a part of a household list.
       void qc.invalidateQueries({ queryKey: ['household-lists'] });
-      setPickedList(list.id);
       // Done once the plan's lists are read again with it: what was asked for it then finds it on the page.
       return qc.invalidateQueries({ queryKey: ['shopping-lists', list.planId] });
     },
@@ -318,7 +319,8 @@ function ShoppingListsContent() {
       },
       {
         // The form has done its part and folds; the page goes to the new list, above it.
-        onSuccess: () => {
+        onSuccess: (list) => {
+          setPickedList(list.id);
           setMakingAsked(false);
           requestAnimationFrame(() => {
             listShown.current?.focus({ preventScroll: true });
@@ -544,7 +546,10 @@ function ShoppingListsContent() {
                     fromDate: activeList.fromDate,
                     toDate: activeList.toDate,
                   },
-                  { onError: (e) => setError(errorText(e, t('errGenerate'))) },
+                  {
+                    onSuccess: (list) => setPickedList(list.id),
+                    onError: (e) => setError(errorText(e, t('errGenerate'))),
+                  },
                 );
               }}
             />
