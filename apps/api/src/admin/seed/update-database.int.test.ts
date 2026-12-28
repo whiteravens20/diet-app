@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Prisma } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { catalogueDirectory, seedCatalogue } from '../../testing/catalogue.js';
 import { resetDatabase } from '../../testing/database.js';
@@ -946,9 +947,36 @@ describe('updating the curated database', () => {
         },
       });
       const kept = { date: plan.days[0]!.date, amount: 120 };
+      // The packages the plan takes out of the freezer, and the rest of a pack a meal finished before its last swap.
+      const packages = (ingredientId: string) => ({
+        from: plan.days[0]!.date,
+        stock: [{ ingredientId, amount: 300, parcel: 1, bestBefore: null }],
+      });
+      const swapped = (ingredientId: string) => ({
+        revision: 1,
+        meals: [{ id: mealId, rests: [{ ingredientId, amount: 40, unit: 'g' }] }],
+      });
+      const { report } = await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } });
       await t.prisma.mealPlan.update({
         where: { id: plan.id },
-        data: { frozenKept: [{ ingredientId: food, ...kept }] },
+        data: {
+          frozenKept: [{ ingredientId: food, ...kept }],
+          report: { ...(report as Prisma.JsonObject), freezer: packages(food) },
+          lastSwap: swapped(food),
+        },
+      });
+
+      // What the bell said to take out of the freezer, to be answered there.
+      const reminder = await t.prisma.notification.create({
+        data: {
+          profileId: profile.id,
+          type: 'cooking_reminder',
+          payload: {
+            date: kept.date,
+            dishes: [],
+            foods: [{ planId: plan.id, ingredientId: food, name: 'Salmon', amount: 300 }],
+          },
+        },
       });
 
       // The curated salmon now says it is that food.
@@ -974,9 +1002,14 @@ describe('updating the curated database', () => {
         calories: 180,
         pantryMoves: tookSalmon,
       });
+      expect(await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } })).toMatchObject({
+        frozenKept: [{ ingredientId: salmon.id, ...kept }],
+        report: { ...(report as Prisma.JsonObject), freezer: packages(salmon.id) },
+        lastSwap: swapped(salmon.id),
+      });
       expect(
-        (await t.prisma.mealPlan.findUniqueOrThrow({ where: { id: plan.id } })).frozenKept,
-      ).toEqual([{ ingredientId: salmon.id, ...kept }]);
+        (await t.prisma.notification.findUniqueOrThrow({ where: { id: reminder.id } })).payload,
+      ).toMatchObject({ foods: [{ planId: plan.id, ingredientId: salmon.id, amount: 300 }] });
       expect(await t.prisma.ingredient.findUnique({ where: { slug: IMPORTED } })).toBeNull();
       expect(
         (await t.prisma.recipeIngredient.findMany({ where: { recipeId: own.id } })).map((line) => [

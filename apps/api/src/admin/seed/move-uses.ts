@@ -66,11 +66,12 @@ interface DraftLine {
 
 /**
  * What names an ingredient by its id with no foreign key to say so: what eating a meal or an entry took off the pantry,
- * the rests of packs a meal finishes and what its pot kept whole of, what a plan put into the freezer and the pantry,
- * what a thaw took out, and what undoing a leftover or a change of a day brings back. Without the id of the ingredient
- * that is there now, none of it can be given back.
+ * the rests of packs a meal finishes and what its pot kept whole of, what a plan put into the freezer and the pantry
+ * and which packages it takes out of the freezer, what a thaw took out and what a reminder says to take out, and what
+ * undoing a leftover, a swap or a change of a day brings back. Without the id of the ingredient that is there now, none
+ * of it can be given back or answered.
  */
-const KEPT_BY_ID = [
+export const KEPT_BY_ID = [
   ['PlannedMeal', 'pantryMoves'],
   ['PlannedMeal', 'rests'],
   ['PlannedMeal', 'keptPieces'],
@@ -78,7 +79,10 @@ const KEPT_BY_ID = [
   ['DiaryEntry', 'pantryMoves'],
   ['MealPlan', 'frozenKept'],
   ['MealPlan', 'packsKept'],
+  ['MealPlan', 'report'],
+  ['MealPlan', 'lastSwap'],
   ['ThawAnswer', 'taken'],
+  ['Notification', 'payload'],
   ['PlanDayEvent', 'undo'],
 ] as const;
 
