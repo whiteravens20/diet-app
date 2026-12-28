@@ -16,7 +16,7 @@
 # pulled, the version says what it is. Dependabot moves both
 # (.github/dependabot.yml).
 
-FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS base
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 WORKDIR /app
 # Prisma needs OpenSSL at build and runtime.
 RUN apk add --no-cache openssl
