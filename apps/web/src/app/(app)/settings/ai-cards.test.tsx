@@ -359,11 +359,16 @@ describe('a saved AI provider, changed', () => {
   });
 
   it.each([
-    ['saved', (settle: { give: () => void }) => settle.give()],
-    ['refused', (settle: { refuse: () => void }) => settle.refuse()],
+    ['saved', (settle: { give: () => void }) => settle.give(), null],
+    // Said beside the form, of the provider that was not saved.
+    [
+      'refused',
+      (settle: { refuse: () => void }) => settle.refuse(),
+      `openrouter: ${messages.errors.NETWORK}`,
+    ],
   ])(
-    'leaves a form opened meanwhile open, with the key typed in it and nothing said, once the one before is %s',
-    async (_how, answer) => {
+    'leaves a form opened meanwhile open, with the key typed in it and nothing said in it, once the one before is %s',
+    async (_how, answer, said) => {
       const { put } = await changing(saved);
       let give: () => void = () => undefined;
       let refuse: () => void = () => undefined;
@@ -380,8 +385,11 @@ describe('a saved AI provider, changed', () => {
       await userEvent.type(screen.getByLabelText(s.aiApiKey), 'sk-typed');
       await act(async () => answer({ give, refuse }));
 
-      expect(screen.getByLabelText(s.aiApiKey)).toHaveValue('sk-typed');
-      expect(screen.queryByRole('alert')).toBeNull();
+      const key = screen.getByLabelText(s.aiApiKey);
+      expect(key).toHaveValue('sk-typed');
+      const alert = screen.queryByRole('alert');
+      expect(alert?.textContent ?? null).toBe(said);
+      expect(key.closest('form')).not.toContainElement(alert);
     },
   );
 

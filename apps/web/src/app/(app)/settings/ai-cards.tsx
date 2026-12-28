@@ -256,6 +256,12 @@ export function AiProvidersCard() {
   /** The form open: for a provider to add, or for a saved one to change. Each opening is one of its own. */
   const [editing, setEditing] = useState<{ of: AiProviderConfig | 'new' } | null>(null);
   const land = useLanding();
+  /** Open the form of one, with nothing said of what went wrong before. */
+  const open = (of: AiProviderConfig | 'new'): void => {
+    setError(null);
+    setFailed(null);
+    setEditing({ of });
+  };
   /** The buttons that open the form, where the focus goes back once it closes. */
   const opener = (of: AiProviderConfig | 'new'): string =>
     of === 'new' ? 'add-provider' : `change-provider-${of.id}`;
@@ -263,13 +269,16 @@ export function AiProvidersCard() {
     if (editing) land(opener(editing.of));
     setEditing(null);
   };
+  // What went wrong: of the form open, said in it; of a provider whose form is put away, or removed, said by its name.
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ provider: string; why: string } | null>(null);
 
   const save = useMutation({
     mutationFn: (dto: AiProviderConfigInput) => api.put<AiProviderConfig>('/ai/providers', dto),
     // What an earlier try said goes as the next begins, which remembers the form it is of.
     onMutate: () => {
       setError(null);
+      setFailed(null);
       return editing;
     },
     onSuccess: (_saved, _dto, form) => {
@@ -277,13 +286,15 @@ export function AiProvidersCard() {
       if (form === editing) closeForm();
       qc.invalidateQueries({ queryKey: ['ai-providers'] });
     },
-    onError: (err, _dto, form) => {
-      if (!editing || form === editing) setError(errorText(err, t('aiFailed')));
+    onError: (err, { provider }, form) => {
+      const why = errorText(err, t('aiFailed'));
+      if (form === editing) setError(why);
+      else setFailed({ provider, why });
     },
   });
   const remove = useMutation({
-    mutationFn: (id: string) => api.delete<void>(`/ai/providers/${id}`),
-    onMutate: () => setError(null),
+    mutationFn: ({ id }: AiProviderConfig) => api.delete<void>(`/ai/providers/${id}`),
+    onMutate: () => setFailed(null),
     // Backend auto-flips aiMode byok → admin when the last provider goes;
     // refetch the session so the radio reflects the new mode immediately.
     onSuccess: () => {
@@ -291,7 +302,8 @@ export function AiProvidersCard() {
       qc.invalidateQueries({ queryKey: ['session'] });
       qc.invalidateQueries({ queryKey: ['ai-quota'] });
     },
-    onError: (err) => setError(errorText(err, t('aiDeleteFailed'))),
+    onError: (err, { provider }) =>
+      setFailed({ provider, why: errorText(err, t('aiDeleteFailed')) }),
   });
 
   const list = providers.data ?? [];
@@ -333,10 +345,7 @@ export function AiProvidersCard() {
                     type="button"
                     size="sm"
                     variant="ghost"
-                    onClick={() => {
-                      setError(null);
-                      setEditing({ of: p });
-                    }}
+                    onClick={() => open(p)}
                   >
                     {t('aiChange')}
                   </Button>
@@ -347,7 +356,7 @@ export function AiProvidersCard() {
                     className="text-destructive"
                     disabled={remove.isPending}
                     onClick={() => {
-                      if (window.confirm(t('aiDeleteConfirm'))) remove.mutate(p.id);
+                      if (window.confirm(t('aiDeleteConfirm'))) remove.mutate(p);
                     }}
                   >
                     {t('aiDelete')}
@@ -356,6 +365,11 @@ export function AiProvidersCard() {
               </li>
             ))}
           </ul>
+        )}
+        {failed && (
+          <p role="alert" className="text-xs text-destructive">
+            <span className="capitalize">{failed.provider}</span>: {failed.why}
+          </p>
         )}
 
         {editing ? (
@@ -378,18 +392,10 @@ export function AiProvidersCard() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => {
-              setError(null);
-              setEditing({ of: 'new' });
-            }}
+            onClick={() => open('new')}
           >
             {t('aiAddProvider')}
           </Button>
-        )}
-        {!editing && error && (
-          <p role="alert" className="text-xs text-destructive">
-            {error}
-          </p>
         )}
       </CardContent>
     </Card>
