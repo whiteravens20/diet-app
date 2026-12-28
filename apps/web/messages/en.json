@@ -3652,7 +3652,7 @@
       "thaw": "What you said was taken out of the freezer for a day: 60\u00a0days after that day.",
       "ai": "The record of AI calls: a year.",
       "limits": "When a product was written or sent, when a barcode was asked about (without the code) and when the instance mailed you about your account (without what the mail said): a day.",
-      "recipe": "A deleted recipe of your own: 7 days."
+      "recipe": "A deleted recipe of your own: 7 days. One that a plan still holds, or that waits for the curators, stays until the plan is deleted or they have decided."
     },
     "out": {
       "title": "What leaves the instance",

@@ -3652,7 +3652,7 @@
       "thaw": "Zapis, co wyjęto z\u00a0zamrażarki na dany dzień: 60\u00a0dni po tym dniu.",
       "ai": "Zapis wywołań AI: rok.",
       "limits": "Zapis, kiedy zapisano lub wysłano produkt, kiedy zapytano o kod kreskowy (bez samego kodu) i kiedy instancja wysłała ci mail w sprawie konta (bez jego treści): doba.",
-      "recipe": "Usunięty własny przepis: 7 dni."
+      "recipe": "Usunięty własny przepis: 7 dni. Przepis, który jest w planie albo czeka na recenzję kuratorów, zostaje do usunięcia planu albo do ich decyzji."
     },
     "out": {
       "title": "Co wychodzi poza instancję",
