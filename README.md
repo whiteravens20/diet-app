@@ -163,8 +163,9 @@ and no independent security review.
   client](https://github.com/whiteravens20/diet-app-android): every call of the client is
   held to the contract the change publishes, and the run fails when one no longer fits
   ([android-client.yml](.github/workflows/android-client.yml)).
-- CodeQL, `npm audit`, package signature checks and Trivy scans of the repository and of
-  the image run on every push and pull request, and again every week. Every action a
+- CodeQL, `npm audit`, package signature checks, a Trivy scan of the repository and scans
+  of the image by Trivy and by Grype run on every push and pull request, and again every
+  week. Every action a
   workflow uses is pinned to a commit: a run fails when a pin is not the commit its version
   tag names, and the pinned versions are looked up in GitHub's advisory database
   ([codeql.yml](.github/workflows/codeql.yml),
@@ -176,7 +177,8 @@ and no independent security review.
   licences that combine with AGPL-3.0 ([security.yml](.github/workflows/security.yml)).
 - The jobs of [test.yml](.github/workflows/test.yml) are required checks on `dev` and
   `main`; on `dev` so is zizmor's audit of the workflows, and on `main` CodeQL, `npm audit`
-  and both Trivy scans: a pull request is merged only when they pass.
+  and the scans of the repository and of the image: a pull request is merged only when
+  they pass.
 - The image a release candidate is tested from is built from `main` and pushed by its
   digest alone; it gets its tags only after its scan passed, and a high or critical
   finding stops it ([docker-snapshot.yml](.github/workflows/docker-snapshot.yml)).

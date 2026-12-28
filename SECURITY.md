@@ -86,10 +86,10 @@ What the code guarantees today, and what it deliberately does not protect agains
 
 ### Supply Chain
 
-- [x] 7-day dependency quarantine — Dependabot `cooldown: default-days: 7` on every ecosystem, so a freshly published version is never proposed. Security advisories are exempt and land immediately.
+- [x] 7-day dependency quarantine — Dependabot `cooldown: default-days: 7` on every ecosystem, so a freshly published version is never proposed. Dependabot's security updates are exempt and open as soon as an advisory lands. There are none for the base image: a fix it needs is found by the image scans and taken by hand.
 - [x] `.npmrc` with `ignore-scripts=true` and `min-release-age=7` as the client-side backstop for manual installs
 - [x] Registry signatures verified in CI (`npm audit signatures`)
-- [x] `npm audit`, Trivy (repository and image), CodeQL and dependency review in CI
+- [x] `npm audit`, Trivy (repository and image), Grype (image), CodeQL and dependency review in CI
 - [x] GitHub Actions pinned to commit SHAs and checked against their tags on every run
 - [x] Workflows read by zizmor on every run of the security checks, its findings in code scanning; no checkout leaves its token to the steps after it
 

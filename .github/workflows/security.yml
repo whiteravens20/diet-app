@@ -141,6 +141,9 @@ jobs:
 
   # Builds the image every service runs from and scans what is actually in it:
   # the OS packages of the base and the modules that ship, not the dev tree.
+  # Grype reads it after Trivy: Trivy knows a program by the package it came in,
+  # and Node.js is a binary that came in none, so its advisories are Grype's to
+  # find. The job is a required check of `main` by its name.
   trivy-docker:
     name: Trivy Docker image scan
     runs-on: ubuntu-latest
@@ -154,6 +157,7 @@ jobs:
           persist-credentials: false
 
       - name: Build Docker image
+        id: build
         run: docker build -f infra/docker/Dockerfile -t diet-app:ci .
 
       - name: Run Trivy on Docker image
@@ -174,6 +178,26 @@ jobs:
         with:
           sarif_file: trivy-docker.sarif
           category: trivy-docker
+
+      # Fails on a HIGH or CRITICAL finding that has a fix: for one without,
+      # there is nothing to update to. One is acknowledged in .grype.yaml, with
+      # its reason.
+      - name: Run Grype on Docker image
+        id: grype
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: diet-app:ci
+          only-fixed: true
+          severity-cutoff: high
+          output-format: sarif
+
+      - name: Upload Grype SARIF
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        if: (success() || failure()) && steps.grype.outputs.sarif != ''
+        with:
+          sarif_file: ${{ steps.grype.outputs.sarif }}
+          category: grype-docker
 
   # Every action in these workflows is pinned to a commit SHA, with its version
   # in a comment. This checks that each SHA is the commit of the version named

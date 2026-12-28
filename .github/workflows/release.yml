@@ -95,10 +95,12 @@ jobs:
           create-storage-record: false
 
   # Reads the image that was pushed, by its digest, and fails on a HIGH or
-  # CRITICAL finding that .trivyignore does not acknowledge. The tags and the
-  # release wait for it; the findings land in the Security tab either way.
+  # CRITICAL finding that .trivyignore does not acknowledge, and on one with a
+  # fix that .grype.yaml does not: Grype reads the image after Trivy for what
+  # came in no package, Node.js first of all. The tags and the release wait for
+  # it; the findings land in the Security tab either way.
   scan:
-    name: Trivy image scan
+    name: Image scan
     needs: image
     runs-on: ubuntu-latest
     permissions:
@@ -106,7 +108,7 @@ jobs:
       packages: read # Pull the image from ghcr.io
       security-events: write # Upload SARIF to the Security tab
     steps:
-      - name: Checkout (for .trivyignore)
+      - name: Checkout (for .trivyignore and .grype.yaml)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -134,6 +136,21 @@ jobs:
         with:
           sarif_file: trivy-release.sarif
           category: trivy-release
+      - name: Scan for HIGH/CRITICAL CVEs of what came in no package
+        id: grype
+        if: success() || failure()
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ghcr.io/${{ github.repository }}@${{ needs.image.outputs.digest }}
+          only-fixed: true
+          severity-cutoff: high
+          output-format: sarif
+      - name: Upload its SARIF to Security tab
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        if: (success() || failure()) && steps.grype.outputs.sarif != ''
+        with:
+          sarif_file: ${{ steps.grype.outputs.sarif }}
+          category: grype-release
 
   # Only an image the scan passed gets its tags, and each tag must then name the
   # very digest that was scanned.
