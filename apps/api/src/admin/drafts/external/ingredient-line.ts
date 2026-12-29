@@ -125,6 +125,15 @@ const FRACTIONS: Record<string, string> = {
   '⅞': '7/8',
 };
 
+/** A line as it is read: its fractions written with a slash, one space between its words and nothing before the first. */
+const asRead = (text: string): string =>
+  text
+    .replace(/[\u2044\u2215]/g, '/')
+    .replace(/[½⅓⅔¼¾⅕⅛⅜⅝⅞]/g, (sign) => ` ${FRACTIONS[sign]}`)
+    .replace(/^[\s\-–•*·]+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** `1`, `1.5`, `1,5`, `1/2` or `1 1/2` at the start of a text, and what follows it. */
 const AMOUNT = /^(?:(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+(?:[.,]\d+)?))\s*/;
 
@@ -135,12 +144,30 @@ const AMOUNT = /^(?:(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+(?:[.,]\d+)?))\s*/;
  */
 const THOUSANDS = /^([1-9])(?:,(\d{3})|\.(\d{2}0))$/;
 
-export function parseIngredientLine(text: string): ParsedLine {
-  let rest = text
-    .replace(/[½⅓⅔¼¾⅕⅛⅜⅝⅞]/g, (sign) => ` ${FRACTIONS[sign]}`)
-    .replace(/^[\s\-–•*·]+/, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** Three digits after a mark that is none of thousands all the same: `0.500`, `14.787`, and `4.929`, no round number. */
+const THOUSANDTHS = /^(?:(?:0|\d{2,})[.,]\d{3}|\d\.\d{2}[1-9])$/;
+
+/**
+ * The marks a recipe writes decimals with. A page writes all its amounts one way: `2.5 ml` or `14.787 ml` in one line
+ * say of `1.250 ml` in the next that it is a millilitre and a quarter.
+ */
+export function decimalMarksOf(lines: readonly string[]): ReadonlySet<string> {
+  const marks = new Set<string>();
+  for (const line of lines) {
+    const plain = AMOUNT.exec(asRead(line))?.[6] ?? '';
+    const [whole = '', digits] = plain.split(/[.,]/);
+    if (digits !== undefined && (digits.length !== 3 || THOUSANDTHS.test(plain)))
+      marks.add(plain.charAt(whole.length));
+  }
+  return marks;
+}
+
+/** Read one line. `decimalMarks` are those of its recipe (`decimalMarksOf`): none of them is a mark of thousands. */
+export function parseIngredientLine(
+  text: string,
+  decimalMarks: ReadonlySet<string> = new Set(),
+): ParsedLine {
+  let rest = asRead(text);
 
   const amount = AMOUNT.exec(rest);
   if (!amount) return { ok: false, problem: 'no-quantity' };
@@ -171,7 +198,7 @@ export function parseIngredientLine(text: string): ParsedLine {
     return { ok: false, problem: 'unknown-unit' };
   }
   // A gram and a half is no amount of a recipe with three digits after its mark: "1,500 g of potatoes" are 1500 g.
-  const thousands = THOUSANDS.exec(plain ?? '');
+  const thousands = decimalMarks.has(plain?.charAt(1) ?? '') ? null : THOUSANDS.exec(plain ?? '');
   if (thousands && measure.unit !== 'piece' && measure.of === 1)
     quantity = Number(`${thousands[1]}${thousands[2] ?? thousands[3]}`);
 

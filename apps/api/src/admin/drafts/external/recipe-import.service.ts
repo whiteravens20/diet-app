@@ -38,7 +38,7 @@ import { computeFingerprint } from '../fingerprint.js';
 import { classifyComplexity } from '../recipe-generator.complexity.js';
 import type { ExternalRecipe } from './external-recipe.js';
 import { IMPORT_ALIASES_FILE, readImportAliases } from './import-aliases.js';
-import { parseIngredientLine, type LineProblem } from './ingredient-line.js';
+import { decimalMarksOf, parseIngredientLine, type LineProblem } from './ingredient-line.js';
 import { schemaOrgRecipes } from './schema-org.adapter.js';
 import { slugMapper, type SlugMapper } from './slug-mapper.js';
 
@@ -264,8 +264,9 @@ export class RecipeImportService {
     if (meals.length === 0) reasons.push('no-meal');
 
     const lines: Resolved['data']['ingredientsJson'] = [];
+    const decimalMarks = decimalMarksOf(recipe.ingredientLines);
     for (const text of recipe.ingredientLines) {
-      const parsed = parseIngredientLine(text);
+      const parsed = parseIngredientLine(text, decimalMarks);
       if (!parsed.ok) {
         reasons.push(`${LINE_RULE[parsed.problem]}: ${text}`);
         continue;

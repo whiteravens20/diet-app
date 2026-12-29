@@ -1,10 +1,10 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { parseIngredientLine } from './ingredient-line.js';
+import { decimalMarksOf, parseIngredientLine } from './ingredient-line.js';
 
-const read = (text: string) => {
-  const parsed = parseIngredientLine(text);
+const read = (text: string, decimalMarks?: ReadonlySet<string>) => {
+  const parsed = parseIngredientLine(text, decimalMarks);
   return parsed.ok
     ? `${parsed.line.quantity} ${parsed.line.unit} | ${parsed.line.name}`
     : parsed.problem;
@@ -44,6 +44,10 @@ describe("a line of a recipe's ingredient list", () => {
     ['½ tsp salt', '2.5 ml | salt'],
     ['1 ½ cups flour', '360 ml | flour'],
     ['¾ cup sugar', '180 ml | sugar'],
+    // The signs Unicode has for the slash of a fraction, the first of which HTML calls `frasl`.
+    ['1\u20442 cup sugar', '120 ml | sugar'],
+    ['1 1\u20442 cups milk', '360 ml | milk'],
+    ['1\u22154 cup sugar', '60 ml | sugar'],
   ])('%s reads its fraction', (line, expected) => {
     expect(read(line)).toBe(expected);
   });
@@ -73,6 +77,20 @@ describe("a line of a recipe's ingredient list", () => {
     ['4.929 ml vanilla extract', '4.9 ml | vanilla extract'],
   ])('%s holds a decimal mark all the same', (line, expected) => {
     expect(read(line)).toBe(expected);
+  });
+
+  it.each([
+    // A page that converted its spoons writes three digits always, a round number among them.
+    ['1.250 ml vanilla extract', ['14.787 ml lemon juice', '500 g flour'], '1.3 ml'],
+    ['5.000 ml vanilla extract', ['0.500 g saffron'], '5 ml'],
+    ['4.930 ml vanilla extract', ['9.859 ml oil'], '4.9 ml'],
+    ['2.500 ml vanilla extract', ['1.5 cups milk'], '2.5 ml'],
+    ['2,500 g salt', ['35,437 g rolled oats'], '2.5 g'],
+    // The other mark, whole numbers and more thousands say nothing against it.
+    ['1,500 g potatoes', ['0.5 l milk', '200 g butter', '1,000 ml water'], '1500 g'],
+    ['1.500 g potatoes', ['0,5 l milk', '1.250 ml water', '2 eggs', 'salt'], '1500 g'],
+  ])('%s is read as the other amounts of its recipe are written: %j', (line, others, expected) => {
+    expect(read(line, decimalMarksOf([...others, line])).split(' | ')[0]).toBe(expected);
   });
 
   it('is read whatever stands before it and however it is spaced', () => {

@@ -305,6 +305,26 @@ describe('taking recipes in from a document', () => {
     expect(draft.caloriesPerServing).toBeLessThan(450);
   });
 
+  it('reads every amount of a recipe with the mark the recipe writes decimals with', async () => {
+    await take({
+      ...salmonBowl,
+      name: 'Converted bowl',
+      recipeIngredient: [
+        '150 g salmon',
+        '80 g white rice',
+        '14.787 ml olive oil',
+        '5.000 g broccoli',
+      ],
+    });
+    const draft = await t.prisma.recipeDraft.findFirstOrThrow();
+    expect(draft.ingredientsJson).toEqual([
+      { slug: 'salmon', quantity: 150, unit: 'g', note: null },
+      { slug: 'white-rice', quantity: 80, unit: 'g', note: null },
+      { slug: 'olive-oil', quantity: 14.8, unit: 'ml', note: null },
+      { slug: 'broccoli', quantity: 5, unit: 'g', note: null },
+    ]);
+  });
+
   it('keeps no address that is none, and keeps the licence all the same', async () => {
     const long = `https://recipes.example/${'a'.repeat(600)}`;
 
