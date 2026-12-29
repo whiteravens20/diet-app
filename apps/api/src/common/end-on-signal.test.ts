@@ -104,6 +104,23 @@ describe('a server that is closed', () => {
     expect(await soon(closed)).toBe('ended');
   });
 
+  it('hears nothing more from a client that asked nothing until then, whatever else is still under way', async () => {
+    const pages = held();
+    const { close, port } = await serving(pages.answer);
+    const late = await connected(port);
+    const asking = await connected(port);
+    asks(asking, '/under-way');
+    await pages.asked('/under-way');
+
+    const closed = close();
+    // Half a request, sent only now: let in, it would hold the end for as long as its client is silent.
+    late.write('POST /late HTTP/1.1\r\nHost: api\r\nContent-Length: 20\r\n\r\nhalf');
+    await vi.waitFor(() => expect(late.destroyed).toBe(true));
+
+    pages.letGo('/under-way');
+    expect(await soon(closed)).toBe('ended');
+  });
+
   it('waits no more than a second for a client that stopped in the middle of its request', async () => {
     const { close, port } = await serving((req, res) => {
       req.resume().once('end', () => res.end('answer'));

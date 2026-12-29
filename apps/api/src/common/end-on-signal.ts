@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 import { Logger, type INestApplication } from '@nestjs/common';
 
 /** How long the end may take, in milliseconds: less than the ten seconds `docker stop` waits before it kills. */
@@ -10,33 +11,38 @@ const LONGEST = 8_000;
 const SILENT = 1_000;
 
 /**
- * How `server` is closed with nobody who asked left without an answer: nobody new is let in, what is under way is
- * answered, and each connection closed after its answer. One that asks nothing is not waited for, nor one that stopped
- * in the middle of asking. Node's own `close` waits for a client that connected and sent nothing, for as long as it
- * stays.
+ * How `server` is closed with nobody who asked left without an answer: what is under way is answered, and each
+ * connection closed after its answer. Nobody new is let in, and whoever asks nothing at that moment is closed at once,
+ * so that nothing begins any more; one that stopped in the middle of asking is not waited for either. Node's own `close`
+ * waits for a client that connected and sent nothing, for as long as it stays.
  */
 export function closeAnswered(server: Server): () => Promise<void> {
-  const underWay = new Set<IncomingMessage>();
+  /** The connections that are open, each with what is under way on it. */
+  const open = new Map<Socket, IncomingMessage | null>();
   let closing = false;
+  server.on('connection', (socket: Socket) => {
+    open.set(socket, null);
+    socket.once('close', () => open.delete(socket));
+  });
   server.on('request', (req: IncomingMessage, res: ServerResponse) => {
-    underWay.add(req);
+    const { socket } = req;
+    open.set(socket, req);
     res.once('close', () => {
-      underWay.delete(req);
-      if (!closing) return;
-      if (underWay.size === 0) server.closeAllConnections();
-      else req.socket.destroySoon();
+      if (closing) socket.destroySoon();
+      else if (open.get(socket) === req) open.set(socket, null);
     });
   });
   return () =>
     new Promise((closed) => {
       closing = true;
       server.close(() => closed());
-      if (underWay.size === 0) server.closeAllConnections();
-      for (const req of underWay) {
-        if (req.complete) continue;
-        req.socket.setTimeout(SILENT, () => req.socket.destroy());
-        // All of it has come: its answer may take longer than its client may be silent.
-        req.once('end', () => req.socket.setTimeout(0));
+      for (const [socket, req] of open) {
+        if (!req) socket.destroy();
+        else if (!req.complete) {
+          socket.setTimeout(SILENT, () => socket.destroy());
+          // All of it has come: its answer may take longer than its client may be silent.
+          req.once('end', () => socket.setTimeout(0));
+        }
       }
     });
 }
