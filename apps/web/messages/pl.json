@@ -2672,6 +2672,7 @@
     "aiTestConnection": "Sprawdź połączenie",
     "aiTesting": "Sprawdzanie…",
     "aiTestOk": "Połączono. Wybierz model poniżej.",
+    "aiTestFailed": "Połączenie się nie udało. Szczegóły: {error}",
     "aiPickModel": "Wybierz model",
     "aiProviders": "Dostawcy AI",
     "aiSubhead": "Własne klucze do OpenAI, Anthropic, OpenRouter lub Ollama. Klucze są szyfrowane na dysku i nigdy nie są zwracane do klienta.",

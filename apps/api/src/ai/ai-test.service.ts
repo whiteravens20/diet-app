@@ -1,16 +1,16 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import type { AiTestConnectionRequest, AiTestConnectionResponse } from '@diet-app/shared';
 import type { Env } from '../config/env.js';
 import { outboundRequest } from '../common/outbound-http.js';
+import { addressRefusal } from './address-refusal.js';
 import {
   assertAllowedOllamaUrl,
   isOperatorOllama,
   ollamaEndpoint,
-  OllamaUrlError,
   originOf,
   parseAllowedHosts,
 } from './ollama-url.js';
@@ -136,6 +136,8 @@ export class AiTestService {
           );
       }
     } catch (err) {
+      // An address that is not asked at all is refused as it is when it is saved, and is no word of a provider.
+      if (err instanceof HttpException) throw err;
       return { ok: false, models: [], error: describe(err) };
     }
   }
@@ -189,8 +191,7 @@ export class AiTestService {
           allowedHosts: parseAllowedHosts(this.config.get('OLLAMA_ALLOWED_HOSTS', { infer: true })),
         }).publicOnly;
       } catch (err) {
-        if (err instanceof OllamaUrlError) return { ok: false, models: [], error: err.message };
-        throw err;
+        throw addressRefusal(err);
       }
     }
     // A user's address has passed the guard, so it is a server alone; it is asked by its origin all the same.

@@ -474,8 +474,44 @@ describe('a saved AI provider, changed', () => {
     expect(screen.queryByText(/keeps none of the data/)).not.toBeInTheDocument();
   });
 
+  it('says that what the provider answered a test with are its own words', async () => {
+    const { post } = await changing(saved);
+    post.mockResolvedValue({
+      ok: false,
+      models: [],
+      error: 'HTTP 401: No such key.',
+      noRetentionProviders: null,
+    } as never);
+
+    await userEvent.click(screen.getByRole('button', { name: s.aiTestConnection }));
+
+    expect(
+      await screen.findByText('The connection failed. Details: HTTP 401: No such key.'),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the key of a provider', 'openai', s.aiApiKey],
+    ['the address of Ollama', 'ollama', s.aiOllamaUrl],
+  ])('asks for %s before a test, and tests nothing without it', async (_what, provider, label) => {
+    const { post } = await changing(saved);
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+    await userEvent.click(screen.getByRole('button', { name: s.aiAddProvider }));
+    await userEvent.selectOptions(screen.getByRole('combobox'), provider);
+
+    await userEvent.click(screen.getByRole('button', { name: s.aiTestConnection }));
+
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(label)).toBeInvalid();
+  });
+
   it('says why the API made no test, in the words of its refusal', async () => {
-    const { post } = await changing({ ...saved, provider: 'ollama', dataPolicy: null });
+    const { post } = await changing({
+      ...saved,
+      provider: 'ollama',
+      baseUrl: 'http://ollama:11434',
+      dataPolicy: null,
+    });
     // The operator's own Ollama, for an account the operator has not approved.
     post.mockRejectedValue(
       new ApiClientError(403, 'AI_NOT_PERMITTED', 'Not open to this account.'),

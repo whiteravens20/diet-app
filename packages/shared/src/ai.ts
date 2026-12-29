@@ -300,7 +300,10 @@ export const AiTestConnectionResponse = z.object({
   ok: z.boolean(),
   /** Sorted list of model ids the provider returned. */
   models: z.array(z.string()),
-  /** Provider error verbatim when `ok === false`. */
+  /**
+   * Why there was no connection when `ok === false`: the provider's own words, or what the network said, in no language
+   * of the application. A client says what they are before them.
+   */
   error: z.string().nullable(),
   /**
    * The providers of the model that keep no data, by name, as OpenRouter's

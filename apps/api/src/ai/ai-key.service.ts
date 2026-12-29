@@ -10,12 +10,12 @@ import type {
 } from '@diet-app/shared';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { addressRefusal } from './address-refusal.js';
 import { adminAccessOf } from './ai-quota.service.js';
 import { openKey, sealKey } from './key-cipher.js';
 import {
   assertAllowedOllamaUrl,
   isOperatorOllama,
-  OllamaUrlError,
   originOf,
   parseAllowedHosts,
 } from './ollama-url.js';
@@ -97,10 +97,7 @@ export class AiKeyService {
           allowedHosts: parseAllowedHosts(this.config.get('OLLAMA_ALLOWED_HOSTS', { infer: true })),
         });
       } catch (err) {
-        if (err instanceof OllamaUrlError) {
-          throw new BadRequestException({ error: err.code, message: err.message });
-        }
-        throw err;
+        throw addressRefusal(err);
       }
     }
     const settings = {

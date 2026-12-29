@@ -241,6 +241,16 @@ describe('the provider configurations of an account', () => {
     });
   });
 
+  it('have an address refused alike when it is saved and when it is only tested', async () => {
+    const entry = { provider: 'ollama', baseUrl: 'http://169.254.169.254', model: 'local' };
+
+    const saved = await t.http().put('/api/ai/providers').set(as(user)).send(entry).expect(400);
+    const tested = await t.http().post('/api/ai/test').set(as(user)).send(entry).expect(400);
+
+    expect(saved.body.error).toBe('OLLAMA_HOST_NOT_ALLOWED');
+    expect(tested.body).toMatchObject({ error: saved.body.error, message: saved.body.message });
+  });
+
   it("are each account's own: two accounts have one each for the same provider", async () => {
     const other = await aUser(t);
     await save(user, 'mine').expect(200);

@@ -66,27 +66,39 @@ describe('probing an Ollama server', () => {
   });
 
   it.each([
-    ['an address that is not on the list', 'http://169.254.169.254', {}, 'not allowed'],
+    ['an address that is not on the list', 'http://169.254.169.254', {}, 'OLLAMA_HOST_NOT_ALLOWED'],
     [
       'any address when users may not configure Ollama',
       'http://gpu-box:11434',
       { OLLAMA_USER_POLICY: 'off' as const },
-      'disabled',
+      'OLLAMA_USER_DISABLED',
     ],
     [
       'an internal name written with a trailing dot',
       'http://postgres.:5432',
       { OLLAMA_USER_POLICY: 'public' as const },
-      'internal',
+      'OLLAMA_HOST_NOT_ALLOWED',
     ],
-  ])('refuses %s without making a request', async (_name, baseUrl, env, reason) => {
+  ])('refuses %s by its code, without making a request', async (_name, baseUrl, env, code) => {
     respond = tags(['unreachable']);
     hits = 0;
 
-    const result = await service(env).test({ provider: 'ollama', baseUrl });
+    await expect(service(env).test({ provider: 'ollama', baseUrl })).rejects.toMatchObject({
+      status: 400,
+      response: { error: code },
+    });
 
-    expect(result.ok).toBe(false);
-    expect(result.error).toContain(reason);
+    expect(hits).toBe(0);
+  });
+
+  it("refuses a route of the operator's own server by its code, without making a request", async () => {
+    respond = tags(['unreachable']);
+    hits = 0;
+
+    await expect(
+      service().test({ provider: 'ollama', baseUrl: `${operatorUrl}/api/pull?x=` }),
+    ).rejects.toMatchObject({ status: 400, response: { error: 'OLLAMA_ADDRESS_NOT_AN_ORIGIN' } });
+
     expect(hits).toBe(0);
   });
 

@@ -611,7 +611,15 @@ function ProviderForm({
           type="button"
           variant="outline"
           disabled={test.isPending}
-          onClick={() => test.mutate()}
+          onClick={(event) => {
+            // Asked with nothing to go by, a test says nothing: the field that has to hold it says so, as it does when
+            // the entry is saved.
+            const needed = event.currentTarget.form?.elements.namedItem(
+              isOllama ? 'baseUrl' : 'apiKey',
+            );
+            if (needed instanceof HTMLInputElement && !needed.reportValidity()) return;
+            test.mutate();
+          }}
         >
           {test.isPending ? t('aiTesting') : t('aiTestConnection')}
         </Button>
@@ -633,7 +641,12 @@ function ProviderForm({
             testResult.ok ? 'text-success' : 'text-destructive',
           )}
         >
-          {testResult.ok ? t('aiTestOk') : (testResult.error ?? errorText(null))}
+          {testResult.ok
+            ? t('aiTestOk')
+            : testResult.error
+              ? // The provider's own words, or the network's: said to be that, whatever language they are in.
+                t('aiTestFailed', { error: testResult.error })
+              : errorText(null)}
         </p>
       )}
       {/* Under the choice of no retention: how many of the model's providers it leaves, as OpenRouter lists them. */}
