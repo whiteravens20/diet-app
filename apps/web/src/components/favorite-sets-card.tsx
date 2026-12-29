@@ -77,7 +77,12 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
       setFailed(null);
       return composing;
     },
-    onSuccess: (_made, _body, form) => {
+    onSuccess: (made, _body, form) => {
+      // Among the sets as its form closes, newest first as the API lists them: with the first set the button that begins
+      // one moves over them, and the focus would be left on the one that goes.
+      qc.setQueryData<FavoriteSet[]>(['favorite-sets', profileId], (listed) =>
+        listed ? [made, ...listed.filter((other) => other.id !== made.id)] : listed,
+      );
       invalidate();
       // One opened meanwhile stays, with what is typed in it.
       if (form !== composing) return;

@@ -122,6 +122,24 @@ describe("the card of a profile's favourite sets", () => {
     await waitFor(() => expect(screen.getByRole('button', { name: text.newSet })).toHaveFocus());
   });
 
+  it('keeps the focus on the button that begins a set, which moves over the sets with the first of them', async () => {
+    const sets: FavoriteSet[] = [];
+    await renderCard([liked('r-oats', 'Oat bowl')], sets);
+    // The sets are read again a moment after the first one is made.
+    vi.spyOn(api, 'post').mockImplementation(() => {
+      sets.push(aSet);
+      return Promise.resolve(aSet as never);
+    });
+    await userEvent.click(await screen.findByRole('button', { name: text.newSet }));
+    await userEvent.type(screen.getByLabelText(text.label), 'Workday');
+    await userEvent.selectOptions(screen.getAllByRole('combobox')[0]!, 'r-oats');
+    await userEvent.click(screen.getByRole('button', { name: text.save }));
+
+    expect(await screen.findByText('Workday')).toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).toBeNull();
+    expect(screen.getByRole('button', { name: text.newSet })).toHaveFocus();
+  });
+
   it('leaves a form opened anew open, with what is typed in it, once the set of the one before is made', async () => {
     await renderCard([liked('r-oats', 'Oat bowl')], [aSet]);
     let made: (set: FavoriteSet) => void = () => undefined;
