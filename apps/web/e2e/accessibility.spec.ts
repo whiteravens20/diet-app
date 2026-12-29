@@ -148,13 +148,13 @@ test.describe('a page of a signed-in account has nothing that keeps somebody fro
     await expect(
       page.getByLabel(new RegExp(`^${loose((messages.profile as Record<string, string>).name!)}`)),
     ).toBeVisible();
-    // Its button waits for the first figures: the form is judged once they are in, as it stands then.
+    // The form is judged once its first figures are in, as it stands then.
     await expect(
-      page.getByRole('button', {
-        name: (messages.profile as unknown as { autosave: Record<string, string> }).autosave.done!,
+      page.getByRole('status', {
+        name: (messages.caloriePreview as Record<string, string>).waiting!,
         exact: true,
       }),
-    ).toBeEnabled();
+    ).toHaveCount(0);
 
     expect(await barriers(page)).toEqual([]);
   });

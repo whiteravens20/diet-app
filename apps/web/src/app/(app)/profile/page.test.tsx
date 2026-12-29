@@ -113,12 +113,7 @@ describe('the profile page, on how many profiles an account may hold', () => {
     await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
     await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '80');
   };
-  /** Press a button of the form once its first figures are in. */
-  const press = async (name: string) => {
-    const button = () => screen.getByRole('button', { name });
-    await waitFor(() => expect(button()).toBeEnabled());
-    await userEvent.click(button());
-  };
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
   const said = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
 
   it('says the number of the instance, and offers another profile under it', async () => {
@@ -159,9 +154,7 @@ describe('the profile page, on how many profiles an account may hold', () => {
     await userEvent.type(screen.getByLabelText(texts.age), '30');
     await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
     await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '180');
-    const button = screen.getByRole('button', { name: texts.createProfile });
-    await waitFor(() => expect(button).toBeEnabled());
-    await userEvent.click(button);
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
 
     // The account is at its limit then: nothing on the page adds another.
     await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Added$/));
@@ -349,8 +342,9 @@ async function openForm(first: Profile, unit?: 'kg' | 'lb', preview = aPreview()
     </NextIntlClientProvider>,
   );
   await userEvent.click(await screen.findByRole('button', { name: messages.common.edit }));
+  // Its first figures are in.
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: messages.profile.autosave.done })).toBeEnabled(),
+    expect(screen.queryByRole('status', { name: messages.caloriePreview.waiting })).toBeNull(),
   );
   return {
     /** The changes sent, in the order they were: the route and what was sent to it. */
@@ -547,9 +541,7 @@ describe('the day of the target weight in the profile form', () => {
     await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '180');
     await userEvent.type(dayField(), '2027-06-30');
 
-    const button = screen.getByRole('button', { name: texts.createProfile });
-    await waitFor(() => expect(button).toBeEnabled());
-    await userEvent.click(button);
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/profiles', expect.anything()));
     expect(post.mock.calls.find(([path]) => path === '/profiles')![1]).toMatchObject({
       targetWeightBy: '2027-06-30',
@@ -753,26 +745,6 @@ describe('the profile form, on the custom diet', () => {
     await userEvent.clear(share(part));
     await userEvent.type(share(part), value);
   };
-
-  it('takes no press of done until the first figures have made the panel above it as tall as it gets', async () => {
-    const profile = aProfile('Me');
-    await renderPage([profile], 2);
-    let answer: (figures: unknown) => void = () => {};
-    vi.mocked(api.post).mockReturnValue(
-      new Promise((resolve) => {
-        answer = resolve;
-      }) as never,
-    );
-    await userEvent.click(screen.getByRole('button', { name: messages.common.edit }));
-    const button = screen.getByRole('button', { name: texts.autosave.done });
-
-    expect(button).toBeDisabled();
-    await waitFor(() => expect(api.post).toHaveBeenCalled());
-    expect(button).toBeDisabled();
-
-    answer(aPreview());
-    await waitFor(() => expect(button).toBeEnabled());
-  });
 
   it("asks for the split only on that diet, and begins with the balanced diet's", async () => {
     await openForm(aProfile('Me'));
@@ -1648,9 +1620,7 @@ describe("the profile form, on a day's water", () => {
     await userEvent.clear(waterField());
     await userEvent.click(reminder());
     await userEvent.click(tracking());
-    const button = screen.getByRole('button', { name: texts.createProfile });
-    await waitFor(() => expect(button).toBeEnabled());
-    await userEvent.click(button);
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/profiles', expect.anything()));
     expect(post.mock.calls.find(([path]) => path === '/profiles')![1]).toMatchObject({
       waterTracking: false,
@@ -1894,9 +1864,7 @@ describe("the profile form, on a day's water", () => {
 
     await userEvent.click(screen.getByRole('radio', { name: texts.useDiary }));
     expect(screen.queryByRole('heading', { name: texts.section.variety })).toBeNull();
-    const button = screen.getByRole('button', { name: texts.createProfile });
-    await waitFor(() => expect(button).toBeEnabled());
-    await userEvent.click(button);
+    await userEvent.click(screen.getByRole('button', { name: texts.createProfile }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/profiles', expect.anything()));
     expect(post.mock.calls.find(([path]) => path === '/profiles')![1]).toMatchObject({
       diaryOnly: true,
@@ -2063,6 +2031,91 @@ describe('the profile form, on keeping each change as it is made', () => {
 
     await waitFor(() => expect(changes()).toEqual([[own, { age: 41 }]]));
     expect(vi.mocked(api.request).mock.calls[0]![1]).toMatchObject({ keepalive: true });
+  });
+});
+
+describe('the profile form, while a button of it is pressed', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const texts = messages.profile;
+  const age = () => screen.getByLabelText(new RegExp(`^${texts.age}`));
+  const exceptions = () => screen.queryAllByLabelText(texts.kindLimitKind);
+  const add = () => screen.getByRole('button', { name: texts.addKindLimit });
+  /** The button of the mouse goes down on `target`, which leaves the field typed in; what is returned lets it go. */
+  const down = async (target: HTMLElement) => {
+    const mouse = userEvent.setup();
+    await mouse.pointer({ keys: '[MouseLeft>]', target });
+    return () => mouse.pointer({ keys: '[/MouseLeft]', target });
+  };
+  const aMoment = () => act(() => new Promise((later) => setTimeout(later, 60)));
+
+  it('closes at a press of done while its first figures are still on their way', async () => {
+    await renderPage([aProfile('Me')], 2);
+    vi.mocked(api.post).mockReturnValue(new Promise(() => {}) as never);
+    await userEvent.click(screen.getByRole('button', { name: messages.common.edit }));
+    expect(
+      screen.getByRole('status', { name: messages.caloriePreview.waiting }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: texts.autosave.done }));
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Me' })).toBeNull());
+  });
+
+  it('says why the field the press left is not taken once the press is over: the line would move the button from under it', async () => {
+    const { changes } = await openForm(aProfile('Me'));
+    await userEvent.clear(age());
+    await userEvent.type(age(), '5');
+
+    const letGo = await down(add());
+    await aMoment();
+    expect(age()).not.toHaveFocus();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await letGo();
+    expect(exceptions()).toHaveLength(1);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Type a number from 13 to 120\.$/);
+    expect(changes()).toEqual([]);
+  });
+
+  it('sends what the press left at once, and shows what came of it once the press is over', async () => {
+    const profile = aProfile('Me');
+    const { changes, own } = await openForm(profile);
+    await userEvent.clear(age());
+    await userEvent.type(age(), '5');
+    await leave();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.clear(age());
+    await userEvent.type(age(), '41');
+
+    const letGo = await down(add());
+    await aMoment();
+    expect(changes()).toEqual([[own, { age: 41 }]]);
+    // It is kept by now. The line that said why it was not still stands: without it the button would go up.
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    await letGo();
+    expect(exceptions()).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByText(texts.autosave.saved)).toBeInTheDocument();
+  });
+
+  it("says in no other profile's form why the field that press left is not taken", async () => {
+    await renderPage([aProfile('Anna'), aProfile('Beata')], 2);
+    const edit = (which: number) =>
+      userEvent.click(screen.getAllByRole('button', { name: messages.common.edit })[which]!);
+    await edit(0);
+    await userEvent.clear(age());
+    await userEvent.type(age(), '5');
+
+    await edit(1);
+
+    expect(await screen.findByRole('heading', { name: 'Edit Beata' })).toBeInTheDocument();
+    await aMoment();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(age()).toHaveValue(30);
   });
 });
 

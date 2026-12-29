@@ -19,6 +19,7 @@ import type {
 } from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
+import { pressOver } from '@/lib/press';
 import { useErrorText } from '@/lib/use-error-text';
 import { weightIn } from '@/lib/weight-unit';
 import {
@@ -418,9 +419,11 @@ export function useAutosave(
         notKept.current.add(part);
         reached(part);
         const problem = fields ? ownTargetsProblem(fields) : null;
-        setErrors((now) =>
-          new Map(now).set(part, refused ?? t(OWN_TARGETS_REFUSED[problem ?? 'sum'])),
-        );
+        const why = refused ?? t(OWN_TARGETS_REFUSED[problem ?? 'sum']);
+        // A field is left by a press as often as not, of a button under it: the line that says why waits for its click.
+        void pressOver().then(() => {
+          if (notKept.current.has(part)) setErrors((now) => new Map(now).set(part, why));
+        });
         return;
       }
       /** Whether the form open is still that profile's: an answer for another one changes no other's form. */
@@ -428,13 +431,16 @@ export function useAutosave(
       queue.current = queue.current.then(async () => {
         setSending((n) => n + 1);
         try {
-          const answer = await api.request<Profile>(
-            change.to === 'profile'
-              ? `/profiles/${profile.id}`
-              : `/profiles/${profile.id}/preferences`,
-            // Kept even when the page is being left: a field is left as the page goes too.
-            { method: 'PATCH', body: JSON.stringify(change.patch), keepalive: true },
-          );
+          const answer = await api
+            .request<Profile>(
+              change.to === 'profile'
+                ? `/profiles/${profile.id}`
+                : `/profiles/${profile.id}/preferences`,
+              // Kept even when the page is being left: a field is left as the page goes too.
+              { method: 'PATCH', body: JSON.stringify(change.patch), keepalive: true },
+            )
+            // A line it adds to the form or takes away moves no button from under a press.
+            .finally(pressOver);
           qc.setQueryData<Profile[]>(['profiles'], (shown) =>
             shown?.map((other) => (other.id === answer.id ? answer : other)),
           );

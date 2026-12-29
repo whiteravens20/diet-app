@@ -843,11 +843,9 @@ export default function ProfilePage() {
               <CaloriePreviewPanel {...shown} correction={kept} className="sm:col-span-2" />
               {editing ? (
                 <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-                  {/* What is typed is kept as the button is pressed; the form closes once every change is. The first
-                      figures make the panel above taller: a press as they arrive would miss the button. */}
+                  {/* What is typed is kept as the button is pressed; the form closes once every change is. */}
                   <Button
                     type="button"
-                    disabled={shown.waiting}
                     onClick={async () => {
                       if (!(await autosave.settle())) return;
                       setEditing(null);
@@ -870,8 +868,7 @@ export default function ProfilePage() {
                 </div>
               ) : (
                 <div className="flex items-center gap-3 sm:col-span-2">
-                  {/* The first figures make the panel above taller: a press as they arrive would come down on the button and go up on what took its place, and nothing would happen. */}
-                  <Button type="submit" disabled={save.isPending || shown.waiting}>
+                  <Button type="submit" disabled={save.isPending}>
                     {save.isPending ? t('saving') : t('createProfile')}
                   </Button>
                   <Button
