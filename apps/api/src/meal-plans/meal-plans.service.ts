@@ -72,6 +72,7 @@ import {
 import { portionsOf, portionsUpTo } from '@diet-app/shared/portions';
 import { kindsOfDays } from '../profiles/profile-targets.js';
 import { SERVING_MAX, SERVING_MIN } from '../engine/optimizer.js';
+import { holdKitchen } from '../common/hold.js';
 import {
   heldSplitOf,
   storedMacroGrams,
@@ -542,21 +543,7 @@ export class MealPlansService {
         message: 'The plan puts this rest in the freezer on a later day.',
       });
     await this.prisma.$transaction(async (tx) => {
-      // One at a time for a kitchen: the plans of a joint plan are held in one order, and the second finds the rest
-      // given from either.
-      const { jointPlanId } = await tx.mealPlan.findUniqueOrThrow({
-        where: { id: planId },
-        select: { jointPlanId: true },
-      });
-      await tx.$queryRaw(
-        jointPlanId
-          ? Prisma.sql`SELECT "id" FROM "MealPlan" WHERE "jointPlanId" = ${jointPlanId} ORDER BY "id" FOR UPDATE`
-          : Prisma.sql`SELECT "id" FROM "MealPlan" WHERE "id" = ${planId} FOR UPDATE`,
-      );
-      const kitchen = await tx.mealPlan.findMany({
-        where: jointPlanId ? { jointPlanId, profile: { userId } } : { id: planId },
-        select: { id: true, profileId: true, frozenKept: true },
-      });
+      const kitchen = await heldKitchen(tx, userId, planId);
       const given = (one: { frozenKept: unknown }) =>
         KeptFrozen.parse(one.frozenKept).some(
           (kept) => kept.ingredientId === rest.ingredientId && kept.date === rest.date,
@@ -625,21 +612,7 @@ export class MealPlansService {
         message: 'The plan opens this pack on a later day.',
       });
     await this.prisma.$transaction(async (tx) => {
-      // One at a time for a kitchen: the plans of a joint plan are held in one order, and the second finds what
-      // either gave.
-      const { jointPlanId } = await tx.mealPlan.findUniqueOrThrow({
-        where: { id: planId },
-        select: { jointPlanId: true },
-      });
-      await tx.$queryRaw(
-        jointPlanId
-          ? Prisma.sql`SELECT "id" FROM "MealPlan" WHERE "jointPlanId" = ${jointPlanId} ORDER BY "id" FOR UPDATE`
-          : Prisma.sql`SELECT "id" FROM "MealPlan" WHERE "id" = ${planId} FOR UPDATE`,
-      );
-      const kitchen = await tx.mealPlan.findMany({
-        where: jointPlanId ? { jointPlanId, profile: { userId } } : { id: planId },
-        select: { id: true, profileId: true, packsKept: true },
-      });
+      const kitchen = await heldKitchen(tx, userId, planId);
       const given = (one: { packsKept: unknown }) =>
         KeptLeft.parse(one.packsKept).some(
           (kept) => kept.ingredientId === pack.ingredientId && kept.date === pack.date,
@@ -4261,6 +4234,22 @@ type KeptFrozen = z.infer<typeof KeptFrozen>;
  */
 const KeptLeft = KeptFrozen;
 type KeptLeft = KeptFrozen;
+
+/**
+ * The plans of the kitchen of `planId`, held until the transaction ends (`holdKitchen`), with what each says its pantry
+ * was given: of two that give it something at once, the second finds what the first gave, from either plan.
+ */
+async function heldKitchen(tx: Prisma.TransactionClient, userId: string, planId: string) {
+  const { jointPlanId } = await tx.mealPlan.findUniqueOrThrow({
+    where: { id: planId },
+    select: { jointPlanId: true },
+  });
+  await holdKitchen(tx, { id: planId, jointPlanId });
+  return tx.mealPlan.findMany({
+    where: jointPlanId ? { jointPlanId, profile: { userId } } : { id: planId },
+    select: { id: true, profileId: true, frozenKept: true, packsKept: true },
+  });
+}
 
 /** The packs of a plan, each rest it freezes and each pack it leaves something of marked where the pantry was given it already. */
 function keptMarked(packs: PlanPacks, frozen: unknown, left: unknown): PlanPacks {
