@@ -16,7 +16,7 @@ import { holdAccount } from '../common/hold.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AccountEmail } from './account-email.js';
-import { holdShown, type ShownAccount } from './shown-account.js';
+import { holdShown, type ShownAccount, wrongCredentials } from './shown-account.js';
 import { ACCOUNT_AUDIENCE, TOKEN_ALGORITHM } from './token-kinds.js';
 
 /** The account a session is of, as far as its answer shows it. */
@@ -87,7 +87,7 @@ export class SessionsService {
    * session of an account that has a second factor counts only then.
    * `lastsSeconds` ends it sooner than a session of the instance ends.
    * None is opened where the account got another password or address since
-   * `user` was read.
+   * `user` was read, or a second factor this sign-in has not shown.
    */
   async open(
     user: SessionAccount & ShownAccount,
@@ -104,6 +104,8 @@ export class SessionsService {
     const expiresAt = this.tokenExpiry(now, familyExpiresAt);
     await this.prisma.$transaction(async (tx) => {
       await holdShown(tx, user);
+      if (!secondFactor && (await tx.secondFactor.count({ where: { userId: user.id } })) > 0)
+        throw wrongCredentials();
       await tx.refreshToken.create({
         data: {
           userId: user.id,
@@ -167,12 +169,14 @@ export class SessionsService {
       // The account is held before the token is taken, as whatever ends sessions holds it before it ends them: the token
       // of a session that was ended is refused here, or its next one is there to be ended as well.
       await holdAccount(tx, stored.userId);
-      // Only one request gets to use a token, however many present it together.
-      const claim = await tx.refreshToken.updateMany({
+      // Only one request gets to use a token, however many present it together. What it says of the second step is read
+      // as it is now: the step may have been switched on in this session since the look.
+      const [taken] = await tx.refreshToken.updateManyAndReturn({
         where: { id: stored.id, rotatedAt: null, revokedAt: null },
         data: { rotatedAt: new Date(now) },
+        select: { secondFactorAt: true },
       });
-      if (claim.count !== 1) return false;
+      if (!taken) return false;
       await tx.refreshToken.create({
         data: {
           userId: stored.userId,
@@ -180,7 +184,7 @@ export class SessionsService {
           familyId: stored.familyId,
           familyExpiresAt: stored.familyExpiresAt,
           label: stored.label,
-          secondFactorAt: stored.secondFactorAt,
+          secondFactorAt: taken.secondFactorAt,
           expiresAt,
         },
       });

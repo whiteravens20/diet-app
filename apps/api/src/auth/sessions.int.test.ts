@@ -1,9 +1,12 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import type { SecondFactorSetup } from '@diet-app/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { anAuthenticator } from '../testing/authenticator.js';
 import { resetDatabase } from '../testing/database.js';
-import { aSession, aUser, race, type TestUser } from '../testing/factories.js';
+import { aSession, aUser, as, race, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
+import { AccountSecondFactor } from './account-second-factor.service.js';
 import { SessionsService, type OpenedSession } from './sessions.service.js';
 
 const DAY = 86_400_000;
@@ -188,7 +191,7 @@ describe('the session of an account', () => {
     });
   });
 
-  describe('ended while a refresh of it is under way', () => {
+  describe('changed while a refresh of it is under way', () => {
     /** What a refresh waits for before it writes its next token, while a test holds it. */
     const LOCK = 471_100;
 
@@ -214,15 +217,11 @@ describe('the session of an account', () => {
         expect(found!.many).toBe(many);
       });
 
-    it.each([
-      ['by signing out everywhere', (session: OpenedSession) => sessions.endAll(session.user.id)],
-      ['by signing out', (session: OpenedSession) => sessions.end(session.tokens.refreshToken)],
-      [
-        'from another device',
-        (session: OpenedSession) => sessions.endOne(session.user.id, session.sessionId),
-      ],
-    ])('%s, is over with the token the refresh answers with', async (_how, end) => {
-      const session = await signIn();
+    /** Run `first` as far as the lock and `second` as far as `first` lets it, then let both go on to their ends. */
+    async function together<A, B>(
+      first: () => Promise<A>,
+      second: () => Promise<B>,
+    ): Promise<[A, B]> {
       let goOn!: () => void;
       const held = new Promise<void>((resolve) => (goOn = resolve));
       let locked!: () => void;
@@ -233,16 +232,77 @@ describe('the session of an account', () => {
         await held;
       });
       await holds;
-
-      const refreshed = refresh(session.tokens.refreshToken);
+      const one = first();
       await waiting(1);
-      const ended = end(session);
+      const other = second();
       await waiting(2);
       goOn();
-      await Promise.all([holding, ended]);
+      await holding;
+      return Promise.all([one, other]);
+    }
 
-      expect(await works((await refreshed).tokens.refreshToken)).toBe(false);
+    it.each([
+      ['by signing out everywhere', (session: OpenedSession) => sessions.endAll(session.user.id)],
+      ['by signing out', (session: OpenedSession) => sessions.end(session.tokens.refreshToken)],
+      [
+        'from another device',
+        (session: OpenedSession) => sessions.endOne(session.user.id, session.sessionId),
+      ],
+    ])('and ended %s, is over with the token the refresh answers with', async (_how, end) => {
+      const session = await signIn();
+
+      const [refreshed] = await together(
+        () => refresh(session.tokens.refreshToken),
+        () => end(session),
+      );
+
+      expect(await works(refreshed.tokens.refreshToken)).toBe(false);
       expect(await sessions.isOpen(user.id, session.sessionId)).toBe(false);
+    });
+
+    describe('by the second step switched on', () => {
+      /** What switches the second step on from the session of `user`, ready to be sent. */
+      async function switchOn(): Promise<() => Promise<void>> {
+        const app = anAuthenticator(t);
+        const setup: SecondFactorSetup = await t.app
+          .get(AccountSecondFactor)
+          .propose(user.id, { currentPassword: user.password });
+        return () =>
+          t
+            .http()
+            .post('/api/users/me/second-factor')
+            .set(as(user))
+            .send({ enrolment: setup.enrolment, code: app.code(setup.secret) })
+            .expect(201)
+            .then(() => undefined);
+      }
+
+      it('in another session, is over for good: it does not come back once the step is switched off', async () => {
+        const other = await signIn();
+
+        const [refreshed] = await together(
+          () => refresh(other.tokens.refreshToken),
+          await switchOn(),
+        );
+        await t.app.get(AccountSecondFactor).removeFor(user.email);
+
+        expect(await works(refreshed.tokens.refreshToken)).toBe(false);
+        expect(await sessions.isOpen(user.id, other.sessionId)).toBe(false);
+      });
+
+      it('in this one, goes on, whichever of the two comes first', async () => {
+        const [refreshed] = await together(() => refresh(user.refreshToken), await switchOn());
+        const next = await refresh(refreshed.tokens.refreshToken);
+        await t.app.get(AccountSecondFactor).removeFor(user.email);
+
+        // The other way round: the change holds the account, and the refresh looked at its token before it.
+        await t.prisma.$executeRawUnsafe(`
+          CREATE TRIGGER wait_before_a_change BEFORE UPDATE ON "RefreshToken"
+          FOR EACH ROW EXECUTE FUNCTION wait_before_a_token()`);
+        const [, after] = await together(await switchOn(), () => refresh(next.tokens.refreshToken));
+
+        expect(await works(after.tokens.refreshToken)).toBe(true);
+      });
     });
   });
 });

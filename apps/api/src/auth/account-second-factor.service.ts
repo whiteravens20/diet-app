@@ -12,6 +12,7 @@ import {
   type SecondFactorSignInRequest,
   type SecondFactorState,
 } from '@diet-app/shared';
+import { holdAccount } from '../common/hold.js';
 import { storedLocale } from '../common/stored-settings.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -96,6 +97,8 @@ export class AccountSecondFactor {
       dto.enrolment,
       dto.code,
       async (tx) => {
+        // The account is held first, as whatever ends sessions holds it: a refresh under way has then left its next token.
+        await holdAccount(tx, userId);
         await tx.refreshToken.updateMany({
           where: { userId, familyId: sessionId },
           data: { secondFactorAt: now },

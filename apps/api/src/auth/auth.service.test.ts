@@ -80,6 +80,7 @@ function makeDeps(user: ReturnType<typeof makeUser> | null) {
       update: vi.fn().mockResolvedValue({}),
     },
     passwordResetToken: { create: vi.fn().mockResolvedValue({}) },
+    secondFactor: { count: vi.fn().mockResolvedValue(0) },
     $transaction: vi.fn(),
   };
   prisma.$transaction.mockImplementation(

@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { Passwords } from '../common/passwords.js';
 import { aSecondFactor, anAuthenticator, type Authenticator } from '../testing/authenticator.js';
 import { resetDatabase } from '../testing/database.js';
-import { aUser, as, asAdmin, race, type TestUser } from '../testing/factories.js';
+import { aSession, aUser, as, asAdmin, race, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { AccountSecondFactor } from './account-second-factor.service.js';
 import { AuthService } from './auth.service.js';
@@ -207,6 +207,23 @@ describe('the second step of signing in', () => {
       expect(
         (await t.http().get('/api/users/me/sessions').set(as(user)).expect(200)).body,
       ).toHaveLength(1);
+    });
+
+    it('and lets nobody in whose sign-in began before it with the password alone and ends after it', async () => {
+      const factor = t.app.get(AccountSecondFactor);
+      vi.spyOn(factor, 'isOn').mockImplementationOnce(async () => {
+        // It is not on when the sign-in asks, and is by the time a session would be opened.
+        await aSecondFactor(t, user, app);
+        return false;
+      });
+
+      await expect(
+        auth.login({ email: user.email, password: user.password }),
+      ).rejects.toMatchObject({ response: { error: 'INVALID_CREDENTIALS' } });
+
+      // The one session is the owner's, which showed the code: none waits for the step to be switched off again.
+      await factor.removeFor(user.email);
+      expect(await sessions.list(user.id)).toHaveLength(1);
     });
   });
 
@@ -551,8 +568,13 @@ describe('the second step of signing in', () => {
 
   describe('is part of what a session of the account is', () => {
     it('one that did not pass it is none, however it came to be', async () => {
+      const slipped = await aSession(t, user);
       await aSecondFactor(t, user, app);
-      const slipped = await sessions.open(await account(), user.email, 'Chrome · Windows');
+      // As one that was missed when the others ended.
+      await t.prisma.refreshToken.updateMany({
+        where: { familyId: slipped.sessionId },
+        data: { revokedAt: null, label: 'Chrome · Windows' },
+      });
 
       await t
         .http()
