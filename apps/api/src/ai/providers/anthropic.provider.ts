@@ -10,7 +10,7 @@ import {
   type CompletionOptions,
   type CompletionResult,
 } from '../provider.interface.js';
-import { anthropicFailure } from './failures.js';
+import { anthropicFailure, behindTheWait, whatFailed } from './failures.js';
 
 /** What is said of thinking in a request: nothing, that there is to be none, or how much. */
 type Thinking = Pick<
@@ -39,7 +39,7 @@ export class AnthropicProvider implements AiProviderAdapter {
       messages,
       opts,
       thinkingFor(opts.reasoning, opts.maxTokens),
-      Date.now() + opts.timeoutMs,
+      AbortSignal.timeout(opts.timeoutMs),
     );
   }
 
@@ -48,19 +48,19 @@ export class AnthropicProvider implements AiProviderAdapter {
     messages: ChatMessage[],
     opts: CompletionOptions,
     [way, ...others]: [Thinking, ...Thinking[]],
-    deadline: number,
+    wait: AbortSignal,
   ): Promise<CompletionResult> {
     try {
-      return await this.ask(messages, opts, way, deadline - Date.now());
+      return await this.ask(messages, opts, way, wait);
     } catch (err) {
       const [next, ...rest] = others;
       // The refusal names the setting in its text alone, so any refusal of the request as it is asks the next way.
       if (next && err instanceof Anthropic.BadRequestError)
-        return this.inTurn(messages, opts, [next, ...rest], deadline);
+        return this.inTurn(messages, opts, [next, ...rest], wait);
       throw new AiProviderError(
         'anthropic',
-        err instanceof Error ? err.message : String(err),
-        err instanceof Anthropic.APIConnectionTimeoutError,
+        whatFailed(err, wait, opts.timeoutMs),
+        wait.aborted,
         false,
         anthropicFailure(err),
       );
@@ -71,11 +71,11 @@ export class AnthropicProvider implements AiProviderAdapter {
     messages: ChatMessage[],
     opts: CompletionOptions,
     thinking: Thinking,
-    timeoutMs: number,
+    wait: AbortSignal,
   ): Promise<CompletionResult> {
     const client = new Anthropic({
       apiKey: opts.apiKey,
-      timeout: Math.max(1, timeoutMs),
+      timeout: behindTheWait(opts.timeoutMs),
       maxRetries: 0,
     });
 
@@ -88,12 +88,15 @@ export class AnthropicProvider implements AiProviderAdapter {
       .filter((m) => m.role !== 'system')
       .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
 
-    const res = await client.messages.create({
-      model: opts.model,
-      ...thinking,
-      ...(system ? { system } : {}),
-      messages: turns,
-    });
+    const res = await client.messages.create(
+      {
+        model: opts.model,
+        ...thinking,
+        ...(system ? { system } : {}),
+        messages: turns,
+      },
+      { signal: wait },
+    );
     return {
       text: res.content.map((block) => (block.type === 'text' ? block.text : '')).join(''),
       promptTokens: res.usage.input_tokens,

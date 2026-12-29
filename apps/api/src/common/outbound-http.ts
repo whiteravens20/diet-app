@@ -38,6 +38,7 @@ export interface OutboundResponse {
   text: string;
 }
 
+/** `timeout` is a server that was asked and did not answer in time; one that never took the connection is `network`. */
 export type OutboundFailure = 'timeout' | 'too_large' | 'address_not_public' | 'network';
 
 export class OutboundRequestError extends Error {
@@ -163,13 +164,21 @@ export function outboundRequest(
       },
     );
 
+    // The request goes out once the connection stands: until then the server has been asked nothing.
+    let connected = false;
+    request.once('socket', (socket) =>
+      socket.once(target.protocol === 'https:' ? 'secureConnect' : 'connect', () => {
+        connected = true;
+      }),
+    );
+
     const timer = setTimeout(() => {
       request.destroy();
+      const seconds = Math.round(req.timeoutMs / 1000);
       finish(
-        new OutboundRequestError(
-          'timeout',
-          `No answer within ${Math.round(req.timeoutMs / 1000)} s.`,
-        ),
+        connected
+          ? new OutboundRequestError('timeout', `No answer within ${seconds} s.`)
+          : new OutboundRequestError('network', `No connection within ${seconds} s.`),
       );
     }, req.timeoutMs);
 

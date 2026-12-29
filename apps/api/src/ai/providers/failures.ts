@@ -5,6 +5,29 @@ import OpenAI from 'openai';
 import type { AiFailure } from '../provider.interface.js';
 
 /**
+ * What the log is told of a call that failed. `wait` is the signal that gives
+ * up on it once its time is over, and it alone says that this is what
+ * happened: the libraries give a connection nobody took the same error as an
+ * answer that did not come.
+ */
+export function whatFailed(err: unknown, wait: AbortSignal, timeoutMs: number): string {
+  if (wait.aborted) return `No answer within ${Math.round(timeoutMs / 1000)} s.`;
+  if (
+    err instanceof OpenAI.APIConnectionTimeoutError ||
+    err instanceof Anthropic.APIConnectionTimeoutError
+  )
+    return 'No connection to the provider.';
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * The time the libraries are given by their own clock, which stops at the
+ * headers of an answer: it stands behind the signal of the wait, which covers
+ * the whole of it, and never before it.
+ */
+export const behindTheWait = (timeoutMs: number): number => 2 * timeoutMs;
+
+/**
  * The codes OpenAI gives a 429 with when the account is spent, not the rate
  * too high: no credit left, a limit of spending or of use reached. Waiting
  * does not help with them (its list of error codes, read on 2026-11-19).

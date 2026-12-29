@@ -173,6 +173,45 @@ describe.each(Object.entries(cases))(
       expect(sent).toHaveLength(1);
     });
 
+    it('gives up on an answer that began and stopped arriving', async () => {
+      transport(
+        (_request, signal) =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode('{"half an ans'));
+                signal.addEventListener('abort', () => controller.error(signal.reason));
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+      );
+
+      const stalled = await failure(adapter.chat(messages, options({ timeoutMs: 150 })));
+
+      expect(stalled.timedOut).toBe(true);
+      expect(stalled.message).toContain('No answer within');
+    });
+
+    it.each([
+      // As Node's own fetch says it after ten seconds, and as the system does.
+      ['ConnectTimeoutError', 'Connect Timeout Error (timeout: 10000ms)'],
+      ['Error', 'connect ETIMEDOUT 203.0.113.7:443'],
+    ])(
+      'says of a provider nobody could connect to that it was not reached, not that it was slow: %s',
+      async (name, message) => {
+        const cause = Object.assign(new Error(message), { name });
+        transport(() => Promise.reject(new TypeError('fetch failed', { cause })));
+
+        const unreached = await failure(adapter.chat(messages, options()));
+
+        // It was asked nothing, and bills nothing.
+        expect(unreached.timedOut).toBe(false);
+        expect(unreached.failure).toBe('other');
+        expect(unreached.message).toBe('No connection to the provider.');
+      },
+    );
+
     it('does not call the provider without a key', async () => {
       transport(() => json(200, answer('unreachable')));
       const failed = await failure(adapter.chat(messages, options({ apiKey: undefined })));

@@ -89,7 +89,7 @@ export class AiProviderError extends Error {
   constructor(
     public readonly provider: AiProvider,
     message: string,
-    /** The provider did not answer within the request's `timeoutMs`. */
+    /** The provider was asked and did not answer within the request's `timeoutMs`; not so where none could be reached. */
     public readonly timedOut: boolean = false,
     /**
      * OpenRouter refused the request because no endpoint of the model meets

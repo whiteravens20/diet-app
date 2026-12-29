@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { createServer, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createTcpServer, type AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   outboundRequest,
@@ -178,6 +178,29 @@ describe('outboundRequest', () => {
     expect((await failure(outboundRequest('http://127.0.0.1:1/', request()))).failure).toBe(
       'network',
     );
+  });
+
+  it('says of a host the deadline came before a connection to that it was not reached, not that it was slow', async () => {
+    // A name nobody resolves.
+    const unresolved = await failure(
+      outboundRequest(
+        'http://silent.example/',
+        request({ timeoutMs: 150, publicOnly: true }),
+        () => undefined,
+      ),
+    );
+    expect(unresolved.failure).toBe('network');
+    expect(unresolved.message).toContain('No connection within');
+
+    // A port that takes the connection and never says what it is.
+    const silent = createTcpServer(() => undefined);
+    await new Promise<void>((listening) => silent.listen(0, '127.0.0.1', listening));
+    const { port: silentPort } = silent.address() as AddressInfo;
+    const unsaid = await failure(
+      outboundRequest(`https://127.0.0.1:${silentPort}/`, request({ timeoutMs: 150 })),
+    );
+    silent.close();
+    expect(unsaid.failure).toBe('network');
   });
 
   describe('when only a public address may be dialled', () => {

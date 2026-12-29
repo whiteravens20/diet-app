@@ -10,7 +10,7 @@ import {
   type CompletionOptions,
   type CompletionResult,
 } from '../provider.interface.js';
-import { openAiFailure } from './failures.js';
+import { behindTheWait, openAiFailure, whatFailed } from './failures.js';
 
 /**
  * OpenAI Chat Completions adapter. It sends no temperature: every model since
@@ -32,7 +32,7 @@ export class OpenAiProvider implements AiProviderAdapter {
       messages,
       opts,
       opts.reasoning === 'none' ? ['none', ...least] : least,
-      Date.now() + opts.timeoutMs,
+      AbortSignal.timeout(opts.timeoutMs),
     );
   }
 
@@ -41,17 +41,17 @@ export class OpenAiProvider implements AiProviderAdapter {
     messages: ChatMessage[],
     opts: CompletionOptions,
     [way, ...others]: (Reasoning | undefined)[],
-    deadline: number,
+    wait: AbortSignal,
   ): Promise<CompletionResult> {
     try {
-      return await this.ask(messages, opts, way, deadline - Date.now());
+      return await this.ask(messages, opts, way, wait);
     } catch (err) {
       if (others.length > 0 && refusedForThinking(err))
-        return this.inTurn(messages, opts, others, deadline);
+        return this.inTurn(messages, opts, others, wait);
       throw new AiProviderError(
         'openai',
-        describe(err),
-        err instanceof OpenAI.APIConnectionTimeoutError,
+        whatFailed(err, wait, opts.timeoutMs),
+        wait.aborted,
         false,
         openAiFailure(err),
       );
@@ -62,22 +62,25 @@ export class OpenAiProvider implements AiProviderAdapter {
     messages: ChatMessage[],
     opts: CompletionOptions,
     reasoning: Reasoning | undefined,
-    timeoutMs: number,
+    wait: AbortSignal,
   ): Promise<CompletionResult> {
     const client = new OpenAI({
       apiKey: opts.apiKey,
-      timeout: Math.max(1, timeoutMs),
+      timeout: behindTheWait(opts.timeoutMs),
       maxRetries: 0,
     });
     // A model asked not to think that thinks all the same needs room for it.
     const room = opts.reasoning === 'none' && reasoning !== 'none' ? THINKING_ROOM_TOKENS : 0;
-    const res = await client.chat.completions.create({
-      model: opts.model,
-      messages,
-      max_completion_tokens: opts.maxTokens + room,
-      ...(reasoning ? { reasoning_effort: reasoning } : {}),
-      ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
-    });
+    const res = await client.chat.completions.create(
+      {
+        model: opts.model,
+        messages,
+        max_completion_tokens: opts.maxTokens + room,
+        ...(reasoning ? { reasoning_effort: reasoning } : {}),
+        ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+      },
+      { signal: wait },
+    );
     return {
       text: res.choices[0]?.message?.content ?? '',
       promptTokens: res.usage?.prompt_tokens ?? 0,
@@ -91,8 +94,4 @@ export class OpenAiProvider implements AiProviderAdapter {
 function refusedForThinking(err: unknown): boolean {
   if (!(err instanceof OpenAI.APIError) || err.status !== 400) return false;
   return /reasoning/i.test(`${err.param ?? ''} ${err.message}`);
-}
-
-function describe(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }

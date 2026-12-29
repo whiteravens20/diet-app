@@ -11,7 +11,7 @@ import {
   type CompletionResult,
 } from '../provider.interface.js';
 import { THINKING_ROOM_TOKENS, type Reasoning } from '../operations.js';
-import { openRouterFailure } from './failures.js';
+import { behindTheWait, openRouterFailure, whatFailed } from './failures.js';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
@@ -68,10 +68,10 @@ export class OpenRouterProvider implements AiProviderAdapter {
 
   async chat(messages: ChatMessage[], opts: CompletionOptions): Promise<CompletionResult> {
     if (!opts.apiKey) throw new AiProviderError('openrouter', 'missing API key');
-    const started = Date.now();
+    const wait = AbortSignal.timeout(opts.timeoutMs);
     try {
       try {
-        return await this.ask(messages, opts, opts.reasoning, opts.timeoutMs);
+        return await this.ask(messages, opts, opts.reasoning, wait);
       } catch (err) {
         // A model whose thinking cannot be turned off refuses the request that
         // asks for it, at once and unbilled. It is asked again to think the
@@ -84,14 +84,14 @@ export class OpenRouterProvider implements AiProviderAdapter {
           messages,
           { ...opts, maxTokens: opts.maxTokens + THINKING_ROOM_TOKENS },
           'low',
-          Math.max(1, opts.timeoutMs - (Date.now() - started)),
+          wait,
         );
       }
     } catch (err) {
       throw new AiProviderError(
         'openrouter',
-        err instanceof Error ? err.message : String(err),
-        err instanceof OpenAI.APIConnectionTimeoutError,
+        whatFailed(err, wait, opts.timeoutMs),
+        wait.aborted,
         refusedForDataPolicy(err),
         openRouterFailure(err),
       );
@@ -102,12 +102,12 @@ export class OpenRouterProvider implements AiProviderAdapter {
     messages: ChatMessage[],
     opts: CompletionOptions,
     reasoning: Reasoning | undefined,
-    timeoutMs: number,
+    wait: AbortSignal,
   ): Promise<CompletionResult> {
     const client = new OpenAI({
       apiKey: opts.apiKey,
       baseURL: OPENROUTER_BASE_URL,
-      timeout: timeoutMs,
+      timeout: behindTheWait(opts.timeoutMs),
       maxRetries: 0,
     });
     const rule = ENDPOINT_RULES[opts.dataPolicy];
@@ -120,7 +120,7 @@ export class OpenRouterProvider implements AiProviderAdapter {
       ...(reasoning ? { reasoning: { effort: reasoning } } : {}),
       ...(rule ? { provider: rule } : {}),
     };
-    const res = await client.chat.completions.create(request);
+    const res = await client.chat.completions.create(request, { signal: wait });
     return {
       text: res.choices[0]?.message?.content ?? '',
       promptTokens: res.usage?.prompt_tokens ?? 0,
