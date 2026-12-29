@@ -41,6 +41,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
   const t = useTranslations('favoriteSets');
   const fmt = useFormat();
   const tMeal = useTranslations('enums.mealType');
+  const tCommon = useTranslations('common');
   const errorText = useErrorText();
   const qc = useQueryClient();
   /** The form of a new set, where it is open: each opening is one of its own. */
@@ -48,7 +49,15 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
   const land = useLanding();
   /** The button that begins a set, where the focus goes back once its form closes. */
   const newSet = `new-set-${profileId}`;
+  // What went wrong: with the set of the form open, said in it; with a set listed, or one whose form is put away, over them.
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  /** Open the form of a new set, with nothing said of what went wrong before. */
+  const compose = (): void => {
+    setError(null);
+    setFailed(null);
+    setComposing({});
+  };
 
   const setsQ = useQuery({
     queryKey: ['favorite-sets', profileId],
@@ -64,7 +73,10 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
 
   const create = useMutation({
     mutationFn: (body: CreateFavoriteSetRequest) => api.post<FavoriteSet>('/favorite-sets', body),
-    onMutate: () => composing,
+    onMutate: () => {
+      setFailed(null);
+      return composing;
+    },
     onSuccess: (_made, _body, form) => {
       invalidate();
       // One opened meanwhile stays, with what is typed in it.
@@ -72,13 +84,18 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
       setComposing(null);
       land(newSet);
     },
-    onError: (e) => setError(errorText(e, t('errCreate'))),
+    onError: (e, { label }, form) => {
+      const why = errorText(e, t('errCreate'));
+      if (form === composing) setError(why);
+      else setFailed(tCommon('about', { what: label, why }));
+    },
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => api.delete<void>(`/favorite-sets/${id}`),
+    onMutate: () => setFailed(null),
     onSuccess: invalidate,
-    onError: (e) => setError(errorText(e, t('errDelete'))),
+    onError: (e) => setFailed(errorText(e, t('errDelete'))),
   });
 
   const sets = setsQ.data ?? [];
@@ -86,8 +103,8 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
   const favorites = (favoritesQ.data ?? []).filter((marked) => marked.sentiment !== 'avoid');
   const hasFavorites = favorites.length > 0;
   // Until both answers are in, nothing is said to be missing; nor when one of them never came.
-  const failed = unread(setsQ) || unread(favoritesQ);
-  const loading = setsQ.isLoading || favoritesQ.isLoading || failed;
+  const unanswered = unread(setsQ) || unread(favoritesQ);
+  const loading = setsQ.isLoading || favoritesQ.isLoading || unanswered;
 
   function onCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,19 +131,13 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
           <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
         {!composing && hasFavorites && sets.length > 0 && (
-          <Button
-            id={newSet}
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setComposing({})}
-          >
+          <Button id={newSet} type="button" size="sm" variant="outline" onClick={compose}>
             {t('newSet')}
           </Button>
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        {failed && <ReadsFailed reads={[setsQ, favoritesQ]} unanswered />}
+        {unanswered && <ReadsFailed reads={[setsQ, favoritesQ]} unanswered />}
         {/* What a set needs first, and where nothing is saved yet, the way to the first set. */}
         {!loading && !hasFavorites && (
           <div className="flex flex-col items-start gap-3">
@@ -139,7 +150,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
         {!loading && hasFavorites && sets.length === 0 && !composing && (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted-foreground">{t('empty')}</p>
-            <Button id={newSet} type="button" size="sm" onClick={() => setComposing({})}>
+            <Button id={newSet} type="button" size="sm" onClick={compose}>
               {t('newSet')}
             </Button>
           </div>
@@ -163,10 +174,7 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
                   size="sm"
                   variant="ghost"
                   className="shrink-0 text-destructive"
-                  onClick={() => {
-                    setError(null);
-                    remove.mutate(s.id);
-                  }}
+                  onClick={() => remove.mutate(s.id)}
                   disabled={remove.isPending}
                 >
                   {t('delete')}
@@ -175,10 +183,9 @@ export function FavoriteSetsCard({ profileId }: { profileId: string }) {
             ))}
           </ul>
         )}
-        {/* What went wrong with the sets listed; with the one being made, its form says it. */}
-        {error && !composing && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
+        {failed && (
+          <p role="alert" className="text-sm text-destructive wrap-anywhere">
+            {fmt.text(failed)}
           </p>
         )}
         {composing && hasFavorites && (

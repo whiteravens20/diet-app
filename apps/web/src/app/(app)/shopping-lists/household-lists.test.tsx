@@ -332,6 +332,43 @@ describe('the household lists of an account with two of them', () => {
     expect(screen.getByLabelText(messages.shoppingLists.fromDate)).toHaveValue('2026-01-08');
   });
 
+  it('say by its days why the list of a form put away was not made, and no more in a form opened after that', async () => {
+    let fail: (why: Error) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(
+      new Promise((_resolve, reject) => (fail = reject)) as never,
+    );
+    show([next()]);
+    const begin = async (from: string, to: string) => {
+      await userEvent.click(screen.getByRole('button', { name: texts.open }));
+      fireEvent.change(screen.getByLabelText(messages.shoppingLists.fromDate), {
+        target: { value: from },
+      });
+      fireEvent.change(screen.getByLabelText(messages.shoppingLists.toDate), {
+        target: { value: to },
+      });
+      await screen.findByRole('combobox', { name: "Adam's plan" });
+    };
+    const cancel = () =>
+      userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+    await begin('2026-01-06', '2026-01-07');
+    await userEvent.click(screen.getByRole('button', { name: texts.make }));
+    await cancel();
+
+    await begin('2026-01-08', '2026-01-09');
+    await act(async () => fail(new Error('no connection')));
+    expect(plain(screen.getByRole('alert').textContent)).toMatch(
+      new RegExp(`^.*6.*7.*: ${texts.errMake}$`),
+    );
+
+    // Sent and failed itself, it says so as it is; put away and opened again, nothing.
+    await userEvent.click(screen.getByRole('button', { name: texts.make }));
+    await act(async () => fail(new Error('no connection')));
+    expect(screen.getByRole('alert').textContent).toBe(texts.errMake);
+    await cancel();
+    await userEvent.click(screen.getByRole('button', { name: texts.open }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('leave a form opened anew open, with its days, once the list of the one before is made', async () => {
     let made: (list: HouseholdList) => void = () => undefined;
     vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (made = resolve)) as never);

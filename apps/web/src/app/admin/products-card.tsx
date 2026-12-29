@@ -183,6 +183,7 @@ function AcceptedProductsList({
                 variant="outline"
                 disabled={busy}
                 onClick={() => {
+                  setError(null);
                   setReason('');
                   setWithdrawing(product.id);
                 }}

@@ -186,6 +186,60 @@ describe('the profile page, on how many profiles an account may hold', () => {
     expect(editing('Second')).toBeInTheDocument();
   });
 
+  it('says over the profiles, and in the form of no other, what went wrong with one put away, deleted or preferred', async () => {
+    await renderPage([aProfile('First'), aProfile('Second')], 5);
+    const texts = messages.profile;
+    let fail: (why: Error) => void = () => undefined;
+    const later = () => new Promise((_resolve, reject) => (fail = reject)) as never;
+    vi.spyOn(api, 'post').mockImplementation((path: string) =>
+      path === '/profiles' ? later() : (Promise.resolve(aPreview()) as never),
+    );
+    vi.spyOn(api, 'delete').mockImplementation(later);
+    vi.spyOn(api, 'patch').mockImplementation(later);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const add = async (name: string) => {
+      await userEvent.click(screen.getByRole('button', { name: texts.addProfile }));
+      await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), name);
+      await userEvent.type(screen.getByLabelText(texts.age), '30');
+      await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
+      await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '80');
+    };
+    const send = async () => {
+      const create = () => screen.getByRole('button', { name: texts.createProfile });
+      await waitFor(() => expect(create()).toBeEnabled());
+      await userEvent.click(create());
+    };
+    const form = () => screen.getByLabelText(texts.age).closest('form')!;
+    const said = () => screen.getAllByRole('alert').map((alert) => alert.textContent);
+
+    // The form of one is put away while it is saved, and another opened.
+    await add('Mistyped');
+    await send();
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+    await add('Added');
+    await act(async () => fail(new Error('no connection')));
+    expect(within(form()).queryByRole('alert')).toBeNull();
+    expect(said()).toEqual([`Mistyped: ${texts.saveFailed}`]);
+
+    // The one of the form open says it there.
+    await send();
+    await act(async () => fail(new Error('no connection')));
+    expect(within(form()).getByRole('alert').textContent).toBe(texts.saveFailed);
+    expect(said()).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+
+    // With the form of a profile open that is changed as it is typed in, nothing said it at all.
+    await userEvent.click(screen.getAllByRole('button', { name: messages.common.edit })[1]!);
+    await userEvent.click(screen.getAllByRole('button', { name: messages.common.delete })[0]!);
+    await act(async () => fail(new Error('no connection')));
+    expect(said()).toEqual([texts.deleteFailed]);
+    await userEvent.click(
+      screen.getAllByRole('checkbox', { name: messages.meatlessBreakfasts.label })[0]!,
+    );
+    await act(async () => fail(new Error('no connection')));
+    expect(said()).toEqual([texts.prefsSaveFailed]);
+  });
+
   it('words an instance that allows one profile as one', async () => {
     await renderPage([aProfile('Only')], 1);
 

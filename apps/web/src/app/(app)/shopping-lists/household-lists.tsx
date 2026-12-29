@@ -187,8 +187,21 @@ export function HouseholdLists({
       land(NEW_LIST);
       onOpen(list.id);
     },
-    onError: (err) => setError(errorText(err, t('errMake'))),
+    onError: (err, { fromDate, toDate, again }, form) => {
+      const why = errorText(err, t('errMake'));
+      // Said under the form of its own as it is; of a list made again, or one whose form is put away, by its days.
+      setError(
+        again === undefined && form === making
+          ? why
+          : tCommon('about', { what: fmt.dates(fromDate, toDate), why }),
+      );
+    },
   });
+  /** Open the form of a new list, or put it away: what went wrong before is no word on it. */
+  const showForm = (shown: boolean): void => {
+    setError(null);
+    setMaking(shown ? {} : null);
+  };
 
   // Whether an answer to a change of a row was left unshown because a later change was on its way.
   const answersLeftOut = useRef(false);
@@ -300,7 +313,7 @@ export function HouseholdLists({
             </div>
           )}
           {!making ? (
-            <Button id={NEW_LIST} type="button" variant="outline" onClick={() => setMaking({})}>
+            <Button id={NEW_LIST} type="button" variant="outline" onClick={() => showForm(true)}>
               {t('open')}
             </Button>
           ) : (
@@ -398,7 +411,7 @@ export function HouseholdLists({
                   type="button"
                   variant="ghost"
                   onClick={() => {
-                    setMaking(null);
+                    showForm(false);
                     land(NEW_LIST);
                   }}
                 >

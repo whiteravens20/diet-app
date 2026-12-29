@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -142,6 +142,55 @@ describe("the card of a profile's favourite sets", () => {
     await act(async () => made(aSet));
 
     expect(screen.getByLabelText(text.label)).toHaveValue('Training day');
+  });
+
+  it('says over the sets, by its name, why one whose form was put away was not saved, and nothing of it in the next form', async () => {
+    await renderCard([liked('r-oats', 'Oat bowl')], [aSet]);
+    let fail: (why: Error) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(
+      new Promise((_resolve, reject) => (fail = reject)) as never,
+    );
+    const begin = async (label: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: text.newSet }));
+      await userEvent.type(screen.getByLabelText(text.label), label);
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: messages.enums.mealType.breakfast }),
+        'r-oats',
+      );
+    };
+    const form = () => screen.getByLabelText(text.label).closest('form')!;
+    await begin('Weekend');
+    await userEvent.click(screen.getByRole('button', { name: text.save }));
+    await userEvent.click(screen.getByRole('button', { name: text.cancel }));
+
+    await begin('Training day');
+    await act(async () => fail(new Error('no connection')));
+
+    expect(within(form()).queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(`Weekend: ${text.errCreate}`);
+
+    // Its own failure is said in the form, and what was said of the one before goes as it is sent.
+    await userEvent.click(screen.getByRole('button', { name: text.save }));
+    await act(async () => fail(new Error('no connection')));
+    expect(within(form()).getByRole('alert')).toHaveTextContent(text.errCreate);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('says over the sets why one was not deleted, though a form is open, and no more once another is opened', async () => {
+    await renderCard([liked('r-oats', 'Oat bowl')], [aSet]);
+    vi.spyOn(api, 'delete').mockRejectedValue(new Error('gone'));
+    await userEvent.click(await screen.findByRole('button', { name: text.newSet }));
+
+    await userEvent.click(screen.getByRole('button', { name: text.delete }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text.errDelete);
+    expect(
+      within(screen.getByLabelText(text.label).closest('form')!).queryByRole('alert'),
+    ).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: text.cancel }));
+    await userEvent.click(screen.getByRole('button', { name: text.newSet }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says nothing is missing while the answers are on their way', async () => {

@@ -138,7 +138,10 @@ export default function ProfilePage() {
     queryKey: ['profiles'],
     queryFn: () => api.get<Profile[]>('/profiles'),
   });
+  // What went wrong: with the new profile of the form open, said in it; with anything else, a preference, a profile that
+  // could not be deleted or one whose form is put away, over the profiles.
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   // null = the form creates a new profile; a Profile = the form edits it.
   const [editing, setEditing] = useState<Profile | null>(null);
   // Weights are shown and typed in the unit of the account; the API keeps kilograms.
@@ -229,7 +232,10 @@ export default function ProfilePage() {
   // A new profile is made at once, from the whole form; one being changed keeps each change as it is made.
   const save = useMutation({
     mutationFn: (input: ProfileInput) => api.post<Profile>('/profiles', input),
-    onMutate: () => creating,
+    onMutate: () => {
+      setFailed(null);
+      return creating;
+    },
     onSuccess: (added, _input, form) => {
       recalculate();
       // Another form opened meanwhile stays, with what is typed in it.
@@ -237,14 +243,15 @@ export default function ProfilePage() {
       setCreating(null);
       land(nameOf(added.id));
     },
-    onError: (e) => {
+    onError: (e, { name }, form) => {
       // Grams that stand the API refused are said by their bound.
       const bounds = gramsRefusalOf(e);
-      setError(
+      const why =
         bounds.length > 0
           ? bounds.map((bound) => t(bound.key, bound.values)).join(' ')
-          : errorText(e, t('saveFailed')),
-      );
+          : errorText(e, t('saveFailed'));
+      if (form === creating) setError(why);
+      else setFailed(tCommon('about', { what: name, why }));
     },
   });
 
@@ -255,7 +262,7 @@ export default function ProfilePage() {
       // The form of another profile opened meanwhile stays.
       setEditing((now) => (now?.id === id ? null : now));
     },
-    onError: (e) => setError(errorText(e, t('deleteFailed'))),
+    onError: (e) => setFailed(errorText(e, t('deleteFailed'))),
   });
 
   // Change preferences in place: only the part that changed is sent, and the rest of the profile stays as it is.
@@ -275,11 +282,11 @@ export default function ProfilePage() {
       );
       recalculate();
     },
-    onError: (e) => setError(errorText(e, t('prefsSaveFailed'))),
+    onError: (e) => setFailed(errorText(e, t('prefsSaveFailed'))),
     onSettled: () => setSending(null),
   });
   const changePrefs = (profile: Profile, preferences: ProfilePreferencesPatch) => {
-    setError(null);
+    setFailed(null);
     setSending({ id: profile.id, preferences });
     savePrefs.mutate({ profile, preferences });
   };
@@ -382,7 +389,7 @@ export default function ProfilePage() {
   }
 
   function onDelete(p: Profile) {
-    setError(null);
+    setFailed(null);
     if (window.confirm(t('deleteConfirm', { name: p.name }))) {
       remove.mutate(p.id);
     }
@@ -400,10 +407,9 @@ export default function ProfilePage() {
         {heldRuns(t('subheadMore', { max: maxProfiles }))}
       </p>
 
-      {/* A change that was refused outside the form (a preference, a profile that could not be deleted) is said here: the form shows its own. */}
-      {error && !showForm && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
+      {failed && (
+        <p role="alert" className="text-sm text-destructive wrap-anywhere">
+          {fmt.text(failed)}
         </p>
       )}
 
@@ -446,7 +452,7 @@ export default function ProfilePage() {
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      setError(null);
+                      setFailed(null);
                       setEditing(p);
                     }}
                   >
@@ -473,7 +479,7 @@ export default function ProfilePage() {
       {profiles.isSuccess && list.length === 0 && (
         <FirstProfile
           onMade={(first) => {
-            setError(null);
+            setFailed(null);
             setMade(first);
           }}
         />
@@ -505,6 +511,7 @@ export default function ProfilePage() {
             type="button"
             onClick={() => {
               setError(null);
+              setFailed(null);
               setCreating({});
             }}
           >

@@ -150,7 +150,10 @@ export function EmailCard({ me }: { me: SessionUser }) {
   const confirmationUnlocksAi = config.data?.email.confirmationUnlocksAi ?? false;
   /** The form of a new address, where it is open: each opening is one of its own. */
   const [editing, setEditing] = useState<object | null>(null);
+  // What went wrong: with the address of the form open, said under it; with the link sent again, or an address whose
+  // form is put away, by itself.
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [resendDone, setResendDone] = useState(false);
   const twoStep = useTwoStep();
@@ -158,23 +161,29 @@ export function EmailCard({ me }: { me: SessionUser }) {
   const change = useMutation({
     mutationFn: (body: { newEmail: string; currentPassword: string; code?: string }) =>
       api.post<void>('/users/me/email', body),
-    onMutate: () => editing,
+    onMutate: () => {
+      setFailed(null);
+      return editing;
+    },
     onSuccess: (_answer, _body, form) => {
       // One opened meanwhile stays, with the address typed in it.
       if (form !== editing) return;
       setSent(true);
       setEditing(null);
     },
-    onError: (err) => {
+    onError: (err, { newEmail }, form) => {
       twoStep.refused(err);
-      setError(errorText(err, t('changeEmailFailed')));
+      const why = errorText(err, t('changeEmailFailed'));
+      if (form === editing) setError(why);
+      else setFailed(tCommon('about', { what: newEmail, why }));
     },
   });
 
   const resend = useMutation({
     mutationFn: () => api.post<void>('/users/me/email/resend-verification'),
+    onMutate: () => setFailed(null),
     onSuccess: () => setResendDone(true),
-    onError: (err) => setError(errorText(err, t('resendVerificationFailed'))),
+    onError: (err) => setFailed(errorText(err, t('resendVerificationFailed'))),
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -221,10 +230,7 @@ export function EmailCard({ me }: { me: SessionUser }) {
                 variant="outline"
                 size="sm"
                 disabled={resend.isPending}
-                onClick={() => {
-                  setError(null);
-                  resend.mutate();
-                }}
+                onClick={() => resend.mutate()}
               >
                 {resend.isPending ? t('resendVerificationSending') : t('resendVerification')}
               </Button>
@@ -272,7 +278,16 @@ export function EmailCard({ me }: { me: SessionUser }) {
             </form>
           ) : (
             <div>
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditing({})}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setError(null);
+                  setFailed(null);
+                  setEditing({});
+                }}
+              >
                 {t('changeEmail')}
               </Button>
             </div>
@@ -281,6 +296,11 @@ export function EmailCard({ me }: { me: SessionUser }) {
           <p className="text-xs italic text-muted-foreground">{t('changeEmailDisabled')}</p>
         )}
 
+        {failed && (
+          <p role="alert" className="text-xs text-destructive wrap-anywhere">
+            {failed}
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-xs text-destructive">
             {error}

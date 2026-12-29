@@ -436,6 +436,11 @@ describe('the card of products in the panel', () => {
       await userEvent.click(screen.getByRole('button', { name: t.withdrawConfirm }));
 
       expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+      // Begun again, it says nothing of the try before.
+      await userEvent.click(screen.getByRole('button', { name: en.products.cancel }));
+      await userEvent.click(screen.getByRole('button', { name: t.withdraw }));
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('gives way to the page before once the only product of the last page is withdrawn', async () => {

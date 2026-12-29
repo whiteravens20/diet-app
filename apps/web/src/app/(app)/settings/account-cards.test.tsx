@@ -83,6 +83,42 @@ describe('asking for another address', () => {
     expect(screen.getByLabelText(texts.changeEmailNew)).toHaveValue('new@example.test');
     expect(screen.queryByText(texts.changeEmailSent)).toBeNull();
   });
+
+  it('says by the address whose form was put away that it could not be asked for, and nothing of it once the next is sent', async () => {
+    const texts = messages.settings;
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      path === '/config'
+        ? (Promise.resolve({ email: { enabled: true, confirmationUnlocksAi: false } }) as never)
+        : new Promise(() => {}),
+    );
+    let fail: (why: Error) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(
+      new Promise<void>((_resolve, reject) => (fail = reject)) as never,
+    );
+    renderCard(
+      <EmailCard me={{ email: 'owner@example.test', emailVerified: true } as SessionUser} />,
+    );
+    const ask = async (address: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: texts.changeEmail }));
+      await userEvent.type(screen.getByLabelText(texts.changeEmailNew), address);
+      await userEvent.type(screen.getByLabelText(texts.currentPassword), 'Owner-Passw0rd-123');
+    };
+    const send = () =>
+      userEvent.click(screen.getByRole('button', { name: texts.changeEmailSubmit }));
+    await ask('mistyped@example.test');
+    await send();
+    await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+
+    await ask('new@example.test');
+    await act(async () => fail(new Error('no connection')));
+    expect(screen.getByRole('alert').textContent).toBe(
+      `mistyped@example.test: ${texts.changeEmailFailed}`,
+    );
+
+    await send();
+    await act(async () => fail(new Error('no connection')));
+    expect(screen.getByRole('alert').textContent).toBe(texts.changeEmailFailed);
+  });
 });
 
 describe('deleting the account', () => {
