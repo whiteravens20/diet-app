@@ -232,6 +232,47 @@ export async function settled(page: Page): Promise<void> {
   await expect(page.locator('.skeleton')).toHaveCount(0);
 }
 
+/**
+ * The answer to `url`, which is there (`there`) and waits: what the page does with it can be met on purpose, for it comes
+ * when `comes` is called.
+ */
+export async function heldAnswer(
+  page: Page,
+  url: string,
+): Promise<{ there: Promise<void>; comes: () => Promise<void> }> {
+  let come: () => void = () => undefined;
+  let letGo: () => void = () => undefined;
+  const there = new Promise<void>((resolve) => (come = resolve));
+  const free = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route(url, async (route) => {
+    const response = await route.fetch();
+    come();
+    await free;
+    await route.fulfill({ response });
+  });
+  return {
+    there,
+    async comes() {
+      const answered = page.waitForResponse(url);
+      letGo();
+      await answered;
+    },
+  };
+}
+
+/** A press of the mouse on `on` as long as a slow one of a hand, with `meanwhile` in the middle of it. */
+export async function slowPress(
+  page: Page,
+  on: Locator,
+  meanwhile: () => Promise<void> = async () => undefined,
+): Promise<void> {
+  await on.hover();
+  await page.mouse.down();
+  await meanwhile();
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+}
+
 /** The ring of a profile's split. A page may draw other charts before it, fetched when they come into sight. */
 export const splitRing = (page: Page): Locator =>
   page

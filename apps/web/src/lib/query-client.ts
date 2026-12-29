@@ -1,6 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { MutationCache, QueryClient, type Query } from '@tanstack/react-query';
+import { pressOver } from './press';
 
 /** What is read is shown again for this long without being asked for. */
 const FRESH_FOR_MS = 30_000;
@@ -28,7 +29,19 @@ export function makeQueryClient(): QueryClient {
     // the network returns, a read would show a page that waits for ever, and a change would be
     // sent later without anybody having asked for it then.
     defaultOptions: {
-      queries: { staleTime: FRESH_FOR_MS, retry: 1, networkMode: 'always' },
+      queries: {
+        staleTime: FRESH_FOR_MS,
+        retry: 1,
+        networkMode: 'always',
+        // Every read goes through here. What it brings may move the page, and no button moves away under a press.
+        persister: async (read, context) => {
+          try {
+            return await read(context);
+          } finally {
+            await pressOver();
+          }
+        },
+      },
       mutations: { networkMode: 'always' },
     },
   });

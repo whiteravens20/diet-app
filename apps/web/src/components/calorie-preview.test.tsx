@@ -115,22 +115,6 @@ describe('what the figures of a form come to', () => {
     expect(screen.getByText('2209 kcal')).toBeInTheDocument();
   });
 
-  it('is shown once the press it came in the middle of is over: it would move the button from under it', async () => {
-    let answer: (preview: unknown) => void = () => undefined;
-    vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
-    show(figures());
-
-    window.dispatchEvent(new Event('pointerdown'));
-    answer(aPreview());
-    await pass(200);
-    expect(screen.getByRole('status', { name: texts.waiting })).toBeInTheDocument();
-
-    window.dispatchEvent(new Event('pointerup'));
-    window.dispatchEvent(new Event('click'));
-    await pass(30);
-    expect(screen.getByText('2209 kcal')).toBeInTheDocument();
-  });
-
   it('is asked at once for the figures a form begins with', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue(aPreview() as never);
     show(figures());

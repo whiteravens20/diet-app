@@ -5,11 +5,13 @@ import { signUp } from './accounts';
 import {
   barriers,
   expect,
+  heldAnswer,
   legendOf,
   loose,
   narrowScreen,
   settled,
   signInHere,
+  slowPress,
   splitRing,
   test,
 } from './fixtures';
@@ -135,6 +137,21 @@ test.describe('the dashboard', () => {
 
     await page.getByRole('link', { name: texts.open!, exact: true }).click();
     await page.waitForURL(`**/meal-plans?profile=${account.profileId}`);
+  });
+
+  test('loses no press to a card that fills in the middle of it', async ({ session, messages }) => {
+    const page = session.page;
+    const day = await heldAnswer(page, '**/api/diary/day?*');
+    await page.goto('/dashboard');
+    await day.there;
+    // Under the figures of the day, which are still on their way: they push it down as they come.
+    const diary = page
+      .getByRole('main')
+      .getByRole('link', { name: (messages.diary as Texts).openDiary!, exact: true });
+
+    await slowPress(page, diary, day.comes);
+
+    await page.waitForURL('**/diary?*');
   });
 
   test('goes along with its fold as a press opens it, and lines up the legend of the split in it', async ({

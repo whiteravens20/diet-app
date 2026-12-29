@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { Locator, Page, Response } from '@playwright/test';
-import { expect, loose, settled, test, type Messages } from './fixtures';
+import { expect, heldAnswer, loose, settled, slowPress, test, type Messages } from './fixtures';
 
 type Texts = Record<string, string>;
 const textsOf = (messages: Messages, group: string): Texts => messages[group] as Texts;
@@ -161,43 +161,20 @@ test.describe('a press on a button of the form', () => {
       page.getByRole('radio', { name: /kcal/ }).and(page.locator('[name="weeklyLossTarget"]')),
     ).toHaveCount(5);
   const top = async (of: Locator): Promise<number> => (await of.boundingBox())!.y;
-  /** The button of the mouse goes down in the middle of `on`, and stays down. */
-  const down = async (page: Page, on: Locator): Promise<void> => {
-    const box = (await on.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-  };
-
   test('is not lost to the figures that come in the middle of it, and the form keeps its place on the screen as they do', async ({
     session,
     messages,
   }) => {
     const page = session.page;
-    // The answer with the figures is there, and waits until it is let go.
-    let come: () => void = () => undefined;
-    let letGo: () => void = () => undefined;
-    const there = new Promise<void>((resolve) => (come = resolve));
-    const free = new Promise<void>((resolve) => (letGo = resolve));
-    await page.route('**/api/profiles/calories', async (route) => {
-      const response = await route.fetch();
-      come();
-      await free;
-      await route.fulfill({ response });
-    });
+    const figures = await heldAnswer(page, '**/api/profiles/calories');
     await editing(page, messages);
-    await there;
+    await figures.there;
     const add = addException(page, messages);
     await add.scrollIntoViewIfNeeded();
     const field = page.locator('input[name="maxMealsPerWeekSameKind"]');
     const stood = await top(field);
-    const answered = page.waitForResponse('**/api/profiles/calories');
 
-    await down(page, add);
-    letGo();
-    await answered;
-    // For as long as a slow press lasts.
-    await page.waitForTimeout(200);
-    await page.mouse.up();
+    await slowPress(page, add, figures.comes);
 
     await expect(exceptions(page)).toHaveCount(1);
     await figuresIn(page);
@@ -215,9 +192,7 @@ test.describe('a press on a button of the form', () => {
     await add.scrollIntoViewIfNeeded();
     await page.locator('input[name="maxTimesPerWeekSameMeal"]').fill('99');
 
-    await down(page, add);
-    await page.waitForTimeout(100);
-    await page.mouse.up();
+    await slowPress(page, add);
 
     await expect(exceptions(page)).toHaveCount(1);
     // The field takes from 1 to 7, which is said once the press is over. Nothing of it is kept.

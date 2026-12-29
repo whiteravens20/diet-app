@@ -9,7 +9,6 @@ import { bandValues, fatValues } from '@/lib/carbs-band';
 import { useId } from 'react';
 import type { CaloriePreview, CaloriePreviewRequest } from '@diet-app/shared';
 import { api } from '@/lib/api';
-import { pressOver } from '@/lib/press';
 import { useSettled } from '@/lib/use-settled';
 import { TargetNotices } from '@/components/target-notices';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -38,11 +37,8 @@ export function useCaloriePreview(asked: CaloriePreviewRequest | null): {
   const settled = useSettled(written, PAUSE);
   const answer = useQuery({
     queryKey: ['calorie-preview', settled],
-    // What the figures say makes the form taller or shorter above its buttons: none moves away under a press.
     queryFn: () =>
-      api
-        .post<CaloriePreview>('/profiles/calories', JSON.parse(settled!) as CaloriePreviewRequest)
-        .finally(pressOver),
+      api.post<CaloriePreview>('/profiles/calories', JSON.parse(settled!) as CaloriePreviewRequest),
     enabled: settled !== null,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
