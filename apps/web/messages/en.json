@@ -3011,7 +3011,7 @@
     "trend": "Weight: {pace} a week.",
     "water": "Water: {average} of {target} a day on average, on target {reached, number, ::group-off}\u00a0of {counted, plural, one {{counted, number, ::group-off}\u00a0day} other {{counted, number, ::group-off}\u00a0days}}.",
     "waterNoTarget": "Water: {average} a day on average.",
-    "trendNone": "The weight's trend shows after at least 3\u00a0weighings within 14\u00a0days.",
+    "trendNone": "The weight's trend shows after at least 3\u00a0weighings within 28\u00a0days, the first and the last at least 14\u00a0days apart.",
     "reaches": "At this pace the weight reaches {target} around {date}.",
     "leadsAway": "At this pace the weight comes no nearer {target}.",
     "outOfSight": "At this pace the weight reaches {target} in more than two years.",

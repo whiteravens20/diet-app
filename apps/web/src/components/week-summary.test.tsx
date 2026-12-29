@@ -5,11 +5,19 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dayAfter, type Profile, type WeekSummary } from '@diet-app/shared';
+import {
+  dayAfter,
+  TREND_DAYS,
+  TREND_LEAST_SPAN_DAYS,
+  TREND_LEAST_WEIGHTS,
+  type Profile,
+  type WeekSummary,
+} from '@diet-app/shared';
 import { api } from '@/lib/api';
 import { ApiClientError, localDate } from '@/lib/http';
 import { plain, wholeText } from '@/testing/spaces';
 import messages from '../../messages/en.json';
+import polish from '../../messages/pl.json';
 import { WeekSummaryCard } from './week-summary';
 
 const texts = messages.weekSummary;
@@ -211,6 +219,15 @@ describe("a profile's week in sum", () => {
 
     expect(await screen.findByText(texts.nothing)).toBeInTheDocument();
     expect(screen.getByText(wholeText(plain(texts.trendNone)))).toBeInTheDocument();
+  });
+
+  it('says of the trend what it is worked out from: how many weighings, of how many days, and how far apart', () => {
+    for (const said of [texts.trendNone, polish.weekSummary.trendNone])
+      expect(said.match(/\d+/g)?.map(Number)).toEqual([
+        TREND_LEAST_WEIGHTS,
+        TREND_DAYS,
+        TREND_LEAST_SPAN_DAYS,
+      ]);
   });
 
   it('goes back a week at a time in the diary, and no further forward than yesterday', async () => {

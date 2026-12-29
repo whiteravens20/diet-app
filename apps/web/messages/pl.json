@@ -3011,7 +3011,7 @@
     "trend": "Waga: {pace} na tydzień.",
     "water": "Woda: średnio {average} z {target} dziennie, w celu {reached, number, ::group-off}\u00a0z {counted, plural, one {{counted, number, ::group-off}\u00a0dnia} few {{counted, number, ::group-off}\u00a0dni} many {{counted, number, ::group-off}\u00a0dni} other {{counted, number, ::group-off}\u00a0dnia}}.",
     "waterNoTarget": "Woda: średnio {average} dziennie.",
-    "trendNone": "Trend wagi pojawi się po co najmniej 3\u00a0ważeniach w ciągu 14\u00a0dni.",
+    "trendNone": "Trend wagi pojawi się po co najmniej 3\u00a0ważeniach w\u00a0ciągu 28\u00a0dni, gdy pierwsze od ostatniego dzieli co najmniej 14\u00a0dni.",
     "reaches": "Przy tym tempie waga dojdzie do {target} około {date}.",
     "leadsAway": "Przy tym tempie waga nie zbliża się do {target}.",
     "outOfSight": "Przy tym tempie waga dojdzie do {target} dopiero za ponad dwa lata.",
