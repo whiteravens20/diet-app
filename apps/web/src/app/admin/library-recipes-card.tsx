@@ -120,7 +120,10 @@ export function LibraryRecipesCard({
           <p>{t('explain')}</p>
         </Explain>
         {error && (
-          <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs"
+          >
             {error}
           </p>
         )}
@@ -367,7 +370,10 @@ function LibraryRecipeRow({
             <RecipePreview recipe={current} />
           )}
           {error && (
-            <p className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs">
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs"
+            >
               {error}
             </p>
           )}

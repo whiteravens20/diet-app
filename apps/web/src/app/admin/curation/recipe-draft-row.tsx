@@ -269,7 +269,10 @@ export function RecipeDraftRow({
           )}
 
           {error && (
-            <p className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs">
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs"
+            >
               {error}
             </p>
           )}

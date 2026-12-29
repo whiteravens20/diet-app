@@ -215,7 +215,10 @@ export function ShipBar({
       </div>
 
       {error && (
-        <p className="mt-2 rounded border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs">
+        <p
+          role="alert"
+          className="mt-2 rounded border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs"
+        >
           {error}
         </p>
       )}

@@ -242,7 +242,10 @@ export function IngredientPanel({
       </div>
 
       {(error || unanswered !== null) && (
-        <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs"
+        >
           {error ?? errorText(unanswered, String(unanswered))}
         </p>
       )}
@@ -496,7 +499,10 @@ function IngredientDraftRow({
       {decisions}
 
       {error && (
-        <p className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs">
+        <p
+          role="alert"
+          className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1 text-xs"
+        >
           {error}
         </p>
       )}
