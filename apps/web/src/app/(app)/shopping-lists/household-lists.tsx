@@ -175,6 +175,12 @@ export function HouseholdLists({
       ]);
       void qc.invalidateQueries({ queryKey: ['household-lists'] });
       touched();
+      if (again !== undefined) {
+        // Made again, it is open where the one it replaced still was, and leaves the form of a new one as it is.
+        if (opened === again) onOpen(list.id);
+        land(NEW_LIST);
+        return;
+      }
       // A form opened meanwhile stays, with what is chosen in it.
       if (form !== making) return;
       setMaking(null);

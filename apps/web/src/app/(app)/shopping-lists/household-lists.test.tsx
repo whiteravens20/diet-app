@@ -285,22 +285,51 @@ describe('the household lists of an account with two of them', () => {
     );
     show([aHousehold({ stale: true }), next()]);
     await screen.findAllByRole('button', { name: /Adam and Ewa/ });
-    await userEvent.click(lists()[0]!);
+    const replaced = lists()[0]!;
+    await userEvent.click(replaced);
     await userEvent.click(screen.getByRole('button', { name: messages.shoppingLists.staleUpdate }));
 
     await userEvent.click(lists()[1]!);
     readOnce();
     await act(async () => made(aHousehold({ id: '99999999-9999-4999-8999-99999999999a' })));
+    await waitFor(() => expect(replaced).not.toBeInTheDocument());
 
-    // The list made again, opened, and the other one, of the days after: the one it replaced is gone.
-    await waitFor(() => expect(lists()[0]).toHaveAttribute('aria-pressed', 'true'));
+    // The list made again, and the other one, of the days after, still open.
     expect(lists()).toHaveLength(2);
     expect(lists()[1]!.textContent).toMatch(/13.*14/);
+    expect(lists()[1]).toHaveAttribute('aria-pressed', 'true');
+    // It matches its plans, as the one it replaced no longer did.
+    await userEvent.click(lists()[0]!);
+    expect(lists()[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: messages.shoppingLists.staleUpdate })).toBeNull();
     expect(api.post).toHaveBeenCalledExactlyOnceWith('/household-lists', {
       planIds: [PLAN_ADAM, PLAN_EWA],
       fromDate: '2026-01-06',
       toDate: '2026-01-07',
     });
+  });
+
+  it('show one made again in the place of the one it replaced, though the form of a new one was opened meanwhile', async () => {
+    let made: (list: HouseholdList) => void = () => undefined;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (made = resolve)) as never);
+    show([aHousehold({ stale: true })]);
+    await screen.findByRole('button', { name: /Adam and Ewa/ });
+    const replaced = lists()[0]!;
+    await userEvent.click(replaced);
+    await userEvent.click(screen.getByRole('button', { name: messages.shoppingLists.staleUpdate }));
+
+    await userEvent.click(screen.getByRole('button', { name: texts.open }));
+    fireEvent.change(screen.getByLabelText(messages.shoppingLists.fromDate), {
+      target: { value: '2026-01-08' },
+    });
+    readOnce();
+    await act(async () => made(aHousehold({ id: '99999999-9999-4999-8999-99999999999c' })));
+    await waitFor(() => expect(replaced).not.toBeInTheDocument());
+
+    expect(lists()).toHaveLength(1);
+    expect(lists()[0]).toHaveAttribute('aria-pressed', 'true');
+    // The form is as it was left.
+    expect(screen.getByLabelText(messages.shoppingLists.fromDate)).toHaveValue('2026-01-08');
   });
 
   it('leave a form opened anew open, with its days, once the list of the one before is made', async () => {
