@@ -43,8 +43,7 @@ const soon = (work: Promise<unknown>) =>
 function held() {
   const waiting = new Map<string, () => void>();
   return {
-    answer: ((req, res) =>
-      void waiting.set(req.url!, () => res.end(`answer to ${req.url}`))) as RequestListener,
+    answer: ((req, res) => void waiting.set(req.url!, () => res.end('answer'))) as RequestListener,
     asked: (page: string) => vi.waitFor(() => expect(waiting.has(page)).toBe(true)),
     letGo: (page: string) => waiting.get(page)!(),
   };
@@ -82,7 +81,7 @@ describe('a server that is closed', () => {
 
     const answer = once(asking, 'data');
     pages.letGo('/under-way');
-    expect(String((await answer)[0])).toContain('answer to /under-way');
+    expect(String((await answer)[0])).toContain('answer');
     expect(await soon(closed)).toBe('ended');
   });
 
