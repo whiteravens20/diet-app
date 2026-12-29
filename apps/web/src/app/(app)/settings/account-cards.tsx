@@ -398,9 +398,11 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
               >
                 {remove.isPending ? t('deleting') : t('deleteAccountConfirm')}
               </Button>
+              {/* Not while the deletion is on its way: nothing would call it back. */}
               <Button
                 type="button"
                 variant="ghost"
+                disabled={remove.isPending}
                 onClick={() => {
                   setOpen(false);
                   setEmail('');

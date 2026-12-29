@@ -145,6 +145,30 @@ describe('deleting the account', () => {
     expect(password()).toHaveAttribute('type', 'password');
     expect(password()).toHaveValue('Owner-Passw0rd-123');
   });
+
+  it('cannot be called off once it is on its way, and can again where it did not go through', async () => {
+    let fail: (why: Error) => void = () => undefined;
+    vi.spyOn(api, 'delete').mockReturnValue(
+      new Promise((_resolve, reject) => (fail = reject)) as never,
+    );
+    renderCard(<DangerZoneCard me={{ email: 'owner@example.test' } as SessionUser} />);
+    const texts = messages.settings;
+    await userEvent.click(screen.getByRole('button', { name: texts.deleteAccount }));
+    await userEvent.type(screen.getByLabelText(texts.deleteAccountTypeEmail), 'owner@example.test');
+    await userEvent.type(
+      screen.getByLabelText(texts.deleteAccountTypePassword),
+      'Owner-Passw0rd-123',
+    );
+    const cancel = () => screen.getByRole('button', { name: messages.common.cancel });
+    expect(cancel()).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: texts.deleteAccountConfirm }));
+    expect(cancel()).toBeDisabled();
+
+    await act(async () => fail(new Error('no connection')));
+    expect(screen.getByRole('alert')).toHaveTextContent(texts.deleteFailed);
+    expect(cancel()).toBeEnabled();
+  });
 });
 
 describe('what changes or ends an account that signs in in two steps', () => {
