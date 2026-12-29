@@ -16,6 +16,7 @@ import { aProfile, as, aUser, type TestUser } from '../testing/factories.js';
 import { plansTodayIs } from '../testing/plans-today.js';
 import { restartSeeds } from '../testing/seeds.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
+import { untilOneWaits } from '../testing/until-waits.js';
 import { ShoppingListsService } from '../shopping-lists/shopping-lists.service.js';
 import { MealPlansService } from './meal-plans.service.js';
 import { PlanGenerationService } from './plan-generation.service.js';
@@ -1052,6 +1053,39 @@ describe('the packs of a plan that wastes less, closed after the planner', () =>
     expect(given[0]!.quantity).toBe(200);
     expect([adam.id, ewa.id]).toContain(given[0]!.profileId);
   });
+
+  it.each([
+    ['a rest the plans freeze', 'frozen', true, 'frozenKept'],
+    ['what a pack of theirs leaves', 'left', false, 'packsKept'],
+  ] as const)(
+    'gives a pantry nothing more of %s where the other plan gave it while this one waited its turn',
+    async (_what, path, lessWaste, kept) => {
+      const [adams, ewas] = await chickenKitchen(lessWaste);
+      const { id: ingredientId } = await t.prisma.ingredient.findFirstOrThrow({
+        where: { slug: 'chicken-breast' },
+      });
+      const chicken = { ingredientId, date: '2026-01-05' };
+      const asked = await t.prisma.$transaction(async (tx) => {
+        // Ewa's plan is giving it, and is half way: it has hold of its own row, and says nothing of it yet.
+        await tx.$queryRaw`SELECT 1 FROM "MealPlan" WHERE "id" = ${ewas.id} FOR UPDATE`;
+        const answer = t
+          .http()
+          .post(`/api/meal-plans/${adams.id}/${path}`)
+          .set(as(user))
+          .send(chicken)
+          .then(({ status }) => status);
+        await untilOneWaits(t.prisma);
+        await tx.mealPlan.update({
+          where: { id: ewas.id },
+          data: { [kept]: [{ ...chicken, amount: 200 }] },
+        });
+        return { answer };
+      });
+
+      expect(await asked.answer).toBe(200);
+      expect(await t.prisma.inventoryItem.count({ where: { ingredientId } })).toBe(0);
+    },
+  );
 
   it('freezes in both plans of a kitchen where one of them was made again alone as usual', async () => {
     const [adams, ewas] = await chickenKitchen(true);
