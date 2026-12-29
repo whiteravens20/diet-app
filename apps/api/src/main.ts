@@ -9,6 +9,7 @@ import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { SWAGGER_PATH, configureApp } from './app.setup.js';
+import { endOnSignal } from './common/end-on-signal.js';
 import { OneLineLogger } from './common/one-line-logger.js';
 import { describePosture, type Env } from './config/env.js';
 
@@ -32,10 +33,7 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService) as ConfigService<Env, true>;
 
   configureApp(app);
-  // As PID 1 in a container the process gets no default signal handling: with
-  // these hooks a `docker stop` lets requests in flight finish and closes the
-  // database pool, instead of being killed after the grace period.
-  app.enableShutdownHooks();
+  endOnSignal(app);
 
   // The published contract (`docs/api/openapi.json`, written by `npm run
   // contract`), shown at /api/docs and served as JSON at /api/docs-json. Off

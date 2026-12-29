@@ -1,7 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { createHash } from 'node:crypto';
-import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, Logger, type BeforeApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Locale } from '@diet-app/shared';
 import nodemailer, { type Transporter } from 'nodemailer';
@@ -84,7 +84,7 @@ export function transportOptions(config: ConfigService<Env, true>): SMTPTranspor
  * here.
  */
 @Injectable()
-export class MailService implements OnApplicationShutdown {
+export class MailService implements BeforeApplicationShutdown {
   private readonly logger = new Logger(MailService.name);
   /** What mail goes out through: built from the SMTP settings at the first send. A test puts its own here. */
   transport: Transporter | null = null;
@@ -178,8 +178,8 @@ export class MailService implements OnApplicationShutdown {
     while (this.pending.size > 0) await Promise.all(this.pending);
   }
 
-  /** A mail that was handed over is not lost because the process is told to stop. */
-  async onApplicationShutdown(): Promise<void> {
+  /** A mail handed over is not lost because the process is told to stop: it goes while its work has the database. */
+  async beforeApplicationShutdown(): Promise<void> {
     await this.idle();
   }
 
