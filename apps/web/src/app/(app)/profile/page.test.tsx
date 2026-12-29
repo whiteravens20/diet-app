@@ -104,6 +104,23 @@ describe('the profile page, on how many profiles an account may hold', () => {
     vi.restoreAllMocks();
   });
 
+  const texts = messages.profile;
+  /** Open the form of a new profile and fill it in for `name`. */
+  const fillIn = async (name: string) => {
+    await userEvent.click(screen.getByRole('button', { name: texts.addProfile }));
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), name);
+    await userEvent.type(screen.getByLabelText(texts.age), '30');
+    await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
+    await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '80');
+  };
+  /** Press a button of the form once its first figures are in. */
+  const press = async (name: string) => {
+    const button = () => screen.getByRole('button', { name });
+    await waitFor(() => expect(button()).toBeEnabled());
+    await userEvent.click(button());
+  };
+  const said = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
+
   it('says the number of the instance, and offers another profile under it', async () => {
     await renderPage([aProfile('First'), aProfile('Second')], 4);
 
@@ -138,7 +155,6 @@ describe('the profile page, on how many profiles an account may hold', () => {
       return Promise.resolve(profiles.at(-1) as never);
     });
     await userEvent.click(add());
-    const texts = messages.profile;
     await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), 'Added');
     await userEvent.type(screen.getByLabelText(texts.age), '30');
     await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
@@ -155,7 +171,6 @@ describe('the profile page, on how many profiles an account may hold', () => {
   it('leaves the form of another profile open once one is made, or deleted, that was asked for before', async () => {
     const profiles = [aProfile('First'), aProfile('Second')];
     await renderPage(profiles, 5);
-    const texts = messages.profile;
     let settle: (answer?: unknown) => void = () => undefined;
     const later = () => new Promise((resolve) => (settle = resolve)) as never;
     vi.spyOn(api, 'post').mockImplementation((path: string) =>
@@ -167,14 +182,8 @@ describe('the profile page, on how many profiles an account may hold', () => {
       userEvent.click(screen.getAllByRole('button', { name: messages.common.edit })[n]!);
     const editing = (name: string) => screen.queryByText(texts.editing.replace('{name}', name));
 
-    await userEvent.click(screen.getByRole('button', { name: texts.addProfile }));
-    await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), 'Added');
-    await userEvent.type(screen.getByLabelText(texts.age), '30');
-    await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
-    await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '80');
-    const create = screen.getByRole('button', { name: texts.createProfile });
-    await waitFor(() => expect(create).toBeEnabled());
-    await userEvent.click(create);
+    await fillIn('Added');
+    await press(texts.createProfile);
     await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
     await edit(1);
     await act(async () => settle(aProfile('Added')));
@@ -188,7 +197,6 @@ describe('the profile page, on how many profiles an account may hold', () => {
 
   it('says over the profiles, and in the form of no other, what went wrong with one put away, deleted or preferred', async () => {
     await renderPage([aProfile('First'), aProfile('Second')], 5);
-    const texts = messages.profile;
     let fail: (why: Error) => void = () => undefined;
     const later = () => new Promise((_resolve, reject) => (fail = reject)) as never;
     vi.spyOn(api, 'post').mockImplementation((path: string) =>
@@ -197,32 +205,19 @@ describe('the profile page, on how many profiles an account may hold', () => {
     vi.spyOn(api, 'delete').mockImplementation(later);
     vi.spyOn(api, 'patch').mockImplementation(later);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const add = async (name: string) => {
-      await userEvent.click(screen.getByRole('button', { name: texts.addProfile }));
-      await userEvent.type(screen.getByLabelText(new RegExp(`^${texts.name}`)), name);
-      await userEvent.type(screen.getByLabelText(texts.age), '30');
-      await userEvent.type(screen.getByLabelText(texts.heightCm), '180');
-      await userEvent.type(screen.getByLabelText(/^Weight \((kg|lb)\)/), '80');
-    };
-    const send = async () => {
-      const create = () => screen.getByRole('button', { name: texts.createProfile });
-      await waitFor(() => expect(create()).toBeEnabled());
-      await userEvent.click(create());
-    };
     const form = () => screen.getByLabelText(texts.age).closest('form')!;
-    const said = () => screen.getAllByRole('alert').map((alert) => alert.textContent);
 
     // The form of one is put away while it is saved, and another opened.
-    await add('Mistyped');
-    await send();
+    await fillIn('Mistyped');
+    await press(texts.createProfile);
     await userEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
-    await add('Added');
+    await fillIn('Added');
     await act(async () => fail(new Error('no connection')));
     expect(within(form()).queryByRole('alert')).toBeNull();
     expect(said()).toEqual([`Mistyped: ${texts.saveFailed}`]);
 
     // The one of the form open says it there.
-    await send();
+    await press(texts.createProfile);
     await act(async () => fail(new Error('no connection')));
     expect(within(form()).getByRole('alert').textContent).toBe(texts.saveFailed);
     expect(said()).toHaveLength(1);
@@ -238,6 +233,39 @@ describe('the profile page, on how many profiles an account may hold', () => {
     );
     await act(async () => fail(new Error('no connection')));
     expect(said()).toEqual([texts.prefsSaveFailed]);
+  });
+
+  it('puts the form of a new profile away as another is edited: a failure of it is said by its name, and no form comes back', async () => {
+    await renderPage([aProfile('First')], 5);
+    let fail: (why: Error) => void = () => undefined;
+    vi.spyOn(api, 'post').mockImplementation((path: string) =>
+      path === '/profiles'
+        ? (new Promise((_resolve, reject) => (fail = reject)) as never)
+        : (Promise.resolve(aPreview()) as never),
+    );
+    const edit = () => userEvent.click(screen.getByRole('button', { name: messages.common.edit }));
+    const closed = async () => {
+      await press(texts.autosave.done);
+      expect(await screen.findByRole('button', { name: texts.addProfile })).toBeInTheDocument();
+      expect(screen.queryByLabelText(texts.age)).toBeNull();
+    };
+
+    // It fails while the form of the other is open.
+    await fillIn('Added');
+    await press(texts.createProfile);
+    await edit();
+    await act(async () => fail(new Error('no connection')));
+    expect(said()).toEqual([`Added: ${texts.saveFailed}`]);
+    await closed();
+
+    // It failed before the other was opened.
+    await fillIn('Added');
+    await press(texts.createProfile);
+    await act(async () => fail(new Error('no connection')));
+    expect(said()).toEqual([texts.saveFailed]);
+    await edit();
+    await closed();
+    expect(said()).toEqual([]);
   });
 
   it('words an instance that allows one profile as one', async () => {

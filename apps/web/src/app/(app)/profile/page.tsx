@@ -453,6 +453,8 @@ export default function ProfilePage() {
                     size="sm"
                     onClick={() => {
                       setFailed(null);
+                      // The form of a new profile gives way to it, with what was typed there.
+                      setCreating(null);
                       setEditing(p);
                     }}
                   >
