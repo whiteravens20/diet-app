@@ -132,9 +132,10 @@ export function Sidebar() {
         The column is as tall as the page beside it, and what it holds stays in sight while the page is read down: the
         links at the top of the window, the way out at its bottom, or over the footer at the page's end. The links never
         reach the way out: in a low window they scroll. What the bell opens is wider than the column and stands over the
-        page's own content.
+        page's own content. The browser keeps the reader's place by what stands in the window as the page above it grows:
+        by the page, never by the column, which stands still.
       */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-card md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-card [overflow-anchor:none] md:flex">
         <div className="sticky top-0 z-40 flex max-h-[calc(100dvh-9.5rem)] flex-col px-4 pt-4">
           <div className="flex items-center justify-between px-2">
             {brand(28, 'text-lg')}
