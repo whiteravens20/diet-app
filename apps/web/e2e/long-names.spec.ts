@@ -9,10 +9,14 @@ const PASSWORD = 'Browser-Test-Passw0rd';
 /** A word of `length` signs, as nobody stops a person from writing one. */
 const aWord = (first: string, length: number): string => first.padEnd(length, 'x');
 
-/** What text stands beyond the box it is in, or beyond the screen. */
+/** What text, or list of choices, stands beyond the box it is in, or beyond the screen. */
 const stickingOut = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const screen = document.documentElement.clientWidth;
+    const edgeFor = (element: Element): number => {
+      const box = element.closest('dialog, [class*="rounded-"]:not(select)');
+      return Math.min(box ? box.getBoundingClientRect().right : screen, screen);
+    };
     // Text kept for a screen reader alone is clipped to nothing: it is not seen, so nothing of it sticks out.
     const unseen = (element: Element): boolean => {
       for (let at: Element | null = element; at; at = at.parentElement) {
@@ -33,9 +37,13 @@ const stickingOut = (page: Page): Promise<string[]> =>
       range.selectNodeContents(texts.currentNode);
       const { right, width } = range.getBoundingClientRect();
       if (!width) continue;
-      const box = element.closest('dialog, [class*="rounded-"]');
-      const limit = Math.min(box ? box.getBoundingClientRect().right : screen, screen);
-      if (right > limit + 1) out.push(`${element.tagName} ${element.textContent?.slice(0, 30)}`);
+      if (right > edgeFor(element) + 1)
+        out.push(`${element.tagName} ${element.textContent?.slice(0, 30)}`);
+    }
+    // By itself a browser makes a list of choices as wide as the longest of them.
+    for (const list of document.querySelectorAll('select')) {
+      const { right, width } = list.getBoundingClientRect();
+      if (width && right > edgeFor(list) + 1) out.push(`SELECT ${list.name || list.ariaLabel}`);
     }
     return out;
   });
@@ -53,11 +61,11 @@ test('a word as long as a name can be sticks out of nothing', async ({
   );
   // An account of its own: its names would stand in the way of the other tests.
   const email = `browser-long-${Date.now().toString(36)}@example.test`;
-  const registered = await signUp(request, {
-    email,
-    password: PASSWORD,
-    displayName: aWord('Name', 80),
-  });
+  const registered = await signUp(
+    request,
+    { email, password: PASSWORD, displayName: aWord('Name', 80) },
+    appLocale,
+  );
   expect(registered.ok()).toBe(true);
   const token = ((await registered.json()) as { tokens: { accessToken: string } }).tokens
     .accessToken;
@@ -76,7 +84,7 @@ test('a word as long as a name can be sticks out of nothing', async ({
     weightKg: 65,
   });
   // A second one, so that the pages of one profile's things offer both by their names.
-  await made('/profiles', {
+  const second = await made<{ id: string }>('/profiles', {
     name: aWord('Second', 80),
     age: 30,
     sex: 'female',
@@ -154,5 +162,48 @@ test('a word as long as a name can be sticks out of nothing', async ({
     await settled(page);
     await expect.poll(() => stickingOut(page), path).toEqual([]);
   }
+
+  // The forms that offer things by their names, each opened where it stands folded.
+  await page.goto('/dashboard');
+  await settled(page);
+  await page
+    .locator('summary')
+    .filter({ hasText: (messages.profileSummary as Record<string, string>).more! })
+    .first()
+    .click();
+  const sets = messages.favoriteSets as Record<string, string>;
+  await page.getByRole('button', { name: sets.newSet!, exact: true }).first().click();
+  await expect(page.getByRole('combobox').first()).toBeVisible();
+  await expect.poll(() => stickingOut(page), sets.newSet).toEqual([]);
+
+  await page.goto('/shopping-lists');
+  await settled(page);
+  const household = messages.householdLists as Record<string, string>;
+  const card = page.getByRole('button', { name: household.title!, exact: true });
+  if ((await card.getAttribute('aria-expanded')) !== 'true') await card.click();
+  await page.getByRole('button', { name: household.open!, exact: true }).click();
+  await expect(page.getByRole('button', { name: household.make!, exact: true })).toBeVisible();
+  await expect.poll(() => stickingOut(page), household.open).toEqual([]);
+
+  // A plan made for two names each of them on the other's, and in the window that makes it again.
+  const joint = await made<{ id: string }>('/meal-plans/generate', {
+    profileId: profile.id,
+    withProfileId: second.id,
+    startDate: date,
+    durationDays: 1,
+  });
+  await page.goto(`/meal-plans?profile=${profile.id}&plan=${joint.id}`);
+  await settled(page);
+  const plans = messages.mealPlans as Record<string, string>;
+  await expect(
+    page.getByText(plans.jointWith!.replace('{name}', aWord('Second', 80))),
+  ).toBeVisible();
+  await expect.poll(() => stickingOut(page), plans.jointWith).toEqual([]);
+  await page.getByRole('button', { name: plans.recalculate!, exact: true }).first().click();
+  const again = page.getByRole('dialog', {
+    name: (messages.mealPlans as unknown as { reroll: { title: string } }).reroll.title,
+  });
+  await expect(again.getByRole('radio').first()).toBeVisible();
+  await expect.poll(() => stickingOut(page), 'the window that makes a plan again').toEqual([]);
   await elsewhere.close();
 });

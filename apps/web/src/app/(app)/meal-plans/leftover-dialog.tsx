@@ -191,7 +191,7 @@ export function LeftoverDialog({
               />
             )}
             {other && (
-              <label className="flex min-h-6 items-center gap-2">
+              <label className="flex min-h-6 items-center gap-2 wrap-anywhere">
                 <input
                   type="checkbox"
                   className="h-4 w-4"

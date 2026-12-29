@@ -399,6 +399,18 @@
   }
 
   /*
+   * A group of fields and a list of choices are no wider than their place, however long the names offered in them:
+   * by itself a browser makes both as wide as the longest.
+   */
+  fieldset,
+  select {
+    min-width: 0;
+  }
+  select {
+    max-width: 100%;
+  }
+
+  /*
    * A button that can do nothing now and keeps the focus (`unavailable` of Button) looks as a disabled one does.
    * Here and not in the button's classes, which every page carries in its scripts.
    */

@@ -1218,7 +1218,7 @@ export function PlanCard({
                             )}
                             {/* In a plan made together, whether both eat the dish, and how it is cooked; or that it is one person's alone. */}
                             {(m.shared || plan.joint) && (
-                              <span className={CHIP}>
+                              <span className={cn(CHIP, 'whitespace-normal wrap-anywhere')}>
                                 {m.shared
                                   ? t(m.shared.apart ? 'sharedApartChip' : 'sharedChip')
                                   : t('onlyChip', { name: fmt.text(profileName) })}
@@ -1537,7 +1537,7 @@ export function PlanCard({
                               {[true, false].map((forAll) => (
                                 <label
                                   key={String(forAll)}
-                                  className="inline-flex items-center gap-1.5"
+                                  className="inline-flex items-center gap-1.5 wrap-anywhere"
                                 >
                                   <Tick
                                     type="radio"

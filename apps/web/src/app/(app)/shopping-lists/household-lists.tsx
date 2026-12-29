@@ -353,7 +353,7 @@ export function HouseholdLists({
                       key={profile.id}
                       className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[12rem_1fr]"
                     >
-                      <label className="flex items-center gap-2 text-sm">
+                      <label className="flex items-center gap-2 text-sm wrap-anywhere">
                         <input
                           type="checkbox"
                           className="h-4 w-4"

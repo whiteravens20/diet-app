@@ -393,7 +393,7 @@ function RerollForm({
         <fieldset className="space-y-1">
           <legend className="font-medium">{t('forWhom')}</legend>
           {[true, false].map((both) => (
-            <label key={String(both)} className="flex items-center gap-2">
+            <label key={String(both)} className="flex items-center gap-2 wrap-anywhere">
               <input
                 type="radio"
                 name="reroll-for"
