@@ -276,12 +276,17 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       # The browsers come in Playwright's own image, of the version the tests are written for, with all they need of the
-      # system. Ubuntu's servers gave the same packages at a crawl in one run in ten, for up to thirteen minutes.
+      # system. Ubuntu's servers gave the same packages at a crawl in one run in ten, for up to thirteen minutes. The
+      # registry is asked again where it dropped the connection.
       - name: Fetch the browsers the tests drive
         working-directory: apps/web
         run: |
           image="mcr.microsoft.com/playwright:v$(node -p "require('@playwright/test/package.json').version")"
-          docker pull --quiet "$image"
+          for wait in 10 30 60 none; do
+            docker pull --quiet "$image" && break
+            [ "$wait" = none ] && exit 1
+            sleep "$wait"
+          done
           echo "PLAYWRIGHT_IMAGE=$image" >> "$GITHUB_ENV"
       # The products the tests look for: no test depends on Open Food Facts.
       - name: Give the stack the products of the browser tests
