@@ -320,6 +320,20 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
           if-no-files-found: ignore
+      # Docker kills what has not ended ten seconds after it was told to, and the container says 137. A client that
+      # connected and asked nothing stays connected meanwhile: it is not waited for.
+      - name: Check that the API ends by itself when it is told to
+        if: matrix.part == 'desktop'
+        run: |
+          stack() { docker compose --env-file .env -f infra/docker-compose.yml "$@"; }
+          api="$(stack ps -q api)"
+          exec 3<> /dev/tcp/127.0.0.1/4100
+          stack stop api
+          code="$(docker inspect --format '{{.State.ExitCode}}' "$api")"
+          if [ "$code" != 0 ]; then
+            echo "::error::The API ended with $code when it was told to stop."
+            exit 1
+          fi
       # The template is refused three times over: Compose without the database's passwords, `db-init`
       # on the template's old one, and the API on the other blank secrets once the database has its own.
       - name: Check that the unedited template is refused
