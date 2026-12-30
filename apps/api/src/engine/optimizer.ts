@@ -340,6 +340,11 @@ export const SCORE_WEIGHTS = {
   // overrule the pantry; higher would risk monotony before the anti-monotony
   // reset triggers.
   inventoryCoverage: 0.1,
+  // The pull of what goes off by a day set to use it up (`OptimizerDay.inventoryCoverage`), which that day has in the
+  // place of the pantry's. Chosen with `scripts/tune-use-up-weight.ts`: at the pantry's own weight such a day ate that
+  // food as seldom as any other, on 14 days of 100 against 13; at this one on 46 (balanced), for 1 more that comes off
+  // its split.
+  useUp: 0.6,
   complexity: 0.05,
   // What a meal does to the packs of the plan, from -1 to 1. Chosen with
   // `scripts/tune-pack-weight.ts`: at this weight a week leaves about a third
@@ -381,6 +386,8 @@ export const LESS_WASTE_WEIGHTS: ScoreWeights = {
   ...SCORE_WEIGHTS,
   packs: 0.6,
   inventoryCoverage: 0.6,
+  // Above the packs, which pull a day towards what it opened: 47 days of 100 eat what goes off by them, against 22.
+  useUp: 1.1,
 };
 
 /**
@@ -399,7 +406,13 @@ export const LESS_WASTE_WEIGHTS: ScoreWeights = {
  * more of the days come off their split (`scripts/tune-protein-weights.ts`).
  * Past it more vegetarian and low-carb days come off theirs.
  */
-export const NO_WASTE_WEIGHTS: ScoreWeights = { ...LESS_WASTE_WEIGHTS, packs: 3, proteinHold: 3 };
+export const NO_WASTE_WEIGHTS: ScoreWeights = {
+  ...LESS_WASTE_WEIGHTS,
+  packs: 3,
+  proteinHold: 3,
+  // Beside packs so heavy, 34 days of 100 eat what goes off by them, against 10; more takes further days off their split.
+  useUp: 2,
+};
 
 /**
  * What a plan that wastes less does against one that does not, on each diet
@@ -817,6 +830,9 @@ function fill(
     const daysToCome = filled.slice(day + 1).filter(Boolean).length;
 
     const coverage = spec.inventoryCoverage ?? input.inventoryCoverage;
+    const ofTheDay = spec.inventoryCoverage
+      ? { ...weights, inventoryCoverage: weights.useUp }
+      : weights;
     const lockedBySlot = new Map(
       (spec.lockedSlots ?? []).map((l) => [l.slot, l.recipeId] as const),
     );
@@ -984,7 +1000,7 @@ function fill(
             dayAim,
             dayTarget: spec.dailyCalorieTarget,
             laterKcal: Math.max(0, left - budget),
-            weights,
+            weights: ofTheDay,
             mealPrepFriendly: input.mealPrepFriendly,
             favoriteIngredientIds: input.favoriteIngredientIds,
             preferredCuisines: input.preferredCuisines,
