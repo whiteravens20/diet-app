@@ -272,6 +272,29 @@ jobs:
             echo "::error::The database reaches the internet."
             exit 1
           fi
+      # What the containers were really given, whatever the Compose file seems to say.
+      - name: Keep the instance's secrets to the API, and each service to a limit of memory and of processes
+        run: |
+          stack() { docker compose --env-file .env -f infra/docker-compose.yml "$@"; }
+          for service in $(stack ps --all --services); do
+            container="$(stack ps --all --quiet "$service")"
+            for secret in JWT_ACCESS_SECRET AI_KEY_ENCRYPTION_SECRET DATA_ENCRYPTION_SECRET ADMIN_PASSWORD; do
+              value="$(sed -n "s/^$secret=//p" .env)"
+              held="$(docker inspect --format '{{json .Config.Env}}' "$container" | grep -cF -- "$value" || true)"
+              expected=0
+              if [ "$service" = api ]; then expected=1; fi
+              if [ "${#value}" -lt 12 ] || [ "$held" != "$expected" ]; then
+                echo "::error::$service and $secret: held $held, expected $expected."
+                exit 1
+              fi
+            done
+            limits="$(docker inspect --format '{{.HostConfig.Memory}} {{.HostConfig.PidsLimit}}' "$container")"
+            echo "$service: $limits"
+            if ! echo "$limits" | grep -qE '^[1-9][0-9]* [1-9][0-9]*$'; then
+              echo "::error::$service has no limit of memory or none of processes."
+              exit 1
+            fi
+          done
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
