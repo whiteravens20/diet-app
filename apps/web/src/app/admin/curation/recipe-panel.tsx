@@ -395,6 +395,8 @@ export function RecipePanel({
         {SOURCE_FILTERS.map((source) => (
           <button
             key={source}
+            type="button"
+            aria-pressed={source === sourceFilter}
             onClick={() => {
               setSourceFilter(source);
               setPage(1);

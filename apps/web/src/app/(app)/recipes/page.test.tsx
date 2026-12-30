@@ -572,8 +572,11 @@ describe("the recipes of one's own", () => {
     await userEvent.click(screen.getByRole('button', { name: texts.tabs.mine }));
     await screen.findByText('My own soup');
 
+    // Each named by the recipe it is of: three links called "Edit" are one to somebody who hears them.
     expect(
-      screen.getAllByRole('link', { name: texts.edit }).map((link) => link.getAttribute('href')),
+      ['A dinner a model wrote', 'My bowl with chicken for tofu', 'My own soup'].map((title) =>
+        screen.getByRole('link', { name: named(texts.editOf, title) }).getAttribute('href'),
+      ),
     ).toEqual(ids.map((id) => `/recipes/${id}/edit`));
   });
 });

@@ -361,6 +361,7 @@ function SliderRow({
       {enabled && (
         <input
           type="range"
+          aria-label={label}
           className="w-full"
           min={min}
           max={max}

@@ -639,7 +639,7 @@ function RecipesContent() {
                   <Link
                     href={`/recipes/${r.id}/edit`}
                     title={t('edit')}
-                    aria-label={t('edit')}
+                    aria-label={t('editOf', { title: r.title })}
                     className={`absolute top-2 rounded p-1.5 text-muted-foreground transition [@media(hover:hover)]:opacity-0 hover:bg-primary/10 hover:text-primary group-hover:opacity-100 focus:opacity-100 ${r.origin === 'swap' || sentToCurators(r) ? 'right-9' : 'right-16'}`}
                   >
                     <Pencil size={14} aria-hidden />

@@ -30,6 +30,8 @@ export function FilterStrip({
       {options.map((o) => (
         <button
           key={o}
+          type="button"
+          aria-pressed={o === status}
           onClick={() => onStatusChange(o)}
           className={
             o === status

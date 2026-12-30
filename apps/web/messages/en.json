@@ -2833,7 +2833,8 @@
       "next": "Next",
       "position": "Page {page} of {pages}"
     },
-    "edit": "Edit"
+    "edit": "Edit",
+    "editOf": "Edit: {title}"
   },
   "favorites": {
     "title": "Favourites",

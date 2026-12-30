@@ -2833,7 +2833,8 @@
       "next": "Następna",
       "position": "Strona {page} z {pages}"
     },
-    "edit": "Edytuj"
+    "edit": "Edytuj",
+    "editOf": "Edytuj: {title}"
   },
   "favorites": {
     "title": "Ulubione",
