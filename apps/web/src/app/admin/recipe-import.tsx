@@ -147,6 +147,7 @@ export function RecipeImport({ onImported }: { onImported: () => void | Promise<
   };
 
   const clearKept = async (): Promise<void> => {
+    setError(null);
     try {
       await adminApi.clearImportRejections();
       setKept([]);

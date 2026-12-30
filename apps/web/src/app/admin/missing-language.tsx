@@ -54,6 +54,7 @@ export function MissingLanguage({ onWritten }: { onWritten: () => void | Promise
   };
 
   const stop = async (): Promise<void> => {
+    setError(null);
     try {
       show(await adminApi.stopTranslations());
     } catch (err) {

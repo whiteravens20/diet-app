@@ -61,22 +61,25 @@ function AcceptedProductsList({
   const [error, setError] = useState<string | null>(null);
 
   const ask = useLastAsked();
-  const read = useCallback(async (): Promise<void> => {
+  /** Reads the page asked for, and says whether it is what the list shows now. */
+  const read = useCallback(async (): Promise<boolean> => {
     const isLast = ask();
     try {
       const accepted = await adminApi.acceptedProducts(page);
-      if (!isLast()) return;
+      if (!isLast()) return false;
       // The only product of the last page was withdrawn: the last page there is now is read in its place.
       const last = pageWithin(page, accepted.totalPages);
       if (page !== last) setPage(last);
       else setList(accepted);
+      return true;
     } catch (err) {
       if (isLast()) setError(errorText(err));
+      return false;
     }
   }, [ask, page, errorText]);
   useEffect(() => {
     void (async () => {
-      await read();
+      if (await read()) setError(null);
     })();
   }, [read, readAgain]);
 

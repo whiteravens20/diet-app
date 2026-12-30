@@ -91,6 +91,7 @@ export function ShipBar({
   };
 
   const onMarkShipped = async (draftIds: string[]) => {
+    setError(null);
     try {
       await adminApi.shipMarkShipped({ kind, draftIds });
       setSuccess(null);
