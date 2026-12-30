@@ -5,8 +5,9 @@
 #
 # ⚠️  The `--env-file .env` flag is REQUIRED, not optional. Two distinct
 #     mechanisms read .env and they are NOT the same:
-#       • `env_file: ../.env` (below) injects the file into each container's
+#       • `env_file: ../.env` (below) injects the file into the API's
 #         runtime environment (process.env) — JWT/AI/encryption secrets, etc.
+#         No other service is handed the file: each is told by name what it reads.
 #       • `${VAR}` placeholders in THIS file (port mappings, image tags, the
 #         POSTGRES_* in `environment:`) are resolved by Compose's interpolation,
 #         which reads its own `.env` from the *project directory* (= infra/),
@@ -74,10 +75,10 @@ services:
   db-init:
     <<: *app-image
     networks: [internal]
-    env_file: ../.env
     environment:
-      NODE_ENV: production
+      # The address of the database's owner and the password of the role it makes, and nothing else from .env.
       DATABASE_URL: postgresql://${POSTGRES_USER:-diet}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, see docs/ops/deployment.md}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env, see docs/ops/deployment.md}
     working_dir: /app/apps/api
     # The migrations, then the role `api` and `worker` connect as (apps/api/src/db-init.ts).
     command: ['node', 'dist/db-init.js']
@@ -118,8 +119,7 @@ services:
     volumes:
       # Bind-mount the host `data/` directory so the admin-panel USDA
       # importer writes `ingredients.generated.json` to a path that
-      # survives container recreates and is visible to the host (and to
-      # the worker, which shares the same mount).
+      # survives container recreates and is visible to the host.
       - ../data:/app/data
       # The instance's own files: its library of recipes, the names of
       # ingredients it gave and the version that wrote them, written from the
@@ -155,7 +155,7 @@ services:
     <<: *app-image
     restart: unless-stopped
     networks: [internal, out]
-    # Confined as `api` is.
+    # Confined as `api` is, and without a volume: its jobs work on the database alone.
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -163,21 +163,23 @@ services:
     # Limited as `api` is.
     mem_limit: ${WORKER_MEMORY:-1g}
     pids_limit: 256
-    env_file: ../.env
     environment:
+      # The settings its jobs read, and nothing else from .env: of the instance's secrets it holds the password of
+      # its role in the database alone. A blank one counts as not set, and the application takes its default.
       NODE_ENV: production
       DATABASE_URL: postgresql://diet_api:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env, see docs/ops/deployment.md}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
-      # The owner's password is db-init's alone: `env_file` would hand it over too.
-      POSTGRES_PASSWORD: ''
-      API_PORT: 4000
+      SLOW_QUERY_MS: ${SLOW_QUERY_MS:-}
+      OPERATOR_CONTACT: ${OPERATOR_CONTACT:-}
+      OPEN_FOOD_FACTS_LOOKUPS: ${OPEN_FOOD_FACTS_LOOKUPS:-}
+      OPEN_FOOD_FACTS_COUNTRIES: ${OPEN_FOOD_FACTS_COUNTRIES:-}
+      OPEN_FOOD_FACTS_URL: ${OPEN_FOOD_FACTS_URL:-}
+      OPEN_FOOD_FACTS_EXPORT_URL: ${OPEN_FOOD_FACTS_EXPORT_URL:-}
     # Same image, different command: runs scheduled tasks (the weight-reminder
     # scan, the weekly import of products) on a single instance.
     command: ['node', 'apps/api/dist/worker.js']
     depends_on:
       postgres: { condition: service_healthy }
       db-init: { condition: service_completed_successfully }
-    volumes:
-      - ../data:/app/data
 
   web:
     <<: *app-image
@@ -312,7 +314,7 @@ networks:
   # web server is not on it, so a web server taken over reaches the API alone.
   internal:
     internal: true
-  # The way out of the worker and Ollama (the import of products, mail, models),
+  # The way out of the worker and Ollama (the import of products, models),
   # which the web server is not on. The API's way out is the front network's.
   out:
   # The mirror's own: it reaches the git server, and nothing of the stack.

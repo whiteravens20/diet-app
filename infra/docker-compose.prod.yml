@@ -74,9 +74,9 @@ services:
 
   # ── One-shot: seed the `app-data` volume from the image ────────────────────
   # The image bakes `data/*.json` (curated ingredients, recipes,
-  # substitutions) into `/app/data`. `api` and `worker` mount the volume
-  # there with `nocopy`, so Docker never fills it from the image: this init
-  # does, on every boot, so that upgrading IMAGE_TAG reaches the curated data.
+  # substitutions) into `/app/data`. `api` mounts the volume there with
+  # `nocopy`, so Docker never fills it from the image: this init does, on
+  # every boot, so that upgrading IMAGE_TAG reaches the curated data.
   #
   # We mount the volume at `/target` (a non-/app/data path) so the image's
   # baked-in files are visible, then mirror the curated set in: the three
@@ -85,8 +85,8 @@ services:
   # They are image-owned, so they are always overwritten, and a batch or a
   # file the new image no longer carries is removed.
   # The user-owned `ingredients.generated.json` (USDA importer output) is
-  # left alone. Final chown gives the `node` user (uid 1000) in api / worker
-  # write access for the USDA importer.
+  # left alone. Final chown gives the `node` user (uid 1000) in api write
+  # access for the USDA importer.
   data-init:
     image: ghcr.io/whiteravens20/diet-app:${IMAGE_TAG:-latest}
     container_name: diet-app-data-init
@@ -130,10 +130,10 @@ services:
     container_name: diet-app-db-init
     pull_policy: always
     networks: [internal]
-    env_file: .env
     environment:
-      NODE_ENV: production
+      # The address of the database's owner and the password of the role it makes, and nothing else from .env.
       DATABASE_URL: postgresql://${POSTGRES_USER:-diet}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, see docs/ops/deployment.md}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env, see docs/ops/deployment.md}
     working_dir: /app/apps/api
     # The migrations, then the role `api` and `worker` connect as (apps/api/src/db-init.ts).
     command: ['node', 'dist/db-init.js']
@@ -176,12 +176,11 @@ services:
       db-init: { condition: service_completed_successfully }
       data-init: { condition: service_completed_successfully }
     volumes:
-      # Named volume shared with `worker`. Curated `*.json` are seeded into
-      # this volume by `data-init` on every boot (so image upgrades
-      # propagate); the USDA importer writes `ingredients.generated.json`
-      # here at runtime and that file survives container recreates. Not filled
-      # from the image (`nocopy`): two containers filling one new volume at
-      # once, as `api` and `worker` do on a fresh install, can fail.
+      # Curated `*.json` are seeded into this volume by `data-init` on every
+      # boot (so image upgrades propagate); the USDA importer writes
+      # `ingredients.generated.json` here at runtime and that file survives
+      # container recreates. Not filled from the image (`nocopy`): what is in
+      # it is for `data-init` to say.
       - type: volume
         source: app-data
         target: /app/data
@@ -224,7 +223,7 @@ services:
     pull_policy: always
     restart: unless-stopped
     networks: [internal, out]
-    # Confined as `api` is.
+    # Confined as `api` is, and without a volume: its jobs work on the database alone.
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -232,28 +231,23 @@ services:
     # Limited as `api` is.
     mem_limit: ${WORKER_MEMORY:-1g}
     pids_limit: 256
-    env_file: .env
     environment:
+      # The settings its jobs read, and nothing else from .env: of the instance's secrets it holds the password of
+      # its role in the database alone. A blank one counts as not set, and the application takes its default.
       NODE_ENV: production
-      # Same hardcoded override as `api` / `db-init` — `.env`'s DATABASE_URL
-      # uses `localhost` (correct for `npm run dev`), which would point the
-      # worker at itself inside the network.
       DATABASE_URL: postgresql://diet_api:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env, see docs/ops/deployment.md}@postgres:5432/${POSTGRES_DB:-diet_app}?schema=public
-      # The owner's password is db-init's alone: `env_file` would hand it over too.
-      POSTGRES_PASSWORD: ''
+      SLOW_QUERY_MS: ${SLOW_QUERY_MS:-}
+      OPERATOR_CONTACT: ${OPERATOR_CONTACT:-}
+      OPEN_FOOD_FACTS_LOOKUPS: ${OPEN_FOOD_FACTS_LOOKUPS:-}
+      OPEN_FOOD_FACTS_COUNTRIES: ${OPEN_FOOD_FACTS_COUNTRIES:-}
+      OPEN_FOOD_FACTS_URL: ${OPEN_FOOD_FACTS_URL:-}
+      OPEN_FOOD_FACTS_EXPORT_URL: ${OPEN_FOOD_FACTS_EXPORT_URL:-}
     # Same image, different command: runs scheduled tasks (the weight-reminder
     # scan, the weekly import of products) on a single instance.
     command: ['node', 'apps/api/dist/worker.js']
     depends_on:
       postgres: { condition: service_healthy }
       db-init: { condition: service_completed_successfully }
-      data-init: { condition: service_completed_successfully }
-    volumes:
-      # Filled by `data-init`, not from the image (see `api`).
-      - type: volume
-        source: app-data
-        target: /app/data
-        volume: { nocopy: true }
 
   web:
     image: ghcr.io/whiteravens20/diet-app:${IMAGE_TAG:-latest}
@@ -588,9 +582,8 @@ networks:
     name: diet-app-internal
     driver: bridge
     internal: true
-  # The way out of the worker and Ollama (the import of products, mail,
-  # models), which the web server is not on. The API's way out is the front
-  # network's.
+  # The way out of the worker and Ollama (the import of products, models),
+  # which the web server is not on. The API's way out is the front network's.
   out:
     name: diet-app-out
     driver: bridge

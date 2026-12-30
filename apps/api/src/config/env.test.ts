@@ -82,6 +82,19 @@ function publishedBy(lines: readonly string[]): string[] {
   return listed;
 }
 
+/** The settings a service of a Compose file is told by name, in its `environment:`. */
+function toldTo(lines: readonly string[]): string[] {
+  const at = lines.findIndex((line) => /^ {4}environment:\s*$/.test(line));
+  if (at < 0) return [];
+  const told: string[] = [];
+  for (const line of lines.slice(at + 1)) {
+    const name = /^ {6}([A-Z][A-Z0-9_]*):/.exec(line);
+    if (!name) break;
+    told.push(name[1]!);
+  }
+  return told;
+}
+
 describe('the Compose files', () => {
   const FILES = ['docker-compose.prod.yml', 'docker-compose.yml'];
 
@@ -146,6 +159,45 @@ describe('the Compose files', () => {
       }
   });
 
+  it('hand .env whole to the API alone, and tell every other service by name what it reads', () => {
+    const TOLD: Record<string, readonly string[]> = {
+      postgres: ['POSTGRES_USER', 'POSTGRES_PASSWORD', 'POSTGRES_DB'],
+      'db-init': ['DATABASE_URL', 'POSTGRES_APP_PASSWORD'],
+      worker: Object.keys(workerEnvSchema.shape),
+      web: ['APP_URL', 'TURNSTILE_ENABLED'],
+      mirror: ['MIRROR_REPO', 'MIRROR_NAME'],
+      'data-init': [],
+      ollama: [],
+      traefik: [],
+    };
+    for (const file of FILES)
+      for (const [service, lines] of servicesOf(file)) {
+        const whole = lines.some((line) => /^ {4}env_file:/.test(line));
+        expect(whole, `${file} ${service}`).toBe(service === 'api');
+        if (service === 'api') continue;
+        expect(toldTo(lines).sort(), `${file} ${service}`).toEqual(
+          [...(TOLD[service] ?? [])].sort(),
+        );
+      }
+  });
+
+  it("give the password of the database's owner to the database and to db-init, and the API a blank in its place", () => {
+    for (const file of FILES)
+      for (const [service, lines] of servicesOf(file)) {
+        const given = lines.some((line) => line.includes('${POSTGRES_PASSWORD'));
+        expect(given, `${file} ${service}`).toBe(['postgres', 'db-init'].includes(service));
+        if (service === 'api') expect(lines).toContain("      POSTGRES_PASSWORD: ''");
+      }
+  });
+
+  it('give the worker no volume: its jobs work on the database alone', () => {
+    for (const file of FILES) {
+      const worker = servicesOf(file).get('worker')!;
+      expect(worker.length, file).toBeGreaterThan(10);
+      expect(worker.join('\n'), file).not.toMatch(/^ {4}volumes:/m);
+    }
+  });
+
   it("keep the web's resized pictures where its own user can write them", () => {
     for (const file of FILES)
       expect(servicesOf(file).get('web')!.join('\n')).toContain(
@@ -155,11 +207,10 @@ describe('the Compose files', () => {
 
   it('leave the volume of the curated data to data-init, which brings every file of data/ the image carries', () => {
     const services = servicesOf('docker-compose.prod.yml');
-    // Docker fills a new volume from the image for each container mounting it; two at once can fail.
-    for (const service of ['api', 'worker'])
-      expect(services.get(service)!.join('\n'), service).toMatch(
-        /- type: volume\n\s+source: app-data\n\s+target: \/app\/data\n\s+volume: \{ nocopy: true \}/,
-      );
+    // Docker would fill a new volume from the image; what is in it is for data-init to say.
+    expect(services.get('api')!.join('\n')).toMatch(
+      /- type: volume\n\s+source: app-data\n\s+target: \/app\/data\n\s+volume: \{ nocopy: true \}/,
+    );
     const init = services.get('data-init')!.join('\n');
     // The importer's own output stays local and in the volume; the README is for people.
     const carried = readdirSync(resolve(__dirname, '../../../../data')).filter(

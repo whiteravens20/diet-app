@@ -51,7 +51,7 @@ more. The web server and the API meet on the front one, which a reverse proxy jo
 in `infra/docker-compose.prod.yml`). The API, the worker, the database, Ollama and the jobs that
 set the database up are on an internal one (`diet-app-internal`), which reaches nothing beyond
 it. The worker and Ollama have a way out of their own (`diet-app-out`), for the import of
-products, mail and models. A web server taken over reaches the API alone: not the database,
+products and for models. A web server taken over reaches the API alone: not the database,
 the worker or Ollama. Its way out to the internet stays, as Docker gives every network with a
 published port one, though the web server needs none: close it on the host's firewall where
 you can. An install from before these networks takes them with the next `up -d`; a proxy
@@ -59,16 +59,25 @@ attached to `diet-app` stays attached.
 
 The services that run the application (`api`, `worker`, `web`) are confined: a read-only
 root, `/tmp` in memory, no Linux capabilities, no new privileges (`read_only`, `tmpfs`,
-`cap_drop: [ALL]`, `no-new-privileges`). What they write goes to their volumes; the web
-keeps the pictures it resizes in memory (`/web/apps/web/.next/cache`, owned by the
-image's user), so they are made again after a restart. An override of yours that mounts a
-directory of the host into one of them read-write keeps working; one that has them write
-inside the image's own tree does not, and says so with `EROFS` in the service's log.
+`cap_drop: [ALL]`, `no-new-privileges`). What the API writes goes to its volumes, the worker
+has none and writes to the database alone, and the web keeps the pictures it resizes in
+memory (`/web/apps/web/.next/cache`, owned by the image's user), so they are made again after
+a restart. An override of yours that mounts a directory of the host into one of them
+read-write keeps working; one that has them write inside the image's own tree does not, and
+says so with `EROFS` in the service's log.
 The other services gain no new privilege either, and keep of root's capabilities only what
 they were seen to need: `postgres` five (`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`,
 `SETUID`), with which root gives the data to the server's own user and starts it as that user,
 `data-init` two (`CHOWN`, `DAC_OVERRIDE`), with which it brings the curated data into its
 volume, `mirror` one, to read your key, and `db-init`, `ollama` and `traefik` none.
+
+`.env` goes whole to the API alone, which works with nearly all of it. Every other service is
+told by name what it reads: the worker the password of its role in the database and the
+settings of its jobs, `db-init` the two passwords of the database, the web server your address
+and whether Turnstile is on, `mirror` its two settings. What signs a session, opens a stored
+address or key, or lets into the panel or a provider is in no container but the API's. A
+variable of your own that one of the others needs, a proxy's address for example, goes into an
+override file under that service's `environment:`.
 
 Each of the three may take so much memory and no more: 1 GB the API and the worker, 512 MB
 the web server (`API_MEMORY`, `WORKER_MEMORY` and `WEB_MEMORY` in `.env`), and 256 processes.
@@ -147,8 +156,8 @@ migrations, and keeps up on every start: it may read, add, change and remove the
 application's tables and make the temporary tables an import of products works in, and
 nothing more. Should a request ever make the API run a query somebody else wrote, that query
 could not run a program on the database's server, read the server's files, or make, change
-or drop a table. The owner's password is in the environment of `db-init` alone: Compose
-blanks it in those of `api` and `worker`, which take the rest of `.env`.
+or drop a table. The owner's password is given to the database and to `db-init` alone: Compose
+blanks it for the API, which takes the rest of `.env`, and does not name it to the worker.
 
 Both passwords are in `.env`: `POSTGRES_PASSWORD` is the owner's, `POSTGRES_APP_PASSWORD` the
 role's. `sh scripts/init-env.sh` writes both, 64 hex characters each. A password goes into
@@ -775,7 +784,8 @@ signed with. What was written after the dump is gone.
 Start the version of the application the dump was made with, or a newer one, which moves the
 restored database forward as it starts (`db-init`). An older version was not written for a
 database that a newer one moved, so the way back from an upgrade whose migrations ran is the
-dump made before it, restored as above with the earlier `IMAGE_TAG`.
+dump made before it, restored as above with the earlier `IMAGE_TAG` and the compose file of
+that version: a service of an older one may need what a newer file no longer hands it.
 
 Recipes, names and products the instance added to its catalogue after the dump may still be in
 its own files, where the volume `instance-data` or the copy of the `mirror` service outlived the
@@ -866,8 +876,9 @@ numbers a request in arrays of a fixed size: no address, no path and no account.
 ## The worker
 
 The worker is the same image started as `node apps/api/dist/worker.js`. It serves no
-requests and opens no port, and needs the same database and the same secrets as the API.
-Once when it starts and every hour after that it:
+requests and opens no port. It needs the API's database and none of the API's secrets: of
+`.env` it reads the settings of its jobs alone (`SLOW_QUERY_MS`, `OPERATOR_CONTACT` and those of
+Open Food Facts). Once when it starts and every hour after that it:
 
 - reminds the profiles that are due: to log a weight, to cook ahead or take something out of
   the freezer, to drink, to write the day down;
@@ -973,8 +984,8 @@ library in a twentieth. An instance whose catalogue is no larger and which takes
 times as long is held up by something outside the application: the disk or the memory of
 the database, or a machine that is busy with something else.
 
-To see what the database is asked, set `SLOW_QUERY_MS`, to `50` for a start. The API then
-logs every statement that took that many milliseconds or longer:
+To see what the database is asked, set `SLOW_QUERY_MS`, to `50` for a start. The API and the
+worker then log every statement that took that many milliseconds or longer:
 
 ```
 WARN [Database] A statement took 212 ms: SELECT "public"."Recipe"."id", ... WHERE "public"."Recipe"."id" IN ($1,$2)
