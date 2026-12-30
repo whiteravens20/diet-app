@@ -36,29 +36,28 @@ declare global {
   }
 }
 
-/** Loads the Turnstile script once and resolves when `window.turnstile` exists. */
+/** Loads the Turnstile script once: resolves when `window.turnstile` exists, and fails where it comes to nothing. */
 function loadScript(): Promise<void> {
-  if (typeof window === 'undefined') return Promise.resolve();
-  if (window.turnstile) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_SRC}"]`);
-    if (existing) {
-      existing.addEventListener('load', () => resolve());
-      existing.addEventListener('error', () => reject(new Error('turnstile script failed')));
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = SCRIPT_SRC;
-    script.async = true;
-    script.defer = true;
-    script.addEventListener('load', () => resolve());
-    script.addEventListener('error', () => {
+  if (typeof window === 'undefined' || window.turnstile) return Promise.resolve();
+  const onItsWay = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_SRC}"]`);
+  const script = onItsWay ?? document.createElement('script');
+  const loaded = new Promise<void>((resolve, reject) => {
+    const failed = () => {
       // Out of the page, so that whoever asks next fetches it again and does not wait for this one.
       script.remove();
       reject(new Error('turnstile script failed'));
-    });
-    document.head.appendChild(script);
+    };
+    // A content blocker may answer with an empty file, which loads and brings nothing with it.
+    script.addEventListener('load', () => (window.turnstile ? resolve() : failed()));
+    script.addEventListener('error', failed);
   });
+  if (!onItsWay) {
+    script.src = SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+  }
+  return loaded;
 }
 
 export function TurnstileWidget({
@@ -71,7 +70,7 @@ export function TurnstileWidget({
   const t = useTranslations('auth');
   const tCommon = useTranslations('common');
   const container = useRef<HTMLDivElement>(null);
-  /** The script could not be fetched: a content blocker, a filter of names, an outage. */
+  /** The script did not come, or came empty: a content blocker, a filter of names, an outage. */
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // Keep the latest onToken without re-rendering the widget when the parent

@@ -40,6 +40,20 @@ describe('signing in where the script of the check cannot be fetched', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
+  it('says so as well where a content blocker answers with an empty file, which loads', async () => {
+    signingIn();
+    await waitFor(() => expect(scripts()).toHaveLength(1));
+    const empty = scripts()[0]!;
+
+    fireEvent.load(empty);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.auth.checkNotLoaded);
+    // Asked for again, it is fetched anew: the empty one says nothing more.
+    fireEvent.click(screen.getByRole('button', { name: messages.common.retry }));
+    await waitFor(() => expect([...scripts()].some((script) => script !== empty)).toBe(true));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('fetches it again for the next form', async () => {
     const { unmount } = signingIn();
     await waitFor(() => expect(scripts()).toHaveLength(1));
