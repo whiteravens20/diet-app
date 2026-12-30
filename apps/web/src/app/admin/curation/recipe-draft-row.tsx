@@ -229,8 +229,8 @@ export function RecipeDraftRow({
         <span>
           {heldRuns(t('timeStrip', { prep: draft.prepMinutes, cook: draft.cookMinutes }))}
         </span>
-        {draft.allergens.length > 0 && (
-          <span>{t('allergensLabel', { list: draft.allergens.map(allergenName).join(', ') })}</span>
+        {nutr.allergens.length > 0 && (
+          <span>{t('allergensLabel', { list: nutr.allergens.map(allergenName).join(', ') })}</span>
         )}
         <span className="font-mono">{t('slugStrip', { slug: draft.slug })}</span>
       </div>

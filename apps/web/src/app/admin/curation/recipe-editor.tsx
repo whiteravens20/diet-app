@@ -171,6 +171,7 @@ export function RecipeEditor({
           {heldRuns(t('servings', { count: edit.servings }))}
         </span>
         <NumberInput
+          aria-label={t('servings', { count: edit.servings })}
           min={1}
           value={edit.servings}
           empty={1}
@@ -180,6 +181,7 @@ export function RecipeEditor({
         />
         <span className="text-muted-foreground">{t('prepMinutesLabel')}</span>
         <NumberInput
+          aria-label={t('prepMinutesLabel')}
           min={0}
           value={edit.prepMinutes}
           onNumber={(prepMinutes) => onChange({ ...edit, prepMinutes })}
@@ -188,6 +190,7 @@ export function RecipeEditor({
         />
         <span className="text-muted-foreground">{t('cookMinutesLabel')}</span>
         <NumberInput
+          aria-label={t('cookMinutesLabel')}
           min={0}
           value={edit.cookMinutes}
           onNumber={(cookMinutes) => onChange({ ...edit, cookMinutes })}
@@ -203,6 +206,7 @@ export function RecipeEditor({
             <li key={i} className="flex flex-wrap items-center gap-2 text-xs">
               <code className="flex-1">{line.slug}</code>
               <NumberInput
+                aria-label={`${line.slug} (${line.unit})`}
                 min={0}
                 step="any"
                 value={line.quantity}
