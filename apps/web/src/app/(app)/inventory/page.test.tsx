@@ -430,6 +430,38 @@ describe('a row of the pantry', () => {
     expect(screen.queryByText(messages.errors.CONFLICT)).toBeNull();
   });
 
+  it('shows what the pantry holds again where a change of a row was refused, and leaves what was typed since', async () => {
+    await open([], [aRow(dumplings, 12, '2026-10-20')]);
+    let refuse: (why: unknown) => void = () => undefined;
+    vi.spyOn(api, 'patch').mockImplementation(
+      () => new Promise<never>((_kept, refused) => (refuse = refused)),
+    );
+    const refused = () => act(async () => refuse(new ApiClientError(0, 'NETWORK', 'Nothing.')));
+    const amount = screen.getByLabelText(texts.quantityOf.replace('{name}', dumplings.name));
+    const day = screen.getByLabelText(texts.bestBeforeOf.replace('{name}', dumplings.name));
+
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '10.0');
+    await userEvent.tab();
+    await refused();
+    expect(amount).toHaveValue(12);
+
+    fireEvent.change(day, { target: { value: '2026-10-25' } });
+    fireEvent.blur(day);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    await refused();
+    expect(day).toHaveValue('2026-10-20');
+
+    // Typed again before the answer: the newer number is the user's, and stays.
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '9');
+    await userEvent.tab();
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '8');
+    await refused();
+    expect(amount).toHaveValue(8);
+  });
+
   describe('in the freezer', () => {
     const chicken = Ingredient.parse({
       ...dumplings,

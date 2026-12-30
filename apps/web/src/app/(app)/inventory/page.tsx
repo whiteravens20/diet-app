@@ -50,6 +50,14 @@ function isExpiringSoon(bestBefore: string): boolean {
   return due - today <= 2 * 24 * 60 * 60 * 1000;
 }
 
+/** Gives a field back what is kept, where it still shows what was sent and refused: what was typed since stays. */
+function putBack(id: string, sent: string | number, kept: string | number): void {
+  const field = document.getElementById(id) as HTMLInputElement | null;
+  if (!field) return;
+  if ((typeof sent === 'number' ? Number(field.value) : field.value) === sent)
+    field.value = String(kept);
+}
+
 /**
  * Pantry-aware planning surface. Pick a profile, see what's in stock,
  * add/remove rows. The optimiser reads from this on the backend — every plan,
@@ -79,9 +87,10 @@ export default function InventoryPage() {
   // not cleared does not carry it.
   const [clearing, setClearing] = useState(false);
   const [ClearWindow, setClearWindow] = useState<typeof ClearPantryDialog | null>(null);
-  // What ties the window's way to a row's amount to the field of that row.
+  // What ties the window's way to a row's amount to the field of that row, and a refusal to the field it is of.
   const rowsId = useId();
   const quantityId = (item: InventoryItem) => `${rowsId}-quantity-${item.id}`;
+  const dayId = (item: InventoryItem) => `${rowsId}-day-${item.id}`;
   // The amount of a row while it is typed, which the weight beside the field follows.
   const [typing, setTyping] = useState<{ id: string; quantity: number } | null>(null);
   // An amount far beyond a pack of its food, asked about before it is sent, and the field it was typed in.
@@ -116,7 +125,14 @@ export default function InventoryPage() {
         ...(v.bestBefore !== undefined ? { bestBefore: v.bestBefore } : {}),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['inventory', activeProfileId] }),
-    onError: (e) => setError(errorText(e, t('errUpdate'))),
+    onError: (e, { id, quantity, bestBefore }) => {
+      setError(errorText(e, t('errUpdate')));
+      // The row goes back to what the pantry holds of it: what was refused would read as kept.
+      const row = items.find((item) => item.id === id);
+      if (!row) return;
+      if (quantity !== undefined) putBack(quantityId(row), quantity, row.display.quantity);
+      if (bestBefore !== undefined) putBack(dayId(row), bestBefore ?? '', row.bestBefore ?? '');
+    },
   });
 
   const remove = useMutation({
@@ -361,6 +377,7 @@ export default function InventoryPage() {
                               typed before would stay in the field, and be sent over the new day once it is left. */}
                             <Input
                               key={`${item.id}-${item.bestBefore ?? ''}`}
+                              id={dayId(item)}
                               type="date"
                               defaultValue={item.bestBefore ?? ''}
                               className="w-36 sm:w-40"
