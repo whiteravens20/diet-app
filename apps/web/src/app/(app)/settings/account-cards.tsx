@@ -17,7 +17,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { PasswordField } from '@/components/ui/password-field';
 import { SecondStepCode } from '@/components/second-step-code';
-import { cn } from '@/lib/utils';
 import { DOT } from '@/lib/figure-line';
 
 /**
@@ -425,7 +424,3 @@ export function DangerZoneCard({ me }: { me: SessionUser }) {
     </Card>
   );
 }
-
-// Keep ts-unused-imports / eslint happy about the cn import used in inline
-// className templates above (no-op).
-void cn;
