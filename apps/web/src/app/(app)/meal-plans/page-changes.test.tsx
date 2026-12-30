@@ -16,7 +16,7 @@ import { api } from '@/lib/api';
 import { ApiClientError } from '@/lib/http';
 import { aDay, aMeal, aPlan, aProfile } from '@/testing/plan';
 import { aPublicConfig } from '@/testing/public-config';
-import { plain, wholeText } from '@/testing/spaces';
+import { plain, spaced, wholeText } from '@/testing/spaces';
 import messages from '../../../../messages/en.json';
 import MealPlansPage from './page';
 
@@ -71,7 +71,7 @@ const shown = async (plans: MealPlan[] = [PLAN], open = true) => {
 
 /** A control of the meal, named by what it does and then by the meal. */
 const ofTheMeal = (action: string) =>
-  screen.findByRole('button', { name: new RegExp(`^${action.replace(/[.+]/g, '\\$&')}: `) });
+  screen.findByRole('button', { name: spaced(`${action}: `, { start: true }) });
 const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
 
 /** How many times the plan was read. */
