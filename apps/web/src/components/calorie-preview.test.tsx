@@ -274,7 +274,7 @@ describe('what the figures of a form come to', () => {
     show(figures());
     await pass(500);
 
-    expect(screen.getByText(texts.failed)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(texts.failed);
   });
 });
 

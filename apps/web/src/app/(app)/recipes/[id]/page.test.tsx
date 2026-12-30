@@ -7,6 +7,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Recipe } from '@diet-app/shared';
 import { api } from '@/lib/api';
+import { ApiClientError } from '@/lib/http';
 import { failReadsAgain } from '@/testing/read-again';
 import messages from '../../../../../messages/en.json';
 import RecipeDetailPage from './page';
@@ -202,6 +203,26 @@ describe('deleting a recipe from its page', () => {
 
     expect(await screen.findByText('Lentil soup')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: messages.recipes.delete })).toBeNull();
+  });
+});
+
+describe('a recipe that cannot be shown', () => {
+  it.each([
+    ['is not there', new ApiClientError(404, 'NOT_FOUND', 'Not found'), 'notFound'],
+    ['could not be read', new ApiClientError(0, 'NETWORK', 'Failed to fetch'), 'loadFailed'],
+  ] as const)('is said to be so, aloud too: it %s', async (_, error, said) => {
+    vi.spyOn(api, 'get').mockRejectedValue(error);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <RecipeDetailPage />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.recipeDetail[said]);
   });
 });
 

@@ -50,7 +50,7 @@ export default function EditOwnRecipePage() {
     return <LoadFailed error={ingredients.error} onRetry={() => void ingredients.refetch()} />;
   if (!recipe.data || LIBRARY.has(recipe.data.origin)) {
     return (
-      <Card className="mx-auto mt-20 max-w-md text-center">
+      <Card role="alert" className="mx-auto mt-20 max-w-md text-center">
         <CardHeader>
           <CardTitle>{tDetail('notFound')}</CardTitle>
         </CardHeader>

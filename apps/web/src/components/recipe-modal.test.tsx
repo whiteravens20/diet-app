@@ -350,7 +350,7 @@ describe('the window of a recipe', () => {
       Promise.reject(new ApiClientError(404, 'NOT_FOUND', 'No such recipe.')),
     );
 
-    expect(await dialog.findByText(messages.recipeDetail.notFound)).toBeInTheDocument();
+    expect(await dialog.findByRole('alert')).toHaveTextContent(messages.recipeDetail.notFound);
     expect(document.querySelector('[data-recipe-photo]')).toBeNull();
   });
 });

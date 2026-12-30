@@ -264,7 +264,7 @@ function SkippedDrafts({
   );
   return (
     <div className="mt-1 space-y-2 text-warning">
-      <div>
+      <div role="status">
         <p>{t(heading, { count: skipped.length })}</p>
         <ul className="list-disc pl-4">
           {skipped.map((entry) => (
@@ -297,7 +297,7 @@ function ShipSuccess({
       <div className="mt-2 rounded border border-success/40 bg-success/5 px-3 py-2 text-xs">
         <div className="flex items-center gap-2">
           <Send className="h-3.5 w-3.5" />
-          <strong>
+          <strong role="status">
             {heldRuns(t('shipSuccessLocal', { count: result.shippedDraftIds.length }))}
           </strong>
           <span className="flex-1" />
@@ -311,7 +311,7 @@ function ShipSuccess({
           </p>
         )}
         {result.sidecarError && (
-          <p className="mt-1 text-warning">
+          <p role="alert" className="mt-1 text-warning">
             {result.sidecarError === 'files-unreadable'
               ? t('shipFilesUnreadable')
               : t('shipSidecarWarning', { error: result.sidecarError })}
@@ -330,7 +330,9 @@ function ShipSuccess({
     <div className="mt-2 rounded border border-warning/40 bg-warning/5 px-3 py-2 text-xs space-y-1">
       <div className="flex items-center gap-2">
         <Download className="h-3.5 w-3.5" />
-        <strong>{heldRuns(t('shipBundleReady', { count: result.draftIds.length }))}</strong>
+        <strong role="status">
+          {heldRuns(t('shipBundleReady', { count: result.draftIds.length }))}
+        </strong>
         <span className="flex-1" />
         <button onClick={onDismiss} className="text-muted-foreground hover:underline">
           {t('shipDismiss')}

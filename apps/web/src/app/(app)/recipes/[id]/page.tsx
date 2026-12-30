@@ -67,7 +67,7 @@ function RecipeDetail() {
   if (unread(recipe)) {
     const notFound = recipe.error instanceof ApiClientError && recipe.error.status === 404;
     return (
-      <Card className="mx-auto mt-20 max-w-md text-center">
+      <Card role="alert" className="mx-auto mt-20 max-w-md text-center">
         <CardHeader>
           <CardTitle>{notFound ? t('notFound') : t('loadFailed')}</CardTitle>
         </CardHeader>

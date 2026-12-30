@@ -117,6 +117,26 @@ describe("the instance's own files, in the panel", () => {
   });
 });
 
+describe('a restore from these files', () => {
+  it('says aloud what it brought into the database', async () => {
+    shown();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(adminApi, 'restoreInstanceData').mockResolvedValue({
+      recipes: { added: 2, rewritten: 1, skipped: [] },
+      names: { applied: 5, skippedSlugs: [], refused: [] },
+      products: { added: 3, skipped: 0 },
+      unreadable: [],
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: text.restoreButton }));
+
+    const said = await screen.findByText(
+      'Restored. Recipes added: 2, written over: 1. Names stored: 5. Products added: 3.',
+    );
+    expect(said.closest('[role="status"]')).not.toBeNull();
+  });
+});
+
 describe('the copy of the files in a repository, in the panel', () => {
   it('says the service does not run, and how it is turned on, without calling that a fault', async () => {
     shown({}, NOTHING);

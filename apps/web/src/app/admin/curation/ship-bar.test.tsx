@@ -99,6 +99,46 @@ describe('the bar, one row until more is asked for', () => {
   });
 });
 
+describe('a ship that went through', () => {
+  const pressed = async (name: string) =>
+    userEvent.click(await screen.findByRole('button', { name: new RegExp(name) }));
+
+  it('is said aloud', async () => {
+    shown();
+    vi.spyOn(adminApi, 'ship').mockResolvedValue({
+      mode: 'local',
+      kind: 'recipe',
+      shippedDraftIds: ['d1'],
+      skipped: [],
+      sidecarPaths: [],
+    });
+
+    await pressed(text.shipModeLocal);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Shipped 1 draft to this instance.',
+    );
+  });
+
+  it('is said aloud where it is a file for a repository too', async () => {
+    shown();
+    vi.spyOn(adminApi, 'ship').mockResolvedValue({
+      mode: 'bundle',
+      kind: 'recipe',
+      batchId: 'b1',
+      draftIds: ['d1'],
+      skipped: [],
+      fileName: 'batch.json',
+      content: [],
+    });
+
+    await pressed(text.shipMore);
+    await pressed(text.shipModeBundle);
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Bundle ready with 1 draft.');
+  });
+});
+
 describe('a recipe draft a ship held back', () => {
   it('is named with every reason it was held back for, one after another', async () => {
     shown();
@@ -145,7 +185,7 @@ describe("what a ship did with the instance's own files", () => {
       await screen.findByRole('button', { name: new RegExp(text.shipModeLocal) }),
     );
 
-    expect(await screen.findByText(text.shipFilesUnreadable)).toBeInTheDocument();
+    expect(await screen.findByText(text.shipFilesUnreadable)).toHaveAttribute('role', 'alert');
   });
 
   it('say which files a ship wrote', async () => {
@@ -228,7 +268,8 @@ describe('the names of ingredients the catalogue does not have, which a ship lef
       'Remove 56\u00a0drafts of names of ingredients this instance\u2019s catalogue does not have? Approved, waiting and rejected; shipped ones stay. This cannot be undone.',
     );
     expect(remove).toHaveBeenCalledOnce();
-    expect(await screen.findByRole('status')).toHaveTextContent('Removed 56 drafts.');
+    const said = await screen.findByText('Removed 56 drafts.');
+    expect(said).toHaveAttribute('role', 'status');
     expect(onShipped).toHaveBeenCalled();
   });
 
@@ -263,7 +304,7 @@ describe('the names of ingredients the catalogue does not have, which a ship lef
       recipes: { pending: 0, approved: 0 },
     } as never);
     await userEvent.click(screen.getByRole('button', { name: text.removeMissing }));
-    expect(await screen.findByRole('status')).toHaveTextContent(text.removeMissingNone);
+    expect(await screen.findByText(text.removeMissingNone)).toHaveAttribute('role', 'status');
     expect(remove).not.toHaveBeenCalled();
   });
 

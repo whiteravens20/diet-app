@@ -110,7 +110,7 @@ describe('the page that edits a recipe of one’s own', () => {
   it('says a recipe of the library is not there to edit', async () => {
     opened('curated');
 
-    expect(await screen.findByText(messages.recipeDetail.notFound)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.recipeDetail.notFound);
     expect(screen.queryByRole('textbox', { name: messages.ownRecipe.fieldTitle })).toBeNull();
   });
 });
@@ -143,6 +143,6 @@ describe('the editor of a recipe that cannot be read', () => {
   it('says a recipe that is not there is not there', async () => {
     failing(new ApiClientError(404, 'NOT_FOUND', 'Not found'));
 
-    expect(await screen.findByText(messages.recipeDetail.notFound)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.recipeDetail.notFound);
   });
 });

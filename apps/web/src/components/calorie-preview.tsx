@@ -211,8 +211,14 @@ export function CaloriePreviewPanel({
       ) : waiting ? (
         // There are figures to work out, and the answer is on its way: nothing is asked of the reader.
         <Skeleton className="h-24" aria-label={t('waiting')} role="status" />
+      ) : failed ? (
+        <p key="failed" role="alert" className="text-sm text-muted-foreground">
+          {t('failed')}
+        </p>
       ) : (
-        <p className="text-sm text-muted-foreground">{failed ? t('failed') : t('pending')}</p>
+        <p key="pending" className="text-sm text-muted-foreground">
+          {t('pending')}
+        </p>
       )}
       {/* The target is read out when it changes, the rest is there to be read. */}
       <p className="sr-only" aria-live="polite">

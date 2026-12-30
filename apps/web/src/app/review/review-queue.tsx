@@ -136,7 +136,7 @@ function Queue({ locale, kind, onDecided }: QueueProps) {
     return (
       <Card className="border-destructive/40 bg-destructive/5">
         <CardContent className="space-y-3 py-6 text-sm">
-          <p>{error}</p>
+          <p role="alert">{error}</p>
           <Button variant="outline" size="sm" onClick={() => setPage(null)}>
             {t('retry')}
           </Button>

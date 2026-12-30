@@ -130,7 +130,7 @@ export function RecipeModal({
       <div className="p-6">
         {recipe.isLoading && <Skeleton className="h-64" />}
         {recipe.error && (
-          <p className="text-sm text-muted-foreground">
+          <p role="alert" className="text-sm text-muted-foreground">
             {recipe.error instanceof ApiClientError && recipe.error.status === 404
               ? tDetail('notFound')
               : tDetail('loadFailed')}

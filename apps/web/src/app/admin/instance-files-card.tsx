@@ -244,7 +244,10 @@ function InstanceData({
         </p>
       )}
       {result && (
-        <div className="mt-2 rounded border border-success/40 bg-success/5 px-2 py-1 text-xs">
+        <div
+          role="status"
+          className="mt-2 rounded border border-success/40 bg-success/5 px-2 py-1 text-xs"
+        >
           <p>
             {t('restoreDone', {
               added: result.recipes.added,

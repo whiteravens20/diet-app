@@ -359,7 +359,7 @@ export function NotificationsBell({ align = 'start' }: { align?: 'start' | 'end'
           <ul className="max-h-72 overflow-y-auto">
             {count === 0 ? (
               <li className="px-3 py-6 text-center text-xs text-muted-foreground">
-                {failure ? errorText(failure) : t('empty')}
+                {failure ? <span role="alert">{errorText(failure)}</span> : t('empty')}
               </li>
             ) : (
               list.map((n) => (

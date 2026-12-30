@@ -129,7 +129,7 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
 
         {run?.status === 'done' && run.result && (
           <>
-            <p className="text-xs text-success">
+            <p role="status" className="text-xs text-success">
               {heldRuns(
                 t('doneSummary', {
                   kept: run.result.kept,
@@ -157,7 +157,7 @@ export function UsdaImportCard({ onFinished }: { onFinished: () => Promise<unkno
         )}
 
         {run?.status === 'error' && (
-          <div className="text-xs">
+          <div role="status" className="text-xs">
             <p className="text-destructive">{failureText(run)}</p>
             {run.errorReason && run.errorReason !== 'failed' && run.error && (
               <p className="mt-0.5 text-muted-foreground">{run.error}</p>

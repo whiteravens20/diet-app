@@ -204,7 +204,7 @@ describe('the food import card', () => {
           'Done. Wrote 310 ingredients · 4 listed twice · excluded 21 by category or brand.',
         ),
       ),
-    ).toBeInTheDocument();
+    ).toHaveAttribute('role', 'status');
     await userEvent.click(screen.getByText(/^3 foods were left out/));
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Beans, snap, green, raw: no value for carbohydrate',

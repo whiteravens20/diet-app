@@ -169,7 +169,7 @@ export function AdminPanel() {
 
   if (view === 'unreachable') {
     return (
-      <Card className="border-destructive/40 bg-destructive/5">
+      <Card role="alert" className="border-destructive/40 bg-destructive/5">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TriangleExclamationPoint className="h-5 w-5" /> {t('unreachable')}

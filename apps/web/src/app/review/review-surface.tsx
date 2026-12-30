@@ -70,7 +70,7 @@ export function ReviewSurface() {
     return (
       <Card className="border-destructive/40 bg-destructive/5">
         <CardContent className="space-y-3 pt-6 text-sm">
-          <p>{t('unreachable')}</p>
+          <p role="alert">{t('unreachable')}</p>
           <Button variant="outline" size="sm" onClick={() => void refresh()}>
             {t('retry')}
           </Button>
