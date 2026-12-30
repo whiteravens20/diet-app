@@ -155,6 +155,27 @@ describe("what a profile's diary and weights come to", () => {
       expect(ahead).toBeLessThan(95);
     });
 
+    it('counts the days between the first weight and the last, whatever the hour of each', async () => {
+      const noted = async (days: number, hour: string, kg: number) =>
+        t.prisma.weightEntry.create({
+          data: { profileId: profile.id, kg, recordedAt: new Date(`${daysAgo(days)}T${hour}:00Z`) },
+        });
+      // From the evening of a day to a morning thirteen days and a half later: the fourteenth day after it.
+      await noted(15, '20:00', 91);
+      await noted(8, '08:00', 90.5);
+      await noted(1, '08:00', 90);
+
+      const { weight } = await get<WeekSummary>(`/api/diary/week?profileId=${profile.id}`);
+      expect(weight.kgPerWeek).toBeCloseTo(-0.52, 1);
+
+      // One day fewer is not enough.
+      await t.prisma.weightEntry.deleteMany({ where: { profileId: profile.id, kg: 91 } });
+      await noted(14, '20:00', 91);
+      expect(
+        (await get<WeekSummary>(`/api/diary/week?profileId=${profile.id}`)).weight.kgPerWeek,
+      ).toBeNull();
+    });
+
     it('tells a target weight that is far off at this pace from one the weights lead away from', async () => {
       // A tenth of a kilogram a week, down to 90.9 kg.
       for (const days of [27, 20, 13, 6]) await weigh(days, 90.9 + (days - 6) / 70);

@@ -476,9 +476,13 @@ export class DiarySummaryService {
   }
 }
 
-/** Whether weights span at least so many days, first to last. */
+/**
+ * Whether weights span at least so many days, first to last: by the days they were noted on, whatever the hour of
+ * each. One is noted in the evening and another in the morning.
+ */
 function spans(weights: readonly WeightPoint[], days: number): boolean {
-  return weights.length > 1 && weights[weights.length - 1]!.day - weights[0]!.day >= days;
+  const day = (weight: WeightPoint): number => Math.floor(weight.day);
+  return weights.length > 1 && day(weights[weights.length - 1]!) - day(weights[0]!) >= days;
 }
 
 /** The average of days' figures, to whole kcal and grams; null for no days. */
