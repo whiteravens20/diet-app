@@ -970,8 +970,8 @@ function ItemRow({
               input.focus();
               input.select();
             } else {
-              setHome(fieldOf(item.alreadyHaveQuantity));
-              setBought(fieldOf(boughtBefore));
+              setHome(shown(item.alreadyHaveQuantity));
+              setBought(shown(boughtBefore));
             }
           }}
           onSave={() => {
