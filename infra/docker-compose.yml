@@ -59,6 +59,9 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     security_opt: ['no-new-privileges:true']
+    # Limited as `api` is.
+    mem_limit: ${POSTGRES_MEMORY:-1g}
+    pids_limit: 256
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-diet} -d ${POSTGRES_DB:-diet_app}']
       interval: 10s
@@ -84,6 +87,8 @@ services:
     command: ['node', 'dist/db-init.js']
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    mem_limit: 512m
+    pids_limit: 256
     depends_on:
       postgres: { condition: service_healthy }
     restart: 'no'
@@ -239,6 +244,9 @@ services:
     # Root owns its volume of models: it needs no capability for them, nor for its port.
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    # The model and the context it reads have to fit (docs/ops/deployment.md, "Ollama / GPU").
+    mem_limit: ${OLLAMA_MEMORY:-8g}
+    pids_limit: 1024
     # On the loopback alone, for `ollama pull` from this machine: Ollama asks nobody who they are, so a port open
     # to the network lets anybody on it run and pull models here. The API reaches it at `http://ollama:11434`.
     ports:
@@ -275,6 +283,9 @@ services:
     # Root in the container reads the key, which is the operator's file on the host.
     cap_add: [DAC_OVERRIDE]
     security_opt: ['no-new-privileges:true']
+    # Limited as `api` is.
+    mem_limit: ${MIRROR_MEMORY:-256m}
+    pids_limit: 256
     depends_on:
       api: { condition: service_healthy }
 
@@ -293,6 +304,8 @@ services:
       - ./traefik:/etc/traefik:ro
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
+    pids_limit: 256
 
 volumes:
   postgres-data:

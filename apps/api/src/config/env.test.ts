@@ -146,17 +146,29 @@ describe('the Compose files', () => {
     }
   });
 
-  it('give each of the three a limit of memory, which .env can change, and one of processes', () => {
-    for (const file of FILES)
-      for (const [service, memory] of [
-        ['api', '${API_MEMORY:-1g}'],
-        ['worker', '${WORKER_MEMORY:-1g}'],
-        ['web', '${WEB_MEMORY:-512m}'],
-      ] as const) {
-        const lines = servicesOf(file).get(service)!;
+  it('give every service a limit of memory and one of processes, and .env a say in the memory of those an instance outgrows', () => {
+    const LIMITS: Record<string, readonly [memory: string, processes: number]> = {
+      api: ['${API_MEMORY:-1g}', 256],
+      worker: ['${WORKER_MEMORY:-1g}', 256],
+      web: ['${WEB_MEMORY:-512m}', 256],
+      postgres: ['${POSTGRES_MEMORY:-1g}', 256],
+      // A model runs as many threads as the machine has cores, and the server its own beside them.
+      ollama: ['${OLLAMA_MEMORY:-8g}', 1024],
+      mirror: ['${MIRROR_MEMORY:-256m}', 256],
+      traefik: ['256m', 256],
+      // They run for seconds and end.
+      'db-init': ['512m', 256],
+      'data-init': ['512m', 256],
+    };
+    for (const file of FILES) {
+      const services = servicesOf(file);
+      expect(services.size, file).toBeGreaterThanOrEqual(7);
+      for (const [service, lines] of services) {
+        const [memory, processes] = LIMITS[service] ?? [];
         expect(lines, `${file} ${service}`).toContain(`    mem_limit: ${memory}`);
-        expect(lines, `${file} ${service}`).toContain('    pids_limit: 256');
+        expect(lines, `${file} ${service}`).toContain(`    pids_limit: ${processes}`);
       }
+    }
   });
 
   it('hand .env whole to the API alone, and tell every other service by name what it reads', () => {

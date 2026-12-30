@@ -79,13 +79,25 @@ address or key, or lets into the panel or a provider is in no container but the 
 variable of your own that one of the others needs, a proxy's address for example, goes into an
 override file under that service's `environment:`.
 
-Each of the three may take so much memory and no more: 1 GB the API and the worker, 512 MB
-the web server (`API_MEMORY`, `WORKER_MEMORY` and `WEB_MEMORY` in `.env`), and 256 processes.
-A service that needs more is stopped and starts again, and the rest of the machine keeps what
-it has. Node takes about half of the limit for its heap. Measured in December 2026 under these
-limits: the API took at most 600 MB while eight people at once made, changed and listed plans of
-28 days for seven minutes, the worker 290 MB while it imported 1.7 million products, the web
-server 160 MB under the browser tests. `docker stats` shows what each takes on your machine.
+Every service may take so much memory and no more, so that a fault in one does not take the
+machine from the others. A service that needs more is stopped and starts again. In two of them
+only a part is ended: in PostgreSQL the connection that takes the most, and the database is back
+within seconds; in Ollama the model that did not fit (see [Ollama / GPU](#ollama--gpu)). Each may
+also run at most 256 processes, Ollama 1,024. Measured in December 2026 under these limits:
+
+| Service                | Limit, and its setting in `.env` | It took at most                                                                                  |
+| ---------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `api`                  | 1 GB, `API_MEMORY`               | 600 MB, while eight people at once made, changed and listed plans of 28 days                     |
+| `worker`               | 1 GB, `WORKER_MEMORY`            | 290 MB, while it imported 1.7 million products                                                   |
+| `web`                  | 512 MB, `WEB_MEMORY`             | 160 MB, under the browser tests                                                                  |
+| `postgres`             | 1 GB, `POSTGRES_MEMORY`          | 250 MB, under those eight people and an import of 600,000 products at once                       |
+| `mirror`               | 256 MB, `MIRROR_MEMORY`          | 110 MB, with 40 MB of accepted products; with 120 MB it filled the limit and still made its copy |
+| `ollama`               | 8 GB, `OLLAMA_MEMORY`            | what the model takes: [Ollama / GPU](#ollama--gpu)                                               |
+| `db-init`, `data-init` | 512 MB                           | 130 MB, for all the migrations on an empty database                                              |
+| `traefik`              | 256 MB                           | 130 MB, under 200 requests at once                                                               |
+
+Node takes about half of its limit for its heap. `docker stats` shows what each takes on your
+machine. The limits without a setting are changed in an override file (`mem_limit`).
 
 PostgreSQL, Ollama and Traefik are pinned in these files by version and digest, as the
 base image of the application is: the digest is what gets pulled, the version says what
@@ -468,6 +480,21 @@ docker compose --env-file .env -f infra/docker-compose.yml exec ollama ollama pu
 
 Set `AI_DEFAULT_PROVIDER=ollama` and `OLLAMA_BASE_URL=http://ollama:11434`. GPU mode needs
 the NVIDIA Container Toolkit on the host.
+
+`OLLAMA_MEMORY` in `.env`, 8 GB unless set, is the most of the machine's memory Ollama may take.
+The model and the context it reads have to fit in it. How much context a request asks for is
+the application's to say, and `ollama ps` shows what a loaded model takes with it (`SIZE`).
+Measured in December 2026 with Ollama 0.40 and no graphics card:
+
+| Model         | A swap, a list, a name | A recipe draft | A batch of drafts |
+| ------------- | ---------------------- | -------------- | ----------------- |
+| `llama3.2:3b` | 2.6 GB                 | 3.6 GB         | 5.5 GB            |
+| `llama3.1:8b` | 5.6 GB                 | 6.8 GB         | 9.0 GB            |
+
+A model that does not fit is ended as it loads. The one who asked gets the answer of the next
+provider or of the built-in engine a few seconds later, and the API logs
+`Ollama HTTP 500 … llama-server process has terminated: signal: killed`. Raise `OLLAMA_MEMORY`
+then, as far as the machine has it, or take a smaller model.
 
 ## The instance's AI provider
 
