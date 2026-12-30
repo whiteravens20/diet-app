@@ -436,7 +436,7 @@ function MealPlansContent() {
     reroll: Reroll;
     allow: (typeof ALLOWS)[keyof typeof ALLOWS];
   } | null>(null);
-  const reroll = (fallback: string) => ({
+  const regenerate = useMutation({
     mutationFn: (v: Reroll) =>
       api.post<ChangedPlan>(
         v.dayId
@@ -468,11 +468,9 @@ function MealPlansContent() {
       const kept =
         plans.data?.items.find((plan) => plan.id === v.planId)?.options.allowRelaxations ?? [];
       setInTheWay(needed ? { needed, allowed: v.allowRelaxations ?? kept, reroll: v } : null);
-      if (!needed) fail(fallback)(e);
+      if (!needed) fail(t(v.dayId ? 'errChangeDay' : 'errRecalculate'))(e);
     },
   });
-  const regenerate = useMutation(reroll(t('errRecalculate')));
-  const regenerateDay = useMutation(reroll(t('errChangeDay')));
 
   // What the last edit came to, surfaced after a swap and after anything that resized a day. It goes with the next change.
   const [rebalanceToast, setRebalanceToast] = useState<PlanWord | null>(null);
@@ -769,7 +767,6 @@ function MealPlansContent() {
 
   const busy =
     regenerate.isPending ||
-    regenerateDay.isPending ||
     offerSwap.isPending ||
     takeOffer.isPending ||
     undoSwap.isPending ||
@@ -1245,7 +1242,7 @@ function MealPlansContent() {
               onToggle={() => setOpenPlan(openPlan === plan.id ? null : plan.id)}
               onReroll={(asked) => {
                 setError(null);
-                (asked.dayId ? regenerateDay : regenerate).mutate({ planId: plan.id, ...asked });
+                regenerate.mutate({ planId: plan.id, ...asked });
               }}
               limitNames={limitNames}
               onDelete={() => {
@@ -1454,10 +1451,7 @@ function MealPlansContent() {
               disabled={busy}
               onClick={() => {
                 setError(null);
-                (refused.reroll.dayId ? regenerateDay : regenerate).mutate({
-                  ...refused.reroll,
-                  [refused.allow]: true,
-                });
+                regenerate.mutate({ ...refused.reroll, [refused.allow]: true });
               }}
             >
               {t(refused.allow === 'includePast' ? 'includePastAndRetry' : 'dropLockAndRetry')}
@@ -1508,10 +1502,7 @@ function MealPlansContent() {
                       setAdvanced((value) => ({ ...value, mayGiveWay: allowRelaxations }));
                       generate.mutate({ ...inTheWay.generate, allowRelaxations });
                     } else {
-                      (inTheWay.reroll.dayId ? regenerateDay : regenerate).mutate({
-                        ...inTheWay.reroll,
-                        allowRelaxations,
-                      });
+                      regenerate.mutate({ ...inTheWay.reroll, allowRelaxations });
                     }
                   }}
                 >
