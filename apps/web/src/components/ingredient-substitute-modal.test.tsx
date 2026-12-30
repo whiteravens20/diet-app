@@ -582,4 +582,127 @@ describe('a substitute a model is asked for', () => {
     expect(await screen.findByText(/Cooks like the rice/)).toBeInTheDocument();
     await waitFor(() => expect(workedOut()).toEqual([rice.ingredientId]));
   });
+
+  const barley = { id: '88888888-8888-4888-8888-888888888888', name: 'Barley' };
+  const bulgur = {
+    toIngredient: { id: '77777777-7777-4777-8777-777777777777', name: 'Bulgur' },
+    aiMeta: { fallbackReason: null, reason: 'Cooks like the rice.' },
+    pick: 'signed',
+  };
+
+  /** The modal with the rice picked, a model there to be asked and barley named by the catalogue itself; `answer` answers what is sent. */
+  async function withBarley(answer: (path: string) => Promise<unknown>) {
+    vi.spyOn(api, 'get').mockImplementation((path: string) =>
+      Promise.resolve(
+        (path === '/users/me'
+          ? { aiMode: 'admin' }
+          : path.endsWith('/substitutes')
+            ? [{ fromIngredientId: rice.ingredientId, to: barley }]
+            : []) as never,
+      ),
+    );
+    const post = vi
+      .spyOn(api, 'post')
+      .mockImplementation((path: string) => answer(path) as Promise<never>);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <IngredientSubstituteModal
+            meal={meal}
+            planId="55555555-5555-4555-8555-555555555555"
+            mealName={(mealType) => mealType}
+            onClose={() => undefined}
+            onApplied={() => undefined}
+          />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /White rice/ }));
+    const ask = await screen.findByRole('button', { name: messages.swap.aiSuggest });
+    await waitFor(() => expect(ask).toBeEnabled());
+    return {
+      ask: () => userEvent.click(ask),
+      pickBarley: async () =>
+        userEvent.click((await screen.findAllByRole('button', { name: barley.name }))[0]!),
+      /** What the exchanges worked out so far put in the place of the rice. */
+      workedOut: () =>
+        post.mock.calls
+          .filter(([path]) => String(path).endsWith('/preview'))
+          .map(([, body]) => (body as { toIngredientId: string }).toIngredientId),
+    };
+  }
+
+  it('leaves the one picked by hand meanwhile in its place', async () => {
+    let answer: (said: unknown) => void = () => undefined;
+    const { ask, pickBarley, workedOut } = await withBarley((path) =>
+      path.endsWith('/ai-suggest')
+        ? new Promise((resolve) => (answer = resolve))
+        : Promise.resolve(aPreview()),
+    );
+
+    await ask();
+    await pickBarley();
+    await act(async () => answer(bulgur));
+
+    await screen.findByText(messages.swap.stepDelta);
+    expect(workedOut()).toEqual([barley.id]);
+    // The model can be asked again at once.
+    expect(screen.getByRole('button', { name: messages.swap.aiSuggest })).toBeEnabled();
+  });
+
+  it('is said to have come to nothing where it was asked for, and no longer once one is picked by hand', async () => {
+    const { ask, pickBarley } = await withBarley((path) =>
+      path.endsWith('/ai-suggest')
+        ? Promise.reject(new ApiClientError(429, 'AI_MONTHLY_LIMIT_REACHED', 'No more.'))
+        : Promise.resolve(aPreview()),
+    );
+
+    await ask();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      messages.errors.AI_MONTHLY_LIMIT_REACHED,
+    );
+
+    await pickBarley();
+    await screen.findByText(messages.swap.stepDelta);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('asks for its own change of a serving to be accepted, whatever was accepted for the one before', async () => {
+    const { ask, pickBarley, workedOut } = await withBarley((path) =>
+      Promise.resolve(path.endsWith('/ai-suggest') ? bulgur : aPreview({ moved: ['protein'] })),
+    );
+    const accepted = () => screen.findByRole('checkbox', { name: messages.swap.acceptChange });
+    await pickBarley();
+    await userEvent.click(await accepted());
+    expect(screen.getByRole('button', { name: messages.swap.apply })).toBeEnabled();
+
+    await ask();
+
+    await waitFor(() => expect(workedOut()).toEqual([barley.id, bulgur.toIngredient.id]));
+    expect(await accepted()).not.toBeChecked();
+    expect(screen.getByRole('button', { name: messages.swap.apply })).toBeDisabled();
+  });
+});
+
+describe('a substitution that was refused', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is said beside what makes it, and is not said of another substitute', async () => {
+    const { post, applyButton } = await substituting(aPreview());
+    post.mockImplementation((path: string) =>
+      path.endsWith('/apply')
+        ? Promise.reject(new ApiClientError(0, 'NETWORK', 'Nothing answered.'))
+        : Promise.resolve(aPreview() as never),
+    );
+    await userEvent.click(applyButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Chickpeas' }));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

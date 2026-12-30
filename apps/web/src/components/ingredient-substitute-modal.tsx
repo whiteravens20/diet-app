@@ -77,6 +77,7 @@ export function IngredientSubstituteModal({
   const [fromId, setFromId] = useState<string | null>(null);
   const [toId, setToId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  // Why a substitution was not made. That a model suggested nothing is said under what asked it.
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // What the model said about its suggestion.
@@ -143,18 +144,28 @@ export function IngredientSubstituteModal({
     // A model was asked, whatever is picked meanwhile.
     onSuccess: () => qc.invalidateQueries({ queryKey: ['ai-quota'] }),
   });
+  /** Puts one in the place of the ingredient: a change accepted for another, and why another was not put in, are not of it. */
+  const take = (id: string): void => {
+    setToId(id);
+    setAcceptChange(false);
+    setError(null);
+  };
+  /** One picked by hand stays picked: what a model is still asked for is let go. */
+  const pickByHand = (id: string): void => {
+    aiSuggest.reset();
+    take(id);
+  };
   /** Asks a model for the ingredient picked. What it says is told with the question: picking another lets it go (`reset`). */
   const suggestFor = (from: string): void =>
     aiSuggest.mutate(from, {
       onSuccess: (res) => {
         setAiPick(res.toIngredient);
         setAiNote(res.pick ? { from, to: res.toIngredient.id, note: res.pick } : null);
-        setToId(res.toIngredient.id);
+        take(res.toIngredient.id);
         const reason = res.aiMeta.fallbackReason;
         setNotice(reason ? tFallback(reason) : null);
         setAiReason(res.aiMeta.reason);
       },
-      onError: (e) => setError(worded(e, t('aiSuggestFailed'))),
     });
 
   // Delta preview — run when the user has both ends picked, and again as the other meals of its cooking are left out or
@@ -277,7 +288,6 @@ export function IngredientSubstituteModal({
                 size="sm"
                 title={aiEnabled ? t('tooltipAiSuggest') : undefined}
                 onClick={() => {
-                  setError(null);
                   setNotice(null);
                   setAiReason(null);
                   suggestFor(fromLine.ingredientId);
@@ -293,6 +303,11 @@ export function IngredientSubstituteModal({
               </Button>
             </div>
             {aiOff && <AiOffNote id={aiOffNote} className="mt-2" />}
+            {aiSuggest.error && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                {worded(aiSuggest.error, t('aiSuggestFailed'))}
+              </p>
+            )}
             {notice && (
               <p
                 className="mt-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
@@ -315,10 +330,7 @@ export function IngredientSubstituteModal({
                 <button
                   type="button"
                   className="font-medium text-primary hover:underline"
-                  onClick={() => {
-                    setToId(suggestion.to.id);
-                    setAcceptChange(false);
-                  }}
+                  onClick={() => pickByHand(suggestion.to.id)}
                 >
                   {fmt.text(suggestion.to.name)}
                 </button>
@@ -343,10 +355,7 @@ export function IngredientSubstituteModal({
                       className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm hover:bg-muted ${
                         c.id === toId ? 'bg-muted/60' : ''
                       }`}
-                      onClick={() => {
-                        setToId(c.id);
-                        setAcceptChange(false);
-                      }}
+                      onClick={() => pickByHand(c.id)}
                     >
                       <span>{fmt.text(c.name)}</span>
                       {aiPick?.id === c.id && (
