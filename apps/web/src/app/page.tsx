@@ -1,8 +1,10 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { TriangleExclamationPoint } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
 import { AndroidAppCard } from '@/components/android-app-card';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Brand } from '@/components/brand';
@@ -11,9 +13,17 @@ import { SampleDay } from '@/components/landing/sample-day';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { LineDrawing } from '@/components/line-drawing';
 import { ThemeChoice } from '@/components/theme-choice';
+import { asTitle } from '@/i18n/page-title';
+import { DOT } from '@/lib/figure-line';
 
 /** What the application does, each point in the person's own nouns; two of them name the instance's catalogue. */
 const POINTS = ['target', 'plans', 'diary', 'counted'] as const;
+
+/** The home page is called by the application's name and what it says of itself. */
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations();
+  return { title: `${t('common.appName')}${DOT}${asTitle(t('landing.headline'))}` };
+}
 
 /** Public landing page. */
 export default function Landing() {

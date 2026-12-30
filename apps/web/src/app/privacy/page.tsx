@@ -1,15 +1,13 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { ThemeChoice } from '@/components/theme-choice';
+import { titled } from '@/i18n/page-title';
 import { InstanceFacts } from './instance-facts';
 
-export const metadata: Metadata = {
-  title: 'Privacy — Diet App',
-};
+export const generateMetadata = titled('privacy.title');
 
 const SECTIONS = {
   account: ['address', 'secrets', 'panel', 'export', 'deletion'],

@@ -1,9 +1,9 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import { ReviewSurface } from './review-surface';
-import { DOT } from '@/lib/figure-line';
+import { titled } from '@/i18n/page-title';
 
-export const metadata = { title: `Review${DOT}Diet App` };
+export const generateMetadata = titled('review.title');
 
 export default function ReviewPage() {
   return <ReviewSurface />;

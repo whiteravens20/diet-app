@@ -11,7 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Diet App',
     short_name: 'Diet App',
-    description: 'Calorie-targeted meal planning with deterministic nutrition.',
+    description:
+      'Meal plans fitted to your calorie target, with a diary, a pantry and shopping lists.',
     start_url: '/dashboard',
     display: 'standalone',
     background_color: '#ffffff',

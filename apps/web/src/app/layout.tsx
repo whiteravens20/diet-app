@@ -2,7 +2,7 @@
 
 import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages } from 'next-intl/server';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Geist } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
@@ -14,17 +14,20 @@ import './globals.css';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' });
 
-export const metadata: Metadata = {
-  title: 'Diet App — meal planning that adds up',
-  description:
-    'Calorie-targeted meal plans, deterministic nutrition and consolidated shopping lists. Self-hostable, BYOK AI.',
-  manifest: '/manifest.webmanifest',
-  // The favicon at 16, 32 and 48 pixels in one file, and the bitmap a phone puts on its home screen.
-  icons: {
-    icon: [{ url: '/favicon.ico', sizes: '16x16 32x32 48x48' }],
-    apple: '/apple-touch-icon.png',
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations();
+  return {
+    // A page has a name of its own before the application's (see `titled`).
+    title: t('common.appName'),
+    description: t('landing.subhead'),
+    manifest: '/manifest.webmanifest',
+    // The favicon at 16, 32 and 48 pixels in one file, and the bitmap a phone puts on its home screen.
+    icons: {
+      icon: [{ url: '/favicon.ico', sizes: '16x16 32x32 48x48' }],
+      apple: '/apple-touch-icon.png',
+    },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [

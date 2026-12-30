@@ -1,16 +1,14 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { ThemeChoice } from '@/components/theme-choice';
+import { titled } from '@/i18n/page-title';
 import { termsFor } from '@/lib/terms';
 import { SOFTWARE_NOTICE_ID, SoftwareNotice } from './software-notice';
 
-export const metadata: Metadata = {
-  title: 'Terms of Service — Diet App',
-};
+export const generateMetadata = titled('footer.terms');
 
 /**
  * The operator's terms of service, in the language of the page where they wrote it in

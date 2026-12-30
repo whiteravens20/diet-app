@@ -3,6 +3,9 @@
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { titled } from '@/i18n/page-title';
+
+export const generateMetadata = titled('notFound.title');
 
 export default async function NotFound() {
   const t = await getTranslations('notFound');

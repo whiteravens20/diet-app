@@ -63,6 +63,17 @@ afterEach(() => {
 });
 
 describe('the page of one recipe', () => {
+  it("is called by the recipe's name in the browser's tab, for as long as it is open", async () => {
+    document.title = 'Recipes';
+    const { unmount } = opened('seed');
+
+    await screen.findByRole('link', { name: new RegExp(messages.recipeDetail.back) });
+    expect(document.title).toBe('Lentil soup\u00a0· Diet App');
+
+    unmount();
+    expect(document.title).toBe('Recipes');
+  });
+
   it('says how far the amounts are from the meal of a plan it was opened from', async () => {
     address = 'portion=1.3';
     opened('seed');

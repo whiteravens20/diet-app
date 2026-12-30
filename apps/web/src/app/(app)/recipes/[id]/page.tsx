@@ -18,6 +18,7 @@ import { RecipeView } from '@/components/recipe-view';
 import { DishBand } from '@/components/dish-band';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { DOT } from '@/lib/figure-line';
 import { useErrorText } from '@/lib/use-error-text';
 import { sameServings } from '@/lib/servings';
 
@@ -47,6 +48,7 @@ function RecipeDetail() {
   });
   // Deleting it leaves the plans that hold it as they are, and a suggestion of it with the curators.
   const tRecipes = useTranslations('recipes');
+  const tCommon = useTranslations('common');
   const errorText = useErrorText();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -81,6 +83,8 @@ function RecipeDetail() {
   const own = !LIBRARY.has(recipe.data!.origin);
   return (
     <div className="space-y-4">
+      {/* The browser alone reads the recipe, so the page is called by its name from here on. */}
+      <title>{`${recipe.data!.title}${DOT}${tCommon('appName')}`}</title>
       <ReadsFailed reads={[recipe]} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/recipes" className="text-sm text-primary underline underline-offset-2">
