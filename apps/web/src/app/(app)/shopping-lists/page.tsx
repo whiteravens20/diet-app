@@ -28,6 +28,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFormat } from '@/lib/use-format';
+import { FootCard, Outcome } from '@/components/foot';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { cn } from '@/lib/utils';
 import type { HouseholdPreset } from './household-lists';
@@ -435,9 +436,9 @@ function ShoppingListsContent() {
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+        <FootCard>
+          <Outcome said={error} onClose={() => setError(null)} />
+        </FootCard>
       )}
 
       {lists.isLoading ? (

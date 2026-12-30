@@ -4,6 +4,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AtTheFoot } from '@/components/foot';
 import { Button } from '@/components/ui/button';
 import { useFormat } from '@/lib/use-format';
 
@@ -85,20 +86,21 @@ export function useRemovedLater<T>(
   return { waiting, hidden, remove, undo, sendNow: settle };
 }
 
-/** What was removed, and the way to take it back while it waits to be sent. */
+/** What was removed, and the way to take it back while it waits to be sent: a card at the foot of the screen. */
 export function RemovedBar({ name, onUndo }: { name: string; onUndo: () => void }) {
   const t = useTranslations('common');
   const fmt = useFormat();
   return (
-    // Over the bar of an address not confirmed, where one stands at the bottom of the screen.
-    <div
-      role="status"
-      className="fixed bottom-[calc(1rem+var(--bottom-bar,0px))] right-4 z-50 flex max-w-sm items-center gap-3 rounded-lg border border-border bg-background p-3 shadow-lg print:hidden"
-    >
-      <p className="min-w-0 flex-1 text-sm">{t('removed', { name: fmt.text(name) })}</p>
-      <Button type="button" size="sm" variant="outline" onClick={onUndo}>
-        {t('undo')}
-      </Button>
-    </div>
+    <AtTheFoot>
+      <div
+        role="status"
+        className="flex max-w-sm items-center gap-3 self-end rounded-lg border border-border bg-background p-3 shadow-lg"
+      >
+        <p className="min-w-0 flex-1 text-sm">{t('removed', { name: fmt.text(name) })}</p>
+        <Button type="button" size="sm" variant="outline" onClick={onUndo}>
+          {t('undo')}
+        </Button>
+      </div>
+    </AtTheFoot>
   );
 }

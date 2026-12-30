@@ -15,6 +15,7 @@ import type {
   PlanChangeEffects,
   RebalanceResult,
 } from '@diet-app/shared';
+import { AtTheFoot } from '@/components/foot';
 import { Button } from '@/components/ui/button';
 import { heldRuns } from '@/lib/held-runs';
 import { useFormat } from '@/lib/use-format';
@@ -68,7 +69,7 @@ const listHref = (list: PlanChangeEffects['lists'][number]): string =>
   })}`;
 
 /**
- * A card at the bottom right, the whole width on a phone, that says what a change came to: what the day holds now,
+ * A card at the foot of the screen, at its right, the whole width on a phone, that says what a change came to: what the day holds now,
  * what was sized again, what the change did to the shopping lists and the freezer, and what can be done about it. A
  * change its answer names an undo of (`undo`: a meal taken off or put in, a set, a day made again, its settings) is
  * taken back whole; a swap with its portions; a sizing, its portions alone. A change of another kind is named as the
@@ -154,163 +155,170 @@ export function RebalanceToast({
     ));
 
   return (
-    // Over the bar of an address not confirmed, where one stands at the bottom of the screen.
-    <div className="fixed inset-x-4 bottom-[calc(1rem+var(--bottom-bar,0px))] z-50 overflow-hidden rounded-lg border border-l-4 border-border border-l-primary bg-background shadow-lg sm:left-auto sm:right-4 sm:max-w-sm print:hidden">
-      <div className="bg-primary/10 p-4">
-        <p className="flex items-center gap-2 text-base font-semibold">
-          <Scale aria-hidden className="size-5 shrink-0 text-primary" />
-          {cause
-            ? tHistory(`cause.${cause}`)
-            : t(
-                ofTheDay
-                  ? swap && !sized
-                    ? 'swapDoneTitle'
-                    : 'rebalanceTitle'
-                  : 'rebalanceTitlePlan',
+    <AtTheFoot>
+      <div className="overflow-hidden rounded-lg border border-l-4 border-border border-l-primary bg-background shadow-lg sm:max-w-sm sm:self-end">
+        <div className="bg-primary/10 p-4">
+          <p className="flex items-center gap-2 text-base font-semibold">
+            <Scale aria-hidden className="size-5 shrink-0 text-primary" />
+            {cause
+              ? tHistory(`cause.${cause}`)
+              : t(
+                  ofTheDay
+                    ? swap && !sized
+                      ? 'swapDoneTitle'
+                      : 'rebalanceTitle'
+                    : 'rebalanceTitlePlan',
+                )}
+          </p>
+          {ofTheDay ? (
+            <>
+              {day && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {heldRuns(
+                    t('wordDay', {
+                      kcal: day.dayNutrition.calories,
+                      target: day.calorieTarget,
+                      protein: day.dayNutrition.protein,
+                      proteinTarget: day.targetMacros.protein,
+                    }),
+                  )}
+                </p>
               )}
-        </p>
-        {ofTheDay ? (
-          <>
-            {day && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {heldRuns(
-                  t('wordDay', {
-                    kcal: day.dayNutrition.calories,
-                    target: day.calorieTarget,
-                    protein: day.dayNutrition.protein,
-                    proteinTarget: day.targetMacros.protein,
-                  }),
-                )}
-              </p>
-            )}
-            {rebalance && sized && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {heldRuns(
-                  t('rebalanceSummary', {
-                    before: Math.round(rebalance.macrosBefore.calories),
-                    after: Math.round(rebalance.macrosAfter.calories),
-                    count: rebalance.changes.length,
-                  }),
-                )}
-              </p>
-            )}
-            {rebalance?.feasibility === 'best-effort' && (
-              <p className="mt-1 text-xs text-warning">{t('rebalanceBestEffort')}</p>
-            )}
-          </>
-        ) : (
-          // Spread over the rest of the plan: what is left over, if anything, is said below.
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t('rebalanceSummaryPlan', { count: rebalance.changes.length })}
-          </p>
-        )}
-        {effects?.lists.map((list) => (
-          <p key={list.id} className="mt-2 text-sm">
-            {t('effectList', { dates: fmt.dates(list.fromDate, list.toDate) })}{' '}
-            <Link href={listHref(list)} className={linkLook}>
-              {t('effectOpenList')}
-            </Link>
-          </p>
-        ))}
-        {effects && effects.thaw.length > 0 && (
-          <p className="mt-2 text-sm">
-            {t('effectThaw')} {days(effects.thaw)}
-          </p>
-        )}
-        {effects && effects.freeze.length > 0 && (
-          <p className="mt-2 text-sm">
-            {t('effectFreeze')} {days(effects.freeze)}
-          </p>
-        )}
-        {same.length > 0 && (
-          <p className="mt-2 text-sm">
-            {t('sameAgainLine', {
-              meals: [...new Set(same.map((one) => one.date))]
-                .map((date) => {
-                  const meals = same
-                    .filter((one) => one.date === date)
-                    .map((one) => tMeal(one.slot).toLowerCase())
-                    .join(', ');
-                  // The day is named where the meals are of more than one.
-                  return new Set(same.map((one) => one.date)).size > 1
-                    ? `${fmt.dayShort(date)}: ${meals}`
-                    : meals;
-                })
-                .join('; '),
-            })}
-          </p>
-        )}
-        {spreadable && (
-          <p id="rebalance-rest-note" className="mt-1 text-xs text-muted-foreground">
-            {t('rebalanceRestNote')}
-          </p>
-        )}
-        {word.reword && onReword && (
-          <p id="reword-note" className="mt-1 text-xs text-muted-foreground">
-            {t('rewordNote')}
-          </p>
-        )}
-        {rebalance !== null && rebalance.unabsorbedKcal !== 0 && (
-          <p className="mt-1 text-xs text-warning">
-            {t(rebalance.unabsorbedKcal > 0 ? 'rebalanceLeftOver' : 'rebalanceLeftUnder', {
-              kcal: Math.abs(rebalance.unabsorbedKcal),
-            })}
-          </p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {word.undo && onUndoChange ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onUndoChange(word.undo!)}
-              disabled={busy}
-            >
-              {t('undoChange')}
-            </Button>
-          ) : cause ? null : swap ? (
-            <Button type="button" variant="outline" size="sm" onClick={onUndoSwap} disabled={busy}>
-              {t('undoSwap')}
-            </Button>
+              {rebalance && sized && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {heldRuns(
+                    t('rebalanceSummary', {
+                      before: Math.round(rebalance.macrosBefore.calories),
+                      after: Math.round(rebalance.macrosAfter.calories),
+                      count: rebalance.changes.length,
+                    }),
+                  )}
+                </p>
+              )}
+              {rebalance?.feasibility === 'best-effort' && (
+                <p className="mt-1 text-xs text-warning">{t('rebalanceBestEffort')}</p>
+              )}
+            </>
           ) : (
-            <Button type="button" variant="outline" size="sm" onClick={onUndo} disabled={busy}>
-              {t('rebalanceUndo')}
-            </Button>
+            // Spread over the rest of the plan: what is left over, if anything, is said below.
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t('rebalanceSummaryPlan', { count: rebalance.changes.length })}
+            </p>
           )}
-          {word.reword && onReword && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onReword(word.reword!)}
-              disabled={busy}
-              aria-describedby="reword-note"
-            >
-              {t('rewordButton')}
-            </Button>
+          {effects?.lists.map((list) => (
+            <p key={list.id} className="mt-2 text-sm">
+              {t('effectList', { dates: fmt.dates(list.fromDate, list.toDate) })}{' '}
+              <Link href={listHref(list)} className={linkLook}>
+                {t('effectOpenList')}
+              </Link>
+            </p>
+          ))}
+          {effects && effects.thaw.length > 0 && (
+            <p className="mt-2 text-sm">
+              {t('effectThaw')} {days(effects.thaw)}
+            </p>
+          )}
+          {effects && effects.freeze.length > 0 && (
+            <p className="mt-2 text-sm">
+              {t('effectFreeze')} {days(effects.freeze)}
+            </p>
+          )}
+          {same.length > 0 && (
+            <p className="mt-2 text-sm">
+              {t('sameAgainLine', {
+                meals: [...new Set(same.map((one) => one.date))]
+                  .map((date) => {
+                    const meals = same
+                      .filter((one) => one.date === date)
+                      .map((one) => tMeal(one.slot).toLowerCase())
+                      .join(', ');
+                    // The day is named where the meals are of more than one.
+                    return new Set(same.map((one) => one.date)).size > 1
+                      ? `${fmt.dayShort(date)}: ${meals}`
+                      : meals;
+                  })
+                  .join('; '),
+              })}
+            </p>
           )}
           {spreadable && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onRebalanceRest}
-              disabled={busy}
-              aria-describedby="rebalance-rest-note"
-            >
-              {t('rebalanceRest')}
-            </Button>
+            <p id="rebalance-rest-note" className="mt-1 text-xs text-muted-foreground">
+              {t('rebalanceRestNote')}
+            </p>
           )}
-          {onHistory && day && (
-            <Button type="button" variant="ghost" size="sm" onClick={onHistory}>
-              {t('toastHistory')}
-            </Button>
+          {word.reword && onReword && (
+            <p id="reword-note" className="mt-1 text-xs text-muted-foreground">
+              {t('rewordNote')}
+            </p>
           )}
-          <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
-            {t('rebalanceDismiss')}
-          </Button>
+          {rebalance !== null && rebalance.unabsorbedKcal !== 0 && (
+            <p className="mt-1 text-xs text-warning">
+              {t(rebalance.unabsorbedKcal > 0 ? 'rebalanceLeftOver' : 'rebalanceLeftUnder', {
+                kcal: Math.abs(rebalance.unabsorbedKcal),
+              })}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {word.undo && onUndoChange ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onUndoChange(word.undo!)}
+                disabled={busy}
+              >
+                {t('undoChange')}
+              </Button>
+            ) : cause ? null : swap ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onUndoSwap}
+                disabled={busy}
+              >
+                {t('undoSwap')}
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="sm" onClick={onUndo} disabled={busy}>
+                {t('rebalanceUndo')}
+              </Button>
+            )}
+            {word.reword && onReword && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onReword(word.reword!)}
+                disabled={busy}
+                aria-describedby="reword-note"
+              >
+                {t('rewordButton')}
+              </Button>
+            )}
+            {spreadable && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRebalanceRest}
+                disabled={busy}
+                aria-describedby="rebalance-rest-note"
+              >
+                {t('rebalanceRest')}
+              </Button>
+            )}
+            {onHistory && day && (
+              <Button type="button" variant="ghost" size="sm" onClick={onHistory}>
+                {t('toastHistory')}
+              </Button>
+            )}
+            <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
+              {t('rebalanceDismiss')}
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </AtTheFoot>
   );
 }

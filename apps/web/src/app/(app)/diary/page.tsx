@@ -53,6 +53,7 @@ import { RebalanceToast, toldEffects, type PlanWord } from '../meal-plans/rebala
 import { AddEntryDialog } from './add-entry-dialog';
 import { EditEntryDialog } from './edit-entry-dialog';
 import { useEntryAmount } from '@/components/diary-entry-amount';
+import { FootCard, Outcome } from '@/components/foot';
 import { RemovedBar, useRemovedLater } from '@/components/removed-later';
 import { useEatenPantry } from '@/components/eaten-pantry';
 import { WaterCard } from '@/components/water-card';
@@ -396,12 +397,9 @@ function DiaryContent() {
       </DayPicker>
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-        >
-          {error}
-        </div>
+        <FootCard>
+          <Outcome said={error} onClose={() => setError(null)} />
+        </FootCard>
       )}
       {notice && (
         <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">

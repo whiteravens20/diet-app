@@ -16,6 +16,7 @@ import { useFormat } from '@/lib/use-format';
 import { useLanding } from '@/lib/use-landing';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { FootCard, Outcome } from '@/components/foot';
 import { ReadsFailed, unread } from '@/components/load-failed';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
@@ -420,13 +421,13 @@ export function HouseholdLists({
               </div>
             </form>
           )}
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
         </CardContent>
       </Card>
+      {error && (
+        <FootCard>
+          <Outcome said={error} onClose={() => setError(null)} />
+        </FootCard>
+      )}
       {open && shown && (
         <ListView
           // Each list begins with nothing looked for and nothing open.

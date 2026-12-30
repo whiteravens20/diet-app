@@ -189,12 +189,13 @@ describe('the parts that stand over the foot of the screen', () => {
       ).map((classes) => ({ path: relative(SRC, full), classes }));
     });
 
-  it('stand over the notice, whose room it says in `--bottom-bar`, and under none of it', () => {
+  it('are the notice, and over its room the one place every other card is put in: none is fixed there by itself, over another', () => {
     const all = feet();
 
-    expect(all.length).toBeGreaterThan(3);
-    expect(
-      all.filter(({ classes }) => !classes.includes('--bottom-bar')).map(({ path }) => path),
-    ).toEqual(['components/confirm-email-notice.tsx']);
+    expect(all.map(({ path }) => path)).toEqual([
+      'components/confirm-email-notice.tsx',
+      'components/foot-place.tsx',
+    ]);
+    expect(all[1]!.classes).toContain('bottom-[calc(1rem+var(--bottom-bar,0px))]');
   });
 });

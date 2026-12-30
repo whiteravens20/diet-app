@@ -61,6 +61,7 @@ import {
   proteinPerKgIn,
   splitIn,
 } from '@/lib/own-targets-form';
+import { FootCard, Outcome } from '@/components/foot';
 import { LoadFailed } from '@/components/load-failed';
 import { OutcomeTitle } from '@/components/outcome-title';
 import { useFormat } from '@/lib/use-format';
@@ -408,9 +409,9 @@ export default function ProfilePage() {
       </p>
 
       {failed && (
-        <p role="alert" className="text-sm text-destructive wrap-anywhere">
-          {fmt.text(failed)}
-        </p>
+        <FootCard>
+          <Outcome said={fmt.text(failed)} onClose={() => setFailed(null)} />
+        </FootCard>
       )}
 
       {profiles.isLoading ? (

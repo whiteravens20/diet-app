@@ -35,6 +35,7 @@ import { Card } from '@/components/ui/card';
 import { AiMark, partInRecipe } from '@/components/ai-mark';
 import { dishDrawing, LineDrawing } from '@/components/line-drawing';
 import { EmptyState } from '@/components/empty-state';
+import { FootCard, Outcome } from '@/components/foot';
 import { PageBanner } from '@/components/page-banner';
 import { IMAGERY } from '@/lib/imagery';
 import { pageWithin } from '@/lib/pages';
@@ -540,16 +541,9 @@ function RecipesContent() {
       </div>
 
       {tab === 'mine' && submitted && (
-        <p
-          role={submitted.ok ? 'status' : 'alert'}
-          className={
-            submitted.ok
-              ? 'rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground'
-              : 'rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive'
-          }
-        >
-          {submitted.text}
-        </p>
+        <FootCard>
+          <Outcome said={submitted.text} ok={submitted.ok} onClose={() => setSubmitted(null)} />
+        </FootCard>
       )}
 
       <p aria-live="polite" className={none ? 'text-sm text-muted-foreground' : 'sr-only'}>

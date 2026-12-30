@@ -25,6 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/empty-state';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { PageBanner } from '@/components/page-banner';
+import { FootCard, Outcome } from '@/components/foot';
 import { RemovedBar, useRemovedLater } from '@/components/removed-later';
 import { ProfileChips } from '@/components/profile-chips';
 
@@ -263,9 +264,9 @@ export default function FavoritesPage() {
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+        <FootCard>
+          <Outcome said={error} onClose={() => setError(null)} />
+        </FootCard>
       )}
 
       {marks.isLoading ? (

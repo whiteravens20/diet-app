@@ -49,6 +49,7 @@ import { AiOffNote } from '@/components/ai-off-note';
 import { DisclaimerNotice } from '@/components/disclaimer-notice';
 import { useEatenPantry } from '@/components/eaten-pantry';
 import { EmptyState } from '@/components/empty-state';
+import { FootCard, Outcome } from '@/components/foot';
 import { PageBanner } from '@/components/page-banner';
 import { ProfileChips } from '@/components/profile-chips';
 import { SupplyNote } from '@/components/supply-note';
@@ -1435,26 +1436,15 @@ function MealPlansContent() {
       )}
 
       {(error || refused || inTheWay || notice) && (
-        // Over the foot of the screen, and over the bar of an address not confirmed where one stands there: what an action
-        // came to is seen from wherever it was pressed, and nothing has to move to make room for it.
-        <div className="fixed inset-x-4 bottom-[calc(1rem+var(--bottom-bar,0px))] z-40 mx-auto max-h-[50dvh] max-w-xl space-y-2 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg print:hidden">
+        <FootCard>
           {error && (
-            <div className="flex items-start justify-between gap-2">
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setError(null);
-                  setRefused(null);
-                }}
-              >
-                {tCommon('close')}
-              </Button>
-            </div>
+            <Outcome
+              said={error}
+              onClose={() => {
+                setError(null);
+                setRefused(null);
+              }}
+            />
           )}
           {refused && (
             <Button
@@ -1533,17 +1523,8 @@ function MealPlansContent() {
               </div>
             </div>
           )}
-          {notice && (
-            <div className="flex items-start justify-between gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2">
-              <p className="text-sm text-warning" role="status">
-                {notice}
-              </p>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setNotice(null)}>
-                {tCommon('close')}
-              </Button>
-            </div>
-          )}
-        </div>
+          {notice && <Outcome said={notice} ok onClose={() => setNotice(null)} />}
+        </FootCard>
       )}
 
       {rebalanceToast && (

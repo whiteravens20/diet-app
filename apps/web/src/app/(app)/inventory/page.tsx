@@ -21,6 +21,7 @@ import { Input, OptionalFrame } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/empty-state';
 import { PageBanner } from '@/components/page-banner';
+import { FootCard, Outcome } from '@/components/foot';
 import { RemovedBar, useRemovedLater } from '@/components/removed-later';
 import { ProfileChips } from '@/components/profile-chips';
 import { IMAGERY } from '@/lib/imagery';
@@ -116,7 +117,7 @@ export default function InventoryPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['inventory', activeProfileId] }),
   });
 
-  // What went wrong with a change of a row stands over the rows until the next change begins.
+  // What went wrong with a change of a row stands at the foot of the screen until the next change begins.
   const patch = useMutation({
     onMutate: () => setError(null),
     mutationFn: (v: { id: string; quantity?: number; bestBefore?: string | null }) =>
@@ -245,12 +246,9 @@ export default function InventoryPage() {
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-        >
-          {error}
-        </div>
+        <FootCard>
+          <Outcome said={error} onClose={() => setError(null)} />
+        </FootCard>
       )}
 
       {inventory.isLoading ? (

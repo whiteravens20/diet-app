@@ -19,6 +19,7 @@ import type {
   UnfilledMeal,
 } from '@diet-app/shared';
 import { weekdayOf } from '@diet-app/shared';
+import { FOOT, FootPlace } from '@/components/foot-place';
 import { api } from '@/lib/api';
 import { ApiClientError, localDate } from '@/lib/http';
 import { dayAfter, planDates } from '@/lib/plan-dates';
@@ -4969,6 +4970,8 @@ describe('the plan page, on how a plan reads', () => {
     it('says it where it is seen, and lets it be closed', async () => {
       onTheDay('2026-01-05');
       const plan = daysLong(1);
+      // The place over the foot of the screen, which the app's layout holds.
+      render(<FootPlace />);
       await open(plan);
       vi.spyOn(api, 'post').mockRejectedValue(new ApiClientError(500, 'INTERNAL', 'x'));
 
@@ -4976,7 +4979,7 @@ describe('the plan page, on how a plan reads', () => {
       await userEvent.click(screen.getByRole('button', { name: ofAMeal(messages.mealPlans.swap) }));
 
       const said = await screen.findByRole('alert');
-      expect(said.closest('.fixed')).not.toBeNull();
+      expect(document.getElementById(FOOT)).toContainElement(said);
 
       await userEvent.click(screen.getByRole('button', { name: messages.common.close }));
 
