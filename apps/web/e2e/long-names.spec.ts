@@ -2,7 +2,7 @@
 
 import type { Page } from '@playwright/test';
 import { signUp } from './accounts';
-import { expect, settled, signInHere, test } from './fixtures';
+import { barriers, expect, settled, signInHere, test } from './fixtures';
 
 const PASSWORD = 'Browser-Test-Passw0rd';
 
@@ -162,6 +162,14 @@ test('a word as long as a name can be sticks out of nothing', async ({
     await settled(page);
     await expect.poll(() => stickingOut(page), path).toEqual([]);
   }
+
+  // A day of the plan with a meal of one's own and an entry of the diary under its meals, on the colours of their times.
+  await page.goto(`/meal-plans?profile=${profile.id}&plan=${plan.id}&day=${date}`);
+  await settled(page);
+  await expect(page.getByText(aWord('Meal', 120))).toBeVisible();
+  await expect(page.getByText(aWord('Entry', 120))).toBeVisible();
+  await expect.poll(() => stickingOut(page), 'a day of the plan').toEqual([]);
+  expect(await barriers(page), 'a day of the plan').toEqual([]);
 
   // The forms that offer things by their names, each opened where it stands folded.
   await page.goto('/dashboard');

@@ -242,13 +242,11 @@ function NextMealCard({
               )}
             </div>
           </div>
-          {meal.dish && (
-            <LineDrawing
-              name={dishDrawing(meal.dish)}
-              tone={tone}
-              className="relative hidden h-24 min-w-0 flex-[0_1_12rem] @[20rem]:block @md:h-32"
-            />
-          )}
+          <LineDrawing
+            name={dishDrawing(meal.dish)}
+            tone={tone}
+            className="relative hidden h-24 min-w-0 flex-[0_1_12rem] @[20rem]:block @md:h-32"
+          />
         </div>
         {resized && (
           <p role="status" className={cn('mt-2 text-sm', tone.ink)}>
@@ -317,16 +315,14 @@ export function OtherMeals({ profile }: { profile: Profile }) {
                 {tMeal(meal.mealType)}
                 {meal.eaten && <Check className="h-3.5 w-3.5" aria-label={tDiary('eatenToggle')} />}
               </span>
-              {meal.dish && (
-                <LineDrawing
-                  name={dishDrawing(meal.dish)}
-                  tone={tone}
-                  className={cn(
-                    'relative h-14 w-full shrink-0 @[12rem]:h-16 @[15rem]:h-14 @[15rem]:w-20',
-                    meal.eaten && 'opacity-55',
-                  )}
-                />
-              )}
+              <LineDrawing
+                name={dishDrawing(meal.dish)}
+                tone={tone}
+                className={cn(
+                  'relative h-14 w-full shrink-0 @[12rem]:h-16 @[15rem]:h-14 @[15rem]:w-20',
+                  meal.eaten && 'opacity-55',
+                )}
+              />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span
                   className={cn(

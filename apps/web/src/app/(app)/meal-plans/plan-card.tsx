@@ -1227,16 +1227,14 @@ export function PlanCard({
                           </span>
                         </span>
                         <span className="-mb-1.5 -mr-[min(0.375rem,1.5vw)] ml-auto flex shrink-0 flex-col items-end">
-                          {!isCustom && m.recipe && (
-                            <LineDrawing
-                              name={dishDrawing(m.recipe.dish)}
-                              tone={tone}
-                              className={cn(
-                                'relative mr-1.5 h-[min(3.5rem,15vw)] w-[min(5rem,21vw)] sm:h-16 sm:w-24',
-                                eaten && 'opacity-55',
-                              )}
-                            />
-                          )}
+                          <LineDrawing
+                            name={dishDrawing(isCustom ? null : m.recipe!.dish)}
+                            tone={tone}
+                            className={cn(
+                              'relative mr-1.5 h-[min(3.5rem,15vw)] w-[min(5rem,21vw)] sm:h-16 sm:w-24',
+                              eaten && 'opacity-55',
+                            )}
+                          />
                           {!folded && (
                             <Button
                               type="button"
@@ -2457,9 +2455,9 @@ function DaySettingsLine({ day }: { day: MealPlanDay }) {
 const DAY_ORDER: readonly string[] = MEAL_SLOTS_BY_COUNT[5]!;
 
 /**
- * Entries of the day's diary in a plan, each under the meal it was written
- * for: what it is, how much, its figures and that it is the diary's, which
- * changes and removes it. A press on one opens the diary of that day.
+ * What a day held beside this plan's meals, each under the meals of its time of day and in their colour, paler: what the
+ * profile's other plans had eaten then, before the entries of the diary, which changes and removes them. A press anywhere
+ * on one opens it where it stands.
  */
 function DiaryLines({
   entries,
@@ -2468,69 +2466,82 @@ function DiaryLines({
   date,
 }: {
   entries: readonly DiaryEntry[];
-  /** What the profile's other plans that hold the day had eaten at this time of day, before the entries. */
   others: readonly EatenInOtherPlan[];
   profileId: string;
   date: string;
 }) {
   const t = useTranslations('mealPlans');
-  const tMeal = useTranslations('enums.mealType');
   const amountOf = useEntryAmount();
-  const fmt = useFormat();
-  const named = (mealType: string) =>
-    tMeal.has(mealType) ? tMeal(mealType) : mealType.replace('_', ' ');
   return [
     ...others.map((meal) => (
-      <li key={meal.id} className="space-y-1 py-2">
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 break-words pl-6">
-          <span className="text-muted-foreground">{named(meal.mealType)}</span>
-          <span aria-hidden className="hidden sm:inline">
-            ·
-          </span>
-          <Link
-            href={`/meal-plans?profile=${profileId}&plan=${meal.planId}&day=${date}&meal=${meal.id}`}
-            aria-label={t('openOtherPlan', { name: meal.name })}
-            className="font-medium text-primary wrap-anywhere hover:underline"
-          >
-            {fmt.text(meal.name)}
-          </Link>
-          <span className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-            {t('fromOtherPlanChip')}
-          </span>
-        </p>
-        <MacrosLine nutrition={meal.nutrition} />
-      </li>
+      <DayLine
+        key={meal.id}
+        {...meal}
+        href={`/meal-plans?profile=${profileId}&plan=${meal.planId}&day=${date}&meal=${meal.id}`}
+        called={t('openOtherPlan', { name: meal.name })}
+        chips={[t('fromOtherPlanChip')]}
+      />
     )),
     ...entries.map((entry) => (
-      <li key={entry.id} className="space-y-1 py-2">
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 break-words pl-6">
-          <span className="text-muted-foreground">
-            {tMeal.has(entry.mealType) ? tMeal(entry.mealType) : entry.mealType.replace('_', ' ')}
-          </span>
-          <span aria-hidden className="hidden sm:inline">
-            ·
-          </span>
-          <Link
-            href={`/diary?profile=${profileId}&date=${date}`}
-            aria-label={t('openInDiary', { name: entry.name })}
-            className="font-medium text-primary wrap-anywhere hover:underline"
-          >
-            {fmt.text(entry.name)}
-          </Link>
-          <span className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-            {t('fromDiaryChip')}
-          </span>
-          {entry.estimated && (
-            <span className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-              {t('estimatedChip')}
-            </span>
-          )}
-        </p>
-        <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">{amountOf(entry)}</p>
-        <MacrosLine nutrition={entry.nutrition} />
-      </li>
+      <DayLine
+        key={entry.id}
+        {...entry}
+        href={`/diary?profile=${profileId}&date=${date}`}
+        called={t('openInDiary', { name: entry.name })}
+        chips={[t('fromDiaryChip'), ...(entry.estimated ? [t('estimatedChip')] : [])]}
+        amount={amountOf(entry)}
+      />
     )),
   ];
+}
+
+/** One of them: its time of day and where it is from, its name, and what it comes to. */
+function DayLine({
+  mealType,
+  name,
+  nutrition,
+  href,
+  called,
+  chips,
+  amount,
+}: Pick<DiaryEntry, 'mealType' | 'name' | 'nutrition'> & {
+  href: string;
+  called: string;
+  chips: string[];
+  amount?: string;
+}) {
+  const tMeal = useTranslations('enums.mealType');
+  const macrosInWords = useMacrosInWords();
+  const fmt = useFormat();
+  const tone = DAY_TONE[mealType];
+  return (
+    <li
+      className={cn(
+        'relative ml-[min(1.5rem,6.7vw)] break-words rounded-lg border p-[min(0.75rem,3vw)]',
+        tone.pale,
+        tone.edge,
+      )}
+    >
+      <span className={cn('mr-2 text-xs font-semibold', tone.ink)}>{tMeal(mealType)}</span>
+      {chips.map((chip) => (
+        <span key={chip} className={CHIP}>
+          {chip}
+        </span>
+      ))}
+      <Link
+        href={href}
+        aria-label={called}
+        className="block font-medium wrap-anywhere after:absolute after:inset-0 hover:underline"
+      >
+        {fmt.text(name)}
+      </Link>
+      <span className={cn('block text-xs tabular-nums', tone.ink)}>
+        {[amount, `${fmt.number(nutrition.calories)}\u00a0kcal`, macrosInWords(nutrition)]
+          .filter(Boolean)
+          .join(DOT)}
+      </span>
+    </li>
+  );
 }
 
 /**
@@ -2544,20 +2555,6 @@ function useMacrosInWords() {
     (['protein', 'fat', 'carbs'] as const)
       .map((macro) => held(`${t(macro)} ${fmt.unit(nutrition[macro], 'gram')}`))
       .join(DOT);
-}
-
-/** What a meal of another plan or an entry of the diary holds, under its name. */
-function MacrosLine({
-  nutrition,
-}: {
-  nutrition: { calories: number; protein: number; fat: number; carbs: number };
-}) {
-  const fmt = useFormat();
-  return (
-    <p className="ml-[min(1.5rem,6.7vw)] text-xs text-muted-foreground">
-      {`${useMacrosInWords()(nutrition)}${DOT}${fmt.number(nutrition.calories)}\u00a0kcal`}
-    </p>
-  );
 }
 
 /** The controls of a meal that ask for an offer: where the wait of the offer is said. */

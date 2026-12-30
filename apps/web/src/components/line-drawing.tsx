@@ -4,14 +4,16 @@ import type { DishKind } from '@diet-app/shared';
 import { cn } from '@/lib/utils';
 
 /** The drawings in `public/drawings`, each kept as two masks: `<name>-line.webp` and `<name>-fill.webp`. */
-export type DrawingName = 'shoot-a' | 'vegetables-a' | `dish-${Exclude<DishKind, 'plate'>}`;
+export type DrawingName =
+  'shoot-a' | 'vegetables-a' | 'dish-own' | `dish-${Exclude<DishKind, 'plate'>}`;
 
 /**
  * The drawing of a kind of dish, in the place of a recipe's photo. A dish of no kind of its own (`plate`: vegetables,
- * cheese) has the bowl of vegetables, which passes for no food the dish may not hold.
+ * cheese) has the bowl of vegetables, which passes for no food the dish may not hold. A meal of one's own, which has no
+ * recipe and no kind, has a plate laid for a meal with nothing on it: what is eaten then is nobody's to say.
  */
-export const dishDrawing = (kind: DishKind): DrawingName =>
-  `dish-${kind === 'plate' ? 'salad' : kind}`;
+export const dishDrawing = (kind: DishKind | null): DrawingName =>
+  `dish-${kind === 'plate' ? 'salad' : (kind ?? 'own')}`;
 
 /** The two colours a drawing is painted in, as classes: that of what it holds and that of its line. */
 export interface DrawingTone {

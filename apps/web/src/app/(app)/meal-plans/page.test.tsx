@@ -2897,6 +2897,8 @@ describe('the plan page, on how a day stands against its target', () => {
     await userEvent.click(await screen.findByText(wholeText('1-day plan · Vegan')));
 
     const meal = (await screen.findByText('Pierogi of my aunt')).closest('li')!;
+    // What is in it nobody said: the drawing is a plate laid for a meal, and no dish.
+    expect(meal.querySelector('[style*="/drawings/dish-own-line.webp"]')).toBeInTheDocument();
     const figures = within(meal).getByText(
       wholeText('520 kcal · Protein 18 g · Fat 14 g · Carbs 80 g'),
     );
@@ -3090,11 +3092,15 @@ describe('the plan page, on how a day stands against its target', () => {
       yoghurt.getByRole('link', { name: 'Open in the diary: Natural yoghurt' }),
     ).toHaveAttribute('href', `/diary?profile=${aPlan().profileId}&date=${today}`);
     expect(yoghurt.getByText(messages.mealPlans.fromDiaryChip)).toBeVisible();
-    expect(yoghurt.getByText('150 g')).toBeVisible();
+    expect(yoghurt.getByText(/^150\sg\s·\s/)).toBeVisible();
     expect(
       within(rows[3] as HTMLElement).getByText(messages.mealPlans.estimatedChip),
     ).toBeVisible();
-    expect(within(rows[3] as HTMLElement).getByText('1 serving')).toBeVisible();
+    expect(within(rows[3] as HTMLElement).getByText(/^1\sserving\s·\s/)).toBeVisible();
+    // In the colour of the time of day it was eaten at, as the meals it stands under.
+    expect(rows[1]).toHaveClass('bg-morning/45');
+    expect(rows[3]).toHaveClass('bg-afternoon/45');
+    expect(rows[5]).toHaveClass('bg-evening/45');
   });
 
   it("shows what another plan of the profile had eaten on the day where its meal stands, linked to that plan, and counts it in the day's line", async () => {
@@ -3134,12 +3140,12 @@ describe('the plan page, on how a day stands against its target', () => {
       within(eggs.closest('li')!).getByText(messages.mealPlans.fromOtherPlanChip),
     ).toBeVisible();
     // Each name keeps its figure and unit, and the line breaks only after a dot.
-    const figures = within(eggs.closest('li')!).getByText(/^Protein/);
+    const figures = within(eggs.closest('li')!).getByText(/Protein/);
     expect(figures.textContent!.split(' ').map(plain)).toEqual([
+      '413 kcal ·',
       'Protein 22 g ·',
       'Fat 25 g ·',
-      'Carbs 20 g ·',
-      '413 kcal',
+      'Carbs 20 g',
     ]);
     expect(
       screen.getByText(spaced('What was eaten from another plan adds 413 kcal to this day.')),

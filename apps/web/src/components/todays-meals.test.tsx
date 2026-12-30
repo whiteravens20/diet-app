@@ -1,5 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { existsSync } from 'node:fs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -211,11 +212,20 @@ describe("the day's meals on the dashboard", () => {
     expect(await screen.findByText(wholeLine('Zostało na dziś: śniadanie'))).toBeInTheDocument();
   });
 
-  it("offer no recipe for a meal of one's own, which has none", async () => {
-    shown({ meals: [{ ...lunch, recipeId: null, dish: null }] });
+  it("offer no recipe for a meal of one's own, which has none, and draw a plate laid for a meal", async () => {
+    shown({
+      meals: [
+        { ...breakfast, eaten: false, recipeId: null, dish: null },
+        { ...lunch, recipeId: null, dish: null },
+      ],
+    });
 
-    await screen.findByRole('button', { name: 'Eaten: Lentil soup' });
+    await screen.findAllByText('Lentil soup');
     expect(screen.queryByRole('link', { name: texts.recipe })).toBeNull();
+    // On the card of the next meal and on the small one of another.
+    expect(document.querySelectorAll('[style*="/drawings/dish-own-line.webp"]')).toHaveLength(2);
+    expect(existsSync('public/drawings/dish-own-line.webp')).toBe(true);
+    expect(existsSync('public/drawings/dish-own-fill.webp')).toBe(true);
   });
 
   it('invite to a plan on a day without one, and say when the next begins', async () => {
