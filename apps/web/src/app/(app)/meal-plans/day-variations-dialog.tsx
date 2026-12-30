@@ -49,7 +49,6 @@ export function DayVariationsDialog({
   const fmt = useFormat();
   const errorText = useErrorText();
   const qc = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
   // The ways as a model weighed them, once one was asked: they stand in the place of the ways as they came first.
   const [weighed, setWeighed] = useState<DayVariations | null>(null);
   const [only, setOnly] = useState(false);
@@ -67,12 +66,10 @@ export function DayVariationsDialog({
   const weigh = useMutation({
     mutationFn: () => api.post<DayVariations>(path, { weigh: true }),
     onSuccess: (answer) => {
-      setError(null);
       setWeighed(answer);
       // A model was asked: that counts against the allowance, whoever put the order in the end.
       void qc.invalidateQueries({ queryKey: ['ai-quota'] });
     },
-    onError: (e: unknown) => setError(errorText(e, t('errLoad'))),
   });
   const shown = weighed ?? first.data;
   const take = useMutation({
@@ -84,11 +81,8 @@ export function DayVariationsDialog({
     onSuccess: (changed) => {
       onChanged(changed);
     },
-    onError: (e: unknown) => {
-      // The offer was for the plan as it was: where the plan changed, the page reads it anew.
-      onChanged();
-      setError(errorText(e, t('errTake')));
-    },
+    // The offer was for the plan as it was: where the plan changed, the page reads it anew.
+    onError: () => onChanged(),
   });
 
   const busy = take.isPending || weigh.isPending;
@@ -155,6 +149,12 @@ export function DayVariationsDialog({
                         {t('take')}
                       </Button>
                     </div>
+                    {/* Under the button pressed: at the window's end it would be out of sight. */}
+                    {take.isError && take.variables === way.offer && (
+                      <p role="alert" className="text-sm text-destructive">
+                        {errorText(take.error, t('errTake'))}
+                      </p>
+                    )}
                     <ModelSays reason={way.reason} />
                     <ul className="space-y-0.5 text-sm">
                       {way.meals.map((meal) => (
@@ -196,9 +196,9 @@ export function DayVariationsDialog({
             )}
           </>
         )}
-        {error && (
+        {weigh.isError && (
           <p role="alert" className="text-sm text-destructive">
-            {error}
+            {errorText(weigh.error, t('errLoad'))}
           </p>
         )}
         <WeighedLine aiMeta={weighed?.aiMeta ?? null} />

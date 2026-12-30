@@ -327,14 +327,18 @@ describe('the window that offers other ways to fill a day', () => {
 
   it('says so when the plan had changed under the offer, and tells the page to read the plan anew', async () => {
     const { dialog, post, onClose, onChanged } = await opened(
-      theWays([aWay('offer-1', 'Lentil soup')]),
+      theWays([aWay('offer-1', 'Lentil soup'), aWay('offer-2', 'Tofu bowl')]),
     );
     await dialog.findByText('Way 1');
     post.mockRejectedValueOnce(new ApiClientError(409, 'PLAN_CHANGED', 'The plan changed.'));
 
-    await userEvent.click(dialog.getByRole('button', { name: texts.take }));
+    await userEvent.click(within(ways(dialog)[0]!).getByRole('button', { name: texts.take }));
 
-    expect(await dialog.findByRole('alert')).toHaveTextContent(messages.errors.PLAN_CHANGED);
+    // Under the button that was pressed, and once: the window's end may be out of sight.
+    expect(await within(ways(dialog)[0]!).findByRole('alert')).toHaveTextContent(
+      messages.errors.PLAN_CHANGED,
+    );
+    expect(dialog.getAllByRole('alert')).toHaveLength(1);
     expect(onChanged).toHaveBeenCalledOnce();
     expect(onClose).not.toHaveBeenCalled();
   });
