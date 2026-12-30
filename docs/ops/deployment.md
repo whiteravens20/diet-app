@@ -9,12 +9,12 @@ Alpine, non-root, with no package manager inside. Every service runs from it and
 differs only by its command, so one tag pins the whole application and the web can
 never be from a different version than the API it talks to.
 
-| Role                   | Command                                                            |
-| ---------------------- | ------------------------------------------------------------------ |
-| API                    | `node apps/api/dist/main.js` (the image's default)                 |
-| Scheduled-tasks worker | `node apps/api/dist/worker.js`                                     |
-| Migrations (`db-init`) | `/app/node_modules/.bin/prisma migrate deploy`, in `/app/apps/api` |
-| Web front-end          | `node /web/apps/web/server.js` (Next.js standalone output)         |
+| Role                   | Command                                                    |
+| ---------------------- | ---------------------------------------------------------- |
+| API                    | `node apps/api/dist/main.js` (the image's default)         |
+| Scheduled-tasks worker | `node apps/api/dist/worker.js`                             |
+| Migrations (`db-init`) | `node dist/db-init.js`, in `/app/apps/api`                 |
+| Web front-end          | `node /web/apps/web/server.js` (Next.js standalone output) |
 
 Build context is the repo root. The `release.yml` workflow builds the image on a
 `vX.Y.Z` tag of `main` and pushes it to GHCR with provenance + SBOM by its digest
