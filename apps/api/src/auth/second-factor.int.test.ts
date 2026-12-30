@@ -15,6 +15,7 @@ import { aSession, aUser, as, asAdmin, race, type TestUser } from '../testing/fa
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { AccountSecondFactor } from './account-second-factor.service.js';
 import { AuthService } from './auth.service.js';
+import { pruneChallenges } from './ended-sign-ins.js';
 import { SessionsService } from './sessions.service.js';
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
@@ -755,7 +756,7 @@ describe('the second step of signing in', () => {
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
 
-    expect(await t.app.get(AccountSecondFactor).prune()).toBe(2);
+    expect(await pruneChallenges(t.prisma)).toBe(2);
 
     expect(
       (await t.prisma.signInChallenge.findMany()).map((challenge) => challenge.tokenHash),

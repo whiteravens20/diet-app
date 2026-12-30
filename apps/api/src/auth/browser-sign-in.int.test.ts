@@ -8,6 +8,7 @@ import { resetDatabase } from '../testing/database.js';
 import { aSession, aUser, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
 import { BrowserSignIn } from './browser-sign-in.service.js';
+import { pruneBrowserCodes } from './ended-sign-ins.js';
 import { type OpenedSession, SessionsService } from './sessions.service.js';
 
 // The address the test application is reached at by browsers.
@@ -328,7 +329,7 @@ describe('a browser signed in from an application', () => {
       data: { createdAt: new Date(Date.now() - 25 * 3_600_000) },
     });
 
-    expect(await browsers.prune()).toBe(1);
+    expect(await pruneBrowserCodes(t.prisma)).toBe(1);
 
     const left = await t.prisma.browserSignInCode.findMany({ where: { userId: user.id } });
     expect(left.map((row) => row.codeHash)).toEqual([sha256(recent.code)]);

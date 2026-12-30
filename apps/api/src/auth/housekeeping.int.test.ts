@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resetDatabase } from '../testing/database.js';
 import { aSession, aUser, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
+import { pruneSessions } from './ended-sign-ins.js';
 import { pruneLinks } from './one-time-links.js';
 import { SessionsService, USED_TOKENS_KEPT } from './sessions.service.js';
 
@@ -56,7 +57,7 @@ describe('what the worker clears away of sessions and links', () => {
         data: { expiresAt: new Date(Date.now() - 1000) },
       });
 
-      expect(await sessions.prune()).toBe(4);
+      expect(await pruneSessions(t.prisma)).toBe(4);
 
       expect(await rowsOf(signedOut.sessionId)).toBe(0);
       expect(await rowsOf(ranOut.sessionId)).toBe(0);
@@ -68,7 +69,7 @@ describe('what the worker clears away of sessions and links', () => {
       const second = (await sessions.refresh(open.tokens.refreshToken)).tokens.refreshToken;
       await later();
 
-      expect(await sessions.prune()).toBe(0);
+      expect(await pruneSessions(t.prisma)).toBe(0);
 
       expect(await rowsOf(open.sessionId)).toBe(2);
       await expect(sessions.refresh(open.tokens.refreshToken)).rejects.toMatchObject({
@@ -134,7 +135,7 @@ describe('what the worker clears away of sessions and links', () => {
       const other = await aUser(t);
       await sessions.endAll(user.id);
 
-      await sessions.prune();
+      await pruneSessions(t.prisma);
 
       expect(await t.prisma.refreshToken.count({ where: { userId: user.id } })).toBe(0);
       expect(await t.prisma.refreshToken.count({ where: { userId: other.id } })).toBe(1);

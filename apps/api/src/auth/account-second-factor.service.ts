@@ -199,15 +199,6 @@ export class AccountSecondFactor {
     return challenge.user;
   }
 
-  /** Remove the challenges nobody can answer any more. Returns how many were removed. */
-  async prune(): Promise<number> {
-    return (
-      await this.prisma.signInChallenge.deleteMany({
-        where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lt: new Date() } }] },
-      })
-    ).count;
-  }
-
   /**
    * For what changes or ends the account of `holder`, who has shown its password: with the second factor on, a code as
    * well, checked as the sign-in's second step checks one (its waits and its guard against a code used twice

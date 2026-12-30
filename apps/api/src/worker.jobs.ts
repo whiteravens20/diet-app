@@ -1,10 +1,8 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { INestApplicationContext, Logger } from '@nestjs/common';
-import { AccountSecondFactor } from './auth/account-second-factor.service.js';
-import { BrowserSignIn } from './auth/browser-sign-in.service.js';
+import { pruneBrowserCodes, pruneChallenges, pruneSessions } from './auth/ended-sign-ins.js';
 import { pruneLinks } from './auth/one-time-links.js';
-import { SessionsService } from './auth/sessions.service.js';
 import { pruneIdempotencyKeys } from './common/idempotency.js';
 import { pruneLimitLogs } from './common/limit-logs.js';
 import { pruneSignOuts } from './common/panel-sign-outs.js';
@@ -36,9 +34,6 @@ export function workerJobs(app: INestApplicationContext, logger: Logger): Job[] 
   const diaryReminders = app.get(DiaryReminderService);
   const notifications = app.get(NotificationsService);
   const personalRecipes = app.get(PersonalRecipesService);
-  const sessions = app.get(SessionsService);
-  const secondFactor = app.get(AccountSecondFactor);
-  const browsers = app.get(BrowserSignIn);
   const prisma = app.get(PrismaService);
   const products = app.get(ProductImport);
 
@@ -68,9 +63,11 @@ export function workerJobs(app: INestApplicationContext, logger: Logger): Job[] 
     [
       'removal of ended sessions and of links that can no longer be followed',
       async () => {
-        const tokens = (await sessions.prune()) + (await pruneSignOuts(prisma));
+        const tokens = (await pruneSessions(prisma)) + (await pruneSignOuts(prisma));
         const links =
-          (await pruneLinks(prisma)) + (await secondFactor.prune()) + (await browsers.prune());
+          (await pruneLinks(prisma)) +
+          (await pruneChallenges(prisma)) +
+          (await pruneBrowserCodes(prisma));
         if (tokens + links > 0)
           logger.log(
             `Removed ${tokens} token(s) and sign-out(s) of ended sessions and ${links} used or expired link(s), sign-in challenge(s) and browser code(s).`,

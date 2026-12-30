@@ -17,7 +17,6 @@ const BROWSER_SESSION_SECONDS = 86_400;
 const MOST_CODES_AN_HOUR = 30;
 
 const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
 
 const refused = (): UnauthorizedException =>
   new UnauthorizedException({
@@ -123,14 +122,6 @@ export class BrowserSignIn {
     if (!found || found.usedAt || found.expiresAt <= now) throw refused();
     if (!(await this.sessions.isOpen(found.userId, found.sessionId))) throw refused();
     return found;
-  }
-
-  /** Remove the codes of more than a day ago: an hour's count no longer takes them in. Returns how many were removed. */
-  async prune(): Promise<number> {
-    const { count } = await this.prisma.browserSignInCode.deleteMany({
-      where: { createdAt: { lt: new Date(Date.now() - DAY_MS) } },
-    });
-    return count;
   }
 }
 

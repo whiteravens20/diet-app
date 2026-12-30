@@ -293,23 +293,6 @@ export class SessionsService {
   }
 
   /**
-   * Remove the tokens of sessions that have ended: signed out of, run out, or
-   * not used for the refresh lifetime. The newest used tokens of a session
-   * that is open stay, so that one presented a second time is still found out.
-   * Returns how many were removed.
-   */
-  async prune(): Promise<number> {
-    return this.prisma.$executeRaw`
-      DELETE FROM "RefreshToken" token
-      WHERE NOT EXISTS (
-        SELECT 1 FROM "RefreshToken" usable
-        WHERE usable."familyId" = token."familyId"
-          AND usable."rotatedAt" IS NULL AND usable."revokedAt" IS NULL
-          AND usable."expiresAt" > NOW() AND usable."familyExpiresAt" > NOW()
-      )`;
-  }
-
-  /**
    * End the sessions of an account, or those of them `which` names, and say how many of their tokens that took. The
    * account is held: a refresh under way has then left the token it answers with, which ends too.
    */
