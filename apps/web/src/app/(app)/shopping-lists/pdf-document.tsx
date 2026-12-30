@@ -7,7 +7,7 @@ import type { DisplayUnit } from '@diet-app/shared';
 import type { ShownItem, ShownList } from './list-view';
 import { ensureFontRegistered, Mark } from '@/lib/pdf-common';
 import { saveFile } from '@/lib/save-file';
-import { packsStand, packsText } from './packs';
+import { packsStand, packsText, stillToBuy } from './packs';
 import { rowAmount } from './row-amount';
 import { DOT } from '@/lib/figure-line';
 
@@ -236,7 +236,7 @@ function buildPretty(opts: BuildOpts) {
     // Auto-mark items fully covered by the pantry — nothing to buy means the
     // shopper can ignore the row, but it still appears so they can see "this
     // recipe needed flour, you already have it".
-    const isCovered = i.toBuyQuantity === 0 && i.alreadyHaveQuantity > 0;
+    const isCovered = stillToBuy(i) === 0 && i.alreadyHaveQuantity > 0;
     const isChecked = i.checked || isCovered;
     return (
       <View key={i.id} style={prettyStyles.item} wrap={false}>
@@ -263,7 +263,7 @@ function buildPretty(opts: BuildOpts) {
             ))}
           </View>
           <Text style={prettyStyles.qty}>
-            {rowAmount(i.toBuyQuantity, i, formatQty)}
+            {rowAmount(stillToBuy(i), i, formatQty)}
             {i.alreadyHaveQuantity > 0 && (
               <Text style={prettyStyles.qtyOf}> {ofLabel(i.totalQuantity)}</Text>
             )}
@@ -285,8 +285,10 @@ function buildPretty(opts: BuildOpts) {
 
   function renderGroup(g: ShownList['groups'][number]) {
     return (
-      <View key={g.category} style={sharedStyles.section} wrap={false}>
-        <Text style={sharedStyles.sectionTitle}>{categoryLabel(g.category)}</Text>
+      <View key={g.category} style={sharedStyles.section}>
+        <Text style={sharedStyles.sectionTitle} minPresenceAhead={40}>
+          {categoryLabel(g.category)}
+        </Text>
         {g.items.map(renderItem)}
       </View>
     );
@@ -332,7 +334,7 @@ function buildFoldable(opts: BuildOpts) {
   const { leftGroups, rightGroups } = splitGroups(list);
 
   function renderItem(i: ShownItem) {
-    const isCovered = i.toBuyQuantity === 0 && i.alreadyHaveQuantity > 0;
+    const isCovered = stillToBuy(i) === 0 && i.alreadyHaveQuantity > 0;
     const isChecked = i.checked || isCovered;
     return (
       <View key={i.id} style={foldableStyles.item} wrap={false}>
@@ -358,7 +360,7 @@ function buildFoldable(opts: BuildOpts) {
           ))}
         </View>
         <Text style={foldableStyles.qty}>
-          {rowAmount(i.toBuyQuantity, i, formatQty)}
+          {rowAmount(stillToBuy(i), i, formatQty)}
           {i.alreadyHaveQuantity > 0 && (
             <Text style={foldableStyles.qtyOf}> {ofLabel(i.totalQuantity)}</Text>
           )}

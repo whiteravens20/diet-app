@@ -31,7 +31,7 @@ import { useFormat } from '@/lib/use-format';
 import { cn } from '@/lib/utils';
 import { AiOffNote } from '@/components/ai-off-note';
 import { Skeleton } from '@/components/ui/skeleton';
-import { laterLines, packsStand, packsText } from './packs';
+import { laterLines, packsStand, packsText, stillToBuy } from './packs';
 import { useCountedInGrams } from './counted-in-grams';
 import { rowAmount } from './row-amount';
 
@@ -215,9 +215,6 @@ export function ListView({
   /** Of a row of fresh meat or fish, which of its packs to buy later and from which day. */
   const laterOf = (item: ShoppingListItem): string[] =>
     laterLines(item, (values) => t('buyLater', values), fmt.dayShort);
-  /** What is still to be obtained for a row: its need less everything the user has for it. */
-  const stillToBuy = (item: ShoppingListItem): number =>
-    Math.max(0, item.totalQuantity - (item.purchasedQuantity ?? item.alreadyHaveQuantity));
   const everyItem = list.groups.flatMap((group) => group.items);
   const open = everyItem.filter((item) => !item.checked);
 

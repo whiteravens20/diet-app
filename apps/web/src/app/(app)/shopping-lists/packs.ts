@@ -10,6 +10,10 @@ export const packsText = (
   amount: (quantity: number, unit: DisplayUnit) => string,
 ): string => `${packs.count} × ${amount(packs.size, packs.sizeUnit)}`;
 
+/** What is still to be obtained for a row, on the screen, in a message and on paper: its need less everything the user has for it. */
+export const stillToBuy = (item: ShoppingListItem): number =>
+  Math.max(0, item.totalQuantity - (item.purchasedQuantity ?? item.alreadyHaveQuantity));
+
 /**
  * Whether the packs of a row are what is still to be bought of it: they are
  * counted from the need less what is at home, so they say nothing once a part
