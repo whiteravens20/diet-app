@@ -202,6 +202,7 @@
     }
   },
   "auth": {
+    "checkNotLoaded": "Nie udało się wczytać sprawdzenia Cloudflare, a\u00a0bez niego nie da się wysłać formularza. Zezwól w\u00a0przeglądarce na challenges.cloudflare.com albo spróbuj ponownie.",
     "welcomeBack": "Zaloguj się",
     "sessionUnreachable": "Nie udało się teraz połączyć z Twoją sesją. Sprawdź połączenie i spróbuj ponownie.",
     "createAccount": "Załóż konto",

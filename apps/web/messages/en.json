@@ -202,6 +202,7 @@
     }
   },
   "auth": {
+    "checkNotLoaded": "Cloudflare's check could not be loaded, and the form cannot be sent without it. Allow challenges.cloudflare.com in your browser, or try again.",
     "welcomeBack": "Sign in",
     "sessionUnreachable": "Your session could not be reached just now. Check your connection and try again.",
     "createAccount": "Create your account",

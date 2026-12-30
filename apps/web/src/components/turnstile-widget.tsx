@@ -2,7 +2,8 @@
 
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Cloudflare Turnstile widget. Loads the Turnstile script once, renders an
@@ -51,7 +52,11 @@ function loadScript(): Promise<void> {
     script.async = true;
     script.defer = true;
     script.addEventListener('load', () => resolve());
-    script.addEventListener('error', () => reject(new Error('turnstile script failed')));
+    script.addEventListener('error', () => {
+      // Out of the page, so that whoever asks next fetches it again and does not wait for this one.
+      script.remove();
+      reject(new Error('turnstile script failed'));
+    });
     document.head.appendChild(script);
   });
 }
@@ -63,7 +68,12 @@ export function TurnstileWidget({
   siteKey: string;
   onToken: (token: string | null) => void;
 }) {
+  const t = useTranslations('auth');
+  const tCommon = useTranslations('common');
   const container = useRef<HTMLDivElement>(null);
+  /** The script could not be fetched: a content blocker, a filter of names, an outage. */
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // Keep the latest onToken without re-rendering the widget when the parent
   // re-renders (a fresh callback identity would otherwise re-init the widget).
   const onTokenRef = useRef(onToken);
@@ -74,7 +84,7 @@ export function TurnstileWidget({
   useEffect(() => {
     let widgetId: string | undefined;
     let cancelled = false;
-    void loadScript().then(() => {
+    const render = () => {
       if (cancelled || !container.current || !window.turnstile) return;
       widgetId = window.turnstile.render(container.current, {
         sitekey: siteKey,
@@ -83,12 +93,34 @@ export function TurnstileWidget({
         'error-callback': () => onTokenRef.current(null),
         theme: 'auto',
       });
+    };
+    loadScript().then(render, () => {
+      if (!cancelled) setFailed(true);
     });
     return () => {
       cancelled = true;
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [siteKey]);
+  }, [siteKey, attempt]);
 
-  return <div ref={container} className="flex justify-center" />;
+  return (
+    <>
+      <div ref={container} className="flex justify-center" />
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('checkNotLoaded')}{' '}
+          <button
+            type="button"
+            className="font-medium underline underline-offset-2"
+            onClick={() => {
+              setFailed(false);
+              setAttempt((count) => count + 1);
+            }}
+          >
+            {tCommon('retry')}
+          </button>
+        </p>
+      )}
+    </>
+  );
 }
