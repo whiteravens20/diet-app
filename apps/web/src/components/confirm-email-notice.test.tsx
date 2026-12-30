@@ -1,5 +1,7 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -170,5 +172,29 @@ describe('the notice of an address that is not confirmed', () => {
     const mailless = shown(false, { mail: false });
     await settled();
     expect(mailless.container).toBeEmptyDOMElement();
+  });
+});
+
+describe('the parts that stand over the foot of the screen', () => {
+  const SRC = join(__dirname, '..');
+
+  /** The classes of each part fixed at the foot, by the file it is in. */
+  const feet = (dir: string = SRC): { path: string; classes: string }[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) return feet(full);
+      if (!entry.name.endsWith('.tsx') || entry.name.endsWith('.test.tsx')) return [];
+      return (
+        readFileSync(full, 'utf8').match(/"[^"\n]*\bfixed\b[^"\n]*\bbottom-[^"\n]*"/g) ?? []
+      ).map((classes) => ({ path: relative(SRC, full), classes }));
+    });
+
+  it('stand over the notice, whose room it says in `--bottom-bar`, and under none of it', () => {
+    const all = feet();
+
+    expect(all.length).toBeGreaterThan(3);
+    expect(
+      all.filter(({ classes }) => !classes.includes('--bottom-bar')).map(({ path }) => path),
+    ).toEqual(['components/confirm-email-notice.tsx']);
   });
 });

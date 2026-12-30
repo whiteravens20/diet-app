@@ -1435,8 +1435,9 @@ function MealPlansContent() {
       )}
 
       {(error || refused || inTheWay || notice) && (
-        // Over the foot of the screen: what an action came to is seen from wherever it was pressed, and nothing has to move to make room for it.
-        <div className="fixed inset-x-4 bottom-4 z-40 mx-auto max-h-[50dvh] max-w-xl space-y-2 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg print:hidden">
+        // Over the foot of the screen, and over the bar of an address not confirmed where one stands there: what an action
+        // came to is seen from wherever it was pressed, and nothing has to move to make room for it.
+        <div className="fixed inset-x-4 bottom-[calc(1rem+var(--bottom-bar,0px))] z-40 mx-auto max-h-[50dvh] max-w-xl space-y-2 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg print:hidden">
           {error && (
             <div className="flex items-start justify-between gap-2">
               <p role="alert" className="text-sm text-destructive">
