@@ -1,12 +1,15 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
 import type { INestApplicationContext, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SeedRunner } from './admin/seed/runner.js';
 import { runAlone } from './common/job-lock.js';
+import { workerEnvSchema } from './config/env.js';
 import { PlanGenerationService } from './meal-plans/plan-generation.service.js';
 import { PrismaService } from './prisma/prisma.service.js';
+import { ProductImport } from './products/product-import.js';
 import { resetDatabase } from './testing/database.js';
 import { aProfile, aUser } from './testing/factories.js';
 import { createTestApp, type TestApp } from './testing/test-app.js';
@@ -72,6 +75,38 @@ describe('the worker', () => {
     expect(jobs.length).toBeGreaterThan(0);
     expect(() => worker.get(PlanGenerationService, { strict: false })).toThrow();
     expect(() => worker.get(SeedRunner, { strict: false })).toThrow();
+  });
+
+  it("holds none of the API's secrets, though they stand in the environment it was started in", () => {
+    for (const key of [
+      'JWT_ACCESS_SECRET',
+      'AI_KEY_ENCRYPTION_SECRET',
+      'DATA_ENCRYPTION_SECRET',
+      'ADMIN_PASSWORD',
+    ]) {
+      expect(t.app.get(ConfigService).get(key), key).toBeTruthy();
+      expect(worker.get(ConfigService).get(key), key).toBeUndefined();
+    }
+  });
+
+  it('reads no setting it is not told, as it starts, runs its jobs and looks at the import', async () => {
+    const { WorkerModule } = await import('./worker.module.js');
+    const read = vi.spyOn(ConfigService.prototype, 'get');
+    const another = await NestFactory.createApplicationContext(WorkerModule, { logger: false });
+    const settings = another.get(ConfigService);
+
+    await runJobs(another.get(PrismaService), workerJobs(another, logger), logger);
+    await another.get(ProductImport).runIfDue();
+
+    await another.close();
+    const asked = read.mock.calls.flatMap(([key], at) =>
+      read.mock.contexts[at] === settings ? [String(key)] : [],
+    );
+    read.mockRestore();
+    expect(asked).toContain('DATABASE_URL');
+    expect(asked).toContain('OPEN_FOOD_FACTS_COUNTRIES');
+    expect(asked.filter((key) => !(key in workerEnvSchema.shape))).toEqual([]);
+    expect(log.error).not.toHaveBeenCalled();
   });
 
   it('runs every job where none of them finds anything to do', async () => {

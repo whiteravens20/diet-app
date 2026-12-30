@@ -6,7 +6,7 @@ import type { Prisma } from '@prisma/client';
 import type { AdminProducts, ProductImportFailure, ProductImportState } from '@diet-app/shared';
 import { productCodeOf } from '@diet-app/shared/product-code';
 import { JobState } from '../admin/job-state.js';
-import type { Env } from '../config/env.js';
+import type { WorkerEnv } from '../config/env.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ExportReadError, figureOf, OpenFoodFacts, ProductSourceError } from './open-food-facts.js';
@@ -167,7 +167,7 @@ export class ProductImport {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: ConfigService<Env, true>,
+    private readonly config: ConfigService<WorkerEnv, true>,
     private readonly source: OpenFoodFacts,
     private readonly notifications: NotificationsService,
   ) {

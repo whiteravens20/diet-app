@@ -4,7 +4,7 @@ import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } fro
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from '@prisma/client';
-import type { Env } from '../config/env.js';
+import type { WorkerEnv } from '../config/env.js';
 
 /**
  * How long a transaction may wait for a connection and how long it may last, in milliseconds. Prisma's own two and five
@@ -48,7 +48,7 @@ export function statementForLog(query: string): string {
 export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger('Database');
 
-  constructor(config: ConfigService<Env, true>) {
+  constructor(config: ConfigService<WorkerEnv, true>) {
     const slow = config.get('SLOW_QUERY_MS', { infer: true });
     super({
       adapter: new PrismaPg(connectionTo(config.get('DATABASE_URL', { infer: true }))),

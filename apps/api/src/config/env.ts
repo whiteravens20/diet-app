@@ -212,6 +212,23 @@ export const envSchema = z.object({
   MIRROR_REPORT_DIR: z.string().default('mirror-report'),
 });
 
+/**
+ * What the worker is told: the settings its jobs read. Of the instance's
+ * secrets that is the database's password alone, in its address, so a worker
+ * taken over can sign no session, open no stored key or address and use no
+ * provider. The Compose files hand it these and nothing else of `.env`.
+ */
+export const workerEnvSchema = envSchema.pick({
+  NODE_ENV: true,
+  DATABASE_URL: true,
+  SLOW_QUERY_MS: true,
+  OPERATOR_CONTACT: true,
+  OPEN_FOOD_FACTS_LOOKUPS: true,
+  OPEN_FOOD_FACTS_COUNTRIES: true,
+  OPEN_FOOD_FACTS_URL: true,
+  OPEN_FOOD_FACTS_EXPORT_URL: true,
+});
+
 /** Sentinel password meaning "admin panel disabled". */
 export const ADMIN_PASSWORD_PLACEHOLDER = 'CHANGE_ME_IMMEDIATELY';
 
@@ -232,6 +249,9 @@ export function isAdminEnabled(env: Pick<Env, 'ADMIN_PASSWORD'>): boolean {
 export type Env = Omit<z.infer<typeof envSchema>, 'SWAGGER_ENABLED'> & {
   SWAGGER_ENABLED: boolean;
 };
+
+/** The settings the worker has. What runs in it reads them by this type, so that one it is not told is not read there. */
+export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 
 /**
  * Whether ConfigModule skips the env files on disk. A test run supplies its
@@ -267,6 +287,22 @@ function whyNotRandom(value: string): string | null {
 }
 
 /**
+ * The database's password, of the role the process is given: with a
+ * template's, whoever else sits on the database's network could sign in as the
+ * application. A development database on the machine itself keeps the
+ * template's.
+ */
+function databaseProblems(env: Pick<WorkerEnv, 'NODE_ENV' | 'DATABASE_URL'>): string[] {
+  if (env.NODE_ENV !== 'production') return [];
+  const reason = passwordProblem(signInOf(env.DATABASE_URL)?.password ?? '');
+  return reason
+    ? [
+        `  DATABASE_URL: its password ${reason}. Set POSTGRES_APP_PASSWORD in .env: docs/ops/deployment.md, "The database's roles".`,
+      ]
+    : [];
+}
+
+/**
  * Secrets that sign tokens and encrypt stored data. A value copied from a
  * template is public knowledge: with it anyone can mint a session or read the
  * stored addresses, so the API does not start on one. Tests are exempt; they
@@ -295,16 +331,7 @@ function secretProblems(env: z.infer<typeof envSchema>): string[] {
       key === 'REVIEWER_SESSION_SECRET' ? 'Leave it blank to have one derived.' : HOW_TO_GENERATE;
     problems.push(`  ${key}: must differ from ${same}. ${how}`);
   });
-  // The database's password, of the role the API is given: with a template's,
-  // whoever else sits on the database's network could sign in as the API. A
-  // development database on the machine itself keeps the template's.
-  if (env.NODE_ENV === 'production') {
-    const reason = passwordProblem(signInOf(env.DATABASE_URL)?.password ?? '');
-    if (reason)
-      problems.push(
-        `  DATABASE_URL: its password ${reason}. Set POSTGRES_APP_PASSWORD in .env: docs/ops/deployment.md, "The database's roles".`,
-      );
-  }
+  problems.push(...databaseProblems(env));
   // The one password that opens the catalogue, the curation queue and the
   // instance's settings. In production it is at least as long as an
   // account's has to be; leaving it empty keeps the panel closed.
@@ -327,10 +354,10 @@ function withoutBlanks(raw: Record<string, unknown>): Record<string, unknown> {
   );
 }
 
-/** @nestjs/config `validate` hook. */
-export function validateEnv(raw: Record<string, unknown>): Env {
+/** The settings `schema` names, as they are given; refused with every one that is missing or wrong. */
+function settingsOf<S extends z.ZodType>(schema: S, raw: Record<string, unknown>): z.infer<S> {
   const given = withoutBlanks(raw);
-  const result = envSchema.safeParse(given);
+  const result = schema.safeParse(given);
   if (!result.success) {
     const issues = result.error.issues
       .map((i) => {
@@ -343,16 +370,33 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       .join('\n');
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
-  const weak = secretProblems(result.data);
-  if (weak.length > 0) {
-    throw new Error(`Refusing to start with secrets that are not secret:\n${weak.join('\n')}`);
+  return result.data;
+}
+
+/** Refuse to start for `problems`, where there are any. */
+function refuseWeak(problems: readonly string[]): void {
+  if (problems.length > 0) {
+    throw new Error(`Refusing to start with secrets that are not secret:\n${problems.join('\n')}`);
   }
+}
+
+/** @nestjs/config `validate` hook of the worker. */
+export function validateWorkerEnv(raw: Record<string, unknown>): WorkerEnv {
+  const env = settingsOf(workerEnvSchema, raw);
+  refuseWeak(databaseProblems(env));
+  return env;
+}
+
+/** @nestjs/config `validate` hook of the API. */
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const env = settingsOf(envSchema, raw);
+  refuseWeak(secretProblems(env));
   try {
-    parseTrustProxy(result.data.TRUST_PROXY);
+    parseTrustProxy(env.TRUST_PROXY);
   } catch (err) {
     throw new Error(`Invalid environment configuration:\n  TRUST_PROXY: ${(err as Error).message}`);
   }
-  const { SWAGGER_ENABLED, ...rest } = result.data;
+  const { SWAGGER_ENABLED, ...rest } = env;
   return {
     ...rest,
     // Explicit flag wins; otherwise on everywhere except production.

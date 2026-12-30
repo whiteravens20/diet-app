@@ -12,8 +12,8 @@ import { AppConfigModule } from './app-config/app-config.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { NoStoreForSessions } from './common/no-store.interceptor.js';
 import { PasswordsModule } from './common/passwords.js';
-import { Configuration } from './config/configuration.js';
-import type { Env } from './config/env.js';
+import { configurationBy } from './config/configuration.js';
+import { type Env, validateEnv } from './config/env.js';
 import { DiaryModule } from './diary/diary.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { FavoriteSetsModule } from './favorite-sets/favorite-sets.module.js';
@@ -39,7 +39,7 @@ import { WeightsModule } from './weights/weights.module.js';
 
 @Module({
   imports: [
-    Configuration,
+    configurationBy(validateEnv),
     // Global rate limiting — active regardless of whether Turnstile is enabled.
     // Whom a request is counted against: see ClientThrottlerGuard.
     ThrottlerModule.forRootAsync({

@@ -5,7 +5,13 @@ import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { describePosture, envSchema, validateEnv } from './env.js';
+import {
+  describePosture,
+  envSchema,
+  validateEnv,
+  validateWorkerEnv,
+  workerEnvSchema,
+} from './env.js';
 
 /** A complete, valid environment as an operator would have after generating secrets. */
 const valid = (overrides: Record<string, string | undefined> = {}): Record<string, unknown> => ({
@@ -384,6 +390,62 @@ describe('validateEnv', () => {
       validateEnv(valid({ NODE_ENV: 'development', SWAGGER_ENABLED: 'false' })).SWAGGER_ENABLED,
     ).toBe(false);
     expect(validateEnv(valid({ SWAGGER_ENABLED: 'true' })).SWAGGER_ENABLED).toBe(true);
+  });
+});
+
+describe('validateWorkerEnv', () => {
+  const { DATABASE_URL } = valid();
+
+  it('starts on the address of the database, with no other secret of the instance', () => {
+    const env = validateWorkerEnv({ NODE_ENV: 'production', DATABASE_URL });
+
+    expect(env).toEqual({
+      NODE_ENV: 'production',
+      DATABASE_URL,
+      OPEN_FOOD_FACTS_LOOKUPS: true,
+      OPEN_FOOD_FACTS_COUNTRIES: [],
+      OPEN_FOOD_FACTS_URL: 'https://world.openfoodfacts.org',
+      OPEN_FOOD_FACTS_EXPORT_URL:
+        'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz',
+    });
+  });
+
+  it("drops what else it is handed, so that a secret of the API's in its environment is not handed out", () => {
+    const env = validateWorkerEnv(valid({ ADMIN_PASSWORD: 'a-long-enough-password' }));
+
+    expect(Object.keys(env).filter((key) => !(key in workerEnvSchema.shape))).toEqual([]);
+    expect(JSON.stringify(env)).not.toContain(valid().JWT_ACCESS_SECRET);
+  });
+
+  it('reads each of its settings as the API does, a blank one as not set', () => {
+    const given = {
+      ...valid(),
+      SLOW_QUERY_MS: '50',
+      OPERATOR_CONTACT: 'operator@example.test',
+      OPEN_FOOD_FACTS_LOOKUPS: 'false',
+      OPEN_FOOD_FACTS_COUNTRIES: 'poland, germany',
+      OPEN_FOOD_FACTS_URL: '',
+      OPEN_FOOD_FACTS_EXPORT_URL: 'http://mirror.example.test/products.csv.gz',
+    };
+
+    const api = validateEnv(given);
+
+    const worker = validateWorkerEnv(given);
+    for (const key of Object.keys(workerEnvSchema.shape) as (keyof typeof worker)[])
+      expect(worker[key], key).toEqual(api[key]);
+    expect(worker.OPEN_FOOD_FACTS_COUNTRIES).toEqual(['poland', 'germany']);
+  });
+
+  it('is refused without an address of the database, and in production on a password from the template', () => {
+    expect(() => validateWorkerEnv({ NODE_ENV: 'production' })).toThrow(
+      'DATABASE_URL: is not set.',
+    );
+    expect(() =>
+      validateWorkerEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://diet_api:diet@postgres:5432/diet_app',
+      }),
+    ).toThrow(/DATABASE_URL: its password .* POSTGRES_APP_PASSWORD/);
   });
 });
 

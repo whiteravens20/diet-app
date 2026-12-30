@@ -6,7 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PACKAGE_VERSION } from '../app-config/package-version.js';
 import { outboundRequest, OutboundRequestError } from '../common/outbound-http.js';
-import type { Env } from '../config/env.js';
+import type { WorkerEnv } from '../config/env.js';
 import type { LabelReading } from '../engine/index.js';
 import type { ProductFields } from './product-row.js';
 
@@ -101,7 +101,7 @@ export class OpenFoodFacts {
   private readonly productsAt: string;
   private readonly exportAt: string;
 
-  constructor(config: ConfigService<Env, true>) {
+  constructor(config: ConfigService<WorkerEnv, true>) {
     const contact = config.get('OPERATOR_CONTACT', { infer: true }) ?? PROJECT_PAGE;
     this.userAgent = `DietApp/${PACKAGE_VERSION} (${contact})`;
     this.productsAt = config.get('OPEN_FOOD_FACTS_URL', { infer: true });
