@@ -1329,7 +1329,8 @@ export class PlanGenerationService {
     const seed = this.nextSeed();
     // What the plate of either may be given beside a shared dish, as when the plan was made.
     const toppingOptions = await toppingOptionsOf(this.prisma);
-    let sharedAsked = [...new Set([...sharedOn.values()].flat())];
+    const bothFill = [...new Set([...sharedOn.values()].flat())];
+    let sharedAsked = bothFill;
     let drawnMine: Drawn;
     for (;;) {
       try {
@@ -1389,6 +1390,12 @@ export class PlanGenerationService {
       this.outcomeOf(mine, ofMine, options),
       this.outcomeOf(theirs, ofTheirs, options),
     ]);
+    // The whole of both made again: the times of day planned apart are those of this making.
+    if (mine.whole) {
+      const apart = bothFill.filter((slot) => !shared.includes(slot));
+      for (const outcome of [mineOutcome, theirOutcome])
+        if (outcome.report) outcome.report = { ...outcome.report, apart };
+    }
     const jointPlanId = mine.plan.jointPlanId!;
     await writePlans(
       this.prisma,
