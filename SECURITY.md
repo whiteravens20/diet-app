@@ -37,7 +37,7 @@ What the code guarantees today, and what it deliberately does not protect agains
 - [x] E-mail addresses encrypted with AES-256-GCM; lookups go through a keyed HMAC-SHA256 blind index, never the plaintext
 - [x] A stored ciphertext is bound to the account it belongs to and to the kind of value it is: copied into another row or another column it does not open. The authentication tag has one fixed length
 - [x] Per-user AI provider keys encrypted with AES-256-GCM under `AI_KEY_ENCRYPTION_SECRET`, which lives in the environment, never in the database
-- [x] Provider keys decrypted in-process at call time only — never logged, never returned to the client
+- [x] Provider keys decrypted in-process at call time only — never logged, never returned to the client, and taken out of a provider's answer or an error that repeats them
 - [x] Independent keys for encryption, blind indexing and the password pepper, derived with HKDF from one configured secret
 
 ### Authorization and Data Isolation

@@ -50,7 +50,7 @@ export class OpenAiProvider implements AiProviderAdapter {
         return this.inTurn(messages, opts, others, wait);
       throw new AiProviderError(
         'openai',
-        whatFailed(err, wait, opts.timeoutMs),
+        whatFailed(err, wait, opts),
         wait.aborted,
         false,
         openAiFailure(err),

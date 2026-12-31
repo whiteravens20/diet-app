@@ -2,7 +2,17 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
-import type { AiFailure } from '../provider.interface.js';
+import type { AiFailure, CompletionOptions } from '../provider.interface.js';
+
+/** Anything shorter is no key of a provider's, and can be a word of what the provider says: somebody typed "key". */
+const SHORTEST_KEY = 12;
+
+/**
+ * The words of a failed call, for the log or for whoever tests a key, without the key the call was made with: a provider
+ * may repeat it in its refusal, and the error of one that no request can carry names the header with the key in it.
+ */
+export const withoutKey = (words: string, key: string | undefined): string =>
+  key && key.length >= SHORTEST_KEY ? words.replaceAll(key, '[key]') : words;
 
 /**
  * What the log is told of a call that failed. `wait` is the signal that gives
@@ -10,14 +20,18 @@ import type { AiFailure } from '../provider.interface.js';
  * happened: the libraries give a connection nobody took the same error as an
  * answer that did not come.
  */
-export function whatFailed(err: unknown, wait: AbortSignal, timeoutMs: number): string {
+export function whatFailed(
+  err: unknown,
+  wait: AbortSignal,
+  { timeoutMs, apiKey }: Pick<CompletionOptions, 'timeoutMs' | 'apiKey'>,
+): string {
   if (wait.aborted) return `No answer within ${Math.round(timeoutMs / 1000)} s.`;
   if (
     err instanceof OpenAI.APIConnectionTimeoutError ||
     err instanceof Anthropic.APIConnectionTimeoutError
   )
     return 'No connection to the provider.';
-  return err instanceof Error ? err.message : String(err);
+  return withoutKey(err instanceof Error ? err.message : String(err), apiKey);
 }
 
 /**

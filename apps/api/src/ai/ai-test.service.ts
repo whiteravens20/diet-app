@@ -14,6 +14,7 @@ import {
   originOf,
   parseAllowedHosts,
 } from './ollama-url.js';
+import { withoutKey } from './providers/failures.js';
 
 /** Hard ceiling on a single provider probe — a slow/hostile endpoint must not
  *  hold a request slot open for the OS TCP timeout. */
@@ -30,6 +31,9 @@ const NO_RETENTION_KEPT_MS = 10 * 60_000;
 
 /** The list was about a megabyte on 2026-11-19; an answer many times that is not read to its end. */
 const NO_RETENTION_MAX_BYTES = 16_000_000;
+
+/** Of what a provider says of a test, this much is passed on. */
+const LONGEST_ERROR = 220;
 
 /** What is read of each endpoint of that list: the model it serves, and the provider that runs it. */
 const NoRetentionList = z.object({
@@ -75,7 +79,10 @@ export class AiTestService {
       this.probe(dto),
       this.noRetentionProvidersOf(dto),
     ]);
-    return { ...probe, noRetentionProviders };
+    // The key may be the one the account saved, which is shown to nobody. It is taken out before the words are cut: a
+    // cut could leave a part of it.
+    const error = probe.error && withoutKey(probe.error, dto.apiKey).slice(0, LONGEST_ERROR);
+    return { ...probe, error, noRetentionProviders };
   }
 
   /**
@@ -259,7 +266,6 @@ async function refusalOf(res: Response): Promise<string> {
   } catch {
     // Not JSON: the status says what there is to say.
   }
-  if (typeof said === 'string' && said.trim())
-    return `HTTP ${res.status}: ${said.trim().slice(0, 200)}`;
+  if (typeof said === 'string' && said.trim()) return `HTTP ${res.status}: ${said.trim()}`;
   return `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`;
 }

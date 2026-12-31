@@ -59,7 +59,7 @@ export class AnthropicProvider implements AiProviderAdapter {
         return this.inTurn(messages, opts, [next, ...rest], wait);
       throw new AiProviderError(
         'anthropic',
-        whatFailed(err, wait, opts.timeoutMs),
+        whatFailed(err, wait, opts),
         wait.aborted,
         false,
         anthropicFailure(err),

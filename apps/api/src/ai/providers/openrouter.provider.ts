@@ -90,7 +90,7 @@ export class OpenRouterProvider implements AiProviderAdapter {
     } catch (err) {
       throw new AiProviderError(
         'openrouter',
-        whatFailed(err, wait, opts.timeoutMs),
+        whatFailed(err, wait, opts),
         wait.aborted,
         refusedForDataPolicy(err),
         openRouterFailure(err),
