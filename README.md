@@ -156,7 +156,8 @@ and no independent security review.
   a catalogue of 2,000 recipes. Three more jobs, at the same time, each build the stack,
   start it from a freshly generated `.env` and run their share of the browser tests against
   it, and one of them checks that a start on the unedited template is refused; the links
-  between the documents and the shell scripts are checked as well
+  between the documents, the shell scripts, and what [SECURITY.md](SECURITY.md) promises of
+  the image and of these checks are checked as well
   ([test.yml](.github/workflows/test.yml)).
 - A change of the API, of the package it shares with the web app or of the contract in
   `docs/api/` is also checked against the [Android

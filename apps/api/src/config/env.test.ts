@@ -110,7 +110,7 @@ describe('the Compose files', () => {
     for (const port of published) expect(port).toMatch(/ 127\.0\.0\.1:/);
   });
 
-  it('confine the three services that run the application: a read-only root, /tmp in memory, no capability, no new privilege', () => {
+  it("confine the three services that run the application: a read-only root, /tmp in memory, no capability, no new privilege, the image's own user", () => {
     for (const file of FILES)
       for (const service of ['api', 'worker', 'web']) {
         const block = servicesOf(file).get(service);
@@ -122,6 +122,7 @@ describe('the Compose files', () => {
         expect(lines, `${file} ${service}`).toMatch(
           /^ {4}security_opt: \['no-new-privileges:true'\]$/m,
         );
+        expect(lines, `${file} ${service}`).not.toMatch(/^ {4}user:/m);
       }
   });
 
@@ -142,6 +143,8 @@ describe('the Compose files', () => {
           /^ {4}security_opt: \['no-new-privileges:true'\]$/m,
         );
         expect(/^ {4}cap_add: (.*)$/m.exec(lines)?.[1], `${file} ${service}`).toBe(KEPT[service]);
+        // It would take the rest of this back, whatever stands beside it.
+        expect(lines, `${file} ${service}`).not.toMatch(/^ {4}privileged:/m);
       }
     }
   });

@@ -188,6 +188,8 @@ jobs:
         run: |
           node --test scripts/check-markers.test.mjs
           node scripts/check-markers.mjs
+      - name: What SECURITY.md promises of the image and the supply chain
+        run: node --test scripts/security-promises.test.mjs
       # init-env.sh is the first thing an installation runs.
       - name: ShellCheck
         run: shellcheck scripts/*.sh .github/scripts/*.sh infra/mirror/mirror.sh

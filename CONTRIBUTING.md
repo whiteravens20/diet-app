@@ -171,6 +171,7 @@ npm run lint
 npm run data:lint                # validates the curated data in data/
 npm run knip                     # rejects exports, files and dependencies nothing uses
 node scripts/check-markers.mjs   # rejects planning labels and dangling references
+node --test scripts/security-promises.test.mjs  # holds the image and the pipeline to SECURITY.md
 ```
 
 Fix all lint errors before opening a PR. The CI gates are `prettier --check .` and `eslint --max-warnings 0`.
