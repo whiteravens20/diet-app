@@ -4,7 +4,7 @@ import { Global, Injectable, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { deriveKey, pepperPassword } from './crypto.js';
-import { hashPassword, hashPasswordAtStartup, verifyPassword } from './password-hash.js';
+import { costOf, hashPassword, hashPasswordAtStartup, verifyPassword } from './password-hash.js';
 
 /**
  * How every password the application keeps is hashed and checked: an
@@ -37,11 +37,24 @@ export class Passwords {
     return hashPassword(pepperPassword(password, this.pepperKey), this.rounds);
   }
 
-  /** Whether `password` is the one `hash` was made from. Without a hash the check is made all the same, and fails. */
+  /**
+   * Whether `password` is the one `hash` was made from. Without a hash the check is made all the same, and fails. It
+   * takes as long as one at the configured cost where the hash was made at a lower one.
+   */
   matches(password: string, hash: string | null | undefined): Promise<boolean> {
-    return verifyPassword(pepperPassword(password, this.pepperKey), hash ?? this.nobodys).then(
-      (ok) => ok && hash != null,
-    );
+    return verifyPassword(
+      pepperPassword(password, this.pepperKey),
+      hash ?? this.nobodys,
+      this.rounds,
+    ).then((ok) => ok && hash != null);
+  }
+
+  /**
+   * Whether `hash` was made at another cost than the configured one, which the operator may have changed since. It is
+   * made again when somebody shows the password: that is the one time it is known.
+   */
+  isOfAnotherCost(hash: string): boolean {
+    return costOf(hash) !== this.rounds;
   }
 }
 

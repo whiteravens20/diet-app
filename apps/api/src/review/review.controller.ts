@@ -148,6 +148,7 @@ export class ReviewController {
       }
       this.gate.succeeded('reviewer', client);
     });
+    await this.settings.renewReviewerHash(body.password, reviewerPasswordHash);
 
     const secret = resolveReviewerSecret(this.config);
     const { token, maxAgeSeconds } = signReviewerCookie(this.jwt, secret, {

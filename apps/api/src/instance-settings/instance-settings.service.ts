@@ -73,6 +73,18 @@ export class InstanceSettingsService {
   }
 
   /**
+   * Hash the reviewers' password again where the one kept, `shown`, was made at another cost than the instance has now:
+   * for a sign-in that has just shown it. It is the same password, so no session ends; one changed meanwhile stays.
+   */
+  async renewReviewerHash(password: string, shown: string): Promise<void> {
+    if (!this.passwords.isOfAnotherCost(shown)) return;
+    await this.prisma.instanceSettings.updateMany({
+      where: { id: SINGLETON_ID, reviewerPasswordHash: shown },
+      data: { reviewerPasswordHash: await this.passwords.hash(password) },
+    });
+  }
+
+  /**
    * Change the reviewer settings. A changed or cleared password, and closing
    * the panel, end every reviewer session there is: the epoch moves on, and
    * a session of an earlier one is none. Opening the panel again brings

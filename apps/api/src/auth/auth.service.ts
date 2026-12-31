@@ -218,13 +218,30 @@ export class AuthService {
     openedFrom: string | null = null,
   ): Promise<OpenedSession | SecondFactorChallenge> {
     await this.assertHuman(dto.turnstileToken);
-    const email = this.emails.normalise(dto.email);
+    return this.signIn(this.emails.normalise(dto.email), dto.password, openedFrom);
+  }
+
+  private async signIn(
+    email: string,
+    password: string,
+    openedFrom: string | null,
+  ): Promise<OpenedSession | SecondFactorChallenge> {
     const user = await this.prisma.user.findUnique({
       where: { emailIndex: this.emails.indexOf(email) },
     });
     // The check is made for an account that does not exist too, so that the answer takes as long.
-    const ok = await this.passwords.matches(dto.password, user?.passwordHash);
+    const ok = await this.passwords.matches(password, user?.passwordHash);
     if (!user || !ok) throw wrongCredentials();
+    if (this.passwords.isOfAnotherCost(user.passwordHash)) {
+      const passwordHash = await this.passwords.hash(password);
+      const { count } = await this.prisma.user.updateMany({
+        where: { id: user.id, passwordHash: user.passwordHash },
+        data: { passwordHash },
+      });
+      // Another sign-in did the same a moment ago, or the password was changed: the account is looked at as it is now.
+      if (count === 0) return this.signIn(email, password, openedFrom);
+      user.passwordHash = passwordHash;
+    }
     if (await this.secondFactor.isOn(user.id)) return this.secondFactor.challenge(user);
     return this.sessions.open(user, email, openedFrom);
   }

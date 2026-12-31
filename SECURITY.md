@@ -16,8 +16,8 @@ What the code guarantees today, and what it deliberately does not protect agains
 
 ### Authentication and Sessions
 
-- [x] Passwords hashed with bcrypt (cost configurable, 12 by default) after an HMAC-SHA256 pepper
-- [x] Login runs the hash comparison for an unknown account too, so response time does not reveal whether an e-mail is registered
+- [x] Passwords hashed with bcrypt (cost configurable, 12 by default) after an HMAC-SHA256 pepper, and hashed again at a changed cost when they are next shown at a sign-in
+- [x] Login runs the hash comparison for an unknown account too, and for as long for an account whose password was hashed at a lower cost than the configured one, so response time does not reveal whether an e-mail is registered. Where the cost was lowered, an account does take longer until it has signed in once
 - [x] Short-lived JWT access tokens (15 minutes by default) and rotating refresh tokens
 - [x] An access token holds the account's id and nothing else about the account; every signed token is made with one fixed algorithm and says what it is for, and a reader asks for both
 - [x] Refresh tokens stored hashed and revocable — rotated on use, revoked on logout, on a new password and on a new address

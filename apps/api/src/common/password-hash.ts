@@ -41,9 +41,26 @@ export function hashPassword(secret: string, rounds: number): Promise<string> {
   return bounded(() => bcrypt.hash(secret, rounds));
 }
 
-/** Whether `secret` is what `hash` was made from. A hash that is not one is simply not matched. */
-export function verifyPassword(secret: string, hash: string): Promise<boolean> {
-  return bounded(() => bcrypt.compare(secret, hash));
+/** The cost `hash` was made at; null where it is no hash. */
+export function costOf(hash: string): number | null {
+  const cost = /^\$2[aby]\$(\d\d)\$/.exec(hash)?.[1];
+  return cost === undefined ? null : Number(cost);
+}
+
+/**
+ * Whether `secret` is what `hash` was made from. A hash that is not one is simply not matched.
+ *
+ * One made at a lower cost than `rounds` is looked at for as long as one made at it: the time of an answer would tell the
+ * two apart otherwise. Each step of the cost is twice the work of the one before, so the hash's own cost and every one
+ * from it up to the last below `rounds` come to the work of `rounds` together.
+ */
+export function verifyPassword(secret: string, hash: string, rounds: number): Promise<boolean> {
+  return bounded(async () => {
+    const ok = await bcrypt.compare(secret, hash);
+    for (let cost = costOf(hash) ?? rounds; cost < rounds; cost += 1)
+      await bcrypt.hash(secret, cost);
+    return ok;
+  });
 }
 
 /** Hash at start-up, before any request is served: the one place that may block. */
