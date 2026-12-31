@@ -123,6 +123,19 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --build
 > [`infra/docker-compose.yml`](../../infra/docker-compose.yml) for the full
 > explanation.
 
+### An image of your own
+
+`up -d --build` builds the image on your machine, after a `git pull` as well. The packages of
+its operating system are brought up to date while it is built, and Docker takes that step from
+its cache the next time, until the base image changes. To have the newest packages now, for
+example after an advisory, give the step a value it has not had, then start the stack as before:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml build --build-arg CACHE_BUST_APK="$(date +%s)"
+```
+
+An image from the registry needs none of this: each is built with the packages of its day.
+
 The `db-init` one-shot service applies pending Prisma migrations before `api`
 and `worker` start, then exits. **The curated ingredients and recipes are not
 loaded by themselves**: a start only brings the database to the current schema.
