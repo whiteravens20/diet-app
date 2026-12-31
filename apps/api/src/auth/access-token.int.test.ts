@@ -47,6 +47,7 @@ describe('an access token', () => {
 
     expect(Object.keys(claims).sort()).toEqual(['aud', 'exp', 'iat', 'sid', 'sub']);
     expect(claims.sub).toBe(user.id);
+    expect(Number(claims.exp) - Number(claims.iat)).toBe(15 * 60);
     expect(claims.sid).toBe(
       (await t.prisma.refreshToken.findFirstOrThrow({ where: { userId: user.id } })).familyId,
     );
@@ -62,60 +63,63 @@ describe('an access token', () => {
     expect((await me(user.accessToken).expect(200)).body.id).toBe(user.id);
   });
 
+  /** What the token of the account names: itself, and a session of it that is open. */
+  const named = () => ({ sub: user.id, sid: claimsOf(user.accessToken).sid });
+
+  it('is taken when it names them and nothing is wrong with it, so that the refusals below say something', async () => {
+    const audience = claimsOf(user.accessToken).aud as string;
+
+    await me(
+      jwt.sign(named(), { secret: ACCESS_SECRET, algorithm: 'HS256', audience, expiresIn: 10 }),
+    ).expect(200);
+  });
+
   it.each([
     [
       'is signed with another key',
       () =>
-        jwt.sign(
-          { sub: user.id },
-          {
-            secret: 'another-secret-0123456789abcdef',
-            algorithm: 'HS256',
-            audience: claimsOf(user.accessToken).aud as string,
-          },
-        ),
+        jwt.sign(named(), {
+          secret: 'another-secret-0123456789abcdef',
+          algorithm: 'HS256',
+          audience: claimsOf(user.accessToken).aud as string,
+        }),
     ],
     [
       'says nothing of what it is for',
-      () => jwt.sign({ sub: user.id }, { secret: ACCESS_SECRET, algorithm: 'HS256' }),
+      () => jwt.sign(named(), { secret: ACCESS_SECRET, algorithm: 'HS256' }),
     ],
     [
       'was made for something else',
       () =>
-        jwt.sign(
-          { sub: user.id },
-          { secret: ACCESS_SECRET, algorithm: 'HS256', audience: 'something-else' },
-        ),
+        jwt.sign(named(), {
+          secret: ACCESS_SECRET,
+          algorithm: 'HS256',
+          audience: 'something-else',
+        }),
     ],
     [
       'is signed in another way with the same key',
       () =>
-        jwt.sign(
-          { sub: user.id },
-          {
-            secret: ACCESS_SECRET,
-            algorithm: 'HS512',
-            audience: claimsOf(user.accessToken).aud as string,
-          },
-        ),
+        jwt.sign(named(), {
+          secret: ACCESS_SECRET,
+          algorithm: 'HS512',
+          audience: claimsOf(user.accessToken).aud as string,
+        }),
     ],
     [
       'is not signed at all',
       () =>
-        `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: user.id, aud: claimsOf(user.accessToken).aud, exp: Math.floor(Date.now() / 1000) + 600 })}.`,
+        `${part({ alg: 'none', typ: 'JWT' })}.${part({ ...named(), aud: claimsOf(user.accessToken).aud, exp: Math.floor(Date.now() / 1000) + 600 })}.`,
     ],
     [
       'has run out',
       () =>
-        jwt.sign(
-          { sub: user.id },
-          {
-            secret: ACCESS_SECRET,
-            algorithm: 'HS256',
-            audience: claimsOf(user.accessToken).aud as string,
-            expiresIn: -10,
-          },
-        ),
+        jwt.sign(named(), {
+          secret: ACCESS_SECRET,
+          algorithm: 'HS256',
+          audience: claimsOf(user.accessToken).aud as string,
+          expiresIn: -10,
+        }),
     ],
     [
       'names nobody',
