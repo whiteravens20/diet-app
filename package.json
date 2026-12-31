@@ -60,10 +60,10 @@
       "postcss": "^8.5.10"
     },
     "@nestjs/cli": {
-      "minimatch": "^11.0.10"
+      "minimatch": "^11.0.25"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.10"
+      "minimatch": "^11.0.25"
     }
   }
 }
