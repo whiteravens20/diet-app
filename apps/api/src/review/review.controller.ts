@@ -165,6 +165,7 @@ export class ReviewController {
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     const appUrl = this.config.get('APP_URL', { infer: true });
+    assertFromTheApplication(req.headers.origin, appUrl);
     const token = readCookie(req.headers.cookie, reviewerCookieName(appUrl));
     if (token) {
       const { reviewerSessionEpoch } = await this.settings.readReviewerCredentials();
