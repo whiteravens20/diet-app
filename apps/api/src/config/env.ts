@@ -17,6 +17,7 @@ import {
   OperatorAiAccess,
 } from '@diet-app/shared';
 import { z } from 'zod';
+import { bareKey } from '../common/bare-key.js';
 import { passwordProblem, signInOf } from '../prisma/application-role.js';
 import { describeTrustProxy, parseTrustProxy } from './trust-proxy.js';
 
@@ -24,6 +25,9 @@ const boolFromString = z
   .enum(['true', 'false'])
   .default('false')
   .transform((v) => v === 'true');
+
+/** The operator's key to a service, read as the one an account types is. */
+const serviceKey = z.string().overwrite(bareKey);
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -77,9 +81,9 @@ export const envSchema = z.object({
   AI_ADMIN_NEW_ACCOUNT_DAYS: z.coerce.number().int().min(0).max(365).default(7),
   // That part, in percent of AI_ADMIN_INSTANCE_MONTHLY_LIMIT.
   AI_ADMIN_NEW_ACCOUNTS_PERCENT: z.coerce.number().int().min(0).max(100).default(10),
-  OPENAI_API_KEY: z.string().optional(),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  OPENROUTER_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: serviceKey.optional(),
+  ANTHROPIC_API_KEY: serviceKey.optional(),
+  OPENROUTER_API_KEY: serviceKey.optional(),
   // Which of OpenRouter's endpoints may serve a request made with the
   // instance's key: any, only those that do not train on its data, or only
   // those that keep none. The other providers have no such choice.
@@ -100,7 +104,7 @@ export const envSchema = z.object({
 
   // USDA FoodData Central importer (admin-triggered). `DEMO_KEY` is FDC's public
   // rate-limited key; operators set a real key for bulk imports.
-  FDC_API_KEY: z.string().default('DEMO_KEY'),
+  FDC_API_KEY: serviceKey.default('DEMO_KEY'),
   FDC_DATA_TYPES: FdcDataTypes.default('Foundation'),
 
   // Whether a barcode the instance does not hold is asked of Open Food Facts,

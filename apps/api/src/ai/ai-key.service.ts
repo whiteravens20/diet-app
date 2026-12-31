@@ -8,6 +8,7 @@ import type {
   AiProviderConfig,
   AiProviderConfigInput,
 } from '@diet-app/shared';
+import { bareKey } from '../common/bare-key.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { addressRefusal } from './address-refusal.js';
@@ -73,18 +74,15 @@ export class AiKeyService {
    * Save an account's configuration of a provider: the first time it is
    * made, afterwards changed. An account has one for each provider, which the
    * database holds to, so two saves that arrive together leave one row. A key
-   * that is left out stays as it is.
+   * that is left out, or is blanks alone, stays as it is.
    */
   async upsert(userId: string, input: AiProviderConfigInput): Promise<AiProviderConfig> {
+    const apiKey = input.apiKey && bareKey(input.apiKey);
     // A provider in the cloud is asked with a key: the one entered now, or the
     // one saved before, which a change that leaves the field empty keeps.
-    if (
-      input.provider !== 'ollama' &&
-      !input.apiKey &&
-      !(await this.savedKey(userId, input.provider))
-    )
+    if (input.provider !== 'ollama' && !apiKey && !(await this.savedKey(userId, input.provider)))
       throw keyRequired();
-    const encryptedKey = input.apiKey ? sealKey(input.apiKey, this.encKey, userId) : undefined;
+    const encryptedKey = apiKey ? sealKey(apiKey, this.encKey, userId) : undefined;
 
     const baseUrl = input.provider === 'ollama' ? (input.baseUrl ?? null) : null;
     // SSRF guard: a persisted Ollama baseUrl is later dialled by the router, so

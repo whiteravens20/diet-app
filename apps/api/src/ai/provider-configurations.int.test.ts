@@ -239,6 +239,41 @@ describe('the provider configurations of an account', () => {
         ['ollama', undefined],
       ]);
     });
+
+    it('hold a key that was copied over two lines as the one key it is', async () => {
+      const probe = vi
+        .spyOn(t.app.get(AiTestService), 'test')
+        .mockResolvedValue({ ok: true, models: [], error: null, noRetentionProviders: null });
+      const provider = 'openrouter';
+      await put(user, { provider, apiKey: 'sk-or-v1-0123\n4567', model: 'some/model' }).expect(200);
+
+      // The one saved, and one typed for the test alone.
+      for (const typed of [{}, { apiKey: 'sk-or-v1-0123\r\n4567 ' }])
+        await t
+          .http()
+          .post('/api/ai/test')
+          .set(as(user))
+          .send({ provider, ...typed })
+          .expect(201);
+
+      expect(probe.mock.calls.map(([dto]) => dto.apiKey)).toEqual([
+        'sk-or-v1-01234567',
+        'sk-or-v1-01234567',
+      ]);
+    });
+
+    it('have no key where it is blanks alone: the one saved stays, and a new one is refused', async () => {
+      const blank = { apiKey: ' \n ', model: 'some/model' };
+      await put(user, { provider: 'openrouter', apiKey: 'sk-or-first', model: 'x' }).expect(200);
+      const before = await storedKey(user);
+
+      await put(user, { provider: 'openrouter', ...blank }).expect(200);
+
+      expect(await storedKey(user)).toBe(before);
+      expect((await put(user, { provider: 'openai', ...blank }).expect(400)).body).toMatchObject(
+        keyRequired,
+      );
+    });
   });
 
   it('have an address refused alike when it is saved and when it is only tested', async () => {

@@ -278,6 +278,13 @@ describe('validateEnv', () => {
     expect(env.RATE_LIMIT_MAX).toBe(120);
   });
 
+  it('takes the key of a service without the blanks and line breaks it was copied with', () => {
+    for (const key of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'FDC_API_KEY'])
+      expect(validateEnv(valid({ [key]: ' sk-0123\n4567 ' })), key).toMatchObject({
+        [key]: 'sk-01234567',
+      });
+  });
+
   it('takes the number of profiles an account may hold from the operator', () => {
     expect(validateEnv(valid({ MAX_PROFILES_PER_ACCOUNT: '5' })).MAX_PROFILES_PER_ACCOUNT).toBe(5);
     expect(validateEnv(valid({ MAX_PROFILES_PER_ACCOUNT: '' })).MAX_PROFILES_PER_ACCOUNT).toBe(2);

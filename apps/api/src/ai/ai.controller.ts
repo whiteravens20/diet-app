@@ -20,6 +20,7 @@ import {
   AiTestConnectionRequest,
   AiTestConnectionResponse,
 } from '@diet-app/shared';
+import { bareKey } from '../common/bare-key.js';
 import { CurrentUser, type RequestUser } from '../common/current-user.decorator.js';
 import { Answers, AnswersListOf } from '../common/answers.decorator.js';
 import { requiredUuid, ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -109,7 +110,8 @@ export class AiController {
         message: "This instance's AI is not open to this account.",
       });
     }
-    if (dto.apiKey || dto.provider === 'ollama') return this.test.test(dto);
+    const apiKey = dto.apiKey && bareKey(dto.apiKey);
+    if (apiKey || dto.provider === 'ollama') return this.test.test({ ...dto, apiKey });
     const saved = await this.keys.savedKey(user.id, dto.provider);
     return this.test.test({ ...dto, apiKey: saved ?? undefined });
   }
