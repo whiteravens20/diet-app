@@ -14,6 +14,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '@prisma/client';
 import { assertFromTheApplication } from '../auth/session-cookies.js';
 import { readCookie } from '../common/cookies.js';
 import { ADMIN_PASSWORD_PLACEHOLDER, type Env, isAdminEnabled } from '../config/env.js';
@@ -33,6 +34,19 @@ export async function adminSessionEpoch(prisma: PrismaService): Promise<number> 
     select: { adminSessionEpoch: true },
   });
   return row?.adminSessionEpoch ?? 0;
+}
+
+/** End every admin session there is: another epoch begins. Returns its number, for a session that begins in it. */
+export async function endAdminSessions(
+  db: Pick<Prisma.TransactionClient, 'instanceSettings'>,
+): Promise<number> {
+  const row = await db.instanceSettings.upsert({
+    where: { id: 'singleton' },
+    create: { id: 'singleton', adminSessionEpoch: 1 },
+    update: { adminSessionEpoch: { increment: 1 } },
+    select: { adminSessionEpoch: true },
+  });
+  return row.adminSessionEpoch;
 }
 
 /** Refuse while the instance has no administrator's password. */

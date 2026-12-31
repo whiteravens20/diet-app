@@ -41,7 +41,12 @@ import {
   sameText,
   signAdminSession,
 } from './admin-session.js';
-import { AdminSessionGuard, adminSessionEpoch, assertAdminEnabled } from './admin-session.guard.js';
+import {
+  AdminSessionGuard,
+  adminSessionEpoch,
+  assertAdminEnabled,
+  endAdminSessions,
+} from './admin-session.guard.js';
 
 /** Where the administrator's session begins and ends. */
 @Controller('admin/session')
@@ -176,13 +181,7 @@ export class AdminSessionController {
     this.assertNotBeingReset();
     let epoch = 0;
     await this.factors.begin('administrator', body.enrolment, body.code, async (tx) => {
-      const settings = await tx.instanceSettings.upsert({
-        where: { id: 'singleton' },
-        create: { id: 'singleton', adminSessionEpoch: 1 },
-        update: { adminSessionEpoch: { increment: 1 } },
-        select: { adminSessionEpoch: true },
-      });
-      epoch = settings.adminSessionEpoch;
+      epoch = await endAdminSessions(tx);
     });
     res.setHeader('Set-Cookie', adminCookie(signAdminSession(this.config, epoch), this.appUrl));
   }
@@ -243,11 +242,7 @@ export class AdminSessionController {
   @HttpCode(204)
   @UseGuards(AdminSessionGuard)
   async endAll(@Res({ passthrough: true }) res: Response): Promise<void> {
-    await this.prisma.instanceSettings.upsert({
-      where: { id: 'singleton' },
-      create: { id: 'singleton', adminSessionEpoch: 1 },
-      update: { adminSessionEpoch: { increment: 1 } },
-    });
+    await endAdminSessions(this.prisma);
     res.setHeader('Set-Cookie', adminCookie(null, this.appUrl));
   }
 }
