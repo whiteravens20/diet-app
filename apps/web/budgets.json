@@ -14,8 +14,8 @@
     "/diary": 218,
     "/shopping-lists": 206,
     "/inventory": 204,
-    "/settings": 213,
-    "/recipes": 205,
+    "/settings": 214,
+    "/recipes": 206,
     "/favorites": 199,
     "/admin": 211,
     "/review": 189,
@@ -25,6 +25,6 @@
     "/profile": 253,
     "/products": 234,
     "/calculator": 241,
-    "/meal-plans": 280
+    "/meal-plans": 281
   }
 }
