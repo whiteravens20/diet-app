@@ -7,8 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const register =
   vi.fn<(family: { family: string; fonts: { src: string; fontWeight: number }[] }) => void>();
+const registerHyphenationCallback = vi.fn<(parts: (word: string) => string[]) => void>();
 // A document is drawn in a worker of the browser: what counts here is what it is told to fetch.
-vi.mock('@react-pdf/renderer', () => ({ Font: { register }, Image: 'pdf-picture' }));
+vi.mock('@react-pdf/renderer', () => ({
+  Font: { register, registerHyphenationCallback },
+  Image: 'pdf-picture',
+}));
 
 /** What the application serves by itself, under the address of a file. */
 const served = (address: string): boolean => {
@@ -35,6 +39,18 @@ describe("what the application's documents share", () => {
     expect(new Set(fonts.map(({ src }) => src)).size).toBe(2);
     // From the instance itself: one without a way out has its documents all the same.
     for (const { src } of fonts) expect(served(src), src).toBe(true);
+  });
+
+  it('is that a word stays whole, whatever its language, but for one longer than a line', async () => {
+    const { ensureFontRegistered } = await import('./pdf-common');
+    ensureFontRegistered();
+    const parts = registerHyphenationCallback.mock.calls.at(-1)![0];
+
+    for (const word of ['najwcześniej', 'pełnoziarnistego', '(mam)', 'buckwheat'])
+      expect(parts(word)).toEqual([word]);
+    const long = 'Pierogiruskiezesmażonącebulkąiśmietanąodserca';
+    expect(parts(long).length).toBeGreaterThan(1);
+    expect(parts(long).join('')).toBe(long);
   });
 
   it('is the mark at their head, a file of the instance in the size asked for', async () => {

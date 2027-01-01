@@ -41,7 +41,10 @@ export const View = ({ children, style, wrap }: Drawn) => (
   </div>
 );
 export const Image = () => <span role="img" />;
-export const Font = { register: () => undefined };
+export const Font = {
+  register: () => undefined,
+  registerHyphenationCallback: () => undefined,
+};
 
 /** How many pages the document came to: a text that says its page is drawn as on the last of them. */
 export const pages = { total: 1 };

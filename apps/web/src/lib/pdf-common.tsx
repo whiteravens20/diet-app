@@ -25,6 +25,14 @@ import { Font, Image as PdfPicture } from '@react-pdf/renderer';
  * Idempotent: registering twice with the same family is a no-op.
  */
 let fontRegistered = false;
+
+/**
+ * Where a word of a document may be broken: nowhere, for the library knows the rules of English alone and would break the
+ * words of every language by them. A word longer than a line holds, as a name typed without a space, breaks anywhere.
+ */
+const partsOfWord = (word: string): string[] =>
+  word.length > 24 ? word.match(/.{1,12}/gsu)! : [word];
+
 export function ensureFontRegistered(): void {
   if (fontRegistered || typeof window === 'undefined') return;
   const origin = window.location.origin;
@@ -35,6 +43,7 @@ export function ensureFontRegistered(): void {
       { src: `${origin}/fonts/Inter-Bold.ttf`, fontWeight: 700 },
     ],
   });
+  Font.registerHyphenationCallback(partsOfWord);
   fontRegistered = true;
 }
 
