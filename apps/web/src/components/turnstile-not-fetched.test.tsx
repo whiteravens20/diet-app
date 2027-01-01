@@ -54,6 +54,25 @@ describe('signing in where the script of the check cannot be fetched', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('keeps the keyboard at the check when it is asked for again, whatever comes of it', async () => {
+    signingIn();
+    await waitFor(() => expect(scripts()).toHaveLength(1));
+    const first = scripts()[0]!;
+    fireEvent.error(first);
+    const retry = await screen.findByRole('button', { name: messages.common.retry });
+    const check = screen.getByRole('alert').parentElement!;
+    retry.focus();
+
+    fireEvent.click(retry);
+
+    await waitFor(() => expect([...scripts()].some((script) => script !== first)).toBe(true));
+    expect(retry).not.toBeInTheDocument();
+    expect(check).toHaveFocus();
+    fireEvent.error(scripts()[0]!);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(check).toHaveFocus();
+  });
+
   it('fetches it again for the next form', async () => {
     const { unmount } = signingIn();
     await waitFor(() => expect(scripts()).toHaveLength(1));

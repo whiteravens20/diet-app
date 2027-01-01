@@ -13,6 +13,7 @@ import { FootPlace } from './foot-place';
 function Page({ place = true }: { place?: boolean }) {
   const [changed, setChanged] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
       <main>
@@ -22,6 +23,18 @@ function Page({ place = true }: { place?: boolean }) {
         <button type="button" onClick={() => setFailed('It did not go through.')}>
           Tick
         </button>
+        {!sent && (
+          <button
+            type="button"
+            onClick={() => {
+              setSent(true);
+              setFailed('It was sent once before.');
+            }}
+          >
+            Send
+          </button>
+        )}
+        <a href="/what-was-sent">What was sent</a>
         {failed && (
           <FootCard>
             <Outcome said={failed} onClose={() => setFailed(null)} />
@@ -70,6 +83,45 @@ describe('the place over the foot of the screen', () => {
     await press(messages.common.close);
 
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('gives the keyboard its place back once a key puts a card away', async () => {
+    const user = userEvent.setup();
+    render(<Page />);
+    const tick = screen.getByRole('button', { name: 'Tick' });
+    tick.focus();
+    await user.keyboard('{Enter}');
+    screen.getByRole('button', { name: messages.common.close }).focus();
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(tick).toHaveFocus();
+  });
+
+  it('gives it to what the focus went on to, where what was pressed is gone', async () => {
+    const user = userEvent.setup();
+    render(<Page />);
+    screen.getByRole('button', { name: 'Send' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    const sent = screen.getByRole('link', { name: 'What was sent' });
+    sent.focus();
+    screen.getByRole('button', { name: messages.common.close }).focus();
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(sent).toHaveFocus();
+  });
+
+  it('gives no focus back after a finger, which would open the keyboard of a phone over the page', async () => {
+    render(<Page />);
+    await press('Tick');
+
+    await press(messages.common.close);
+
+    expect(document.body).toHaveFocus();
   });
 
   it('is not needed for a card to be read: a part shown by itself has it where it is written', async () => {

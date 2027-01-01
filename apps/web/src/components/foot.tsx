@@ -3,10 +3,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FOOT } from '@/components/foot-place';
 import { Button } from '@/components/ui/button';
+import { focusIsLost } from '@/lib/use-landing';
 
 /**
  * Puts a card over the foot of the screen (`FootPlace`), from whatever part of the page it is of; where nothing holds that
@@ -14,6 +15,29 @@ import { Button } from '@/components/ui/button';
  */
 export function AtTheFoot({ children }: { children: ReactNode }) {
   const place = globalThis.document?.getElementById(FOOT);
+  // A card a key closes takes the focus away with it: it goes back to where it was as the card came, to what was pressed
+  // or, where that is gone by now, to what the focus went on to. Not after a finger: a field that is given the focus
+  // opens the keyboard of a phone.
+  useEffect(() => {
+    let before = document.activeElement;
+    let byKey = false;
+    const gone = new AbortController();
+    const heard = { capture: true, signal: gone.signal };
+    document.addEventListener('click', ({ detail }) => (byKey = detail === 0), heard);
+    document.addEventListener(
+      'focusin',
+      ({ target }) => {
+        const lost = !before?.isConnected || before === document.body;
+        if (lost && !(target as Element).closest(`#${FOOT}`)) before = target as Element;
+      },
+      heard,
+    );
+    return () => {
+      gone.abort();
+      if (byKey && focusIsLost() && before instanceof HTMLElement)
+        before.focus({ preventScroll: true });
+    };
+  }, []);
   return place ? createPortal(children, place) : children;
 }
 

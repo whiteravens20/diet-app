@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 /** Whether the focus is nowhere: on the page as a whole or, as Safari leaves it, in a form that was folded away. */
-const focusIsLost = (): boolean => {
+export const focusIsLost = (): boolean => {
   const held = document.activeElement;
   return held === null || held === document.body || held.closest('[hidden]') !== null;
 };

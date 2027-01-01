@@ -69,6 +69,7 @@ export function TurnstileWidget({
 }) {
   const t = useTranslations('auth');
   const tCommon = useTranslations('common');
+  const place = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   /** The script did not come, or came empty: a content blocker, a filter of names, an outage. */
   const [failed, setFailed] = useState(false);
@@ -103,7 +104,7 @@ export function TurnstileWidget({
   }, [siteKey, attempt]);
 
   return (
-    <>
+    <div ref={place} tabIndex={-1} className="outline-none">
       <div ref={container} className="flex justify-center" />
       {failed && (
         <p role="alert" className="text-sm text-destructive">
@@ -114,12 +115,14 @@ export function TurnstileWidget({
             onClick={() => {
               setFailed(false);
               setAttempt((count) => count + 1);
+              // The button goes with what it stands in: the focus stays here, at what comes of the press.
+              place.current?.focus();
             }}
           >
             {tCommon('retry')}
           </button>
         </p>
       )}
-    </>
+    </div>
   );
 }
