@@ -4,6 +4,7 @@
 
 import { Document, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
 import type { DisplayUnit } from '@diet-app/shared';
+import type { ReactNode } from 'react';
 import type { ShownItem, ShownList } from './list-view';
 import { ensureFontRegistered, Mark } from '@/lib/pdf-common';
 import { saveFile } from '@/lib/save-file';
@@ -25,10 +26,13 @@ import { DOT } from '@/lib/figure-line';
  *  - 'foldable-a4' — A4 portrait. List in the top half, dashed fold line
  *                    across the middle, blank lined "Notatki" area in the
  *                    bottom half. Print on A4, fold once → A5 landscape
- *                    pocket notebook.
+ *                    pocket notebook. A list longer than the half goes on
+ *                    over as much as it takes, and the notes come after it.
  */
 const A4 = { width: 595.28, height: 841.89 } as const;
 const FOLD_Y = A4.height / 2;
+/** What stays white along the edges of the sheet that folds. */
+const MARGIN = 24;
 
 type Mode = 'pretty-a4' | 'foldable-a4';
 
@@ -80,9 +84,10 @@ const prettyStyles = StyleSheet.create({
   itemTopRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   checkbox: { width: 11, height: 11, borderWidth: 0.9, borderColor: '#000' },
   checkboxFilled: { backgroundColor: '#000' },
-  itemMain: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  itemName: { fontSize: 10.5 },
+  itemName: { flex: 1, fontSize: 10.5 },
   pantryHint: { fontSize: 8, color: '#666' },
+  // Under the name, which the box and its gap stand before.
+  under: { marginLeft: 18, fontSize: 8, color: '#666' },
   qty: { fontSize: 10, color: '#333', minWidth: 90, textAlign: 'right' },
   qtyOf: { fontSize: 7.5, color: '#777' },
   writeInRow: {
@@ -103,31 +108,17 @@ const prettyStyles = StyleSheet.create({
 });
 
 const foldableStyles = StyleSheet.create({
-  page: { fontSize: 9, fontFamily: 'Inter', color: '#000' },
-  topHalf: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: FOLD_Y,
-    padding: 24,
-  },
-  bottomHalf: {
-    position: 'absolute',
-    top: FOLD_Y,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 24,
-  },
+  page: { paddingVertical: MARGIN, fontSize: 9, fontFamily: 'Inter', color: '#000' },
+  // At least down to the fold, and never pressed together to end there.
+  topHalf: { minHeight: FOLD_Y - MARGIN, paddingHorizontal: MARGIN },
+  // A point short of the half, so that what is rounded on the way takes no page more.
+  bottomHalf: { height: FOLD_Y - MARGIN - 1 },
+  notes: { paddingTop: MARGIN - 4, paddingHorizontal: MARGIN },
   foldLineRow: {
-    position: 'absolute',
-    top: FOLD_Y - 4,
-    left: 0,
-    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    marginTop: -4,
     paddingHorizontal: 16,
   },
   foldLine: {
@@ -143,12 +134,13 @@ const foldableStyles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 },
+  item: { marginBottom: 2 },
+  itemTopRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   checkbox: { width: 8, height: 8, borderWidth: 0.7, borderColor: '#000' },
   checkboxFilled: { backgroundColor: '#000' },
-  itemMain: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 3 },
-  itemName: { fontSize: 8 },
+  itemName: { flex: 1, fontSize: 8 },
   pantryHint: { fontSize: 6, color: '#666' },
+  under: { marginLeft: 12, fontSize: 6, color: '#666' },
   qty: { fontSize: 7.5, color: '#333', minWidth: 70, textAlign: 'right' },
   qtyOf: { fontSize: 6, color: '#777' },
   notesTitle: {
@@ -216,20 +208,30 @@ function splitGroups(list: Pick<ShownList, 'groups'>) {
   };
 }
 
+/** What is said of a row under its name, each on a line of its own: who needs what of it, and what of it to buy later. */
+const underName = ({ sharesOf, laterOf }: BuildOpts, item: ShownItem): string[] =>
+  [sharesOf(item), ...laterOf(item)].filter((said) => said !== null);
+
+/** The aisles of a column. The heading of one goes with its first row: alone at the foot of a page it would head nothing. */
+function aisles(
+  { categoryLabel }: BuildOpts,
+  groups: ShownList['groups'],
+  renderItem: (item: ShownItem) => ReactNode,
+) {
+  return groups.map(({ category, items: [first, ...rest] }) => (
+    <View key={category} style={sharedStyles.section}>
+      <View wrap={false}>
+        <Text style={sharedStyles.sectionTitle}>{categoryLabel(category)}</Text>
+        {first && renderItem(first)}
+      </View>
+      {rest.map(renderItem)}
+    </View>
+  ));
+}
+
 function buildPretty(opts: BuildOpts) {
-  const {
-    list,
-    appName,
-    planTitle,
-    dateRangeLabel,
-    categoryLabel,
-    formatQty,
-    ofLabel,
-    haveLabel,
-    boughtLabel,
-    sharesOf,
-    laterOf,
-  } = opts;
+  const { list, appName, planTitle, dateRangeLabel, formatQty, ofLabel, haveLabel, boughtLabel } =
+    opts;
   const { leftGroups, rightGroups } = splitGroups(list);
 
   function renderItem(i: ShownItem) {
@@ -248,20 +250,12 @@ function buildPretty(opts: BuildOpts) {
                 : prettyStyles.checkbox
             }
           />
-          <View style={prettyStyles.itemMain}>
-            <Text style={prettyStyles.itemName}>
-              {i.name}
-              {i.alreadyHaveQuantity > 0 && (
-                <Text style={prettyStyles.pantryHint}> ({haveLabel})</Text>
-              )}
-            </Text>
-            {sharesOf(i) && <Text style={prettyStyles.pantryHint}>{sharesOf(i)}</Text>}
-            {laterOf(i).map((later) => (
-              <Text key={later} style={prettyStyles.pantryHint}>
-                {later}
-              </Text>
-            ))}
-          </View>
+          <Text style={prettyStyles.itemName}>
+            {i.name}
+            {i.alreadyHaveQuantity > 0 && (
+              <Text style={prettyStyles.pantryHint}> {`(${haveLabel})`}</Text>
+            )}
+          </Text>
           <Text style={prettyStyles.qty}>
             {rowAmount(stillToBuy(i), i, formatQty)}
             {i.alreadyHaveQuantity > 0 && (
@@ -275,21 +269,15 @@ function buildPretty(opts: BuildOpts) {
             )}
           </Text>
         </View>
+        {underName(opts, i).map((said) => (
+          <Text key={said} style={prettyStyles.under}>
+            {said}
+          </Text>
+        ))}
         <View style={prettyStyles.writeInRow}>
           <Text style={prettyStyles.writeInLabel}>{boughtLabel}:</Text>
           <View style={prettyStyles.writeInLine} />
         </View>
-      </View>
-    );
-  }
-
-  function renderGroup(g: ShownList['groups'][number]) {
-    return (
-      <View key={g.category} style={sharedStyles.section}>
-        <Text style={sharedStyles.sectionTitle} minPresenceAhead={40}>
-          {categoryLabel(g.category)}
-        </Text>
-        {g.items.map(renderItem)}
       </View>
     );
   }
@@ -308,8 +296,8 @@ function buildPretty(opts: BuildOpts) {
           <Text style={sharedStyles.planText}>{planTitle}</Text>
         </View>
         <View style={sharedStyles.columnsRow}>
-          <View style={sharedStyles.column}>{leftGroups.map(renderGroup)}</View>
-          <View style={sharedStyles.column}>{rightGroups.map(renderGroup)}</View>
+          <View style={sharedStyles.column}>{aisles(opts, leftGroups, renderItem)}</View>
+          <View style={sharedStyles.column}>{aisles(opts, rightGroups, renderItem)}</View>
         </View>
       </Page>
     </Document>
@@ -324,12 +312,9 @@ function buildFoldable(opts: BuildOpts) {
     dateRangeLabel,
     notesLabel,
     foldHereLabel,
-    categoryLabel,
     formatQty,
     ofLabel,
     haveLabel,
-    sharesOf,
-    laterOf,
   } = opts;
   const { leftGroups, rightGroups } = splitGroups(list);
 
@@ -338,48 +323,38 @@ function buildFoldable(opts: BuildOpts) {
     const isChecked = i.checked || isCovered;
     return (
       <View key={i.id} style={foldableStyles.item} wrap={false}>
-        <View
-          style={
-            isChecked
-              ? [foldableStyles.checkbox, foldableStyles.checkboxFilled]
-              : foldableStyles.checkbox
-          }
-        />
-        <View style={foldableStyles.itemMain}>
+        <View style={foldableStyles.itemTopRow}>
+          <View
+            style={
+              isChecked
+                ? [foldableStyles.checkbox, foldableStyles.checkboxFilled]
+                : foldableStyles.checkbox
+            }
+          />
           <Text style={foldableStyles.itemName}>
             {i.name}
             {i.alreadyHaveQuantity > 0 && (
-              <Text style={foldableStyles.pantryHint}> ({haveLabel})</Text>
+              <Text style={foldableStyles.pantryHint}> {`(${haveLabel})`}</Text>
             )}
           </Text>
-          {sharesOf(i) && <Text style={foldableStyles.pantryHint}>{sharesOf(i)}</Text>}
-          {laterOf(i).map((later) => (
-            <Text key={later} style={foldableStyles.pantryHint}>
-              {later}
-            </Text>
-          ))}
+          <Text style={foldableStyles.qty}>
+            {rowAmount(stillToBuy(i), i, formatQty)}
+            {i.alreadyHaveQuantity > 0 && (
+              <Text style={foldableStyles.qtyOf}> {ofLabel(i.totalQuantity)}</Text>
+            )}
+            {packsStand(i) && (
+              <Text style={foldableStyles.qtyOf}>
+                {DOT}
+                {packsText(i.packs, formatQty)}
+              </Text>
+            )}
+          </Text>
         </View>
-        <Text style={foldableStyles.qty}>
-          {rowAmount(stillToBuy(i), i, formatQty)}
-          {i.alreadyHaveQuantity > 0 && (
-            <Text style={foldableStyles.qtyOf}> {ofLabel(i.totalQuantity)}</Text>
-          )}
-          {packsStand(i) && (
-            <Text style={foldableStyles.qtyOf}>
-              {DOT}
-              {packsText(i.packs, formatQty)}
-            </Text>
-          )}
-        </Text>
-      </View>
-    );
-  }
-
-  function renderGroup(g: ShownList['groups'][number]) {
-    return (
-      <View key={g.category} style={sharedStyles.section} wrap={false}>
-        <Text style={sharedStyles.sectionTitle}>{categoryLabel(g.category)}</Text>
-        {g.items.map(renderItem)}
+        {underName(opts, i).map((said) => (
+          <Text key={said} style={foldableStyles.under}>
+            {said}
+          </Text>
+        ))}
       </View>
     );
   }
@@ -403,22 +378,23 @@ function buildFoldable(opts: BuildOpts) {
             <Text style={sharedStyles.planText}>{planTitle}</Text>
           </View>
           <View style={sharedStyles.columnsRow}>
-            <View style={sharedStyles.column}>{leftGroups.map(renderGroup)}</View>
-            <View style={sharedStyles.column}>{rightGroups.map(renderGroup)}</View>
+            <View style={sharedStyles.column}>{aisles(opts, leftGroups, renderItem)}</View>
+            <View style={sharedStyles.column}>{aisles(opts, rightGroups, renderItem)}</View>
           </View>
         </View>
 
-        <View style={foldableStyles.foldLineRow}>
-          <View style={foldableStyles.foldLine} />
-          <Text style={foldableStyles.foldLabel}>{foldHereLabel}</Text>
-          <View style={foldableStyles.foldLine} />
-        </View>
-
-        <View style={foldableStyles.bottomHalf}>
-          <Text style={foldableStyles.notesTitle}>{notesLabel}</Text>
-          {notesLines.map((_, idx) => (
-            <View key={idx} style={foldableStyles.notesLine} />
-          ))}
+        <View style={foldableStyles.bottomHalf} wrap={false}>
+          <View style={foldableStyles.foldLineRow}>
+            <View style={foldableStyles.foldLine} />
+            <Text style={foldableStyles.foldLabel}>{foldHereLabel}</Text>
+            <View style={foldableStyles.foldLine} />
+          </View>
+          <View style={foldableStyles.notes}>
+            <Text style={foldableStyles.notesTitle}>{notesLabel}</Text>
+            {notesLines.map((_, idx) => (
+              <View key={idx} style={foldableStyles.notesLine} />
+            ))}
+          </View>
         </View>
       </Page>
     </Document>

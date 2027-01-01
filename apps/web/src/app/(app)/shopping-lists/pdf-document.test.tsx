@@ -75,7 +75,8 @@ describe.each(['pretty-a4', 'foldable-a4'] as const)('a shopping list on paper (
     [...paper.querySelectorAll('[data-style="item"]')].map((line) => ({
       ticked: line.querySelector('[data-style~="checkboxFilled"]') !== null,
       name: line.querySelector('[data-style="itemName"]')!.textContent,
-      hints: [...line.querySelectorAll('[data-style="itemMain"] > [data-style="pantryHint"]')].map(
+      // Under the line of the name and the amount, never on it: set beside them they are drawn over them.
+      hints: [...line.querySelectorAll(':scope > [data-style="under"]')].map(
         (hint) => hint.textContent,
       ),
       amount: plain(line.querySelector('[data-style="qty"]')!.textContent),
@@ -98,9 +99,16 @@ describe.each(['pretty-a4', 'foldable-a4'] as const)('a shopping list on paper (
       ['Aisle of vegetables', 2],
       ['Aisle of dairy', 1],
     ]);
-    // The end of a page comes between two rows, never through one.
+    // The end of a page comes between two rows, never through one, and never between a heading and its first row.
     for (const line of paper.querySelectorAll('[data-style="item"]'))
       expect(line).toHaveAttribute('data-whole');
+    for (const one of paper.querySelectorAll('[data-style="section"]')) {
+      const top = one.querySelector('[data-style="sectionTitle"]')!.parentElement!;
+      expect(top).toHaveAttribute('data-whole');
+      expect(top.querySelectorAll('[data-style="item"]')).toHaveLength(1);
+      // The aisle itself goes on over as many pages as it takes.
+      expect(one).not.toHaveAttribute('data-whole');
+    }
   });
 
   it('says of a row what is at home beside what it needs, and its packs', async () => {
