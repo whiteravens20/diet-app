@@ -254,7 +254,7 @@ export function RecipeView({
                   aria-pressed={marked}
                   // Until a profile's marks are read nothing is written over them unseen.
                   disabled={mark === undefined || toggleMark.isPending}
-                  className="h-auto max-w-full py-1 wrap-anywhere"
+                  className="min-h-0 max-w-full wrap-anywhere"
                   onClick={() => {
                     setMarkError(null);
                     toggleMark.mutate({ profileId: p.id, marked });

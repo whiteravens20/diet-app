@@ -183,12 +183,12 @@ export function PlanCalendar({
                 scope="col"
                 className="pb-1 text-center text-xs font-medium text-muted-foreground"
               >
-                {/* Under 360 px a column is narrower than "niedz.": its letter is shown, and its short name read. */}
+                {/* A column narrower than "niedz.", on a narrow screen or in large letters, shows its letter, and its short name is read. */}
                 <abbr title={fmt.weekday(date, 'long')} className="no-underline">
-                  <span aria-hidden className="min-[360px]:hidden">
+                  <span aria-hidden className="@min-[17.5rem]:hidden">
                     {fmt.weekday(date, 'narrow')}
                   </span>
-                  <span className="sr-only min-[360px]:not-sr-only">{fmt.weekday(date)}</span>
+                  <span className="sr-only @min-[17.5rem]:not-sr-only">{fmt.weekday(date)}</span>
                 </abbr>
               </th>
             ))}

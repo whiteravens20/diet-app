@@ -203,7 +203,7 @@ function NextMealCard({
           {fmt.text(meal.name)}
         </h3>
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-          <div className="min-w-0 flex-[1_0_12.5rem] space-y-3">
+          <div className="min-w-0 flex-[1_0_min(12.5rem,100%)] space-y-3">
             <p className={cn('text-sm tabular-nums', tone.ink)}>
               {heldRuns(
                 `${tDiary(meal.fromPot ? 'mealKcalFromPot' : 'mealKcal', { kcal: meal.nutrition.calories })}${DOT}${t('protein', { grams: meal.nutrition.protein })}`,

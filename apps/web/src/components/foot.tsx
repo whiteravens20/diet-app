@@ -64,10 +64,11 @@ export function Outcome({
 }) {
   const t = useTranslations('common');
   return (
-    <div className="flex items-start justify-between gap-2">
+    // The button goes under the words where the two have no room beside each other, as in letters twice as large.
+    <div className="flex flex-wrap items-start justify-end gap-x-2">
       <p
         role={ok ? 'status' : 'alert'}
-        className={`text-sm wrap-anywhere ${ok ? '' : 'text-destructive'}`}
+        className={`min-w-0 flex-[1_1_12rem] pt-1.5 text-sm wrap-anywhere ${ok ? '' : 'text-destructive'}`}
       >
         {said}
       </p>

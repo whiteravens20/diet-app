@@ -62,8 +62,8 @@ async function larger(
 }
 
 /**
- * What the page shows wrong when larger: how much wider it, or its column, is than the screen, and each word a line ends
- * inside of.
+ * What the page shows wrong when larger: how much wider it, or its column, is than the screen, each word a line ends
+ * inside of, words that stand out of their button, over it and under it, and words cut off at the edge of a card.
  * An address in a link has no words to break between, and a name that may break anywhere does so by its own rule.
  */
 async function trouble(page: Page): Promise<string[]> {
@@ -93,8 +93,10 @@ async function trouble(page: Page): Promise<string[]> {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const element = node.parentElement;
-      if (!element || element.closest('script, style, svg, [aria-hidden="true"], .sr-only'))
-        continue;
+      if (!element || element.closest('script, style, svg, [aria-hidden="true"]')) continue;
+      // For a screen reader alone, unless there is room to show it.
+      const aside = element.closest('.sr-only');
+      if (aside && getComputedStyle(aside).position === 'absolute') continue;
       const style = getComputedStyle(element);
       if (
         style.visibility === 'hidden' ||
@@ -103,6 +105,27 @@ async function trouble(page: Page): Promise<string[]> {
       )
         continue;
       const text = node.textContent ?? '';
+      if (text.trim()) {
+        const all = document.createRange();
+        all.selectNodeContents(node);
+        const drawn = all.getBoundingClientRect();
+        const said = `"${text.trim().slice(0, 30)}"`;
+        const button = element.closest('button')?.getBoundingClientRect();
+        if (
+          button &&
+          drawn.height > 0 &&
+          (drawn.top < button.top - 2 || drawn.bottom > button.bottom + 2)
+        )
+          found.push(`${said} taller than its button`);
+        // What holds it lets nothing out, and does not say that there is more: the end of the words is nowhere.
+        for (let holds: Element | null = element; holds; holds = holds.parentElement) {
+          const { overflowX, textOverflow } = getComputedStyle(holds);
+          if (!/hidden|clip/.test(overflowX) || textOverflow === 'ellipsis') continue;
+          if (drawn.width > 0 && drawn.right > holds.getBoundingClientRect().right + 1)
+            found.push(`${said} cut off at an edge`);
+          break;
+        }
+      }
       if (element.closest('a') && /\w[./]\w/.test(text)) continue;
       const words = /[\p{L}\p{N}%]{2,}/gu;
       for (let word = words.exec(text); word; word = words.exec(text)) {
@@ -165,6 +188,30 @@ test.describe('a page shown larger on a phone keeps within the screen and its wo
         await firstMealName(session.page).waitFor();
       };
       expect(await larger(session.page, '/meal-plans', way, open)).toEqual([]);
+    });
+
+    test(`a day of the diary that holds an entry, ${name}`, async ({
+      session,
+      account,
+      request,
+    }) => {
+      const { email, password, profileId } = account;
+      const signedIn = await request.post('/api/auth/login', { data: { email, password } });
+      const { tokens } = (await signedIn.json()) as { tokens: { accessToken: string } };
+      const headers = { authorization: `Bearer ${tokens.accessToken}` };
+      const date = await session.page.evaluate(() => new Date().toLocaleDateString('sv'));
+      const entry = { kind: 'meal', name: 'Toast', servings: 1, nutrition: { calories: 90 } };
+      const written = await request.post('/api/diary/entries', {
+        headers,
+        data: { profileId, date, mealType: 'snack', ...entry },
+      });
+      expect(written.status()).toBe(201);
+      try {
+        expect(await larger(session.page, '/diary', way)).toEqual([]);
+      } finally {
+        const { id } = (await written.json()) as { id: string };
+        await request.delete(`/api/diary/entries/${id}`, { headers });
+      }
     });
 
     test(`a recipe on a page of its own, ${name}`, async ({ session, account }) => {

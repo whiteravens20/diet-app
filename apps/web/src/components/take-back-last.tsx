@@ -29,7 +29,7 @@ export function TakeBackLast({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className="h-auto min-h-8 py-1 text-left text-muted-foreground"
+      className="text-left text-muted-foreground"
     >
       <Undo2 size={14} aria-hidden className="shrink-0" />
       <span>

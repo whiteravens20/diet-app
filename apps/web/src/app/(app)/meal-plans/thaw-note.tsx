@@ -95,7 +95,7 @@ export function ThawNote({
       type="button"
       variant="ghost"
       size="sm"
-      className="h-auto p-0 text-xs text-primary underline-offset-2 hover:underline"
+      className="min-h-0 p-0 text-xs text-primary underline-offset-2 hover:underline"
       disabled={busy}
       onClick={() => undo.mutate()}
     >

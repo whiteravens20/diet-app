@@ -178,7 +178,9 @@ export function AdminPanel() {
         <CardContent className="space-y-3">
           <p className="text-sm">{t('unreachableHint')}</p>
           {unreachableDetail ? (
-            <pre className="overflow-x-auto rounded bg-muted p-3 text-xs">{unreachableDetail}</pre>
+            <pre className="whitespace-pre-wrap rounded bg-muted p-3 text-xs wrap-anywhere">
+              {unreachableDetail}
+            </pre>
           ) : null}
           <Button variant="outline" size="sm" onClick={onRetry}>
             <RefreshCw className="mr-2 h-4 w-4" /> {t('retry')}

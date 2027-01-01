@@ -760,7 +760,7 @@ function AddInventoryDialog({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="h-auto min-h-9 w-full flex-wrap justify-start gap-x-2 rounded-none text-left"
+                          className="min-h-9 w-full flex-wrap justify-start gap-x-2 rounded-none text-left"
                           onClick={() => {
                             if (held) {
                               onChangeAmount(held);
