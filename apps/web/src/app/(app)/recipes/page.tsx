@@ -49,6 +49,7 @@ import { DraftButton } from './draft-button';
 import { LoadFailed, ReadsFailed, unread } from '@/components/load-failed';
 import { heldRuns } from '@/lib/held-runs';
 import { mealsInOrder, toneOfRecipe } from '@/lib/day-tone';
+import { useLanding } from '@/lib/use-landing';
 import { cn } from '@/lib/utils';
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
@@ -257,10 +258,16 @@ function RecipesContent() {
       (query?.queryKey[1] === 'mine') === (tab === 'mine') ? shown : undefined,
   });
 
+  // A button pressed on a recipe may go with the answer: the focus goes on to the recipe, or to the one beside it.
+  const land = useLanding();
   const deleteRecipe = useMutation({
     mutationFn: (id: string) => api.delete(`/recipes/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recipes'] });
+    onSuccess: async (_, id) => {
+      const listed = recipes.data?.items ?? [];
+      const at = listed.findIndex((recipe) => recipe.id === id);
+      const beside = listed[at + 1] ?? listed[at - 1];
+      await queryClient.invalidateQueries({ queryKey: ['recipes'] });
+      if (beside) land(beside.id);
     },
     onError: (e) => setSubmitted({ ok: false, text: errorText(e, t('deleteFailed')) }),
   });
@@ -269,10 +276,11 @@ function RecipesContent() {
   const [submitted, setSubmitted] = useState<{ ok: boolean; text: string } | null>(null);
   const submitRecipe = useMutation({
     mutationFn: (id: string) => api.post<void>(`/recipes/${id}/submit`),
-    onSuccess: () => {
+    onSuccess: async (_, id) => {
       setSubmitted({ ok: true, text: t('submitDone') });
       // The list says it was sent, and offers to send it no more.
-      void queryClient.invalidateQueries({ queryKey: ['recipes', 'mine'] });
+      await queryClient.invalidateQueries({ queryKey: ['recipes', 'mine'] });
+      land(id);
     },
     onError: (e) => setSubmitted({ ok: false, text: errorText(e, t('submitFailed')) }),
   });
@@ -583,7 +591,7 @@ function RecipesContent() {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
             {filtered.map((r) => (
               <div key={r.id} className="relative group">
-                <Link href={`/recipes/${r.id}`} className="block h-full">
+                <Link id={r.id} href={`/recipes/${r.id}`} className="block h-full">
                   {/* The drawing stands beside the words where they have room, and over them, as wide as they are, where
                       large text leaves none. */}
                   <Card className="flex h-full flex-wrap items-center gap-3 p-2.5 transition-shadow hover:shadow-md">

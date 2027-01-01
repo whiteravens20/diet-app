@@ -551,6 +551,37 @@ describe("the recipes of one's own", () => {
         }),
       ).toBeNull(),
     );
+    // The button is gone, and whoever pressed it from the keyboard goes on from the recipe.
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('href', `/recipes/${id}`));
+  });
+
+  it('leave the keyboard at the recipe beside the one that was deleted', async () => {
+    const ids = ['a1', 'a2', 'a3'].map((end) => `2c9a1f0e-1b2c-4d3e-8f4a-5b6c7d8e9f${end}`);
+    const mine = ['My soup', 'My stew', 'My salad'].map((title, at) =>
+      own(ids[at]!, title, 'manual'),
+    );
+    await renderPage(1, [TOFU], mine);
+    vi.spyOn(api, 'delete').mockImplementation(async (path) => {
+      mine.splice(
+        mine.findIndex(({ id }) => path.endsWith(id)),
+        1,
+      );
+      return undefined as never;
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await userEvent.click(screen.getByRole('button', { name: texts.tabs.mine }));
+    const remove = async (title: string) => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: named(texts.deleteOf, title) }),
+      );
+      await waitFor(() => expect(screen.queryByText(title)).toBeNull());
+    };
+
+    await remove('My stew');
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('My salad'));
+    // The last of the list: the one before it.
+    await remove('My salad');
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('My soup'));
   });
 
   it('offer to edit each of them, whoever wrote it', async () => {
