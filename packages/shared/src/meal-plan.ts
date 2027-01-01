@@ -910,7 +910,7 @@ export const DaySettings = z.object({
   calorieTarget: z.number().int().min(LOWEST_CALORIE_TARGET).max(MAX_CALORIE_TARGET).nullable(),
   /** The most minutes a recipe of the day may take to prepare and cook; null for no limit. */
   cookTimeBudgetMinutes: z.number().int().min(0).max(MAX_COOK_TIME_BUDGET).nullable(),
-  /** Put first the recipes that use what the pantry has to use up by this day. */
+  /** Prefer the recipes that use what the pantry has to use up by this day. */
   useUpBy: z.boolean(),
 });
 export type DaySettings = z.infer<typeof DaySettings>;
