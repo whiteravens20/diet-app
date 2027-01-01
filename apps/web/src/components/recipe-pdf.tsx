@@ -3,6 +3,7 @@
 'use client';
 
 import { Document, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
+import type { ReactNode } from 'react';
 import { ensureFontRegistered, Mark } from '@/lib/pdf-common';
 import type { SharedRecipe } from '@/lib/recipe-share';
 
@@ -71,6 +72,20 @@ const styles = StyleSheet.create({
   },
 });
 
+/** A part of the recipe. Its heading goes with its first row: alone at the foot of a page it would head nothing. */
+function Section({ heading, children }: { heading: string; children: ReactNode[] }) {
+  const [first, ...rest] = children;
+  return (
+    <View style={styles.section}>
+      <View wrap={false}>
+        <Text style={styles.heading}>{heading}</Text>
+        {first}
+      </View>
+      {rest}
+    </View>
+  );
+}
+
 function RecipeDocument({ recipe, appName }: { recipe: SharedRecipe; appName: string }) {
   return (
     <Document title={recipe.title}>
@@ -80,10 +95,7 @@ function RecipeDocument({ recipe, appName }: { recipe: SharedRecipe; appName: st
           <Text style={styles.brandText}>{appName}</Text>
         </View>
         <Text style={styles.title}>{recipe.title}</Text>
-        <View style={styles.section}>
-          <Text style={styles.heading} minPresenceAhead={40}>
-            {recipe.ingredientsHeading}
-          </Text>
+        <Section heading={recipe.ingredientsHeading}>
           {recipe.ingredients.map((line, index) => (
             <View key={index} style={styles.ingredient} wrap={false}>
               <View style={styles.name}>
@@ -93,18 +105,15 @@ function RecipeDocument({ recipe, appName }: { recipe: SharedRecipe; appName: st
               <Text style={styles.amount}>{line.amount}</Text>
             </View>
           ))}
-        </View>
-        <View style={styles.section}>
-          <Text style={styles.heading} minPresenceAhead={40}>
-            {recipe.stepsHeading}
-          </Text>
+        </Section>
+        <Section heading={recipe.stepsHeading}>
           {recipe.steps.map((step, index) => (
             <View key={index} style={styles.step} wrap={false}>
               <Text style={styles.number}>{index + 1}.</Text>
               <Text style={styles.stepText}>{step}</Text>
             </View>
           ))}
-        </View>
+        </Section>
         {recipe.notes.map((note, index) => (
           <Text key={index} style={styles.notes}>
             {note}
