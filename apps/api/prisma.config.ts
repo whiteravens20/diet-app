@@ -16,6 +16,10 @@ try {
   /* environment already provided */
 }
 
+// At every run the CLI asks a server of Prisma's for news, with the command, the versions and a number of the installation
+// in the question. This is read after the configuration, so it holds wherever the CLI runs: an image, CI, a laptop.
+process.env.CHECKPOINT_DISABLE ??= '1';
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
