@@ -8,8 +8,9 @@ import type { AiFailure, CompletionOptions } from '../provider.interface.js';
 const SHORTEST_KEY = 12;
 
 /**
- * The words of a failed call, for the log or for whoever tests a key, without the key the call was made with: a provider
- * may repeat it in its refusal, and the error of one that no request can carry names the header with the key in it.
+ * The words of a provider, for the log, the database or a page, without the key the call was made with: a provider may
+ * repeat it in an answer as in a refusal, and the error of one that no request can carry names the header with the key
+ * in it.
  */
 export const withoutKey = (words: string, key: string | undefined): string =>
   key && key.length >= SHORTEST_KEY ? words.replaceAll(key, '[key]') : words;

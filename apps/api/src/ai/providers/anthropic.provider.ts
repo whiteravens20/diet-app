@@ -10,7 +10,7 @@ import {
   type CompletionOptions,
   type CompletionResult,
 } from '../provider.interface.js';
-import { anthropicFailure, behindTheWait, whatFailed } from './failures.js';
+import { anthropicFailure, behindTheWait, whatFailed, withoutKey } from './failures.js';
 
 /** What is said of thinking in a request: nothing, that there is to be none, or how much. */
 type Thinking = Pick<
@@ -97,8 +97,9 @@ export class AnthropicProvider implements AiProviderAdapter {
       },
       { signal: wait },
     );
+    const text = res.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
     return {
-      text: res.content.map((block) => (block.type === 'text' ? block.text : '')).join(''),
+      text: withoutKey(text, opts.apiKey),
       promptTokens: res.usage.input_tokens,
       outputTokens: res.usage.output_tokens,
       truncated: res.stop_reason === 'max_tokens',

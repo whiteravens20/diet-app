@@ -82,7 +82,8 @@ export class AiTestService {
     // The key may be the one the account saved, which is shown to nobody. It is taken out before the words are cut: a
     // cut could leave a part of it.
     const error = probe.error && withoutKey(probe.error, dto.apiKey).slice(0, LONGEST_ERROR);
-    return { ...probe, error, noRetentionProviders };
+    const models = probe.models.map((name) => withoutKey(name, dto.apiKey));
+    return { ...probe, models, error, noRetentionProviders };
   }
 
   /**

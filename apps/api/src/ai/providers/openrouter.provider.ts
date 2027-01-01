@@ -11,7 +11,7 @@ import {
   type CompletionResult,
 } from '../provider.interface.js';
 import { THINKING_ROOM_TOKENS, type Reasoning } from '../operations.js';
-import { behindTheWait, openRouterFailure, whatFailed } from './failures.js';
+import { behindTheWait, openRouterFailure, whatFailed, withoutKey } from './failures.js';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
@@ -122,7 +122,7 @@ export class OpenRouterProvider implements AiProviderAdapter {
     };
     const res = await client.chat.completions.create(request, { signal: wait });
     return {
-      text: res.choices[0]?.message?.content ?? '',
+      text: withoutKey(res.choices[0]?.message?.content ?? '', opts.apiKey),
       promptTokens: res.usage?.prompt_tokens ?? 0,
       outputTokens: res.usage?.completion_tokens ?? 0,
       truncated: res.choices[0]?.finish_reason === 'length',

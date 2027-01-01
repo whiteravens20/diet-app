@@ -10,7 +10,7 @@ import {
   type CompletionOptions,
   type CompletionResult,
 } from '../provider.interface.js';
-import { behindTheWait, openAiFailure, whatFailed } from './failures.js';
+import { behindTheWait, openAiFailure, whatFailed, withoutKey } from './failures.js';
 
 /**
  * OpenAI Chat Completions adapter. It sends no temperature: every model since
@@ -82,7 +82,7 @@ export class OpenAiProvider implements AiProviderAdapter {
       { signal: wait },
     );
     return {
-      text: res.choices[0]?.message?.content ?? '',
+      text: withoutKey(res.choices[0]?.message?.content ?? '', opts.apiKey),
       promptTokens: res.usage?.prompt_tokens ?? 0,
       outputTokens: res.usage?.completion_tokens ?? 0,
       truncated: res.choices[0]?.finish_reason === 'length',
