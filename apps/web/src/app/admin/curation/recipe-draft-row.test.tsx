@@ -101,6 +101,42 @@ afterEach(() => {
 });
 
 describe('a recipe draft read in the administrator’s panel', () => {
+  it('is called by the name it has, where a user wrote it in another language than English', () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReviewSignature>
+          <RecipeDraftRow
+            draft={{
+              ...DRAFT,
+              source: 'AI_USER',
+              locales: ['pl'],
+              titles: { pl: 'Jogurt z migdałami' },
+              descriptions: { pl: 'Szybka przekąska.' },
+              steps: { pl: ['Wymieszaj.'] },
+            }}
+            onChanged={vi.fn()}
+          />
+        </ReviewSignature>
+      </NextIntlClientProvider>,
+    );
+
+    const name = screen.getByText('Jogurt z migdałami');
+    expect(name).toHaveAttribute('lang', 'pl');
+    // A single letter does not end a line: it stays with the word after it.
+    expect(name.textContent).toBe('Jogurt z\u00a0migdałami');
+    expect(screen.getByText('Szybka przekąska.')).toHaveAttribute('lang', 'pl');
+  });
+
+  it('says whether it is open to somebody who does not see it', async () => {
+    await opened();
+    const head = screen.getByRole('button', { name: /^Yogurt with almonds/, expanded: true });
+
+    await userEvent.click(head);
+
+    expect(head).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Mix.')).toBeNull();
+  });
+
   it('says each amount as numbers are written in the language of the panel, with its note', async () => {
     await opened();
 

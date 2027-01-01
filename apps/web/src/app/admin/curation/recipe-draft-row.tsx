@@ -15,6 +15,7 @@ import { LocaleReviewMatrix } from './locale-review-matrix';
 import { RecipeEditor, RecipePreview, RecipeTagSelects, editOf } from './recipe-editor';
 import { useReviewSignature } from './review-signature';
 import { DOT } from '@/lib/figure-line';
+import { holdLetters } from '@/lib/held-letters';
 import { heldRuns } from '@/lib/held-runs';
 
 export function RecipeDraftRow({
@@ -184,17 +185,25 @@ export function RecipeDraftRow({
   const canPromote = isUserDraft && draft.status === 'APPROVED';
 
   const nutr = preview ?? draft;
+  // By its English name, or by that of the one language a user wrote it in.
+  const called = draft.titles.en ? 'en' : (draft.locales[0] ?? 'en');
 
   return (
     <li className="rounded-md border border-border p-3 text-sm">
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
+        aria-expanded={expanded}
         className="flex w-full flex-wrap items-start justify-between gap-2 text-left"
       >
-        <div className="min-w-0 flex-1">
-          <p className="font-medium">{draft.titles.en}</p>
-          <p className="text-xs text-muted-foreground">{draft.descriptions.en}</p>
+        {/* As wide as its words read well, or the marks beside it go under it: with no width of its own it gave way to them, to a letter a line. */}
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="font-medium" lang={called}>
+            {holdLetters(draft.titles[called] ?? '', called)}
+          </p>
+          <p className="text-xs text-muted-foreground" lang={called}>
+            {holdLetters(draft.descriptions[called] ?? '', called)}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {isUserDraft && (

@@ -170,7 +170,6 @@ export function IngredientPanel({
           size="sm"
           onClick={onGenerateMissing}
           disabled={!configured || running || !queue?.missing}
-          className="h-auto min-h-8 gap-2 py-1"
         >
           <Sparkles className="h-4 w-4" />
           {heldRuns(t('generateMissing', { count: queue?.missing ?? 0 }))}
@@ -180,7 +179,6 @@ export function IngredientPanel({
           variant="outline"
           onClick={onGenerateRejected}
           disabled={!configured || running || !queue?.rejected}
-          className="h-auto min-h-8 py-1"
         >
           {heldRuns(t('generateRejected', { count: queue?.rejected ?? 0 }))}
         </Button>
@@ -189,7 +187,6 @@ export function IngredientPanel({
           variant="outline"
           onClick={onGenerateUnapproved}
           disabled={!configured || running || !queue?.unapproved}
-          className="h-auto min-h-8 py-1"
         >
           {heldRuns(t('generateUnapproved', { count: queue?.unapproved ?? 0 }))}
         </Button>
@@ -467,7 +464,7 @@ function IngredientDraftRow({
     <li className="rounded-md border border-border p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         {editing ? (
-          <div className="grid grid-cols-1 min-w-0 flex-1 gap-2 sm:grid-cols-2">
+          <div className="grid min-w-0 flex-1 basis-48 grid-cols-1 gap-2 sm:grid-cols-2">
             {draft.locales.map((locale) => (
               <label key={locale} className="block space-y-1">
                 <span className="text-xs text-muted-foreground">
