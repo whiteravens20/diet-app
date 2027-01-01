@@ -112,6 +112,21 @@ describe("the reviewer's queue", () => {
     expect(screen.getByText('Your locale (Polish)')).toBeInTheDocument();
   });
 
+  it('shows the English a text was written from', async () => {
+    await renderQueue([recipe(FIRST, 'Owsianka')]);
+
+    expect(screen.getByText(text.sourceLabel)).toBeInTheDocument();
+    expect(screen.getByText('Owsianka (English)')).toBeInTheDocument();
+  });
+
+  it('shows no empty English beside a recipe somebody wrote in this language alone', async () => {
+    const alone = { titleSource: '', descriptionSource: '', stepsSource: [] };
+    await renderQueue([recipe(FIRST, 'Owsianka', alone)]);
+
+    expect(screen.getByRole('textbox', { name: text.fieldTitle })).toHaveValue('Owsianka');
+    expect(screen.queryByText(text.sourceLabel)).not.toBeInTheDocument();
+  });
+
   it('names every step for those who do not see where it stands', async () => {
     await renderQueue([recipe(FIRST, 'Owsianka')]);
 

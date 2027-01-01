@@ -508,19 +508,22 @@ function RecipeReviewCard({
               </fieldset>
             </section>
 
-            <section className="space-y-3">
-              <SectionHeader label={t('sourceLabel')} />
-              <ReadOnlyField label={t('fieldTitle')} value={slice.titleSource} />
-              <ReadOnlyField label={t('fieldDescription')} value={slice.descriptionSource} />
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">{t('fieldSteps')}</p>
-                <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                  {slice.stepsSource.map((s, i) => (
-                    <li key={i}>{s}</li>
-                  ))}
-                </ol>
-              </div>
-            </section>
+            {/* A recipe somebody wrote in this language alone has no English beside it. */}
+            {slice.titleSource && (
+              <section className="space-y-3">
+                <SectionHeader label={t('sourceLabel')} />
+                <ReadOnlyField label={t('fieldTitle')} value={slice.titleSource} />
+                <ReadOnlyField label={t('fieldDescription')} value={slice.descriptionSource} />
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">{t('fieldSteps')}</p>
+                  <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                    {slice.stepsSource.map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                  </ol>
+                </div>
+              </section>
+            )}
           </div>
 
           <section className="grid grid-cols-1 gap-2 text-xs text-muted-foreground sm:grid-cols-3">
