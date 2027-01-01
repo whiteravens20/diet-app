@@ -25,8 +25,14 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
   );
 }
 
-export function CardTitle({ className, ...props }: ComponentProps<'h3'>) {
-  return <h3 className={cn('text-base font-semibold tracking-tight', className)} {...props} />;
+/** The heading of a card. On a page that is a card and nothing more, as that of signing in, it heads the page: `level={1}`. */
+export function CardTitle({
+  level = 3,
+  className,
+  ...props
+}: ComponentProps<'h3'> & { level?: 1 | 3 }) {
+  const Heading = level === 1 ? 'h1' : 'h3';
+  return <Heading className={cn('text-base font-semibold tracking-tight', className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

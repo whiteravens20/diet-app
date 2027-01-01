@@ -31,7 +31,15 @@ function renderLogin(emailEnabled: boolean) {
   );
 }
 
+/** What heads the page: the sign-in and sign-up pages hold this form and nothing else that could. */
+const heading = () => screen.getByRole('heading', { level: 1 });
+
 describe('AuthForm', () => {
+  it('heads the page it stands on', () => {
+    renderLogin(true);
+    expect(heading()).toHaveTextContent(messages.auth.welcomeBack);
+  });
+
   it('offers the password reset link where email is configured', () => {
     renderLogin(true);
     expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
@@ -71,6 +79,7 @@ describe('making an account', () => {
 
   it('takes a name no longer than an account can have', () => {
     renderRegister();
+    expect(heading()).toHaveTextContent(messages.auth.createAccount);
     expect(screen.getByLabelText(messages.auth.name)).toHaveAttribute(
       'maxlength',
       String(MAX_DISPLAY_NAME_LENGTH),
@@ -195,6 +204,7 @@ describe('signing in to an account with two-step sign-in', () => {
   it('asks for a code after the password, and opens no session yet', async () => {
     const { post, begin, load } = await atTheSecondStep();
 
+    expect(heading()).toHaveTextContent(messages.secondFactor.title);
     expect(screen.getByText(messages.secondFactor.signInBody)).toBeInTheDocument();
     expect(screen.queryByLabelText('Password')).toBeNull();
     expect(post).toHaveBeenCalledTimes(1);

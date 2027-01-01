@@ -52,9 +52,13 @@ function VerifyEmailInner() {
     <Card className="w-full max-w-sm">
       <CardHeader>
         {status === 'success' || status === 'failed' ? (
-          <OutcomeTitle className="text-xl">{copy[status].title}</OutcomeTitle>
+          <OutcomeTitle level={1} className="text-xl">
+            {copy[status].title}
+          </OutcomeTitle>
         ) : (
-          <CardTitle className="text-xl">{copy[status].title}</CardTitle>
+          <CardTitle level={1} className="text-xl">
+            {copy[status].title}
+          </CardTitle>
         )}
       </CardHeader>
       <CardContent className="space-y-4 text-sm">

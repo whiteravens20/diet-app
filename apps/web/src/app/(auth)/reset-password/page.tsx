@@ -64,7 +64,9 @@ function ResetPasswordInner() {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">{t('missingTokenTitle')}</CardTitle>
+          <CardTitle level={1} className="text-xl">
+            {t('missingTokenTitle')}
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p className="text-muted-foreground">
@@ -85,7 +87,9 @@ function ResetPasswordInner() {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <OutcomeTitle className="text-xl">{t('newPasswordDone')}</OutcomeTitle>
+          <OutcomeTitle level={1} className="text-xl">
+            {t('newPasswordDone')}
+          </OutcomeTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">{t('redirecting')}</CardContent>
       </Card>
@@ -95,7 +99,9 @@ function ResetPasswordInner() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle className="text-xl">{t('newPasswordTitle')}</CardTitle>
+        <CardTitle level={1} className="text-xl">
+          {t('newPasswordTitle')}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">

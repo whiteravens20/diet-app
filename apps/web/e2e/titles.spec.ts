@@ -114,6 +114,8 @@ test.describe("a page is called by its own heading in the browser's tab", () => 
     ] as const) {
       await anonymous.goto(address);
       await expect(anonymous).toHaveTitle(title);
+      // And each is headed by one heading of its own, a page that is a card and nothing more included.
+      await expect(anonymous.getByRole('heading', { level: 1 })).toHaveCount(1);
     }
   });
 });

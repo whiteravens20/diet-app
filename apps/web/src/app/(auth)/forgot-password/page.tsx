@@ -59,7 +59,9 @@ export default function ForgotPasswordPage() {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">{t('resetTitle')}</CardTitle>
+          <CardTitle level={1} className="text-xl">
+            {t('resetTitle')}
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <p className="text-muted-foreground">{t('resetUnavailable')}</p>
@@ -77,7 +79,9 @@ export default function ForgotPasswordPage() {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <OutcomeTitle className="text-xl">{t('resetSent')}</OutcomeTitle>
+          <OutcomeTitle level={1} className="text-xl">
+            {t('resetSent')}
+          </OutcomeTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <p className="text-muted-foreground">{t('resetSentBody')}</p>
@@ -94,7 +98,9 @@ export default function ForgotPasswordPage() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle className="text-xl">{t('resetTitle')}</CardTitle>
+        <CardTitle level={1} className="text-xl">
+          {t('resetTitle')}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">

@@ -69,7 +69,9 @@ export default function FromTheAppPage() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader className="@container">
-        <CardTitle className="text-xl @max-[14rem]:text-lg">{t('title')}</CardTitle>
+        <CardTitle level={1} className="text-xl @max-[14rem]:text-lg">
+          {t('title')}
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {(stage.kind === 'reading' || stage.kind === 'signing-in') && (

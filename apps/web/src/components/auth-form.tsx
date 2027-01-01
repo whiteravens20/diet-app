@@ -122,7 +122,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       // A form of its own: without the key its field would be the email field of the form before, with the address still in it.
       <Card key="second-step" className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">{tSecond('title')}</CardTitle>
+          <CardTitle level={1} className="text-xl">
+            {tSecond('title')}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={onCode} className="space-y-4">
@@ -154,7 +156,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   return (
     <Card key="first-step" className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle className="text-xl">
+        <CardTitle level={1} className="text-xl">
           {mode === 'login' ? t('welcomeBack') : t('createAccount')}
         </CardTitle>
       </CardHeader>

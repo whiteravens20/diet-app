@@ -41,7 +41,9 @@ describe('ForgotPasswordPage', () => {
     await userEvent.click(screen.getByRole('button', { name: messages.auth.resetSubmit }));
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: messages.auth.resetSent })).toHaveFocus(),
+      expect(
+        screen.getByRole('heading', { level: 1, name: messages.auth.resetSent }),
+      ).toHaveFocus(),
     );
     expect(post).toHaveBeenCalledWith('/auth/password-reset/request', {
       email: 'anna@example.test',

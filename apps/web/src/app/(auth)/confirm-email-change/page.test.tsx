@@ -39,12 +39,16 @@ describe('the link that confirms a new address', () => {
       }),
     );
     open();
-    expect(screen.getByRole('heading', { name: messages.auth.changeEmailTitle })).not.toHaveFocus();
+    expect(
+      screen.getByRole('heading', { level: 1, name: messages.auth.changeEmailTitle }),
+    ).not.toHaveFocus();
 
     answer();
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: messages.auth.changeEmailSuccess })).toHaveFocus(),
+      expect(
+        screen.getByRole('heading', { level: 1, name: messages.auth.changeEmailSuccess }),
+      ).toHaveFocus(),
     );
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith('/auth/confirm-email-change', {
@@ -57,7 +61,9 @@ describe('the link that confirms a new address', () => {
     open();
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: messages.auth.changeEmailFailed })).toHaveFocus(),
+      expect(
+        screen.getByRole('heading', { level: 1, name: messages.auth.changeEmailFailed }),
+      ).toHaveFocus(),
     );
     expect(screen.getByText(messages.auth.changeEmailFailedBody)).toBeInTheDocument();
   });
@@ -66,7 +72,9 @@ describe('the link that confirms a new address', () => {
     const post = vi.spyOn(api, 'post');
     open('');
 
-    expect(screen.getByRole('heading', { name: messages.auth.missingTokenTitle })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: messages.auth.missingTokenTitle }),
+    ).toBeVisible();
     expect(post).not.toHaveBeenCalled();
   });
 });

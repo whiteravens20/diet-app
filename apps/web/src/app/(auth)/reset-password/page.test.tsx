@@ -59,7 +59,9 @@ describe('a new password after a reset', () => {
     await setNew('New-Passw0rd-456', 'New-Passw0rd-456');
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: messages.auth.newPasswordDone })).toHaveFocus(),
+      expect(
+        screen.getByRole('heading', { level: 1, name: messages.auth.newPasswordDone }),
+      ).toHaveFocus(),
     );
   });
 
@@ -72,7 +74,7 @@ describe('a new password after a reset', () => {
     router.push.mockReset();
 
     const { leave } = await setNew('New-Passw0rd-456', 'New-Passw0rd-456');
-    await screen.findByRole('heading', { name: messages.auth.newPasswordDone });
+    await screen.findByRole('heading', { level: 1, name: messages.auth.newPasswordDone });
     leave();
     await new Promise((passed) => setTimeout(passed, 1700));
     expect(router.push).not.toHaveBeenCalled();

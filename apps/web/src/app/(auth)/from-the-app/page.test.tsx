@@ -56,6 +56,7 @@ describe('the page that signs a browser in from the application', () => {
     await openAt(`/from-the-app#code=${CODE}&next=%2Fsettings`);
 
     expect(window.location.href).toBe(`${window.location.origin}/from-the-app`);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(messages.fromTheApp.title);
     expect(screen.getByText('anna@example.test')).toBeInTheDocument();
     expect(screen.getByText('Anna')).toBeInTheDocument();
     expect(screen.getByText(messages.fromTheApp.onlyYours)).toBeInTheDocument();

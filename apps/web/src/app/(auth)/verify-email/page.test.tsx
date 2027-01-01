@@ -39,12 +39,16 @@ describe('the link that confirms an address', () => {
       }),
     );
     open();
-    expect(screen.getByRole('heading', { name: messages.auth.verifyTitle })).not.toHaveFocus();
+    expect(
+      screen.getByRole('heading', { level: 1, name: messages.auth.verifyTitle }),
+    ).not.toHaveFocus();
 
     answer();
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: messages.auth.verifySuccess })).toHaveFocus(),
+      expect(
+        screen.getByRole('heading', { level: 1, name: messages.auth.verifySuccess }),
+      ).toHaveFocus(),
     );
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith('/auth/verify-email', { token: 'a-token-from-the-mail' });
@@ -55,7 +59,9 @@ describe('the link that confirms an address', () => {
     open();
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: messages.auth.verifyFailed })).toHaveFocus(),
+      expect(
+        screen.getByRole('heading', { level: 1, name: messages.auth.verifyFailed }),
+      ).toHaveFocus(),
     );
     expect(screen.getByText(messages.auth.verifyFailedBody)).toBeInTheDocument();
   });
@@ -64,7 +70,9 @@ describe('the link that confirms an address', () => {
     const post = vi.spyOn(api, 'post');
     open('');
 
-    expect(screen.getByRole('heading', { name: messages.auth.missingTokenTitle })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: messages.auth.missingTokenTitle }),
+    ).toBeVisible();
     expect(post).not.toHaveBeenCalled();
   });
 });

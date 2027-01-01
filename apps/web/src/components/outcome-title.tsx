@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
  * The title of what a form or a link came to, on the card that takes the form's or the waiting's place. It takes the
  * focus, which the button pressed there took away with it: a screen reader says the title, and the reader goes on from it.
  */
-export function OutcomeTitle({ className, ...props }: ComponentProps<'h3'>) {
+export function OutcomeTitle({ className, ...props }: ComponentProps<typeof CardTitle>) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
