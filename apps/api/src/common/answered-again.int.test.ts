@@ -4,8 +4,11 @@
  * What an account loses when an answer is lost, tried on the API as it ships: the same request comes once more, under
  * the same key, as a browser sends it by itself.
  */
+import { JwtService } from '@nestjs/jwt';
 import type { AuthResponse } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { SessionsService } from '../auth/sessions.service.js';
+import { ACCOUNT_AUDIENCE } from '../auth/token-kinds.js';
 import { resetDatabase } from '../testing/database.js';
 import { aSession, aUser, type TestUser } from '../testing/factories.js';
 import { createTestApp, type TestApp } from '../testing/test-app.js';
@@ -86,5 +89,46 @@ describe('a request whose answer was lost, sent again', () => {
     expect(second.body).toEqual(first.body);
     expect(second.headers['cache-control']).toBe('no-store');
     expect(await t.prisma.profile.count()).toBe(1);
+  });
+
+  /** As a browser over https asks: the session's cookie goes with every request, and is the next one after a refresh. */
+  const createWith = (accessToken: string, refreshToken = session.tokens.refreshToken) =>
+    t
+      .http()
+      .post('/api/profiles')
+      .set({
+        ...KEY,
+        Authorization: `Bearer ${accessToken}`,
+        Cookie: `__Host-diet_refresh=${refreshToken}`,
+      })
+      .send({ name: 'One', age: 34, sex: 'female', heightCm: 168, weightKg: 71 });
+
+  it('makes one profile though its session was refreshed before it was asked for again', async () => {
+    const first = await createWith(session.tokens.accessToken).expect(201);
+    // A token says the second it was made in, so the next one is another from the next second on.
+    await new Promise((later) => setTimeout(later, 1100));
+    const renewed = await t.app.get(SessionsService).refresh(session.tokens.refreshToken);
+    expect(renewed.tokens.accessToken).not.toBe(session.tokens.accessToken);
+
+    const second = await createWith(renewed.tokens.accessToken, renewed.tokens.refreshToken).expect(
+      201,
+    );
+
+    expect(second.body).toEqual(first.body);
+    expect(await t.prisma.profile.count()).toBe(1);
+  });
+
+  it('gives the answer to nobody who only names the session', async () => {
+    await createWith(session.tokens.accessToken).expect(201);
+    const { sub, sid } = new JwtService().decode<Record<string, string>>(
+      session.tokens.accessToken,
+    );
+    const made = new JwtService({ secret: 'somebody-else-s-secret-of-forty-characters' }).sign(
+      { sub, sid },
+      { audience: ACCOUNT_AUDIENCE, expiresIn: 900 },
+    );
+
+    await createWith(made).expect(401);
+    await createWith(made).set('Authorization', sid!).expect(401);
   });
 });

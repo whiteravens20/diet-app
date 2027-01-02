@@ -23,8 +23,8 @@ const BYTES_BESIDE = 2048;
 export const MOST_TIMES_AGAIN = 20;
 /** The refusals another try gets past. */
 const TRY_AGAIN: ReadonlySet<number> = new Set([408, 425, 429]);
-/** The cookies that say who asks. */
-const SESSIONS = [REFRESH_COOKIE, ADMIN_COOKIE, REVIEWER_COOKIE_NAME];
+/** The cookies of the panels: each is the same for as long as somebody is signed in to one. */
+const PANELS = [ADMIN_COOKIE, REVIEWER_COOKIE_NAME];
 
 interface Answer {
   status: number;
@@ -50,7 +50,7 @@ interface Kept {
  * and paid twice, and what can be done only once (a sign-up, new recovery codes) would be refused, and its one answer
  * lost for good.
  *
- * Only the very same request gets the answer: the same key, route, body and proof of who asks. It waits for a first one
+ * Only the very same request gets the answer: the same key, route, body and session. It waits for a first one
  * that is still at work. What failed here, or was held up, is tried anew. A route that takes the key itself is asked
  * again once the first is over: it knows the request by a record of its own, for longer and in every process.
  *
@@ -61,8 +61,11 @@ export class AnsweredAgain {
   private readonly answers = new Map<string, Kept>();
   private bytes = 0;
 
+  /** `sessionOf` names the session an `Authorization` header proves; null where it proves none. */
+  constructor(private readonly sessionOf: (authorization: string) => string | null = () => null) {}
+
   readonly use = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const which = nameOf(req);
+    const which = nameOf(req, this.sessionOf);
     if (which !== null) {
       for (let first = this.answers.get(which); first; first = this.answers.get(which)) {
         first.times += 1;
@@ -109,16 +112,30 @@ export class AnsweredAgain {
 }
 
 /** What makes a request the same as another; null for one without a key, one that changes nothing, or one whose body was not read. */
-function nameOf(req: Request): string | null {
-  const { 'idempotency-key': key, authorization, cookie } = req.headers;
+function nameOf(req: Request, sessionOf: (authorization: string) => string | null): string | null {
+  const key = req.headers['idempotency-key'];
   if (typeof key !== 'string' || req.method === 'GET' || req.method === 'HEAD') return null;
   const body: unknown = req.body;
   if (body === undefined && hasBody(req)) return null;
-  const who = SESSIONS.map(
-    (name) => readCookie(cookie, `__Host-${name}`) ?? readCookie(cookie, name),
-  );
-  const asked = [key, req.method, req.originalUrl, body ?? null, authorization ?? null, who];
+  const asked = [key, req.method, req.originalUrl, body ?? null, whoAsks(req, sessionOf)];
   return createHash('sha256').update(JSON.stringify(asked)).digest('hex');
+}
+
+/**
+ * Who asks. Of an account it is the session its access token proves, not the token: that is replaced every quarter of
+ * an hour, and the session's cookie whenever a page is loaded, in another tab too. Over https the cookie goes with
+ * every request, so it says who asks only where nothing else does.
+ */
+function whoAsks(
+  { headers: { authorization, cookie } }: Request,
+  sessionOf: (authorization: string) => string | null,
+): unknown[] {
+  const held = (name: string): string | null =>
+    readCookie(cookie, `__Host-${name}`) ?? readCookie(cookie, name) ?? null;
+  const session = authorization ? sessionOf(authorization) : null;
+  // A session that was proved is kept apart from what a header only says: one that names a session is not of it.
+  const proof = [session === null ? (authorization ?? null) : { session }, ...PANELS.map(held)];
+  return proof.some((one) => one !== null) ? proof : [held(REFRESH_COOKIE)];
 }
 
 const hasBody = ({ headers }: Request): boolean =>

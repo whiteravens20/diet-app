@@ -2,7 +2,9 @@
 
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { readAccessToken } from './auth/read-access-token.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { AnsweredAgain } from './common/answered-again.js';
 import { applySecurityHeaders } from './common/security.js';
@@ -46,5 +48,8 @@ export function configureApp(app: INestApplication): void {
   // A request sent again gets the answer the first one got. Its body is a part of what makes it the same, so the body is
   // read before; the guards come after, and count it against no limit.
   (app as NestExpressApplication).useBodyParser('json');
-  app.use(new AnsweredAgain().use);
+  const tokens = new JwtService({ secret: config.get('JWT_ACCESS_SECRET', { infer: true }) });
+  const sessionOf = (authorization: string): string | null =>
+    readAccessToken(tokens, authorization)?.sessionId ?? null;
+  app.use(new AnsweredAgain(sessionOf).use);
 }

@@ -13,15 +13,13 @@ import {
   type ThrottlerRequest,
   type ThrottlerStorage,
 } from '@nestjs/throttler';
-import { ACCOUNT_AUDIENCE, TOKEN_ALGORITHM } from '../auth/token-kinds.js';
+import { readAccessToken } from '../auth/read-access-token.js';
 import type { Env } from '../config/env.js';
 import { parseTrustProxy } from '../config/trust-proxy.js';
 import { addressGiven } from './web-server.js';
 import { countedAddress, countedNetwork, NETWORK_SHARE } from './client-address.js';
 import { REQUEST_WEIGHT, type RequestWeight } from './request-weight.js';
 import { CREDENTIAL_COUNTS, type CredentialCount } from './trackers.js';
-
-const named = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
 /**
  * The limiter in front of every route, and whom it counts a request against.
@@ -130,25 +128,11 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
   }
 
   /**
-   * The user a request is signed in as, from its access token alone: the
-   * token is read as the access-token guard reads it (`auth/jwt.strategy.ts`:
-   * signed in the one way, made for an account, not expired, naming a user
-   * and a session), but the database is not asked. This runs before the
-   * route's own guard, which decides whether the request is let in; here the
-   * token only says whose allowance the request counts against, and a token
-   * that does not verify counts against the address.
+   * The user a request is signed in as, from its access token alone: here it only says whose allowance the request
+   * counts against, and a token that does not verify counts against the address.
    */
   private signedInUser(req: Record<string, unknown>): string | null {
     const header = (req.headers as Record<string, string | undefined> | undefined)?.authorization;
-    if (!header?.startsWith('Bearer ')) return null;
-    try {
-      const payload = this.tokens.verify<{ sub?: unknown; sid?: unknown }>(header.slice(7), {
-        algorithms: [TOKEN_ALGORITHM],
-        audience: ACCOUNT_AUDIENCE,
-      });
-      return named(payload.sub) && named(payload.sid) ? payload.sub : null;
-    } catch {
-      return null;
-    }
+    return readAccessToken(this.tokens, header)?.userId ?? null;
   }
 }

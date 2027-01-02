@@ -97,7 +97,7 @@ describe('a request that comes twice', () => {
     goOn = Promise.resolve();
     app = await NestFactory.create<NestExpressApplication>(Small, { logger: false });
     app.useBodyParser('json');
-    app.use(new AnsweredAgain().use);
+    app.use(new AnsweredAgain((header) => /^Bearer (\w+)\.\d$/.exec(header)?.[1] ?? null).use);
     await app.listen(0, '127.0.0.1');
     at = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
   });
@@ -161,6 +161,51 @@ describe('a request that comes twice', () => {
 
     expect(await told(await first)).toEqual({ key: 'a-key-of-the-page', nth: 1 });
     expect(await told(await second)).toEqual({ key: 'a-key-of-the-page', nth: 2 });
+  });
+
+  it('is the same one with the next access token and the next cookie of its session', async () => {
+    const as = (session: string, nth: number) =>
+      ask(
+        'add',
+        {},
+        {
+          ...KEY,
+          authorization: `Bearer ${session}.${nth}`,
+          cookie: `__Host-diet_refresh=${session}-${nth}`,
+        },
+      );
+
+    await as('mine', 1);
+    await as('mine', 2);
+    expect(done.add).toBe(1);
+
+    await as('somebody', 1);
+    expect(done.add).toBe(2);
+  });
+
+  it('is another one with a header that proves no session, whatever it looks like', async () => {
+    await ask('add', {}, { ...KEY, authorization: 'Bearer mine.1' });
+    await ask('add', {}, { ...KEY, authorization: 'Bearer mine.forged' });
+    await ask('add', {}, { ...KEY, authorization: 'Bearer mine.forged-again' });
+    // The session's name alone.
+    await ask('add', {}, { ...KEY, authorization: 'mine' });
+    await ask('add', {}, { ...KEY, authorization: '{"session":"mine"}' });
+
+    expect(done.add).toBe(5);
+  });
+
+  it('is the same one in a panel though the account of the same browser went on meanwhile', async () => {
+    const panel = (nth: number) =>
+      ask(
+        'add',
+        {},
+        { ...KEY, cookie: `__Host-admin_session=panel; __Host-diet_refresh=account-${nth}` },
+      );
+
+    await panel(1);
+    await panel(2);
+
+    expect(done.add).toBe(1);
   });
 
   it('is another one on another route', async () => {
