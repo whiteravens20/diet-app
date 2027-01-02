@@ -126,6 +126,123 @@ describe('the session of an account', () => {
     });
   });
 
+  describe('a refresh token presented again under the key it was used with', () => {
+    const KEY = '9c1f0c3e-3c61-4a0e-9a0c-2f7f5f1f6f10';
+    /** Let the time since a token was used be `ms`. */
+    const since = (ms: number) =>
+      t.prisma.refreshToken.updateMany({
+        where: { rotatedAt: { not: null } },
+        data: { rotatedAt: new Date(Date.now() - ms) },
+      });
+    const sentWith = async (key: string | null, token = user.refreshToken) =>
+      (await sessions.refresh(token, key)).tokens.refreshToken;
+
+    it.each([
+      ['at once', 0],
+      ['a minute later', 60_000],
+      ['after a night', 10 * 3_600_000],
+    ])('%s is the request whose answer was lost: the same next token', async (_when, ms) => {
+      const lost = await sentWith(KEY);
+      await since(ms);
+
+      expect(await sentWith(KEY)).toBe(lost);
+      expect(await sentWith(KEY)).toBe(lost);
+
+      // The session goes on with it, as if the first answer had come.
+      expect(await works(lost)).toBe(true);
+      expect(lost).toMatch(/^[0-9a-f]{96}$/);
+    });
+
+    it('is given the same one by another process of the API', async () => {
+      const another = await createTestApp();
+      try {
+        const lost = await sentWith(KEY);
+        const { tokens } = await another.app.get(SessionsService).refresh(user.refreshToken, KEY);
+
+        expect(tokens.refreshToken).toBe(lost);
+      } finally {
+        await another.close();
+      }
+    });
+
+    it('by two requests at the same moment is one, and both are given the same', async () => {
+      const both = await race(2, () => sentWith(KEY));
+
+      const given = both.map((one) => (one.status === 'fulfilled' ? one.value : one.reason));
+      expect(given[0]).toMatch(/^[0-9a-f]{96}$/);
+      expect(given[1]).toBe(given[0]);
+      expect(
+        await t.prisma.refreshToken.count({
+          where: { userId: user.id, rotatedAt: null, revokedAt: null },
+        }),
+      ).toBe(1);
+    });
+
+    it('is a copy once somebody has gone on with the token that was given for it: the session ends', async () => {
+      const next = await sentWith(KEY);
+      const after = (await refresh(next)).tokens.refreshToken;
+      await later();
+
+      await expect(sentWith(KEY)).rejects.toMatchObject(refusedAs('INVALID_REFRESH'));
+
+      expect(await works(after)).toBe(false);
+    });
+
+    it('is a copy more than a day later', async () => {
+      const next = await sentWith(KEY);
+      await since(DAY + 60_000);
+
+      await expect(sentWith(KEY)).rejects.toMatchObject(refusedAs('INVALID_REFRESH'));
+
+      expect(await works(next)).toBe(false);
+    });
+
+    it.each([
+      ['another key', 'e7d8a2b4-0f3a-4d0e-8b2e-6a1d2c3b4a5f'],
+      ['no key', null],
+    ])(
+      'is nobody’s business with %s: a copy of the token alone gets nothing',
+      async (_what, key) => {
+        const owners = await sentWith(KEY);
+        await expect(sentWith(key)).rejects.toMatchObject(refusedAs('SESSION_JUST_REFRESHED'));
+        await later();
+
+        await expect(sentWith(key)).rejects.toMatchObject(refusedAs('INVALID_REFRESH'));
+
+        expect(await works(owners)).toBe(false);
+      },
+    );
+
+    it('gets nothing of a session that was ended meanwhile', async () => {
+      const lost = await sentWith(KEY);
+      await sessions.endAll(user.id);
+
+      await expect(sentWith(KEY)).rejects.toMatchObject(refusedAs('INVALID_REFRESH'));
+
+      expect(await works(lost)).toBe(false);
+    });
+
+    it('gets no token that has run out meanwhile', async () => {
+      const lost = await sentWith(KEY);
+      await since(3 * 3_600_000);
+      await t.prisma.refreshToken.updateMany({
+        where: { userId: user.id, rotatedAt: null },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+
+      await expect(sentWith(KEY)).rejects.toMatchObject(refusedAs('INVALID_REFRESH'));
+      expect(await works(lost)).toBe(false);
+    });
+
+    it('leads on from token to token, each worked out anew: the same key gives no two the same', async () => {
+      const second = await sentWith(KEY);
+      const third = await sentWith(KEY, second);
+
+      expect(new Set([user.refreshToken, second, third]).size).toBe(3);
+      expect(await works(third)).toBe(true);
+    });
+  });
+
   describe('a session', () => {
     it('says which one it is, and keeps being that one as it goes on', async () => {
       const opened = await signIn();

@@ -2922,8 +2922,21 @@
           "auth"
         ],
         "summary": "A code that signs a browser in to the account of a client that keeps its own tokens: for the refresh token of its session, which is replaced by a new one as a refresh replaces it.",
-        "description": "A code that signs a browser in to the account of a client that keeps its own tokens: for the refresh token of its session, which is replaced by a new one as a refresh replaces it. An account gets at most 30 codes in an hour.\n\nAsked by anyone.\n\nLimited to 30 in a minute; 10 in a minute for what it tries, for each sender.",
+        "description": "A code that signs a browser in to the account of a client that keeps its own tokens: for the refresh token of its session, which is replaced by a new one as a refresh replaces it. An account gets at most 30 codes in an hour. Sent again with the same `Idempotency-Key` within a day, because its answer was lost, it is answered with the same next refresh token, as long as that was not used, and with another code.\n\nAsked by anyone.\n\nLimited to 30 in a minute; 10 in a minute for what it tries, for each sender.",
         "security": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key the client chose for this request, such as a UUID, quoted or not. Sent again with the same key because its answer was lost, the request does nothing a second time: what it is answered with then, and for how long the key is known, is said above. An addition refuses the same key with another request (422 `IDEMPOTENCY_KEY_REUSED`).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3325,8 +3338,21 @@
           "auth"
         ],
         "summary": "A new access token for a refresh token, which is replaced by a new one.",
-        "description": "A new access token for a refresh token, which is replaced by a new one.\n\nAsked by anyone.\n\nLimited to 30 in a minute; 10 in a minute for what it tries, for each sender.",
+        "description": "A new access token for a refresh token, which is replaced by a new one. Sent again with the same `Idempotency-Key` within a day, because its answer was lost, it is answered with the same next refresh token, as long as that was not used.\n\nAsked by anyone.\n\nLimited to 30 in a minute; 10 in a minute for what it tries, for each sender.",
         "security": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key the client chose for this request, such as a UUID, quoted or not. Sent again with the same key because its answer was lost, the request does nothing a second time: what it is answered with then, and for how long the key is known, is said above. An addition refuses the same key with another request (422 `IDEMPOTENCY_KEY_REUSED`).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {

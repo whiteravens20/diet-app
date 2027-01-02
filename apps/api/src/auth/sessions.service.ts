@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import {
   ConflictException,
   Injectable,
@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Prisma } from '@prisma/client';
 import { type AccountSession, type AuthResponse, MAX_OPEN_SESSIONS } from '@diet-app/shared';
+import { deriveKey } from '../common/crypto.js';
 import { holdAccount } from '../common/hold.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -34,12 +35,24 @@ export interface SessionAccount {
  */
 export type OpenedSession = AuthResponse & { tokens: { refreshToken: string } };
 
+/** What is done in the transaction of a refresh, for the session that goes on. */
+type Alongside = (
+  tx: Prisma.TransactionClient,
+  session: { userId: string; sessionId: string },
+) => Promise<void>;
+
 /**
  * For this long after a refresh token was used, presenting it again is taken
  * for a second request of the same client (two tabs waking up together) and
  * not for a copy of it.
  */
 const JUST_USED_MS = 10_000;
+
+/**
+ * For this long after a refresh token was used, the very request that used it is answered when it comes again: a phone
+ * that lost its network before the answer came may be without one for a night.
+ */
+const ASKED_AGAIN_MS = 86_400_000;
 
 /**
  * How many used tokens a session keeps to find out one presented a second
@@ -61,25 +74,37 @@ const justRefreshed = (): ConflictException =>
 /**
  * The sessions of accounts. A session begins when an account signs in and is
  * a chain of refresh tokens from then on: each is used once, for an access
- * token and the next refresh token. A refresh token is random and is kept as
- * a hash.
+ * token and the next refresh token. Nobody can guess a refresh token, and it
+ * is kept as a hash.
  *
  * A token that is presented a second time was copied: by whoever presents it
  * now, or by whoever used it first. Nobody can tell which, so the session
  * ends for both, and the account signs in again. That is what makes a copied
  * token worth nothing once its owner has gone on, and what tells the owner
  * when somebody else went on in their place.
+ *
+ * Its owner presents it again too, where the answer with the next token was
+ * lost on its way. What tells them apart is the key the request was sent with
+ * (`Idempotency-Key`), which only the client that made it has: the next token
+ * is worked out from the token and the key, so that the same request is given
+ * the same one again, for a day and while nobody has gone on with it.
  */
 @Injectable()
 export class SessionsService {
   private readonly logger = new Logger('Sessions');
+  private readonly nextTokenKey: string;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
     private readonly emails: AccountEmail,
-  ) {}
+  ) {
+    this.nextTokenKey = deriveKey(
+      this.config.get('DATA_ENCRYPTION_SECRET', { infer: true }),
+      'next-refresh-token',
+    );
+  }
 
   /**
    * Open a session for an account that has just proved who it is.
@@ -130,16 +155,16 @@ export class SessionsService {
   }
 
   /**
-   * Exchange a refresh token for the next pair of its session. `alongside`
-   * is done in the same transaction, with the account held: what it refuses
-   * leaves the token as it was, for the client to go on with.
+   * Exchange a refresh token for the next pair of its session. `key` is the
+   * one the request was sent with, or none: the same request sent again is
+   * given the same next token. `alongside` is done in the same transaction,
+   * with the account held: what it refuses leaves the token as it was, for
+   * the client to go on with.
    */
   async refresh(
     refreshToken: string,
-    alongside?: (
-      tx: Prisma.TransactionClient,
-      session: { userId: string; sessionId: string },
-    ) => Promise<void>,
+    key: string | null = null,
+    alongside?: Alongside,
   ): Promise<OpenedSession> {
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: sha256(refreshToken) },
@@ -154,8 +179,20 @@ export class SessionsService {
     )
       throw refused();
     if (stored.user.secondFactor && !stored.secondFactorAt) throw refused();
+    const next = key === null ? newToken() : this.nextToken(refreshToken, key);
+    const goesOn = (expiresAt: Date): Promise<OpenedSession> =>
+      this.answer(
+        stored.user,
+        this.emails.open(stored.user.emailEncrypted, stored.user.id),
+        { refreshToken: next, expiresAt, now },
+        stored.familyId,
+      );
+    const unusedYet = (): Promise<Date | null> => this.unusedUntil(next, stored, alongside);
     if (stored.rotatedAt) {
-      if (now - stored.rotatedAt.getTime() <= JUST_USED_MS) throw justRefreshed();
+      const usedFor = now - stored.rotatedAt.getTime();
+      const given = key !== null && usedFor <= ASKED_AGAIN_MS && (await unusedYet());
+      if (given) return goesOn(given);
+      if (usedFor <= JUST_USED_MS) throw justRefreshed();
       await this.close(stored.userId, { familyId: stored.familyId });
       this.logger.warn(
         `A refresh token of account ${stored.userId} was presented a second time: its session was ended.`,
@@ -163,7 +200,6 @@ export class SessionsService {
       throw refused();
     }
 
-    const next = newToken();
     const expiresAt = this.tokenExpiry(now, stored.familyExpiresAt);
     const claimed = await this.prisma.$transaction(async (tx) => {
       // The account is held before the token is taken, as whatever ends sessions holds it before it ends them: the token
@@ -198,19 +234,49 @@ export class SessionsService {
       return true;
     });
     if (!claimed) {
-      // Another request took the token between the look and the claim, or the session was ended.
+      // Another request took the token between the look and the claim, this one's twin perhaps, or the session was ended.
+      const given = key !== null && (await unusedYet());
+      if (given) return goesOn(given);
       const again = await this.prisma.refreshToken.findUnique({
         where: { id: stored.id },
         select: { revokedAt: true },
       });
       throw again?.revokedAt ? refused() : justRefreshed();
     }
-    return this.answer(
-      stored.user,
-      this.emails.open(stored.user.emailEncrypted, stored.user.id),
-      { refreshToken: next, expiresAt, now },
-      stored.familyId,
-    );
+    return goesOn(expiresAt);
+  }
+
+  /** The token that comes after `refreshToken` for a request sent with `key`: worked out, so that the request sent again is given the same. */
+  private nextToken(refreshToken: string, key: string): string {
+    return createHmac('sha384', Buffer.from(this.nextTokenKey, 'hex'))
+      .update(`${refreshToken}:${key}`)
+      .digest('hex');
+  }
+
+  /**
+   * Until when `next` is good, where a request was given it in the place of `used` and nobody has gone on with it yet;
+   * null otherwise. `alongside` is done for the request that is given it again.
+   */
+  private unusedUntil(
+    next: string,
+    used: { userId: string; familyId: string },
+    alongside?: Alongside,
+  ): Promise<Date | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await holdAccount(tx, used.userId);
+      const given = await tx.refreshToken.findFirst({
+        where: {
+          tokenHash: sha256(next),
+          rotatedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        select: { expiresAt: true },
+      });
+      if (!given) return null;
+      await alongside?.(tx, { userId: used.userId, sessionId: used.familyId });
+      return given.expiresAt;
+    });
   }
 
   /** End the session a refresh token belongs to, with every token it ever had. */

@@ -106,6 +106,22 @@ describe('a browser signed in from an application', () => {
       await refresh(answer.tokens.refreshToken!).expect(200);
     });
 
+    it('and when its answer was lost, for the same request again: the same next pair, and a code that works', async () => {
+      const KEY = { 'Idempotency-Key': '5a0c7b0e-58a5-4a52-9a53-0b1f7f0d9e11' };
+      const lost = (await askCode(app.tokens.refreshToken).set(KEY).expect(200))
+        .body as BrowserCode;
+
+      const again = (await askCode(app.tokens.refreshToken).set(KEY).expect(200))
+        .body as BrowserCode;
+
+      expect(again.tokens.refreshToken).toBe(lost.tokens.refreshToken);
+      expect(again.code).not.toBe(lost.code);
+      await signIn(again.code).expect(200);
+      // A refresh that comes next under the key the token was used with goes on as well.
+      const next = await refresh(app.tokens.refreshToken).set(KEY).expect(200);
+      expect((next.body as AuthResponse).tokens.refreshToken).toBe(lost.tokens.refreshToken);
+    });
+
     it('kept as a hash alone', async () => {
       const { code } = await codeOf();
 

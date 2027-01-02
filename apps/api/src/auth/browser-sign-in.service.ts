@@ -46,10 +46,17 @@ export class BrowserSignIn {
     private readonly emails: AccountEmail,
   ) {}
 
-  /** A code for the account of `refreshToken`'s session, with the session's next pair: the token is used up as a refresh uses it. */
-  async codeFor(refreshToken: string): Promise<BrowserCode & OpenedSession> {
+  /**
+   * A code for the account of `refreshToken`'s session, with the session's next pair: the token is used up as a refresh
+   * uses it, and the same request sent again with its `key` is given the same pair, and another code.
+   */
+  async codeFor(
+    refreshToken: string,
+    key: string | null = null,
+  ): Promise<BrowserCode & OpenedSession> {
     const code = randomBytes(32).toString('hex');
-    const opened = await this.sessions.refresh(refreshToken, async (tx, { userId, sessionId }) => {
+    const opened = await this.sessions.refresh(refreshToken, key, async (tx, session) => {
+      const { userId, sessionId } = session;
       const now = Date.now();
       const lastHour = await tx.browserSignInCode.count({
         where: { userId, createdAt: { gt: new Date(now - HOUR_MS) } },

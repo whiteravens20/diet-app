@@ -33,6 +33,7 @@ import {
 import { readCookie } from '../common/cookies.js';
 import { RequestLocale } from '../common/request-locale.decorator.js';
 import { Answers } from '../common/answers.decorator.js';
+import { IdempotencyKey } from '../common/idempotency-key.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { Env } from '../config/env.js';
 import { NETWORK_SHARE } from '../rate-limit/client-address.js';
@@ -188,7 +189,7 @@ export class AuthController {
     );
   }
 
-  /** A new access token for a refresh token, which is replaced by a new one. */
+  /** A new access token for a refresh token, which is replaced by a new one. Sent again with the same `Idempotency-Key` within a day, because its answer was lost, it is answered with the same next refresh token, as long as that was not used. */
   // Thirty a minute for one sender: many people behind one address refresh
   // their sessions through it.
   @Post('refresh')
@@ -198,15 +199,16 @@ export class AuthController {
   @Answers(AuthResponse)
   async refresh(
     @Body(new ZodValidationPipe(RefreshRequest.prefault({}))) dto: RefreshRequest,
+    @IdempotencyKey() key: string | null,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
     // A client that keeps its own tokens sends one, and gets the next in the answer.
-    if (dto.refreshToken) return this.sessions.refresh(dto.refreshToken);
+    if (dto.refreshToken) return this.sessions.refresh(dto.refreshToken, key);
 
     const token = this.cookieOf(req, res);
     try {
-      const answer = await this.sessions.refresh(token);
+      const answer = await this.sessions.refresh(token, key);
       res.setHeader('Set-Cookie', sessionCookies(answer.tokens, this.appUrl, req.headers.cookie));
       return withoutRefreshToken(answer);
     } catch (err) {
@@ -237,7 +239,9 @@ export class AuthController {
    * A code that signs a browser in to the account of a client that keeps its
    * own tokens: for the refresh token of its session, which is replaced by a
    * new one as a refresh replaces it. An account gets at most 30 codes in an
-   * hour.
+   * hour. Sent again with the same `Idempotency-Key` within a day, because its
+   * answer was lost, it is answered with the same next refresh token, as long
+   * as that was not used, and with another code.
    */
   // Counted as a refresh is: for the refresh token, and for one sender.
   @Post('browser-code')
@@ -245,8 +249,11 @@ export class AuthController {
   @Throttle({ default: { limit: 30, ttl: MINUTE } })
   @TriesCredential({ by: byRefreshToken, limit: 10, ttl: MINUTE })
   @Answers(BrowserCode)
-  codeForABrowser(@Body(new ZodValidationPipe(BrowserCodeRequest)) dto: BrowserCodeRequest) {
-    return this.browsers.codeFor(dto.refreshToken);
+  codeForABrowser(
+    @Body(new ZodValidationPipe(BrowserCodeRequest)) dto: BrowserCodeRequest,
+    @IdempotencyKey() key: string | null,
+  ) {
+    return this.browsers.codeFor(dto.refreshToken, key);
   }
 
   /** Whose account a code from an application is for, without using the code. Only the application's own pages may ask. */
