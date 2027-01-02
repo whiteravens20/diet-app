@@ -76,16 +76,6 @@ describe('the session of the browser', () => {
     expect(document.cookie).not.toContain('access-1');
   });
 
-  it('removes the tokens an earlier version left where scripts can read them', async () => {
-    localStorage.setItem('diet-app.access', 'old-access');
-    localStorage.setItem('diet-app.refresh', 'old-refresh');
-
-    await aPage(true);
-
-    expect(localStorage.getItem('diet-app.access')).toBeNull();
-    expect(localStorage.getItem('diet-app.refresh')).toBeNull();
-  });
-
   describe('getting the next access token', () => {
     it('asks with the cookie alone, and goes on with what it is given', async () => {
       const session = await aPage(true);

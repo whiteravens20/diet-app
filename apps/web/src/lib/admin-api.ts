@@ -84,10 +84,6 @@ export type RestoreResponse = RestoredFromInstanceData;
 export type ShipSkipped = SkippedDraft;
 export type ShipResponse = ShipResult;
 
-// A version before this one kept the administrator's user and password in
-// sessionStorage for the life of the tab. Whatever it left there is removed.
-if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('diet-app.admin-basic');
-
 // The session is the cookie, which the browser sends: nothing is added to a request.
 const admin = apiClient('/admin');
 const adminFetch = admin.request;

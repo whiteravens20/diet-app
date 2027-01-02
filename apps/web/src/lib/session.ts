@@ -91,13 +91,6 @@ channel?.addEventListener('message', (event: MessageEvent<Message>) => {
   }
 });
 
-// A version before this one kept both tokens where every script of the page
-// could read them. Whatever it left there is removed.
-if (typeof localStorage !== 'undefined') {
-  localStorage.removeItem('diet-app.access');
-  localStorage.removeItem('diet-app.refresh');
-}
-
 function forgotten(): void {
   accessToken = null;
   sessionId = null;

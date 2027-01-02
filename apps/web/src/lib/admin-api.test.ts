@@ -93,14 +93,6 @@ describe("the administrator's requests", () => {
     expect(init.credentials).toBe('same-origin');
   });
 
-  it('remove the user and password an earlier version kept for the life of the tab', async () => {
-    sessionStorage.setItem('diet-app.admin-basic', btoa('admin:a-long-admin-password'));
-
-    await aPage();
-
-    expect(sessionStorage.getItem('diet-app.admin-basic')).toBeNull();
-  });
-
   it('say when the session has ended, by its code', async () => {
     const { adminApi, ApiClientError, fetchMock } = await aPage();
     fetchMock.mockResolvedValue(
