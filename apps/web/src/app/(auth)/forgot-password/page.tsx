@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { wasAnswered } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -44,7 +45,8 @@ export default function ForgotPasswordPage() {
       setSent(true);
     } catch (err) {
       setError(errorText(err));
-      if (needsToken) {
+      // Pressed again after no answer, it is the same request, with the same token.
+      if (needsToken && wasAnswered(err)) {
         setToken(null);
         setWidgetKey((k) => k + 1);
       }

@@ -14,7 +14,7 @@ import { PasswordField } from '@/components/ui/password-field';
 import { SecondStepCode } from '@/components/second-step-code';
 import { TurnstileWidget } from '@/components/turnstile-widget';
 import { api, COOKIE_SESSION } from '@/lib/api';
-import { ApiClientError } from '@/lib/http';
+import { ApiClientError, wasAnswered } from '@/lib/http';
 import { useErrorText } from '@/lib/use-error-text';
 import { session } from '@/lib/session';
 import { useConfig } from '@/lib/use-config';
@@ -81,7 +81,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       session.load(wanted());
     } catch (err) {
       setError(worded(err));
-      renewToken();
+      // Pressed again after no answer, it is the same request: with the token of the first, which the API may have used.
+      if (wasAnswered(err)) renewToken();
     } finally {
       setLoading(false);
     }

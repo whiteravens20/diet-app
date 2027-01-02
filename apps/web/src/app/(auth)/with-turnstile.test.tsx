@@ -58,39 +58,41 @@ beforeEach(() => {
   vi.spyOn(session, 'exists').mockReturnValue(false);
   post
     .mockReset()
-    .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Nothing answered.'))
+    .mockRejectedValueOnce(new ApiClientError(503, 'SERVER_BUSY', 'The server is busy.'))
     .mockResolvedValue({ user: {}, tokens: {}, sessionId: 's1' });
 });
 
+const FORMS: [string, ReactNode, Record<string, string>, submit: string, address: string][] = [
+  [
+    'signing in',
+    <LoginPage key="p" />,
+    { [text.email]: 'alex@example.test', [text.password]: 'Long-Enough-Passw0rd' },
+    text.signInButton,
+    '/auth/login',
+  ],
+  [
+    'making an account',
+    <RegisterPage key="p" />,
+    {
+      [text.name]: 'Alex',
+      [text.email]: 'alex@example.test',
+      [text.password]: 'Long-Enough-Passw0rd',
+      [text.repeatPassword]: 'Long-Enough-Passw0rd',
+    },
+    text.createAccountButton,
+    '/auth/register',
+  ],
+  [
+    'asking for a new password',
+    <ForgotPasswordPage key="p" />,
+    { [text.email]: 'alex@example.test' },
+    text.resetSubmit,
+    '/auth/password-reset/request',
+  ],
+];
+
 describe('a form on an instance that asks whether a person fills it in', () => {
-  it.each<[string, ReactNode, Record<string, string>, submit: string, address: string]>([
-    [
-      'signing in',
-      <LoginPage key="p" />,
-      { [text.email]: 'alex@example.test', [text.password]: 'Long-Enough-Passw0rd' },
-      text.signInButton,
-      '/auth/login',
-    ],
-    [
-      'making an account',
-      <RegisterPage key="p" />,
-      {
-        [text.name]: 'Alex',
-        [text.email]: 'alex@example.test',
-        [text.password]: 'Long-Enough-Passw0rd',
-        [text.repeatPassword]: 'Long-Enough-Passw0rd',
-      },
-      text.createAccountButton,
-      '/auth/register',
-    ],
-    [
-      'asking for a new password',
-      <ForgotPasswordPage key="p" />,
-      { [text.email]: 'alex@example.test' },
-      text.resetSubmit,
-      '/auth/password-reset/request',
-    ],
-  ])(
+  it.each(FORMS)(
     'waits for the check, sends its token, and asks for another after a refusal: %s',
     async (_what, page, fields, submit, address) => {
       shown(page);
@@ -102,7 +104,7 @@ describe('a form on an instance that asks whether a person fills it in', () => {
       await userEvent.click(screen.getByRole('button', { name: 'check of site-key' }));
       await userEvent.click(send);
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+      expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.SERVER_BUSY);
       expect(post).toHaveBeenCalledOnce();
       expect(post.mock.calls[0]![0]).toBe(address);
       expect(post.mock.calls[0]![1]).toMatchObject({
@@ -119,6 +121,28 @@ describe('a form on an instance that asks whether a person fills it in', () => {
       await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
       expect(post.mock.calls[1]![1]).toMatchObject({ turnstileToken: 'token-2' });
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    },
+  );
+
+  it.each(FORMS)(
+    'sends the very same request when pressed again after no answer, which the API may have carried out: %s',
+    async (_what, page, fields, submit) => {
+      post.mockReset();
+      post
+        .mockRejectedValueOnce(new ApiClientError(0, 'NETWORK', 'Nothing answered.'))
+        .mockResolvedValue({ user: {}, tokens: {}, sessionId: 's1' });
+      shown(page);
+      for (const [label, value] of Object.entries(fields))
+        await userEvent.type(screen.getByLabelText(label), value);
+      await userEvent.click(screen.getByRole('button', { name: 'check of site-key' }));
+      await userEvent.click(screen.getByRole('button', { name: submit }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(messages.errors.NETWORK);
+
+      await userEvent.click(screen.getByRole('button', { name: submit }));
+
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+      expect(post.mock.calls[1]).toEqual(post.mock.calls[0]);
+      expect(post.mock.calls[1]![1]).toMatchObject({ turnstileToken: 'token-1' });
     },
   );
 
