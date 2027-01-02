@@ -7,7 +7,7 @@
  */
 import type { AuthResponse } from '@diet-app/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, apiClient, wasAnswered } from './http';
+import { type ApiClient, ApiClientError, wasAnswered } from './http';
 
 const answered = (status = 200, body: unknown = {}): Response =>
   new Response(JSON.stringify(body), { status });
@@ -20,19 +20,21 @@ let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 /** The keys the requests went out under, in order; null where one had none. */
 const keys = (): (string | null)[] =>
   fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get('idempotency-key'));
-const api = apiClient('');
+let apiClient: typeof import('./http').apiClient;
+let api: ApiClient;
 /** A glass of water, asked for as the page asks: what comes of it is not the test's concern. */
 const drink = (ml = 250, client = api) => client.post('/water', { ml }).catch(() => undefined);
 
-beforeEach(() => {
+beforeEach(async () => {
   fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(answered()));
   vi.stubGlobal('fetch', fetchMock);
+  // A page that was just loaded: what nothing answered is in its memory.
+  vi.resetModules();
+  ({ apiClient } = await import('./http'));
+  api = apiClient('');
 });
 
-afterEach(async () => {
-  // Another change that is answered: nothing of a test is left for the next.
-  fetchMock.mockReset().mockResolvedValue(answered());
-  await api.post('/anything');
+afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -137,14 +139,60 @@ describe('a change', () => {
     expect(new Set(keys()).size).toBe(3);
   });
 
-  it('is still the same one after something was only read', async () => {
+  it.each<[string, (ask: ApiClient) => Promise<unknown>, (ask: ApiClient) => Promise<unknown>]>([
+    [
+      'a glass that was taken back',
+      (ask) => ask.post('/water', { ml: 250 }),
+      (ask) => ask.delete('/water/w'),
+    ],
+    [
+      'a recipe whose mark was taken away',
+      (ask) => ask.post('/favorites', { recipeId: 'r' }),
+      (ask) => ask.delete('/favorites/p/r'),
+    ],
+    [
+      'something put into a pantry that was cleared',
+      (ask) => ask.post('/inventory', { quantity: 500 }),
+      (ask) => ask.delete('/inventory?profileId=p'),
+    ],
+  ])('is a new one for %s in between', async (_what, change, undo) => {
     fetchMock.mockRejectedValueOnce(NOBODY);
 
-    await drink();
-    await api.get('/water');
-    await drink();
+    await change(api).catch(() => undefined);
+    await undo(api);
+    await change(api);
+
+    expect(new Set(keys()).size).toBe(3);
+  });
+
+  it.each<[string, (ask: ApiClient) => Promise<unknown>]>([
+    ['something was only read', (ask) => ask.get('/profiles')],
+    ['a form worked its figures out', (ask) => ask.post('/profiles/calories', { weightKg: 70 })],
+    ['a notification was read', (ask) => ask.post('/notifications/n/read')],
+    ['the administrator changed something', () => apiClient('/admin').post('/profiles')],
+  ])('is still the same one after %s', async (_what, meanwhile) => {
+    fetchMock.mockRejectedValueOnce(NOBODY);
+    const create = () => api.post('/profiles', { name: 'Me' });
+
+    await create().catch(() => undefined);
+    await meanwhile(api);
+    await create();
 
     expect(keys()[2]).toBe(keys()[0]);
+  });
+
+  it('is asked anew once it was answered where it only reads: another offer, not the first again', async () => {
+    fetchMock.mockRejectedValueOnce(NOBODY);
+    const offer = () =>
+      api.post('/meal-plans/ai-swap-meal/preview', { mealId: 'm' }).catch(() => undefined);
+
+    await offer();
+    await offer();
+    await offer();
+
+    const [first, second, third] = keys();
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 
   it('keeps its key through a renewed session', async () => {

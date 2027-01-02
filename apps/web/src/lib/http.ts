@@ -35,13 +35,16 @@ export const newKey = (): string => crypto.getRandomValues(new Uint32Array(4)).j
 /** For how long a change that nothing answered is taken for the same one when it is asked for again. */
 const SAME_CHANGE_MS = 120_000;
 
+/** How the addresses end of what is only read, but by POST, for what it asks with is a form. */
+const READ_BY_POST = /\/(preview|calories|variations)$/;
+
 /**
- * The changes nothing answered, by what they asked, each with the key it went out under. It may have been made all the
- * same, and whoever presses again means that one: it goes out under the same key. Not for long, and not once another
- * change was answered: the page shows by then how things stand, and the same asked again is a second glass, or a tick
- * set, taken away and set anew.
+ * The changes nothing answered, by what they asked, each with the key it went out under and the part of the application
+ * it is of. It may have been made all the same, and whoever presses again means that one: it goes out under the same
+ * key. Not for long, and not once another change of that part was answered: the page shows by then how things stand
+ * there, and the same asked again is a second glass, or a tick set, taken away and set anew.
  */
-const unanswered = new Map<string, { key: string; until: number }>();
+const unanswered = new Map<string, { part: string; key: string; until: number }>();
 
 /** The address of a path of the API, as `fetch` takes it. */
 const apiUrl = (path: string): string => `${API_URL}/api${path}`;
@@ -187,10 +190,13 @@ export function apiClient(base: string, who: WhoAsks = {}): ApiClient {
     const before = unanswered.get(change);
     const key = before && before.until > Date.now() ? before.key : change && newKey();
     if (key) headers.set(KEY_HEADER, key);
+    // `/inventory/…` and `/inventory?…` are of one part. What is only read is of none but its own: a form works its
+    // figures out anew by itself when its reader comes back to the page.
+    const part = READ_BY_POST.test(path) ? change : base + path.split(/[/?]/, 2)[1];
     const answered = (yes: boolean): void => {
       if (!key) return;
-      if (yes) unanswered.clear();
-      else unanswered.set(change, { key, until: Date.now() + SAME_CHANGE_MS });
+      if (!yes) unanswered.set(change, { part, key, until: Date.now() + SAME_CHANGE_MS });
+      else for (const [asked, one] of unanswered) if (one.part === part) unanswered.delete(asked);
     };
 
     let res: Response;
@@ -204,11 +210,7 @@ export function apiClient(base: string, who: WhoAsks = {}): ApiClient {
     } catch {
       // No answer, or one that broke off: server down, DNS, CORS, a network that went away.
       answered(false);
-      throw new ApiClientError(
-        0,
-        'NETWORK',
-        'Cannot reach the server. Check your connection and that the API is running.',
-      );
+      throw new ApiClientError(0, 'NETWORK', 'Nothing answered.');
     }
 
     const body = (await res.json().catch(() => ({}))) as Refusal;
