@@ -23,6 +23,26 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
  */
 const WITH_COOKIES: RequestCredentials = API_URL ? 'include' : 'same-origin';
 
+/**
+ * The header a change goes out under a key of its own in. A browser sends a request again by itself when its connection
+ * breaks without an answer; the API knows the two for one by the key, and a glass of water is drunk once.
+ */
+export const KEY_HEADER = 'idempotency-key';
+
+/** A key for a change, of 128 random bits. Not `randomUUID`, which a page over plain http does not have. */
+export const newKey = (): string => crypto.getRandomValues(new Uint32Array(4)).join('-');
+
+/** For how long a change that nothing answered is taken for the same one when it is asked for again. */
+const SAME_CHANGE_MS = 120_000;
+
+/**
+ * The changes nothing answered, by what they asked, each with the key it went out under. It may have been made all the
+ * same, and whoever presses again means that one: it goes out under the same key. Not for long, and not once another
+ * change was answered: the page shows by then how things stand, and the same asked again is a second glass, or a tick
+ * set, taken away and set anew.
+ */
+const unanswered = new Map<string, { key: string; until: number }>();
+
 /** The address of a path of the API, as `fetch` takes it. */
 const apiUrl = (path: string): string => `${API_URL}/api${path}`;
 
@@ -51,6 +71,13 @@ export class ApiClientError extends Error {
     this.name = 'ApiClientError';
   }
 }
+
+/**
+ * Whether the API answered the request that failed with `error`. Where nothing did, or a proxy in its place, it may have
+ * been carried out all the same.
+ */
+export const wasAnswered = (error: unknown): boolean =>
+  !(error instanceof ApiClientError && (error.code === 'NETWORK' || error.code === 'ERROR'));
 
 /**
  * How long to wait after a request that was held up, as the server said, or
@@ -131,10 +158,21 @@ interface Refusal {
 const json = (body: unknown): string | undefined =>
   body === undefined || body === null ? undefined : JSON.stringify(body);
 
+/** What an answer holds; nothing for one without a body (204, 202, or anything that wrote no JSON). */
+async function fromJson<T>(res: Response): Promise<T> {
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
 /** A client for the part of the API under `base` (`''`, `/admin`, `/review`), asking as `who`. */
 export function apiClient(base: string, who: WhoAsks = {}): ApiClient {
-  /** Send a request and hand back the answer when it is no refusal; a refusal is thrown. */
-  async function answerTo(path: string, init: RequestInit, again: boolean): Promise<Response> {
+  /** Send a request and hand back what `read` makes of the answer when it is no refusal; a refusal is thrown. */
+  async function ask<T>(
+    path: string,
+    init: RequestInit,
+    read: (res: Response) => Promise<T>,
+    again = true,
+  ): Promise<T> {
     const headers = new Headers(init.headers);
     headers.set('content-type', 'application/json');
     // Which plan is under way and which days have passed goes by the user's day.
@@ -142,23 +180,43 @@ export function apiClient(base: string, who: WhoAsks = {}): ApiClient {
     // The language the API words its answers in: the application's, not the browser's.
     if (!headers.has('accept-language')) headers.set('accept-language', appLocale());
     await who.sign?.(headers);
+    const change =
+      init.method && init.method !== 'GET'
+        ? JSON.stringify([init.method, base, path, init.body])
+        : '';
+    const before = unanswered.get(change);
+    const key = before && before.until > Date.now() ? before.key : change && newKey();
+    if (key) headers.set(KEY_HEADER, key);
+    const answered = (yes: boolean): void => {
+      if (!key) return;
+      if (yes) unanswered.clear();
+      else unanswered.set(change, { key, until: Date.now() + SAME_CHANGE_MS });
+    };
 
     let res: Response;
     try {
       res = await fetch(apiUrl(`${base}${path}`), { ...init, headers, credentials: WITH_COOKIES });
+      if (res.ok) {
+        const answer = await read(res);
+        answered(true);
+        return answer;
+      }
     } catch {
-      // fetch only rejects on a network-level failure (server down, DNS, CORS).
+      // No answer, or one that broke off: server down, DNS, CORS, a network that went away.
+      answered(false);
       throw new ApiClientError(
         0,
         'NETWORK',
         'Cannot reach the server. Check your connection and that the API is running.',
       );
     }
-    if (res.ok) return res;
 
     const body = (await res.json().catch(() => ({}))) as Refusal;
     if (res.status === 401 && again && who.renewed && (await who.renewed(body.error)))
-      return answerTo(path, init, false);
+      return ask(path, init, read, false);
+    // The API names every refusal of its own. One without a name is a proxy's that waited no longer: the API may be at
+    // work still.
+    answered(body.error !== undefined);
     throw new ApiClientError(
       res.status,
       body.error ?? 'ERROR',
@@ -169,14 +227,8 @@ export function apiClient(base: string, who: WhoAsks = {}): ApiClient {
     );
   }
 
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await answerTo(path, init, true);
-    // An answer without a body (204, 202, or anything that wrote no JSON) is
-    // nothing, not a failure to read one.
-    if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
-    const text = await res.text();
-    return (text.length === 0 ? undefined : JSON.parse(text)) as T;
-  }
+  const request = <T>(path: string, init: RequestInit = {}): Promise<T> =>
+    ask<T>(path, init, fromJson);
 
   return {
     request,
@@ -185,6 +237,6 @@ export function apiClient(base: string, who: WhoAsks = {}): ApiClient {
     put: (path, body) => request(path, { method: 'PUT', body: json(body) }),
     patch: (path, body) => request(path, { method: 'PATCH', body: json(body) }),
     delete: (path, body) => request(path, { method: 'DELETE', body: json(body) }),
-    download: async (path) => (await answerTo(path, {}, true)).blob(),
+    download: (path) => ask(path, {}, (res) => res.blob()),
   };
 }

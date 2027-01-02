@@ -14,6 +14,7 @@
  * as it tells them when the session is signed out of, or replaced by another.
  */
 import type { AuthResponse } from '@diet-app/shared';
+import { KEY_HEADER, newKey } from './http';
 import { isAccountPage, signInPath } from './return-path';
 
 /**
@@ -33,6 +34,8 @@ export const ACCOUNT_KEYS = {
   waterNoteClosed: 'water-card-note-closed',
   /** That the amounts of a shopping list's rows counted in pieces are typed in grams. */
   countedInGrams: 'diet-app.shopping.counted-in-grams',
+  /** The key of a refresh of the session that was not answered yet. */
+  refreshAsked: 'diet-app.session.asked',
 } as const;
 
 export const PANEL_KEYS = {
@@ -131,12 +134,34 @@ const here = (path: string): string => `${window.location.origin}/${path.replace
  * moment would otherwise go on with a cookie the server has used up, and
  * lose the session.
  */
-const onTheCookie = (path: string): Promise<Response> =>
+const onTheCookie = (path: string, headers?: Record<string, string>): Promise<Response> =>
   fetch(`${API_URL}/api/auth/${path}`, {
     method: 'POST',
     credentials: API_URL ? 'include' : 'same-origin',
     keepalive: true,
+    headers,
   });
+
+/**
+ * A refresh, sent under one key until it is answered with the next cookie. Where its answer was lost the server has used
+ * the cookie up all the same, and the cookie shown again would pass for a stolen one: by the key the server knows the
+ * request it has answered, and answers it again. Kept in the browser's storage, for the page that is loaded anew in
+ * between.
+ */
+async function askForNext(): Promise<Response> {
+  const ask = (key: string) => onTheCookie('refresh', { [KEY_HEADER]: key });
+  let key = newKey();
+  try {
+    key = localStorage.getItem(ACCOUNT_KEYS.refreshAsked) ?? key;
+    localStorage.setItem(ACCOUNT_KEYS.refreshAsked, key);
+  } catch {
+    // A browser that refuses its storage asks under another key each time.
+    return ask(key);
+  }
+  const res = await ask(key);
+  if (res.ok) localStorage.removeItem(ACCOUNT_KEYS.refreshAsked);
+  return res;
+}
 
 /** How long to wait before asking again after another request used the cookie: its answer is still on its way. */
 const AFTER_ANOTHER_REQUEST_MS = [300, 700, 1500];
@@ -147,13 +172,15 @@ async function refreshOnce(before: string | null): Promise<boolean> {
     // Another tab refreshed while this one waited its turn, and said so.
     if (accessToken && accessToken !== before) return true;
     let res: Response;
+    let answer: AuthResponse | undefined;
     try {
-      res = await onTheCookie('refresh');
+      res = await askForNext();
+      if (res.ok) answer = (await res.json()) as AuthResponse;
     } catch {
       return notReached();
     }
-    if (res.ok) {
-      adopt((await res.json()) as AuthResponse);
+    if (answer) {
+      adopt(answer);
       return true;
     }
     // Another request of this browser used the cookie a moment ago: a tab, or

@@ -99,6 +99,7 @@ describe('the session of the browser', () => {
         method: 'POST',
         credentials: 'same-origin',
         keepalive: true,
+        headers: { 'idempotency-key': expect.any(String) },
       });
     });
 
@@ -362,6 +363,7 @@ describe('the session of the browser', () => {
       'diet-app.notifications.said',
       'water-card-note-closed',
       'diet-app.shopping.counted-in-grams',
+      'diet-app.session.asked',
     ];
     const PANELS = ['admin.reviewSignature', 'diet-app.review.keys'];
     const keepEverything = () => {
