@@ -65,6 +65,16 @@ class Routes {
     return { tried: done.fails };
   }
 
+  /** Writes its answer part by part, in words, in bytes and in another encoding. */
+  @Post('parts')
+  parts(@Res() res: Response) {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.write(`${count('parts')}. żółć, `);
+    res.write(Buffer.from('zażółć, '));
+    res.write('67c499c59b2c20', 'hex');
+    res.end('gęślą');
+  }
+
   /** Answers with a quarter of what all kept answers may take together. */
   @Post('large')
   large() {
@@ -116,6 +126,15 @@ describe('a request that comes twice', () => {
     expect(second.headers.getSetCookie()).toEqual(['next=1', 'marker=1']);
     expect(second.headers.get('content-type')).toBe(first.headers.get('content-type'));
     expect(await told(second)).toEqual(await told(first));
+  });
+
+  it('gets an answer that was written part by part whole, in the order it was written', async () => {
+    const first = await (await ask('parts')).text();
+    const second = await (await ask('parts')).text();
+
+    expect(first).toBe('1. żółć, zażółć, gęś, gęślą');
+    expect(second).toBe(first);
+    expect(done.parts).toBe(1);
   });
 
   it('waits for the first while that is at work, and gets its answer though nobody took it', async () => {
