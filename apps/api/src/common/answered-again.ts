@@ -62,7 +62,7 @@ export class AnsweredAgain {
   private bytes = 0;
 
   /** `sessionOf` names the session an `Authorization` header proves; null where it proves none. */
-  constructor(private readonly sessionOf: (authorization: string) => string | null = () => null) {}
+  constructor(private readonly sessionOf: (authorization: string) => string | null) {}
 
   readonly use = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const which = nameOf(req, this.sessionOf);

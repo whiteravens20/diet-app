@@ -301,7 +301,7 @@ describe('a request that comes twice', () => {
 });
 
 it('keeps no more of answers without a body than of any other', async () => {
-  const again = new AnsweredAgain();
+  const again = new AnsweredAgain(() => null);
   let done = 0;
   const ask = async (key: number): Promise<void> => {
     const res = {
