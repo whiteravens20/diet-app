@@ -254,6 +254,22 @@ export const recoveryCodeUsedEmail: Builder<{ left: number }> = {
     ),
 };
 
+/** To an account whose recovery codes were made anew: the ones before are worth nothing now. */
+export const newRecoveryCodesEmail: Builder<Record<string, never>> = {
+  en: () =>
+    notice(
+      'New recovery codes were made for your Diet App account',
+      'New recovery codes were just made for your Diet App account. The ones it had before no longer work.',
+      "If this wasn't you, change your password now and make recovery codes once more in the settings: somebody who knows your password has the present ones.",
+    ),
+  pl: () =>
+    notice(
+      'Wygenerowano nowe kody zapasowe Twojego konta w Diet App',
+      'Właśnie wygenerowano nowe kody zapasowe Twojego konta w Diet App. Poprzednie już nie działają.',
+      'Jeśli to nie Ty, zmień teraz hasło i wygeneruj kody zapasowe jeszcze raz w ustawieniach: obecne ma ktoś, kto zna Twoje hasło.',
+    ),
+};
+
 /** To the owner: fifty wrong passwords in a quarter of an hour hold the account's sign-ins, from everywhere. */
 export const signInsHeldEmail: Builder<Record<string, never>> = {
   en: () =>

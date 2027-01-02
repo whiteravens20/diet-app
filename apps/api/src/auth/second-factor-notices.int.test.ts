@@ -1,6 +1,6 @@
 // Copyright (C) 2026 White Ravens. AGPL-3.0-only with an additional term; see LICENSE and NOTICE.
 
-import type { SecondFactorChallenge } from '@diet-app/shared';
+import type { RecoveryCodes, SecondFactorChallenge } from '@diet-app/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { aSecondFactor, anAuthenticator, type Authenticator } from '../testing/authenticator.js';
 import { resetDatabase } from '../testing/database.js';
@@ -88,6 +88,35 @@ describe('what an account is told about its second factor', () => {
     );
     expect(notices[0]!.text).toContain('Recovery codes left: 9.');
     expect(notices[1]!.text).toContain('Recovery codes left: 8.');
+  });
+
+  describe('of new recovery codes', () => {
+    const renewed = (code: string) =>
+      t
+        .http()
+        .post('/api/users/me/second-factor/recovery-codes')
+        .set(as(user))
+        .set('Idempotency-Key', 'one-press-of-the-button')
+        .send({ currentPassword: user.password, code });
+
+    it('that there are some and that the ones before are over, once, though the request came again because its answer was lost', async () => {
+      const code = app.code(secret);
+      const { body } = await renewed(code).expect(200);
+      await renewed(code).expect(200);
+
+      const [notice, ...more] = (await mailbox.to(user.email)).slice(2);
+      expect(notice!.subject).toBe('New recovery codes were made for your Diet App account');
+      expect(notice!.text).toContain('The ones it had before no longer work.');
+      expect(more).toEqual([]);
+      for (const recoveryCode of (body as RecoveryCodes).recoveryCodes)
+        expect(notice!.text).not.toContain(recoveryCode);
+    });
+
+    it('nothing where a wrong code asked for them', async () => {
+      await renewed(app.wrongCode(secret)).expect(401);
+
+      expect(await told()).toEqual([]);
+    });
   });
 
   it('not of a sign-in with a code from the app', async () => {

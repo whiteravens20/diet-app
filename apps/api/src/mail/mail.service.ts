@@ -13,6 +13,7 @@ import {
   emailChangeEmail,
   emailChangeRequestedEmail,
   emailVerificationEmail,
+  newRecoveryCodesEmail,
   passwordChangedEmail,
   passwordResetEmail,
   signInsHeldEmail,
@@ -145,6 +146,10 @@ export class MailService implements BeforeApplicationShutdown {
 
   sendRecoveryCodeUsedNotice(to: string, left: number, locale: Locale): void {
     this.send(to, recoveryCodeUsedEmail[locale]({ left }), 'recovery-code-used notice');
+  }
+
+  sendNewRecoveryCodesNotice(to: string, locale: Locale): void {
+    this.send(to, newRecoveryCodesEmail[locale]({}), 'new-recovery-codes notice');
   }
 
   sendSecondFactorFailedNotice(to: string, locale: Locale): void {

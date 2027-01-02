@@ -133,6 +133,7 @@ export class AccountSecondFactor {
     await this.prove(holder, dto.code, notOn);
     const recoveryCodes = await this.factors.replaceRecoveryCodes(userId);
     if (!recoveryCodes) throw notOn();
+    this.mail.sendNewRecoveryCodesNotice(this.addressOf(holder), storedLocale(holder.locale));
     return { recoveryCodes };
   }
 

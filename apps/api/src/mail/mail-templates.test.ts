@@ -11,6 +11,7 @@ import {
   passwordChangedEmail,
   passwordChecksHeldEmail,
   passwordResetEmail,
+  newRecoveryCodesEmail,
   recoveryCodeUsedEmail,
   secondFactorFailedEmail,
   secondFactorOffEmail,
@@ -40,6 +41,7 @@ const MAILS: Record<string, (locale: 'en' | 'pl') => RenderedEmail> = {
   'the second step switched off by the operator': (locale) =>
     secondFactorOffEmail[locale]({ by: 'operator' }),
   'a recovery code that was used': (locale) => recoveryCodeUsedEmail[locale]({ left: 7 }),
+  'recovery codes made anew': (locale) => newRecoveryCodesEmail[locale]({}),
   'sign-ins that are held': (locale) => signInsHeldEmail[locale]({}),
   'wrong passwords in the settings': (locale) => passwordChecksHeldEmail[locale]({}),
   'wrong codes of the second step': (locale) => secondFactorFailedEmail[locale]({}),
