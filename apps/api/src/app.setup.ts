@@ -2,7 +2,9 @@
 
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
+import { AnsweredAgain } from './common/answered-again.js';
 import { applySecurityHeaders } from './common/security.js';
 import type { Env } from './config/env.js';
 import { parseTrustProxy } from './config/trust-proxy.js';
@@ -15,7 +17,7 @@ export const SWAGGER_PATH = 'api/docs';
 /**
  * Everything a request passes through before it reaches a controller: whose
  * word is taken for the client's address, its timing, the `/api` prefix, the security
- * headers, the error envelope and CORS. The server
+ * headers, the error envelope, CORS and whether it was answered before. The server
  * entry point and the integration tests both call this, so a test exercises the
  * pipeline the API ships.
  */
@@ -41,4 +43,8 @@ export function configureApp(app: INestApplication): void {
   app.useGlobalFilters(new AllExceptionsFilter());
   // Input validation is per-route via ZodValidationPipe against packages/shared.
   app.enableCors({ origin: config.get('APP_URL', { infer: true }), credentials: true });
+  // A request sent again gets the answer the first one got. Its body is a part of what makes it the same, so the body is
+  // read before; the guards come after, and count it against no limit.
+  (app as NestExpressApplication).useBodyParser('json');
+  app.use(new AnsweredAgain().use);
 }

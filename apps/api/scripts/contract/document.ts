@@ -175,7 +175,7 @@ function parametersOf(route: Route, inputs: Record<string, Json>): Json[] {
       in: 'header',
       required: false,
       description:
-        'A key the client chose for this addition, such as a UUID, quoted or not. Sent again with the same key within a week, the request is answered from what the first one wrote and writes nothing; the same key with another request is refused with 422 `IDEMPOTENCY_KEY_REUSED`.',
+        'A key the client chose for this request, such as a UUID, quoted or not. Sent again with the same key because its answer was lost, the request does nothing a second time: what it is answered with then, and for how long the key is known, is said above. An addition refuses the same key with another request (422 `IDEMPOTENCY_KEY_REUSED`).',
       schema: { type: 'string', minLength: 1, maxLength: 128 },
     });
   }
@@ -303,7 +303,7 @@ export function openApiDocument(routes: readonly Route[], version: string): Json
       title: 'Diet App API',
       version,
       description:
-        'What the API of Diet App is asked and what it answers. Written by `npm run contract` from the controllers and from the schemas of `@diet-app/shared`; the integration tests hold every answer to the schema its route names here.',
+        "What the API of Diet App is asked and what it answers. Written by `npm run contract` from the controllers and from the schemas of `@diet-app/shared`; the integration tests hold every answer to the schema its route names here.\n\nEvery request that changes something may be sent with a key of the client's choosing in `Idempotency-Key`, and is then carried out once however many times it comes because its answer was lost. The routes that list the header know the key for longer than the ten minutes of the rest.",
       license: { name: 'AGPL-3.0-only', identifier: 'AGPL-3.0-only' },
     },
     paths,
