@@ -65,9 +65,10 @@ class Routes {
     return { tried: done.fails };
   }
 
+  /** Answers with a quarter of what all kept answers may take together. */
   @Post('large')
-  large(@Body() body: { bytes: number }) {
-    return { nth: count('large'), text: 'x'.repeat(body.bytes) };
+  large() {
+    return { nth: count('large'), text: 'x'.repeat(MOST_BYTES_KEPT / 4) };
   }
 }
 
@@ -240,10 +241,9 @@ describe('a request that comes twice', () => {
   });
 
   it('finds the newest answers when more were given than are kept', async () => {
-    const bytes = MOST_BYTES_KEPT / 4;
     const large = async (n: number) =>
       (
-        (await told(await ask('large', { bytes }, { 'idempotency-key': `key-${n}` }))) as {
+        (await told(await ask('large', {}, { 'idempotency-key': `key-${n}` }))) as {
           nth: number;
         }
       ).nth;
