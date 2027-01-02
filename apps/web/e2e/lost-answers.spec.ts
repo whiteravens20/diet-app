@@ -7,7 +7,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { TestInfo } from '@playwright/test';
-import { expect, settled, test } from './fixtures';
+import { expect, loose, settled, test } from './fixtures';
 
 /** What becomes of a request is the engine's: one project of each says it. */
 const elsewhere = (testInfo: TestInfo): boolean =>
@@ -137,6 +137,70 @@ test.describe('an answer lost on its way', () => {
       page.getByRole('button', { name: messages.diary!.addTitle as string, exact: true }).first(),
     ).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/diary');
+  });
+
+  test('makes one profile of a press repeated after a look in another tab, which has renewed the session', async ({
+    session: { context, page },
+    account,
+    request,
+    messages,
+  }) => {
+    const words = messages.profile as Record<string, string>;
+    const create = /^POST \/api\/profiles$/;
+    const name = 'Pressed twice';
+    const { accounts } = (await (await request.get('/api/config')).json()) as {
+      accounts: { maxProfiles: number };
+    };
+    test.skip(accounts.maxProfiles < 2, 'this instance gives an account one profile');
+    await page.goto(`${way.url}/profile`);
+    await settled(page);
+    await page.getByRole('button', { name: words.addProfile!, exact: true }).click();
+    await page.getByLabel(new RegExp(`^${loose(words.name!)}`)).fill(name);
+    await page.getByLabel(words.age!, { exact: true }).fill('41');
+    await page.getByLabel(words.heightCm!, { exact: true }).fill('168');
+    const figures = () => page.waitForResponse('**/api/profiles/calories');
+    const worked = figures();
+    await page.getByRole('spinbutton', { name: /^(Weight|Waga) \((kg|lb)\)$/ }).fill('140');
+    await worked;
+    const make = page.getByRole('button', { name: words.createProfile!, exact: true });
+
+    try {
+      // More answers than a browser asks for by itself: the page says that nothing answered.
+      way.lose(create, 9);
+      await make.click();
+      await expect(
+        page.getByText((messages.errors as Record<string, string>).NETWORK!),
+      ).toBeVisible();
+      way.lose(create, 0);
+
+      // The other tab renews the session for both. Back on the first, what it shows is read anew, the figures of its
+      // form among it, which are asked for by POST.
+      const other = await context.newPage();
+      await other.goto(`${way.url}/dashboard`);
+      await settled(other);
+      await other.close();
+      const anew = figures();
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+      await anew;
+      await make.click();
+
+      await expect(make).toHaveCount(0);
+      await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    } finally {
+      // The other tests count on an account with one profile.
+      const signedIn = await request.post('/api/auth/login', {
+        data: { email: account.email, password: account.password },
+      });
+      const { tokens } = (await signedIn.json()) as { tokens: { accessToken: string } };
+      const headers = { authorization: `Bearer ${tokens.accessToken}` };
+      const all = (await (await request.get('/api/profiles', { headers })).json()) as {
+        id: string;
+        name: string;
+      }[];
+      const made = all.filter((profile) => profile.name === name);
+      for (const { id } of made) await request.delete(`/api/profiles/${id}`, { headers });
+      expect(made).toHaveLength(1);
+    }
   });
 
   test('signs up whoever presses again, and says of no address that it is taken', async ({
