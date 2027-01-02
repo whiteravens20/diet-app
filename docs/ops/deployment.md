@@ -993,6 +993,7 @@ These are kept in the memory of each process, and so count once for each:
 | The 5 links to set a new password one sender has an account sent in a day                       | Up to N times as many                                                                  |
 | The 3 accounts a day one client address may open                                                | Up to N times as many                                                                  |
 | The 64 password checks that may wait at once                                                    | 64 for each process                                                                    |
+| The answers kept ten minutes for a change that comes again because its answer was lost          | One that reaches another process is made again, but for additions and sessions         |
 | The response times on the panel's overview                                                      | Those of the process that answered                                                     |
 
 A process that restarts begins its counts anew.
